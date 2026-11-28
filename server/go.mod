@@ -10,8 +10,8 @@ require (
 	github.com/mixofreality-studio/archistrator-platform/framework-go-conformance v0.5.19
 	github.com/mixofreality-studio/archistrator-platform/framework-go-infrastructure-llm v0.2.0
 	github.com/mixofreality-studio/archistrator-platform/framework-go-projectmodel v0.9.0
-	github.com/mixofreality-studio/archistrator-platform/framework-go-scenariohost v0.12.0
-	github.com/mixofreality-studio/archistrator-platform/method-assets v0.42.0
+	github.com/mixofreality-studio/archistrator-platform/framework-go-scenariohost v0.12.1
+	github.com/mixofreality-studio/archistrator-platform/method-assets v0.43.0
 	go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp v0.60.0
 	go.temporal.io/api v1.62.12
 	go.temporal.io/sdk v1.44.0
