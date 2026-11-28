@@ -232,8 +232,8 @@ func TestWorkspaceDispatch_TheSandboxOpensExactlyTheWorkspaceWorktreeAndGitDir(t
 	for _, p := range cfg.Sandbox.Filesystem.AllowWrite {
 		got = append(got, resolved(t, p))
 	}
-	if len(got) != 5 {
-		t.Fatalf("the sandbox may write %d paths, want its worktree, git dir, build cache and the workspace worktree and git dir: %v", len(got), got)
+	if len(got) != 6 {
+		t.Fatalf("the sandbox may write %d paths, want its worktree, git dir, build cache, lint cache and the workspace worktree and git dir: %v", len(got), got)
 	}
 	for _, want := range []string{own, platWT, platGit} {
 		if !slices.Contains(got, want) {
