@@ -2362,6 +2362,11 @@ type localGate struct {
 	// generator argv's first words, "make gen-tests" or "commit generated output"), "" with no
 	// failure: the refusal's structured half, held next to its message (ISS-034-3).
 	genRefusedBy string
+	// genHostFault says genFailure is the host's or the venue's, not the committed design's: a
+	// step the host could not run to an answer (a time bound's kill, a command that never
+	// started, a fetch the network refused, an unreadable state document, a failed git commit).
+	// Such a failure is not a GenerationRefused, since a re-dispatch can cure it.
+	genHostFault bool
 	// contracts are the contracts whose generated Go the job writes before the agent runs
 	// (the spec's contracts): this component's own, on construction and integration alike.
 	contracts []string
@@ -2512,7 +2517,7 @@ func (a *localExecAccess) prepareGate(s dispatchedTaskSpec, parentDir, workDir, 
 		return nil, why, nil
 	}
 	g.branch, g.baseSHA = branch, beforeSHA
-	g.genRefusedBy, g.genFailure = generateScenarioTests(g, workDir)
+	g.genRefusedBy, g.genFailure, g.genHostFault = generateScenarioTests(g, workDir)
 	if g.genFailure == "" {
 		// The job owns what it generated end to end: it commits it here, before any agent runs,
 		// and the gate's base moves to the tip after that commit. That one base is the edit
@@ -2520,7 +2525,7 @@ func (a *localExecAccess) prepareGate(s dispatchedTaskSpec, parentDir, workDir, 
 		// back from the gate), so the agent's diff never holds the job's output.
 		tip, err := a.commitGeneratedOutput(g, workDir)
 		if err != nil {
-			g.genRefusedBy = genStepCommit
+			g.genRefusedBy, g.genHostFault = genStepCommit, true
 			g.genFailure = "the job's generated output could not be committed: " + singleLine(outputTail(err.Error(), 600))
 		} else {
 			g.baseSHA = tip
@@ -2574,7 +2579,7 @@ func (a *localExecAccess) gateWithoutAgent(run *localRun, scope completionScope)
 	headSHA, revErr := revParseBranch(a.repoPath, scope.branch)
 	a.gitMu.Unlock()
 	diagnostic := scope.gate.genFailure
-	refusal := &GenerationRefused{Generator: scope.gate.genRefusedBy, Detail: scope.gate.genFailure}
+	refusal := scope.gate.generationRefusal()
 	var verdict gateVerdict
 	if revErr == nil {
 		verdict = runGates(scope.gate, scope.workDir, headSHA)
@@ -2629,7 +2634,7 @@ func (a *localExecAccess) runJob(run *localRun, scope completionScope) {
 	var refusal *GenerationRefused
 	if scope.gate.genFailure != "" {
 		failures = append(failures, scope.gate.genFailure)
-		refusal = &GenerationRefused{Generator: scope.gate.genRefusedBy, Detail: scope.gate.genFailure}
+		refusal = scope.gate.generationRefusal()
 	}
 	if revErr != nil {
 		failures = append(failures, "the branch could not be read: "+revErr.Error())
@@ -2655,6 +2660,16 @@ func (a *localExecAccess) runJob(run *localRun, scope completionScope) {
 			run.fingerprint = jobInputFingerprint(scope.gate, scope.workDir, headSHA, verdict)
 		}
 	}
+}
+
+// generationRefusal is the sealed cause of a generation the committed design refused, nil when
+// generation did not fail or failed for the host's own reason (genHostFault): only the first is
+// deterministic in the committed inputs, so only it is one no re-dispatch can cure.
+func (g *localGate) generationRefusal() *GenerationRefused {
+	if g == nil || g.genFailure == "" || g.genHostFault {
+		return nil
+	}
+	return &GenerationRefused{Generator: g.genRefusedBy, Detail: g.genFailure}
 }
 
 // agentBarred reports whether the gate bars the agent from starting (its scenario tests
@@ -2978,33 +2993,72 @@ const (
 // the agent runs: the agent writes no test code and never commits generated output; it wires
 // the component and fills the hooks. It returns why generation failed (the agent then never
 // starts, nothing is committed, the gates still run) and which generator step refused, or "", "".
-func generateScenarioTests(g *localGate, workDir string) (generator, failure string) {
+func generateScenarioTests(g *localGate, workDir string) (generator, failure string, hostFault bool) {
 	if !g.integration && len(g.contracts) == 0 && len(g.generators) == 0 {
-		return "", ""
+		return "", "", false
 	}
 	moduleDir, err := projectModuleDir(workDir)
 	if err != nil {
-		return genStepModels, "the component's generated code could not be written: " + err.Error()
+		return genStepModels, "the component's generated code could not be written: " + err.Error(), isGenHostError(err)
 	}
 	dir := filepath.Join(workDir, moduleDir) // the project's module dir (ruling R43)
 	if len(g.contracts) > 0 {
 		if out, err := runMakeTarget(g, dir, "gen-models", "CONTRACTS="+strings.Join(g.contracts, " ")); err != nil {
-			return genStepModels, "the component's models could not be generated (make gen-models): " + singleLine(outputTail(err.Error()+": "+out, 600))
+			return genStepModels, "the component's models could not be generated (make gen-models): " + singleLine(outputTail(err.Error()+": "+out, 600)), isGenHostError(err)
 		}
 	}
 	for _, argv := range g.generators {
 		if out, err := runGenerator(g, dir, argv); err != nil {
 			name := strings.Join(argv[:min(len(argv), 4)], " ")
-			return name, name + " failed: " + singleLine(outputTail(err.Error()+": "+out, 600))
+			return name, name + " failed: " + singleLine(outputTail(err.Error()+": "+out, 600)), isGenHostError(err)
 		}
 	}
 	if !g.integration {
-		return "", ""
+		return "", "", false
 	}
 	if out, err := runMakeTarget(g, dir, "gen-tests"); err != nil {
-		return genStepTests, "the scenario tests could not be generated (make gen-tests): " + singleLine(outputTail(err.Error()+": "+out, 600))
+		return genStepTests, "the scenario tests could not be generated (make gen-tests): " + singleLine(outputTail(err.Error()+": "+out, 600)), isGenHostError(err)
 	}
-	return "", ""
+	return "", "", false
+}
+
+// genHostError marks a generation step's error as the host's or the venue's: the step produced no
+// answer about the design (it was killed by its time bound, never started, could not read what it
+// needed, or the network refused it), so a later run over the same inputs may succeed.
+type genHostError struct{ err error }
+
+func (e *genHostError) Error() string { return e.err.Error() }
+func (e *genHostError) Unwrap() error { return e.err }
+
+func isGenHostError(err error) bool {
+	var h *genHostError
+	return errors.As(err, &h)
+}
+
+// hostShapedOutputs are what a generator's output says when it exited non-zero for want of the
+// network or the disk, not because it refused the design.
+var hostShapedOutputs = []string{
+	"no such host", "connection refused", "connection reset", "i/o timeout", "tls handshake timeout",
+	"dial tcp", "temporary failure in name resolution", "no space left on device", "context deadline exceeded",
+}
+
+// genStepError classifies a finished generation command's error. A command that ran to an exit
+// and printed no host-shaped complaint refused its inputs; every other failure is the host's.
+func genStepError(ctx context.Context, out string, err error) error {
+	if err == nil {
+		return nil
+	}
+	var exit *exec.ExitError
+	if ctx.Err() != nil || !errors.As(err, &exit) {
+		return &genHostError{err: err}
+	}
+	lower := strings.ToLower(out)
+	for _, marker := range hostShapedOutputs {
+		if strings.Contains(lower, marker) {
+			return &genHostError{err: err}
+		}
+	}
+	return err
 }
 
 // runGenerator runs one spec generator in dir, the project's module dir.
@@ -3016,7 +3070,7 @@ func runGenerator(g *localGate, dir string, argv []string) (string, error) {
 	cmd.Dir = dir
 	cmd.Env = append(slices.Clone(g.env), "GOWORK=off")
 	out, err := cmd.CombinedOutput()
-	return string(out), err
+	return string(out), genStepError(ctx, string(out), err)
 }
 
 // runMakeTarget runs one generation target in dir under the gate's env and step timeout.
@@ -3028,7 +3082,7 @@ func runMakeTarget(g *localGate, dir string, args ...string) (string, error) {
 	cmd.Dir = dir
 	cmd.Env = append(slices.Clone(g.env), "GOWORK=off")
 	out, err := cmd.CombinedOutput()
-	return string(out), err
+	return string(out), genStepError(ctx, string(out), err)
 }
 
 // projectModuleDir is the project's Go module dir as the worktree's state document names
@@ -3040,7 +3094,7 @@ func projectModuleDir(workDir string) (string, error) {
 		return "", nil
 	}
 	if err != nil {
-		return "", fmt.Errorf("read the state document for its module dir: %w", err)
+		return "", &genHostError{err: fmt.Errorf("read the state document for its module dir: %w", err)}
 	}
 	var doc struct {
 		ModuleDir string `json:"moduleDir"`

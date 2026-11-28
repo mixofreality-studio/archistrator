@@ -1417,21 +1417,9 @@ func (wf *csWorkflows) produceConstructionChange(ctx workflow.Context, tc taskCo
 	}
 }
 
-// changeGenerationRefused fences the construction loop's end on a generation refusal and the job
-// arm of the progress comparison (ISS-034-3): new commands and a new decision in an existing history.
+// changeGenerationRefused fences the construction loop's end on a generation refusal (ISS-034-3):
+// new commands and a new decision in an existing history.
 const changeGenerationRefused = "iss0343-generation-refused"
-
-// inputsMayDiffer reports whether the next dispatch of the task may run on inputs other than the
-// last one's, which is what excuses a repeated result from being no progress. An agent reads its
-// pending notes, so a steering note changes its inputs; a venue job reads only committed state,
-// so no note can.
-func inputsMayDiffer(ctx workflow.Context, tc taskContext) bool {
-	if tc.Task.Kind == methodassets.LifecycleTaskJob &&
-		workflow.GetVersion(ctx, changeGenerationRefused, workflow.DefaultVersion, 1) >= 1 {
-		return false
-	}
-	return tc.State.hasSteeringNotes()
-}
 
 // endOnDesignDefect ends the construction loop at once on a failed dispatch whose cause is a defect
 // of a committed design: a refusal a design slot owns, or a generation the design could not
@@ -1483,7 +1471,13 @@ const maxGenerationRefusedDetailBytes = 1024
 // generationRefusedDetail is the failure detail of an activity ended by a generation refusal: which
 // generator refused the committed design and why, the generator's words cut to a sensible length.
 func generationRefusedDetail(gr *agenticjob.GenerationRefused) string {
-	d := strings.TrimSpace(gr.Detail)
+	return fmt.Sprintf("upstream design defect: the committed design could not be generated (%s), and no attempt can cure it; amend the design it reads first: %s",
+		gr.Generator, cutGeneratorWords(gr.Detail))
+}
+
+// cutGeneratorWords is the generator's own message, trimmed and cut to maxGenerationRefusedDetailBytes.
+func cutGeneratorWords(detail string) string {
+	d := strings.TrimSpace(detail)
 	if len(d) > maxGenerationRefusedDetailBytes {
 		cut := maxGenerationRefusedDetailBytes
 		for cut > 0 && !utf8.RuneStart(d[cut]) {
@@ -1491,22 +1485,94 @@ func generationRefusedDetail(gr *agenticjob.GenerationRefused) string {
 		}
 		d = d[:cut] + "..."
 	}
-	return fmt.Sprintf("upstream design defect: the committed design could not be generated (%s), and no attempt can cure it; amend the design it reads first: %s",
-		gr.Generator, d)
+	return d
 }
 
-// endOnGenerationRefused ends the construction loop on the first generation refusal: the committed
+// changeGenerationRefusedRoute fences the send-back of a refused test plan (ISS-034-3): a new
+// ledger read, a new Engine decision and a new outcome in an existing history.
+const changeGenerationRefusedRoute = "iss0343-generation-refused-route"
+
+// testPlanRefusalMarker is what the generators' own decoder prefixes a refusal of a component's
+// test plan with (methodcheck: decode project.json: test plan: binding ...).
+const testPlanRefusalMarker = "test plan:"
+
+// refusesTestPlan reports whether the generator refused the component's own test plan, the
+// artifact the lifecycle's send-back route (sendsBackTo) exists to re-open.
+func refusesTestPlan(gr *agenticjob.GenerationRefused) bool {
+	return strings.Contains(gr.Detail, testPlanRefusalMarker)
+}
+
+// generationRefusedPlanNote is the steer a refused test plan is sent back with.
+func generationRefusedPlanNote(gr *agenticjob.GenerationRefused) string {
+	return "The generator refused the committed test plan, so no scenario test could be generated from it (" +
+		gr.Generator + "). Fix the binding it names: " + cutGeneratorWords(gr.Detail)
+}
+
+// endOnGenerationRefused is the construction loop's answer to a generation refusal: the committed
 // design the generator reads is defective, so no attempt is spent, none is retried and the
-// intervention Engine is not asked. It is the not-routed end of endOnUpstreamDesignDefect.
+// intervention Engine is not asked about a worker miss. Where the generator refused the
+// component's own test plan and the task's lifecycle names a gate to send it back to, the plan is
+// sent back (the Engine bounds the round trips, as for a reported plan defect); otherwise, or
+// once the trips are spent, the activity ends here and its detail says what to amend.
 func (wf *csWorkflows) endOnGenerationRefused(
 	ctx workflow.Context, tc taskContext, deferred []routedSignal, attemptID string, obs csPipelineObservation,
 	refused *agenticjob.GenerationRefused,
 ) (producedSubject, error) {
 	wf.reofferDeferred(ctx, tc, deferred)
-	subject, err := wf.constructionGaveUp(ctx, tc, nil,
-		projectstate.ActivityOutcomeUnknown, projectstate.UpstreamDesignDefect, generationRefusedDetail(refused))
+	reason, detail := projectstate.UpstreamDesignDefect, generationRefusedDetail(refused)
+	if refusesTestPlan(refused) && tc.Task.SendsBackTo != "" &&
+		workflow.GetVersion(ctx, changeGenerationRefusedRoute, workflow.DefaultVersion, 1) >= 1 &&
+		workflow.GetVersion(ctx, changePlanDefectRoute, workflow.DefaultVersion, 1) >= 1 {
+		subject, routed, err := wf.sendRefusedPlanBack(ctx, tc, attemptID, obs, refused)
+		if routed || err != nil {
+			return subject, err
+		}
+		reason = projectstate.VarianceExhausted
+		detail = "the test plan was sent back " + strconv.Itoa(maxGenerationRefusedPlanTrips) +
+			" times and the generator still refuses it (" + refused.Generator + "): " + cutGeneratorWords(refused.Detail)
+	}
+	subject, err := wf.constructionGaveUp(ctx, tc, nil, projectstate.ActivityOutcomeUnknown, reason, detail)
 	subject.AttemptID, subject.EpisodeID, subject.AttemptRecorded = attemptID, episodeIDOf(obs), true
 	return subject, err
+}
+
+// maxGenerationRefusedPlanTrips is the round-trip bound the detail of an exhausted route names;
+// the Engine owns the number (intervention.maxPlanDefectTrips) and the Manager reads its answer.
+const maxGenerationRefusedPlanTrips = 2
+
+// sendRefusedPlanBack asks the Engine what a plan defect on this ledger earns and, on a send-back,
+// returns the subject that holds the task for the plan's redraft. routed is false when the trips
+// are spent (or the ledger cannot be read), and the caller ends the activity.
+func (wf *csWorkflows) sendRefusedPlanBack(
+	ctx workflow.Context, tc taskContext, attemptID string, obs csPipelineObservation, refused *agenticjob.GenerationRefused,
+) (subject producedSubject, routed bool, err error) {
+	row, rerr := wf.Acts.ActivityExecutionReadActivityExecution(ctx, projectstate.ProjectID(tc.In.ProjectID), string(tc.In.ActivityID))
+	if rerr != nil {
+		workflow.GetLogger(ctx).Error("delivery.generationRefused.unreadable; ending the activity",
+			"activityId", tc.In.ActivityID, "taskId", tc.Task.ID, "err", rerr.Error())
+		return producedSubject{}, false, nil
+	}
+	trips := planDefectTrips(row, tc.Task.SendsBackTo)
+	directive, derr := wf.Intervention.DecideOnVariance(fweng.Context{Context: context.Background()},
+		intervention.ConstructionVariance{
+			ProjectID:    intervention.ProjectID(tc.In.ActivityID),
+			ActivityID:   intervention.ActivityID(tc.In.ActivityID),
+			Kind:         intervention.PlanDefectReported,
+			AttemptCount: trips,
+			Policy:       wf.InterventionPolicy,
+		})
+	if derr != nil {
+		return producedSubject{}, false, fwmanager.MapError(derr)
+	}
+	if directive != intervention.VarianceSendBack {
+		return producedSubject{}, false, nil
+	}
+	tc.State.variance = nil
+	tc.State.stage = StageDispatching
+	note := generationRefusedPlanNote(refused)
+	return producedSubject{AttemptID: attemptID, Outcome: projectstate.OutcomeFailed,
+		Detail: dispatchJobFailedDetail(jobLabelConstruction, tc.Task.ID, obs), EpisodeID: episodeIDOf(obs),
+		AttemptRecorded: true, PlanDefectSentBack: true, PlanDefectNote: note}, true, nil
 }
 
 // changeChildPumpHalted fences the child's side of the pump's halt signal (ISS-028-2): reading
@@ -1580,7 +1646,7 @@ func (wf *csWorkflows) dispatchConstructionOnce(
 	// A note riding this attempt changed its inputs, so the result it comes back with is not a
 	// repeat of the attempt before it. Send-back feedback and an operator's answer to an
 	// escalation both arrive as pending notes, so this one reset covers them all.
-	if inputsMayDiffer(ctx, tc) {
+	if tc.State.hasSteeringNotes() {
 		delete(tc.State.lastFingerprint, tc.Task.ID)
 	}
 	dispatch, ok, err := wf.submitConstructionJob(ctx, tc, attemptID)
@@ -1750,12 +1816,7 @@ func (wf *csWorkflows) settleFailureCause(
 		// A refusal of the committed design is the root; it ends the activity at the loop.
 		return obs
 	}
-	reached := obs.ReachedModel
-	if tc.Task.Kind == methodassets.LifecycleTaskJob &&
-		workflow.GetVersion(ctx, changeGenerationRefused, workflow.DefaultVersion, 1) >= 1 {
-		reached = true // a job runs no model; its fingerprint over committed inputs is the whole comparison
-	}
-	if reached && obs.ProgressFingerprint != "" && !inputsMayDiffer(ctx, tc) &&
+	if obs.ReachedModel && obs.ProgressFingerprint != "" && !tc.State.hasSteeringNotes() &&
 		obs.ProgressFingerprint == tc.State.lastFingerprint[tc.Task.ID] {
 		obs.Cause = &agenticjob.NoProgressCause{Fingerprint: obs.ProgressFingerprint}
 	}
@@ -1886,7 +1947,7 @@ func (wf *csWorkflows) runTaskVariance(
 	// the last word however it failed (dispatchConstructionOnce restarts the comparison).
 	report, reported := tc.State.planDefects[tc.Task.ID]
 	switch {
-	case !inputsMayDiffer(ctx, tc) && tc.State.progressRepeated(tc.Task.ID, obs.ProgressFingerprint):
+	case !tc.State.hasSteeringNotes() && tc.State.progressRepeated(tc.Task.ID, obs.ProgressFingerprint):
 		// Before a report: a repeat is no progress whatever the agent says about it. The
 		// comparison carries across a trip, so a plan the review upheld unchanged ends here.
 		kind = intervention.NoProgress

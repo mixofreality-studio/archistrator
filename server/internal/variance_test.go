@@ -135,6 +135,14 @@ type varianceRun struct {
 
 func newVarianceRun(t *testing.T, repoRuns map[string][][2]string, script []agenticjob.PipelineObservation) *varianceRun {
 	t.Helper()
+	return newVarianceRunByTask(t, repoRuns, script, nil)
+}
+
+// newVarianceRunByTask is newVarianceRun with some tasks answered from their own script: a job of a
+// task in byTask takes that task's next answer (success once it runs dry) and every other job the
+// shared script's.
+func newVarianceRunByTask(t *testing.T, repoRuns map[string][][2]string, script []agenticjob.PipelineObservation, byTask map[string][]agenticjob.PipelineObservation) *varianceRun {
+	t.Helper()
 	url := varianceRepo(t, repoRuns)
 	env := (&testsuite.WorkflowTestSuite{}).NewTestWorkflowEnvironment()
 	env.SetTestTimeout(10 * time.Minute)
@@ -151,7 +159,11 @@ func newVarianceRun(t *testing.T, repoRuns map[string][][2]string, script []agen
 			}
 			specs = append(specs, spec)
 			obs := success()
-			if submitted < len(script) {
+			if own, ok := byTask[spec.DispatchInputs["task_id"]]; ok {
+				if len(own) > 0 {
+					obs, byTask[spec.DispatchInputs["task_id"]] = own[0], own[1:]
+				}
+			} else if submitted < len(script) {
 				obs = script[submitted]
 			}
 			submitted++
