@@ -2245,7 +2245,7 @@ func (a *localExecAccess) dispatch(run *localRun, plan localDispatchPlan, episod
 	settings := claudeSettings{
 		sandboxed:       !allowUnsandboxedFromEnv(),
 		allowedDomains:  sandboxAllowedDomains(a.repoURL),
-		allowWritePaths: append([]string{workDir, gitDir, buildCacheDir(parentDir), lintCacheDir(parentDir)}, workspaceSandboxPaths(workspaces)...),
+		allowWritePaths: append([]string{workDir, gitDir, buildCacheDir(parentDir), lintCacheDir(parentDir), modCacheDir(parentDir)}, workspaceSandboxPaths(workspaces)...),
 		disallowedTools: gate.deniedTools(plan.command),
 	}
 	if err := writeClaudeSettings(parentDir, settings); err != nil {
@@ -2275,9 +2275,11 @@ func (a *localExecAccess) dispatch(run *localRun, plan localDispatchPlan, episod
 	// The agent's Bash tool can build: GOCACHE points inside the write allowlist, where the
 	// default cache would be denied. Only this process gets it, so the gate keeps the warm
 	// host cache. GOLANGCI_LINT_CACHE is per job too, inside the write allowlist, so the agent's
-	// run_checks never replays another checkout's cached lint positions. The module graph stays
-	// the job's (run_checks tidies outside the sandbox).
+	// run_checks never replays another checkout's cached lint positions. The module graph is
+	// the agent's own too: goModuleEnv gives it a job-owned GOMODCACHE that resolves offline from
+	// the operator's cache, so a version bump or a tidy that adds a version works in the sandbox.
 	cmd.Env = append(claudeSubprocessEnv(rig), "GOCACHE="+buildCacheDir(parentDir), "GOLANGCI_LINT_CACHE="+lintCacheDir(parentDir))
+	cmd.Env = append(cmd.Env, goModuleEnv(parentDir)...)
 	// The prompt rides stdin, never argv (claudeCommand says why).
 	cmd.Stdin = strings.NewReader(plan.prompt + workspacePromptNote(workspaces))
 	// SIGTERM-then-bounded-pipe-close, the SAME shutdown mechanism serverchild.go's
@@ -2976,6 +2978,40 @@ func buildCacheDir(parentDir string) string { return filepath.Join(parentDir, "g
 // cached position pointing at a live file. It lives under parentDir, so it is removed with
 // the job like gocache.
 func lintCacheDir(parentDir string) string { return filepath.Join(parentDir, "golangci-lint-cache") }
+
+// modCacheDir is the job's own Go module cache, beside the worktree. The host's GOMODCACHE is
+// read-only to the sandbox, so the agent could resolve only versions already extracted there.
+func modCacheDir(parentDir string) string { return filepath.Join(parentDir, "gomodcache") }
+
+// operatorModCache is the operator's Go module cache: GOMODCACHE, else the first GOPATH entry's
+// pkg/mod, else $HOME/go/pkg/mod (the go command's own default).
+func operatorModCache() string {
+	if v := os.Getenv("GOMODCACHE"); v != "" {
+		return v
+	}
+	if v := os.Getenv("GOPATH"); v != "" {
+		return filepath.Join(filepath.SplitList(v)[0], "pkg", "mod")
+	}
+	return filepath.Join(os.Getenv("HOME"), "go", "pkg", "mod")
+}
+
+// goModuleEnv is how the sandboxed agent resolves Go modules with no network (the sandbox allows
+// only the API host and the git remote). GOMODCACHE is the job's own writable cache (modCacheDir);
+// GOPROXY is the operator's module cache served as a file proxy with no fallback, so the agent
+// resolves exactly the versions the operator has fetched and a missing one fails loudly instead of
+// dialling out. GOSUMDB is off because the checksum database is unreachable from the sandbox: the
+// bytes come only from the operator's cache, which the operator's own go command verified when it
+// fetched them, and go.sum still checks every module it already lists. GOFLAGS=-modcacherw keeps
+// the job's cache deletable with the job. The operator pre-fetches what a change needs.
+func goModuleEnv(parentDir string) []string {
+	proxy := url.URL{Scheme: "file", Path: filepath.ToSlash(filepath.Join(operatorModCache(), "cache", "download"))}
+	return []string{
+		"GOMODCACHE=" + modCacheDir(parentDir),
+		"GOPROXY=" + proxy.String() + ",off",
+		"GOSUMDB=off",
+		"GOFLAGS=-modcacherw",
+	}
+}
 
 // The generator names a GenerationRefused carries for the steps that are not a spec generator
 // (a spec generator is named by its argv's first words, as the diagnostic prints them).
