@@ -117,7 +117,7 @@ func (s *Session) applyConstructionMutationThen(what string, mutate func(*projec
 		return ferr
 	}
 	if len(errs) > 0 {
-		s.recordRefusal(what, errs)
+		s.recordRefusal(what, errs, proj)
 		return fmt.Errorf("the %s change violates %d Method rule(s) that the required CI check enforces — fix them and record again:\n%s",
 			what, len(errs), formatFindings(errs))
 	}
