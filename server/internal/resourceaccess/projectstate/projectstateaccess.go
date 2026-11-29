@@ -14513,8 +14513,9 @@ func machineClientContract(p *Project, c *Component, key, manager string, ops []
 // BrowserDialectDefs is the $defs document every browser contract carries, as raw JSON.
 func BrowserDialectDefs() json.RawMessage { return json.RawMessage(uiDialectDefs) }
 
-// readVerbs are the Method operation-name prefixes that mark a side-effect-free read in any layer.
-var readVerbs = []string{"Get", "Read", "List", "Query", "Observe", "Retrieve", "Fetch"}
+// readVerbs are the Method operation-name prefixes that mark a side-effect-free read in any layer
+// (Describe returns a description of something, a schedule's say, and changes nothing).
+var readVerbs = []string{"Get", "Read", "List", "Query", "Observe", "Retrieve", "Fetch", "Describe"}
 
 // layerReadVerbs are the prefixes that mark a read in ONE layer only: a ResourceAccess recalls, a
 // Utility's subscription only listens and publishes nothing, a Manager's Open shows a list or a

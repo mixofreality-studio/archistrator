@@ -6,8 +6,10 @@ package main
 // recorder against the platform's projects; this proves the one project this repository keeps.
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -89,5 +91,74 @@ func TestAdmit_PassesOwnProject(t *testing.T) {
 	}
 	if errs := filterErrorFindings(applyGateSeverityPolicies(proj, 0, false, findings)); len(errs) > 0 {
 		t.Fatalf("the own project carries %d Method Error(s):\n%s", len(errs), formatFindings(errs))
+	}
+}
+
+// rederiveOwnReadOnly applies to p every readOnly derivation the recorder applies when a contract is
+// recorded: the leaves (Engine, ResourceAccess, Utility) from their names, then each Manager from its
+// designed call chain, whose recording also re-derives the machine clients and the browser contracts.
+func rederiveOwnReadOnly(p *projectstate.Project) error {
+	var managers []string
+	for key, sc := range p.ServiceContracts {
+		if strings.Contains(sc.Title, "(derived") {
+			continue
+		}
+		markReadOnlyOperations(&sc)
+		p.ServiceContracts[key] = sc
+	}
+	for key, sc := range p.ServiceContracts {
+		if strings.EqualFold(sc.Layer, "manager") {
+			managers = append(managers, key)
+		}
+	}
+	slices.Sort(managers)
+	for _, key := range managers {
+		if err := recordManagerContract(p, p.ServiceContracts[key].Component, key, p.ServiceContracts[key]); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// readOnly is derived, never authored, and stamped only when a contract is recorded, so a contract
+// recorded before a derivation changed keeps a stale flag. The own project's recorded flags must
+// equal what the recorder derives today; each drifted operation is named.
+func TestOwnProject_ReadOnlyFlagsMatchTheRecorderDerivation(t *testing.T) {
+	raw, err := os.ReadFile(filepath.Join("..", "..", "..", ".aiarch", "state", "project.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var id projectstate.ProjectID
+	recorded, _, err := projectstate.DecodeProjectJSON(raw, id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	derived, _, err := projectstate.DecodeProjectJSON(raw, id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := rederiveOwnReadOnly(&derived); err != nil {
+		t.Fatalf("deriving the readOnly flags: %v", err)
+	}
+	var drift []string
+	for key, want := range derived.ServiceContracts {
+		got, ok := recorded.ServiceContracts[key]
+		if !ok {
+			drift = append(drift, key+": derived but not recorded")
+			continue
+		}
+		recordedOps := map[string]bool{}
+		for _, o := range got.Interface.Operations {
+			recordedOps[o.Name] = o.ReadOnly
+		}
+		for _, o := range want.Interface.Operations {
+			if r, ok := recordedOps[o.Name]; !ok || r != o.ReadOnly {
+				drift = append(drift, fmt.Sprintf("%s.%s: recorded readOnly=%v, derived %v", key, o.Name, r, o.ReadOnly))
+			}
+		}
+	}
+	slices.Sort(drift)
+	if len(drift) > 0 {
+		t.Errorf("%d operation(s) carry a stale readOnly flag; re-record the contract:\n%s", len(drift), strings.Join(drift, "\n"))
 	}
 }

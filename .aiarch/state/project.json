@@ -20427,7 +20427,8 @@
             "result": {
               "$ref": "#/$defs/TestRunIndex"
             },
-            "error": true
+            "error": true,
+            "readOnly": true
           },
           {
             "name": "ReadTestRunFile",
@@ -20448,7 +20449,8 @@
             "result": {
               "$ref": "#/$defs/ConstructionOutput"
             },
-            "error": true
+            "error": true,
+            "readOnly": true
           },
           {
             "name": "RetrieveConstructionOutput",
@@ -20463,7 +20465,8 @@
             "result": {
               "$ref": "#/$defs/ConstructionOutput"
             },
-            "error": true
+            "error": true,
+            "readOnly": true
           },
           {
             "name": "StoreConstructionOutput",
@@ -20837,7 +20840,8 @@
             "result": {
               "$ref": "#/$defs/Decision"
             },
-            "error": true
+            "error": true,
+            "readOnly": true
           }
         ]
       }
@@ -21048,7 +21052,8 @@
             "result": {
               "$ref": "#/$defs/BillingResult"
             },
-            "error": true
+            "error": true,
+            "readOnly": true
           },
           {
             "name": "ProjectCommitTimeComputeCost",
@@ -21063,7 +21068,8 @@
             "result": {
               "$ref": "#/$defs/Projection"
             },
-            "error": true
+            "error": true,
+            "readOnly": true
           }
         ]
       }
@@ -21275,7 +21281,8 @@
             "result": {
               "$ref": "#/$defs/BillingCycleView"
             },
-            "error": true
+            "error": true,
+            "readOnly": true
           },
           {
             "name": "OnboardPaymentIntegration",
@@ -21643,7 +21650,8 @@
             "result": {
               "$ref": "#/$defs/Billing"
             },
-            "error": true
+            "error": true,
+            "readOnly": true
           },
           {
             "name": "ReadCycle",
@@ -21667,7 +21675,8 @@
             "result": {
               "$ref": "#/$defs/BillingCycle"
             },
-            "error": true
+            "error": true,
+            "readOnly": true
           },
           {
             "name": "ReadDeclinedCycles",
@@ -21685,7 +21694,8 @@
                 "$ref": "#/$defs/DeclinedCycle"
               }
             },
-            "error": true
+            "error": true,
+            "readOnly": true
           },
           {
             "name": "ReadPersistentlyDelinquentCustomers",
@@ -21703,7 +21713,8 @@
                 "$ref": "#/$defs/CustomerSummary"
               }
             },
-            "error": true
+            "error": true,
+            "readOnly": true
           },
           {
             "name": "RegisterCustomer",
@@ -26968,7 +26979,8 @@
             "result": {
               "x-go-type": "ProjectEnvelope"
             },
-            "error": true
+            "error": true,
+            "readOnly": true
           },
           {
             "name": "StageArtifactForReviewOnBranch",
@@ -27401,7 +27413,8 @@
                 "$ref": "#/$defs/EpisodeRecord"
               }
             },
-            "error": true
+            "error": true,
+            "readOnly": true
           },
           {
             "name": "ReadTraceEvents",
@@ -27429,7 +27442,8 @@
                 "x-go-type": "json.RawMessage"
               }
             },
-            "error": true
+            "error": true,
+            "readOnly": true
           }
         ]
       }
@@ -28244,7 +28258,8 @@
             "result": {
               "$ref": "#/$defs/EVCurve"
             },
-            "error": true
+            "error": true,
+            "readOnly": true
           },
           {
             "name": "ComputeNetwork",
@@ -28265,7 +28280,8 @@
             "result": {
               "$ref": "#/$defs/NetworkSolution"
             },
-            "error": true
+            "error": true,
+            "readOnly": true
           },
           {
             "name": "EstimateForOption",
@@ -28280,7 +28296,8 @@
             "result": {
               "$ref": "#/$defs/ConstructionEstimate"
             },
-            "error": true
+            "error": true,
+            "readOnly": true
           },
           {
             "name": "DerivePlan",
@@ -28301,7 +28318,8 @@
             "result": {
               "$ref": "#/$defs/DerivedPlan"
             },
-            "error": true
+            "error": true,
+            "readOnly": true
           }
         ]
       }
@@ -28893,7 +28911,8 @@
             "result": {
               "$ref": "#/$defs/PausePlan"
             },
-            "error": true
+            "error": true,
+            "readOnly": true
           },
           {
             "name": "DecideOnHealth",
@@ -28908,7 +28927,8 @@
             "result": {
               "$ref": "#/$defs/HealthDirective"
             },
-            "error": true
+            "error": true,
+            "readOnly": true
           },
           {
             "name": "DecideOnSettlementFailure",
@@ -28923,7 +28943,8 @@
             "result": {
               "$ref": "#/$defs/SettlementFailureDirective"
             },
-            "error": true
+            "error": true,
+            "readOnly": true
           },
           {
             "name": "DecideOnVariance",
@@ -28938,7 +28959,8 @@
             "result": {
               "$ref": "#/$defs/VarianceDirective"
             },
-            "error": true
+            "error": true,
+            "readOnly": true
           }
         ]
       }
@@ -34757,7 +34779,8 @@
             "result": {
               "$ref": "#/$defs/StoredInstrument"
             },
-            "error": true
+            "error": true,
+            "readOnly": true
           }
         ]
       }
@@ -34947,7 +34970,8 @@
             "result": {
               "$ref": "#/$defs/ScheduleDescription"
             },
-            "error": true
+            "error": true,
+            "readOnly": true
           }
         ]
       }
@@ -35221,7 +35245,8 @@
             "result": {
               "$ref": "#/$defs/RuntimeStatus"
             },
-            "error": true
+            "error": true,
+            "readOnly": true
           },
           {
             "name": "GetDeploymentResourceHealth",
@@ -35248,7 +35273,8 @@
                 "$ref": "#/$defs/ModelKeyHealth"
               }
             },
-            "error": true
+            "error": true,
+            "readOnly": true
           },
           {
             "name": "GetSloStatus",
@@ -35266,7 +35292,8 @@
             "result": {
               "$ref": "#/$defs/SloStatus"
             },
-            "error": true
+            "error": true,
+            "readOnly": true
           },
           {
             "name": "PublishDesiredState",
@@ -35318,7 +35345,8 @@
             "result": {
               "$ref": "#/$defs/ComputeAttribution"
             },
-            "error": true
+            "error": true,
+            "readOnly": true
           },
           {
             "name": "ReadWorkloadTelemetry",
@@ -35336,7 +35364,8 @@
             "result": {
               "$ref": "#/$defs/WorkloadTelemetry"
             },
-            "error": true
+            "error": true,
+            "readOnly": true
           },
           {
             "name": "Withdraw",
@@ -35668,7 +35697,8 @@
                 "$ref": "#/$defs/OperatedSystemSummary"
               }
             },
-            "error": true
+            "error": true,
+            "readOnly": true
           },
           {
             "name": "ReadOperatedSystem",
@@ -35686,7 +35716,8 @@
             "result": {
               "$ref": "#/$defs/OperatedSystem"
             },
-            "error": true
+            "error": true,
+            "readOnly": true
           },
           {
             "name": "RecordDelinquencyAction",
@@ -36113,7 +36144,8 @@
             "result": {
               "$ref": "#/$defs/OperationForecast"
             },
-            "error": true
+            "error": true,
+            "readOnly": true
           },
           {
             "name": "ProjectForOperatedApp",
@@ -36143,7 +36175,8 @@
             "result": {
               "$ref": "#/$defs/CostProjection"
             },
-            "error": true
+            "error": true,
+            "readOnly": true
           }
         ]
       }
@@ -36721,7 +36754,8 @@
             "result": {
               "$ref": "#/$defs/CostProjectionSeam"
             },
-            "error": true
+            "error": true,
+            "readOnly": true
           },
           {
             "name": "QueryDeploymentHealth",
@@ -36739,7 +36773,8 @@
             "result": {
               "$ref": "#/$defs/DeploymentHealth"
             },
-            "error": true
+            "error": true,
+            "readOnly": true
           },
           {
             "name": "QueryOperatedSystemView",
@@ -43325,7 +43360,8 @@
             "result": {
               "$ref": "#/$defs/RepoCredential"
             },
-            "error": true
+            "error": true,
+            "readOnly": true
           },
           {
             "name": "GetPullRequestStatus",
@@ -43352,7 +43388,8 @@
             "result": {
               "$ref": "#/$defs/PullRequestStatus"
             },
-            "error": true
+            "error": true,
+            "readOnly": true
           },
           {
             "name": "MergePullRequest",
@@ -43511,7 +43548,8 @@
             "result": {
               "$ref": "#/$defs/ManagedFileRead"
             },
-            "error": true
+            "error": true,
+            "readOnly": true
           },
           {
             "name": "ProjectRepo",
@@ -43526,8 +43564,7 @@
             "result": {
               "$ref": "#/$defs/ProjectRepoInfo"
             },
-            "error": true,
-            "readOnly": true
+            "error": true
           }
         ]
       }
@@ -43687,7 +43724,8 @@
                 "$ref": "#/$defs/UsageEvent"
               }
             },
-            "error": true
+            "error": true,
+            "readOnly": true
           },
           {
             "name": "RecordComputeUsage",
@@ -45588,7 +45626,8 @@
             "result": {
               "$ref": "#/$defs/UIObservation"
             },
-            "error": false
+            "error": false,
+            "readOnly": true
           }
         ]
       },
@@ -46506,7 +46545,8 @@
             "result": {
               "$ref": "#/$defs/UIObservation"
             },
-            "error": false
+            "error": false,
+            "readOnly": true
           },
           {
             "name": "RegisterDeliveredSystem",

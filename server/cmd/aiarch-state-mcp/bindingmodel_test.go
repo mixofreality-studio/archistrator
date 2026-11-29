@@ -214,3 +214,10 @@ func TestRecordServiceContract_SetsReadOnlyFromVerb(t *testing.T) {
 		t.Error("a Client's Open observes; its other operations act")
 	}
 }
+
+// Describe returns a description of something and changes nothing (a schedule's description).
+func TestOperationReadOnly_DescribeObserves(t *testing.T) {
+	if !projectstate.OperationReadOnly("Utility", "DescribeSchedule") || projectstate.OperationReadOnly("Utility", "DeliverSignal") {
+		t.Error("a Utility's Describe observes; DeliverSignal acts")
+	}
+}
