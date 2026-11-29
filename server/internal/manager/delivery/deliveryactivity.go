@@ -1795,6 +1795,8 @@ func (wf *csWorkflows) holdHostFault(
 func (wf *csWorkflows) settleFailureCause(
 	ctx workflow.Context, tc taskContext, attemptID string, obs csPipelineObservation,
 ) csPipelineObservation {
+	// Called before any early return, so every attempt's history carries the marker.
+	reportFirst := workflow.GetVersion(ctx, changePlanDefectPrecedence, workflow.DefaultVersion, 1) >= 1
 	if obs.Phase == PipelineSucceeded {
 		return obs
 	}
@@ -1816,8 +1818,11 @@ func (wf *csWorkflows) settleFailureCause(
 		// A refusal of the committed design is the root; it ends the activity at the loop.
 		return obs
 	}
+	// An admitted plan-defect report is new input that no round has answered (an upheld unchanged
+	// one is refused), so it is not "no progress": runTaskVariance sends the plan back first.
+	_, reportAdmitted := tc.State.planDefects[tc.Task.ID]
 	if obs.ReachedModel && obs.ProgressFingerprint != "" && !tc.State.hasSteeringNotes() &&
-		obs.ProgressFingerprint == tc.State.lastFingerprint[tc.Task.ID] {
+		obs.ProgressFingerprint == tc.State.lastFingerprint[tc.Task.ID] && (!reportFirst || !reportAdmitted) {
 		obs.Cause = &agenticjob.NoProgressCause{Fingerprint: obs.ProgressFingerprint}
 	}
 	return obs
@@ -1946,10 +1951,22 @@ func (wf *csWorkflows) runTaskVariance(
 	// A note waiting for the next attempt means that attempt's inputs differ, so this one is not
 	// the last word however it failed (dispatchConstructionOnce restarts the comparison).
 	report, reported := tc.State.planDefects[tc.Task.ID]
+	// GetVersion is called unconditionally: a recorded history must see the same marker whether
+	// or not this attempt reported.
+	reportFirst := workflow.GetVersion(ctx, changePlanDefectPrecedence, workflow.DefaultVersion, 1) >= 1
+	// progressRepeated is evaluated whatever the report says: it is what records this attempt's
+	// fingerprint for the next comparison.
+	repeated := !tc.State.hasSteeringNotes() && tc.State.progressRepeated(tc.Task.ID, obs.ProgressFingerprint)
 	switch {
-	case !tc.State.hasSteeringNotes() && tc.State.progressRepeated(tc.Task.ID, obs.ProgressFingerprint):
-		// Before a report: a repeat is no progress whatever the agent says about it. The
-		// comparison carries across a trip, so a plan the review upheld unchanged ends here.
+	case reportFirst && reported:
+		// An admitted report is input no round has answered yet: projectstate.AdmitPlanDefects
+		// refuses a binding an earlier trip upheld unchanged, so a report that reaches here is new
+		// and gets its round before the repeat test. The Engine bounds the trips.
+		kind, count = intervention.PlanDefectReported, report.trips
+	case repeated:
+		// A repeat is no progress whatever the agent says about it. The comparison carries across
+		// a trip, so a plan the review upheld unchanged ends here: its report is refused, so it
+		// never reaches the case above.
 		kind = intervention.NoProgress
 	case reported:
 		kind, count = intervention.PlanDefectReported, report.trips
@@ -7981,6 +7998,11 @@ func (wf *csWorkflows) holdTestingGate(
 // changePlanDefectRoute fences the route and the seed that serves it: a history recorded
 // before it dispatched integration again on any red. Deploying it needs a workflow drain.
 const changePlanDefectRoute = "plan-defect-route"
+
+// changePlanDefectPrecedence ranks a plan-defect report admitted on this attempt above the
+// repeated-fingerprint test, in runTaskVariance and in settleFailureCause. Before it a repeat
+// ended noProgress even when the report was new input, so the plan was never sent back.
+const changePlanDefectPrecedence = "iss0354-plan-defect-precedence"
 
 // planDefectReviewerRole marks the verdict of a system-authored send-back round. It is what the
 // round-trip count reads, so a human send-back on the same gate never spends the budget.
