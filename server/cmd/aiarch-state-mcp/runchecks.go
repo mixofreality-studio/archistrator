@@ -35,6 +35,7 @@ import (
 	"sort"
 	"strings"
 	"sync"
+	"time"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
@@ -328,12 +329,18 @@ func (s *Session) runChecks(ctx context.Context, onlyFailed bool) (runChecksOutp
 	if s.SpecHash != "" && spec.Hash != s.SpecHash {
 		note = fmt.Sprintf("spec changed since dispatch (%s→%s): the checks ran against the current spec; the job's gate still applies the dispatched one", shortHash(s.SpecHash), shortHash(spec.Hash))
 	}
+	return s.runChecksOnSpec(ctx, spec, note, onlyFailed)
+}
+
+// runChecksOnSpec runs the module graph steps (tidy, the project's declared regenerations, web
+// installs) and then spec's checks; note leads the result's note.
+func (s *Session) runChecksOnSpec(ctx context.Context, spec review.TaskSpec, note string, onlyFailed bool) (runChecksOutput, error) {
 	s.checks.mu.Lock()
 	defer s.checks.mu.Unlock()
 	if err := ignoreScratchDir(filepath.Join(s.StateRoot, filepath.Dir(checksOutDir))); err != nil {
 		return runChecksOutput{}, err
 	}
-	note = joinNotes(note, s.tidyModuleGraph(ctx, spec), s.installWebProjects(ctx, spec))
+	note = joinNotes(note, s.tidyModuleGraph(ctx, spec), s.regenerateModules(ctx, spec), s.installWebProjects(ctx, spec))
 	out := filepath.Join(s.StateRoot, checksOutDir)
 	r := checkRunner{root: s.StateRoot, outDir: out, exec: s.checkExec, workspaces: workspaceRootsFromEnv()}
 	results := runSpecChecks(ctx, r, spec.Checks, s.checks.last, onlyFailed)
@@ -474,6 +481,39 @@ func (s *Session) tidyModuleGraph(ctx context.Context, spec review.TaskSpec) str
 		return "The module graph was tidied. If go.mod or go.sum changed, commit them with your code."
 	}
 	return ""
+}
+
+// regenerateModules runs the spec's module regenerations (ruling C) in order and says what the
+// agent must do about each. The project declares them per repo/module; the agent is offline, while
+// this process runs outside its sandbox, and the job's gate runs them again outside the sandbox
+// and commits their output. Like tidyModuleGraph it never aborts the verb: a failure is reported,
+// stops the later regenerations, and the checks still run.
+func (s *Session) regenerateModules(ctx context.Context, spec review.TaskSpec) string {
+	exec := s.checkExec
+	if exec == nil {
+		exec = execCommand
+	}
+	r := checkRunner{root: s.StateRoot, workspaces: workspaceRootsFromEnv()}
+	var notes []string
+	for _, g := range spec.Regenerate {
+		dir, err := r.dirOf(g.Dir)
+		var out []byte
+		if err == nil {
+			err = func() error {
+				ctx, cancel := context.WithTimeout(ctx, defaultCheckTimeoutSec*time.Second)
+				defer cancel()
+				var execErr error
+				out, execErr = exec(ctx, dir, commandEnv(moduleGraphEnv(g.Argv)...), g.Argv...)
+				return execErr
+			}()
+		}
+		if err != nil {
+			notes = append(notes, fmt.Sprintf("the module regeneration %s failed: %v\n%s", g.Title, err, checkLogTail(string(out))))
+			break
+		}
+		notes = append(notes, fmt.Sprintf("The module regeneration %s ran; commit what it changed with your code (the job's gate runs it again outside the sandbox and commits its output).", g.Title))
+	}
+	return joinNotes(notes...)
 }
 
 // Web install checks: the verb installs what the gate's checks hold to a lockfile.

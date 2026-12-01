@@ -2015,6 +2015,8 @@ type projectDoc struct {
 	ModuleDir string `json:"moduleDir,omitempty"`
 	// WorkspaceRepos: see Project.WorkspaceRepos.
 	WorkspaceRepos []WorkspaceRepo `json:"workspaceRepos,omitempty"`
+	// Regenerate: see Project.Regenerate.
+	Regenerate []ModuleRegeneration `json:"regenerate,omitempty"`
 	// UpdatedAt is the server-resolved timestamp of the last committed state
 	// mutation (set by buildStateFiles on every write). omitempty so existing
 	// project.json documents that pre-date this field decode cleanly as the zero
@@ -2096,12 +2098,16 @@ func decodeProjectDoc(raw []byte, projectID ProjectID) (Project, bool, error) {
 		RuleWaivers:          doc.RuleWaivers,
 		ModuleDir:            doc.ModuleDir,
 		WorkspaceRepos:       doc.WorkspaceRepos,
+		Regenerate:           doc.Regenerate,
 		UpdatedAt:            doc.UpdatedAt,
 	}
 	if err := checkActivityExecutionKeys(p.ActivityExecution); err != nil {
 		return Project{}, false, err
 	}
 	if err := checkOwnedPaths(p.WorkspaceRepos, p.ServiceContracts); err != nil {
+		return Project{}, false, err
+	}
+	if err := checkRegenerations(p.Regenerate, p.WorkspaceRepos); err != nil {
 		return Project{}, false, err
 	}
 	if err := decodeSlotsMap(doc.Slots, &p); err != nil {
@@ -2181,6 +2187,58 @@ func checkOwnedPaths(repos []WorkspaceRepo, contracts map[string]ServiceContract
 type WorkspaceRepo struct {
 	ID      string `json:"id"`
 	RelPath string `json:"relPath"`
+	// Regenerate are this repo's module regenerations (ruling C); each Dir is relative to
+	// this repo. See ModuleRegeneration. Omitted when empty.
+	Regenerate []ModuleRegeneration `json:"regenerate,omitempty"`
+}
+
+// ModuleRegeneration is one command that regenerates a module's derived files (ruling C): a
+// pin bump's `go mod tidy`, or a repo's own `go run ./cmd/gen-scaffold-mod`. The project
+// declares it per repo/module; construction agents are offline, so the job's gate runs it
+// OUTSIDE the sandbox and commits what it changed. Dir is the directory it runs in, relative
+// to its repo (the project's own, or the WorkspaceRepo declaring it): slash form, clean, local.
+// Argv is the command, one word per element; never empty and never holding an empty word.
+type ModuleRegeneration struct {
+	Dir  string   `json:"dir"`
+	Argv []string `json:"argv"`
+}
+
+// moduleRegenerationProblem is why r is not admitted, or "".
+func moduleRegenerationProblem(r ModuleRegeneration) string {
+	switch {
+	case r.Dir == "":
+		return "dir must not be empty"
+	case strings.Contains(r.Dir, `\`) || path.Clean(r.Dir) != r.Dir:
+		return fmt.Sprintf("dir %q must be a clean slash-form path", r.Dir)
+	case path.IsAbs(r.Dir) || r.Dir == ".." || strings.HasPrefix(r.Dir, "../"):
+		return fmt.Sprintf("dir %q must be local to its repo (no leading \"/\", no \"..\")", r.Dir)
+	case len(r.Argv) == 0:
+		return "argv must not be empty"
+	}
+	if slices.Contains(r.Argv, "") {
+		return "argv must not hold an empty word"
+	}
+	return ""
+}
+
+// checkRegenerations refuses a regenerate list (the project's own, then each workspace repo's)
+// holding an entry moduleRegenerationProblem refuses.
+func checkRegenerations(own []ModuleRegeneration, repos []WorkspaceRepo) error {
+	for i, r := range own {
+		if why := moduleRegenerationProblem(r); why != "" {
+			return fwra.New(fwra.ContractMisuse, fmt.Sprintf(
+				"projectstate: decode project.json: regenerate[%d] %s", i, why))
+		}
+	}
+	for _, repo := range repos {
+		for i, r := range repo.Regenerate {
+			if why := moduleRegenerationProblem(r); why != "" {
+				return fwra.New(fwra.ContractMisuse, fmt.Sprintf(
+					"projectstate: decode project.json: workspaceRepos[%q].regenerate[%d] %s", repo.ID, i, why))
+			}
+		}
+	}
+	return nil
 }
 
 // ownedPathEntry is one ownedPaths entry: a directory of the project's own repo (module-relative)
@@ -2521,6 +2579,7 @@ func encodeProjectDoc(p *Project, updatedAt time.Time) ([]byte, error) {
 		RuleWaivers:          p.RuleWaivers,
 		ModuleDir:            p.ModuleDir,
 		WorkspaceRepos:       p.WorkspaceRepos,
+		Regenerate:           p.Regenerate,
 		UpdatedAt:            updatedAt,
 	}
 	b, err := json.MarshalIndent(doc, "", "  ")
@@ -4499,6 +4558,9 @@ type ProjectEnvelope struct {
 	// WorkspaceRepos carries Project.WorkspaceRepos, so a spec resolved off the envelope
 	// scopes a workspace-repo path exactly as one resolved off the checkout.
 	WorkspaceRepos []WorkspaceRepo `json:"workspaceRepos,omitempty"`
+	// Regenerate carries Project.Regenerate (ruling C), so a spec resolved off the envelope
+	// derives the same regenerations as one resolved off the checkout.
+	Regenerate []ModuleRegeneration `json:"regenerate,omitempty"`
 
 	// OperatorPaused / PauseReason carry the operator's RECORDED pause
 	// (RecordOperatorPaused) across the boundary: the construction pump's
@@ -4532,6 +4594,7 @@ func EncodeProject(p Project) (ProjectEnvelope, error) {
 	}
 	out.ModuleDir = p.ModuleDir
 	out.WorkspaceRepos = p.WorkspaceRepos
+	out.Regenerate = p.Regenerate
 	out.RuleWaivers = p.RuleWaivers
 	out.OperatorPaused = p.OperatorPaused
 	out.PauseReason = p.PauseReason
@@ -4575,6 +4638,7 @@ func (e ProjectEnvelope) Decode() (Project, error) {
 	p.UpstreamDefects = e.UpstreamDefects
 	p.ModuleDir = e.ModuleDir
 	p.WorkspaceRepos = e.WorkspaceRepos
+	p.Regenerate = e.Regenerate
 	p.RuleWaivers = e.RuleWaivers
 	p.OperatorPaused = e.OperatorPaused
 	p.PauseReason = e.PauseReason
@@ -7003,6 +7067,12 @@ type Project struct {
 	// task edits on the same activity branch. Each id is a plain name unique in the list, each
 	// relPath a relative path from the project's repo to the sibling checkout. Omitted when empty.
 	WorkspaceRepos []WorkspaceRepo `json:"workspaceRepos,omitempty"`
+	// Regenerate are the project's own repo's module regenerations (ruling C): commands a
+	// pin bump or a repo's own module regeneration needs (a `go mod tidy`, a
+	// `go run ./cmd/gen-scaffold-mod`), declared here per module, never hardcoded. Each Dir is
+	// relative to the project's repo. Construction agents are offline, so the job's gate runs
+	// them OUTSIDE the sandbox and commits their output. Omitted when empty.
+	Regenerate []ModuleRegeneration `json:"regenerate,omitempty"`
 
 	// UpdatedAt is the document's updatedAt as committed: the server-resolved time of
 	// the last state mutation. The git store stamps a fresh one on every write; a
