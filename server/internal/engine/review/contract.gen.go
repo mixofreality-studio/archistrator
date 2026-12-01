@@ -156,6 +156,12 @@ type SpecPrompt struct {
 	Skills  []string `json:"skills"`
 }
 
+type SpecRegeneration struct {
+	Title string   `json:"title"`
+	Argv  []string `json:"argv"`
+	Dir   string   `json:"dir"`
+}
+
 type SpecScopeComponent struct {
 	ID    string   `json:"id"`
 	Paths []string `json:"paths"`
@@ -177,20 +183,21 @@ type TaskFacts struct {
 }
 
 type TaskSpec struct {
-	Activity                 string          `json:"activity"`
-	Task                     string          `json:"task"`
-	Identity                 SpecIdentity    `json:"identity"`
-	Model                    SpecModel       `json:"model"`
-	Prompt                   SpecPrompt      `json:"prompt"`
-	Tools                    SpecTools       `json:"tools"`
-	EditScope                SpecEditScope   `json:"editScope"`
-	ActivityEditScope        SpecEditScope   `json:"activityEditScope"`
-	ActivityRegeneratesTests bool            `json:"activityRegeneratesTests"`
-	Checks                   []SpecCheck     `json:"checks"`
-	Contracts                []string        `json:"contracts,omitempty"`
-	Generate                 []SpecGenerator `json:"generate,omitempty"`
-	Generated                []string        `json:"generated,omitempty"`
-	Hash                     string          `json:"hash"`
+	Activity                 string             `json:"activity"`
+	Task                     string             `json:"task"`
+	Identity                 SpecIdentity       `json:"identity"`
+	Model                    SpecModel          `json:"model"`
+	Prompt                   SpecPrompt         `json:"prompt"`
+	Tools                    SpecTools          `json:"tools"`
+	EditScope                SpecEditScope      `json:"editScope"`
+	ActivityEditScope        SpecEditScope      `json:"activityEditScope"`
+	ActivityRegeneratesTests bool               `json:"activityRegeneratesTests"`
+	Checks                   []SpecCheck        `json:"checks"`
+	Contracts                []string           `json:"contracts,omitempty"`
+	Generate                 []SpecGenerator    `json:"generate,omitempty"`
+	Generated                []string           `json:"generated,omitempty"`
+	Regenerate               []SpecRegeneration `json:"regenerate,omitempty"`
+	Hash                     string             `json:"hash"`
 }
 
 // ReviewEngine is the generated service-contract interface for this component.
