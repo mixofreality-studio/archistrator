@@ -643,15 +643,56 @@ type taskItem struct {
 type taskProject struct {
 	raw       string // the project document as given: the generators read it
 	moduleDir string
-	doc       methodcheck.Project
-	committed *methodcheck.System // the committed System; nil when slot 5 is not committed
-	stated    *methodcheck.System // slot 5's model whatever its status; nil when absent
+	// regenerate is the regenerations the document declares, in declared order: the project's own
+	// repo's first (repo ""), then each workspace repo's in the order the repos are declared.
+	regenerate []declaredRegeneration
+	doc        methodcheck.Project
+	committed  *methodcheck.System // the committed System; nil when slot 5 is not committed
+	stated     *methodcheck.System // slot 5's model whatever its status; nil when absent
 
 	derived   bool
 	scenarios []scenario.Scenario
 	deriveErr error
 
 	emitted map[string]emission // each consumer's emission over this project, by consumer and selection
+}
+
+// declaredRegeneration is one command the project document declares a repo regenerates its own
+// module files with (a pin bump's `go mod tidy`, a repo's module generator). The job's gate runs
+// it outside the agent's sandbox and commits its output before the checks.
+type declaredRegeneration struct {
+	repo string // the workspace repo's id; "" for the project's own repo
+	dir  string // repo-relative, clean, slash form ("." is the repo root)
+	argv []string
+}
+
+// rawRegeneration is a regeneration as the project document spells it.
+type rawRegeneration struct {
+	Dir  string   `json:"dir"`
+	Argv []string `json:"argv"`
+}
+
+// declared is the entries as the derivation reads them, each filed under repo.
+func declared(repo string, raw []rawRegeneration) []declaredRegeneration {
+	out := make([]declaredRegeneration, 0, len(raw))
+	for _, r := range raw {
+		argv := slices.Clone(r.Argv)
+		if argv == nil {
+			argv = []string{}
+		}
+		out = append(out, declaredRegeneration{repo: repo, dir: cleanRepoDir(r.Dir), argv: argv})
+	}
+	return out
+}
+
+// cleanRepoDir is a repo-relative directory in clean slash form: "." for the repo root.
+func cleanRepoDir(dir string) string {
+	return strings.TrimPrefix(path.Clean(filepath.ToSlash(dir)), "/")
+}
+
+// within reports whether dir is base or lies inside it (both clean, slash form).
+func within(dir, base string) bool {
+	return dir == base || strings.HasPrefix(dir, base+"/")
 }
 
 // emission is one consumer's output over the project, or why it produced none.
@@ -671,12 +712,21 @@ func decodeTaskProject(project string) (*taskProject, error) {
 		return nil, fweng.Wrap(fweng.ContractMisuse, err, "DeriveTaskSpec: the project document does not decode")
 	}
 	var top struct {
-		ModuleDir string `json:"moduleDir"`
+		ModuleDir      string            `json:"moduleDir"`
+		Regenerate     []rawRegeneration `json:"regenerate"`
+		WorkspaceRepos []struct {
+			ID         string            `json:"id"`
+			Regenerate []rawRegeneration `json:"regenerate"`
+		} `json:"workspaceRepos"`
 	}
 	if err := json.Unmarshal([]byte(project), &top); err != nil {
 		return nil, fweng.Wrap(fweng.ContractMisuse, err, "DeriveTaskSpec: the project document does not decode")
 	}
 	tp := &taskProject{raw: project, moduleDir: top.ModuleDir, doc: doc, emitted: map[string]emission{}}
+	tp.regenerate = declared("", top.Regenerate)
+	for _, repo := range top.WorkspaceRepos {
+		tp.regenerate = append(tp.regenerate, declared(repo.ID, repo.Regenerate)...)
+	}
 	for _, slot := range doc.Slots {
 		if slot.Kind != systemSlotKind || len(slot.Model) == 0 {
 			continue
@@ -1129,7 +1179,7 @@ func (reviewEngineImpl) DeriveTaskSpec(_ fweng.Context, project string, facts Ta
 			TokensIn: facts.Model.TokensIn, TokensOut: facts.Model.TokensOut, USD: facts.Model.USD,
 		}},
 	}
-	s.EditScope, s.Checks, err = tp.scopeAndChecks(ms, item, facts.SlotRules)
+	s.EditScope, s.Checks, s.Regenerate, err = tp.scopeAndChecks(ms, item, facts.SlotRules)
 	if err != nil {
 		return TaskSpec{}, fweng.New(fweng.InvalidInput, "DeriveTaskSpec: "+err.Error())
 	}
@@ -1408,7 +1458,7 @@ func (tp *taskProject) activityEditScope(key string, lc methodassets.Lifecycle, 
 		if err != nil {
 			continue
 		}
-		scope, _, err := tp.scopeAndChecks(ms, item, slot)
+		scope, _, _, err := tp.scopeAndChecks(ms, item, slot)
 		if err != nil || scope.StateOnly || validateEditScope(scope) != nil {
 			continue
 		}
@@ -1433,18 +1483,19 @@ func (tp *taskProject) activityEditScope(key string, lc methodassets.Lifecycle, 
 }
 
 // scopeAndChecks derives the task's edit scope and checks from its identity, then adds the Tier 2
-// admission check to the tasks whose merge commits an artifact the generators read.
-func (tp *taskProject) scopeAndChecks(ms methodassets.MethodSpec, item taskItem, slot SlotRules) (SpecEditScope, []SpecCheck, error) {
-	scope, checks, err := tp.scopeAndChecksBase(ms, item, slot)
+// admission check to the tasks whose merge commits an artifact the generators read. The
+// regenerations are a service task's alone, and nil for every other task.
+func (tp *taskProject) scopeAndChecks(ms methodassets.MethodSpec, item taskItem, slot SlotRules) (SpecEditScope, []SpecCheck, []SpecRegeneration, error) {
+	scope, checks, regen, err := tp.scopeAndChecksBase(ms, item, slot)
 	if err != nil || !commitsAdmittedArtifact(ms) {
-		return scope, checks, err
+		return scope, checks, regen, err
 	}
 	checks = append(slices.Clone(checks), SpecCheck{
 		ID: admissionCheckID, Kind: checkKindAdmission, Title: "The project builds through the conformance chain (Tier 2)",
 		TimeoutSec: admissionCheckTimeoutSec,
 	})
 	sortChecks(checks)
-	return scope, checks, nil
+	return scope, checks, regen, nil
 }
 
 // commitsAdmittedArtifact reports whether a task is one whose merge commits an artifact the
@@ -1460,50 +1511,51 @@ func commitsAdmittedArtifact(ms methodassets.MethodSpec) bool {
 	return ms.Phase == "detailed_design" || ms.Phase == "test_plan" || ms.Phase == "acceptance_plan"
 }
 
-// scopeAndChecksBase is the scope and checks a task's own identity gives it.
-func (tp *taskProject) scopeAndChecksBase(ms methodassets.MethodSpec, item taskItem, slot SlotRules) (SpecEditScope, []SpecCheck, error) {
+// scopeAndChecksBase is the scope, the checks and the regenerations a task's own identity gives it.
+func (tp *taskProject) scopeAndChecksBase(ms methodassets.MethodSpec, item taskItem, slot SlotRules) (SpecEditScope, []SpecCheck, []SpecRegeneration, error) {
 	stateOnly := SpecEditScope{StateOnly: true}
 	switch {
 	case ms.Command == "":
 		// A review a human decides: nothing to run, nothing to edit.
-		return stateOnly, nil, nil
+		return stateOnly, nil, nil, nil
 	case ms.Kind == methodassets.LifecycleTaskJob:
 		// A venue job edits no repo file and runs no agent: the venue runs its checks.
-		return stateOnly, tp.acceptanceJobChecks(), nil
+		return stateOnly, tp.acceptanceJobChecks(), nil, nil
 	case isDesignMode(ms.Mode):
-		return stateOnly, []SpecCheck{slotRuleCheck(ms.ArtifactKind, slot)}, nil
+		return stateOnly, []SpecCheck{slotRuleCheck(ms.ArtifactKind, slot)}, nil, nil
 	case ms.Phase == "test_plan":
-		return stateOnly, tp.testPlanChecks(item.componentID), nil
+		return stateOnly, tp.testPlanChecks(item.componentID), nil, nil
 	case ms.Phase == "acceptance_plan":
-		return stateOnly, []SpecCheck{atpRuleCheck()}, nil
+		return stateOnly, []SpecCheck{atpRuleCheck()}, nil, nil
 	case ms.Phase == "requirements" || ms.Phase == "detailed_design" || ms.Kind == methodassets.LifecycleTaskReview:
-		return stateOnly, []SpecCheck{projectRuleCheck()}, nil
+		return stateOnly, []SpecCheck{projectRuleCheck()}, nil, nil
 	}
 	contracts := tp.componentContracts(item.componentID)
 	switch ms.Command {
 	case "service-construction", serviceIntegrationCommand:
 		pkgs := tp.goPackagesOf(contracts)
 		if len(pkgs) == 0 && isMachineSurface(item.surface) {
-			return SpecEditScope{}, nil, fmt.Errorf("machine client %q has no contract: it is derived when the contract of the Manager its views call is recorded, so that Manager must be designed first and the views must draw the call", item.componentID)
+			return SpecEditScope{}, nil, nil, fmt.Errorf("machine client %q has no contract: it is derived when the contract of the Manager its views call is recorded, so that Manager must be designed first and the views must draw the call", item.componentID)
 		}
 		if len(pkgs) == 0 {
 			break // no Go package to scope or check: the underivable posture below
 		}
 		return tp.serviceScopeAndChecks(ms.Command == serviceIntegrationCommand, item.componentID, pkgs, contracts)
 	case "frontend-construction", frontendIntegrationCommand:
-		return tp.frontendScopeAndChecks(ms.Command == frontendIntegrationCommand, item.componentID, contracts)
+		scope, checks, err := tp.frontendScopeAndChecks(ms.Command == frontendIntegrationCommand, item.componentID, contracts)
+		return scope, checks, nil, err
 	case "deployment-integration":
 		// The rollout is the composed app's too: it boots through its run contract before it
 		// converges anywhere. Its scope stays explicit "any path", as every deployment task's.
 		checks := append([]SpecCheck{projectRuleCheck()}, bootChecks(tp.moduleDir)...)
 		sortChecks(checks)
-		return SpecEditScope{Extra: []string{anyPath}}, checks, nil
+		return SpecEditScope{Extra: []string{anyPath}}, checks, nil, nil
 	}
 	// A construct-mode task whose scope cannot be derived (deployment, documentation, the
 	// testing variants, a service with no Go package) changes repo files no rule names, so
 	// its scope is an explicit "any path" rather than a stateOnly that would reject its
 	// legitimate output.
-	return SpecEditScope{Extra: []string{anyPath}}, []SpecCheck{projectRuleCheck()}, nil
+	return SpecEditScope{Extra: []string{anyPath}}, []SpecCheck{projectRuleCheck()}, nil, nil
 }
 
 // testPlanChecks is the test_plan task's rule checks: one per contract the component owns, each
@@ -1623,8 +1675,9 @@ func commandCheck(id, title string, argv []string, dir string, timeout int) Spec
 }
 
 // serviceScopeAndChecks is a Go component's construction (integration adds the
-// composition root, the generated-tests drift check and the scenario checks).
-func (tp *taskProject) serviceScopeAndChecks(integration bool, componentID string, pkgs, contracts []string) (SpecEditScope, []SpecCheck, error) {
+// composition root, the generated-tests drift check and the scenario checks). Either task carries
+// the declared regenerations that belong to it.
+func (tp *taskProject) serviceScopeAndChecks(integration bool, componentID string, pkgs, contracts []string) (SpecEditScope, []SpecCheck, []SpecRegeneration, error) {
 	// The component owns its Go packages and the directories its contracts name as owned.
 	pkgs = append(slices.Clone(pkgs), tp.ownedPathsOf(contracts)...)
 	slices.Sort(pkgs)
@@ -1675,7 +1728,7 @@ func (tp *taskProject) serviceScopeAndChecks(integration bool, componentID strin
 		scope.Extra = append(scope.Extra, tp.inModule("cmd/server/hooks.go"))
 		subject, err := tp.scenarioSubjectScope()
 		if err != nil {
-			return SpecEditScope{}, nil, err
+			return SpecEditScope{}, nil, nil, err
 		}
 		scope.Extra = append(scope.Extra, subject...)
 		checks = append(checks,
@@ -1685,24 +1738,51 @@ func (tp *taskProject) serviceScopeAndChecks(integration bool, componentID strin
 		if tp.composesServer(contracts) {
 			composed, err := tp.compositionScope()
 			if err != nil {
-				return SpecEditScope{}, nil, err
+				return SpecEditScope{}, nil, nil, err
 			}
 			scope.Extra = append(scope.Extra, composed...)
 			checks = append(checks, tp.compositionChecks(dir)...)
 		}
 		scen, err := tp.scenarioChecks(contracts)
 		if err != nil {
-			return SpecEditScope{}, nil, err
+			return SpecEditScope{}, nil, nil, err
 		}
 		if len(scen) == 0 && tp.isClientComponent(componentID) {
-			return SpecEditScope{}, nil, fmt.Errorf("machine client %q has no scenario to integrate against: check the System's dynamic views have an actor call it and it call its Manager in that step", componentID)
+			return SpecEditScope{}, nil, nil, fmt.Errorf("machine client %q has no scenario to integrate against: check the System's dynamic views have an actor call it and it call its Manager in that step", componentID)
 		}
 		checks = append(checks, scen...)
 	}
 	slices.Sort(scope.Extra)
 	scope.Extra = slices.Compact(scope.Extra)
 	sortChecks(checks)
-	return scope, checks, nil
+	return scope, checks, tp.regenerationsOf(pkgs, workspace), nil
+}
+
+// regenerationsOf is the declared regenerations that belong to a service task, in declared order
+// (the project's own repo first, then the workspace repos as declared); nil when none does, so a
+// spec with none encodes, and hashes, as it did before regenerations existed. One of the
+// project's own repo belongs when its dir is the module dir or lies inside a directory the task
+// owns (pkgs, module-relative); one of a workspace repo belongs when its dir lies inside a
+// directory of that repo the task owns, and its Dir names the repo by id ("@<repo>/<dir>").
+func (tp *taskProject) regenerationsOf(pkgs []string, workspace []workspaceDir) []SpecRegeneration {
+	var out []SpecRegeneration
+	for _, r := range tp.regenerate {
+		dir := r.dir
+		if r.repo == "" {
+			owned := dir == cleanRepoDir(tp.moduleDir) ||
+				slices.ContainsFunc(pkgs, func(pkg string) bool { return within(dir, tp.inModule(pkg)) })
+			if !owned {
+				continue
+			}
+		} else {
+			if !slices.ContainsFunc(workspace, func(d workspaceDir) bool { return d.repo == r.repo && within(dir, d.path) }) {
+				continue
+			}
+			dir = workspaceDir{repo: r.repo, path: dir}.qualified()
+		}
+		out = append(out, SpecRegeneration{Title: strings.Join(r.argv, " ") + " in " + dir, Argv: slices.Clone(r.argv), Dir: dir})
+	}
+	return out
 }
 
 // compositionChecks hold the generated composition root to the design and require it to build.
