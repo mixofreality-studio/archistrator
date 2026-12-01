@@ -2245,7 +2245,7 @@ func (a *localExecAccess) dispatch(run *localRun, plan localDispatchPlan, episod
 	settings := claudeSettings{
 		sandboxed:       !allowUnsandboxedFromEnv(),
 		allowedDomains:  sandboxAllowedDomains(a.repoURL),
-		allowWritePaths: append([]string{workDir, gitDir, buildCacheDir(parentDir), lintCacheDir(parentDir), modCacheDir(parentDir)}, workspaceSandboxPaths(workspaces)...),
+		allowWritePaths: append([]string{workDir, gitDir, buildCacheDir(parentDir), lintCacheDir(parentDir)}, workspaceSandboxPaths(workspaces)...),
 		disallowedTools: gate.deniedTools(plan.command),
 	}
 	if err := writeClaudeSettings(parentDir, settings); err != nil {
@@ -2275,13 +2275,15 @@ func (a *localExecAccess) dispatch(run *localRun, plan localDispatchPlan, episod
 	// The agent's Bash tool can build: GOCACHE points inside the write allowlist, where the
 	// default cache would be denied. Only this process gets it, so the gate keeps the warm
 	// host cache. GOLANGCI_LINT_CACHE is per job too, inside the write allowlist, so the agent's
-	// run_checks never replays another checkout's cached lint positions. The module graph is
-	// the agent's own too: goModuleEnv gives it a job-owned GOMODCACHE that resolves offline from
-	// the operator's cache, so a version bump or a tidy that adds a version works in the sandbox.
+	// run_checks never replays another checkout's cached lint positions. The module graph is the
+	// operator's: the module-resolution keys (moduleEnvKeys) cross as this process holds them, so
+	// the agent reads the operator's module cache (read-only to the sandbox, which has no module
+	// network) and a module missing from it is expected. A version bump is the job's to resolve:
+	// the gate runs the spec's regenerations outside the sandbox (runRegenerations).
 	cmd.Env = append(claudeSubprocessEnv(rig), "GOCACHE="+buildCacheDir(parentDir), "GOLANGCI_LINT_CACHE="+lintCacheDir(parentDir))
-	cmd.Env = append(cmd.Env, goModuleEnv(parentDir)...)
+	cmd.Env = append(cmd.Env, allowlistedEnvFor(moduleEnvKeys)...)
 	// The prompt rides stdin, never argv (claudeCommand says why).
-	cmd.Stdin = strings.NewReader(plan.prompt + workspacePromptNote(workspaces))
+	cmd.Stdin = strings.NewReader(plan.prompt + workspacePromptNote(workspaces) + gate.regeneratePromptNote())
 	// SIGTERM-then-bounded-pipe-close, the SAME shutdown mechanism serverchild.go's
 	// startServerChild / claudecli.go's Generate already use for a supervised
 	// subprocess — reused here per the task's explicit precedent guidance.
@@ -2398,6 +2400,8 @@ type localGate struct {
 	resultsRoot string
 	// checkTimeout bounds the check gate.
 	checkTimeout time.Duration
+	// regenerate are the spec's module regenerations, in order (runRegenerations).
+	regenerate []regeneration
 }
 
 // The fixed names and bounds of the local sequence.
@@ -2457,6 +2461,57 @@ type resolvedTaskSpec struct {
 		Title string   `json:"title"`
 		Argv  []string `json:"argv"`
 	} `json:"generate"`
+	// Regenerate are the module regenerations the project declares, ordered: the job runs each
+	// outside the sandbox before the checks and commits the output (runRegenerations). Dir is
+	// repo-relative in the own repo, or "@<repo>/<dir>" in a workspace repo.
+	Regenerate []regeneration `json:"regenerate"`
+}
+
+// regeneration is one declared module regeneration of the task spec.
+type regeneration struct {
+	Title string   `json:"title"`
+	Argv  []string `json:"argv"`
+	Dir   string   `json:"dir"`
+}
+
+// checkRegenerations is why the spec's regenerations cannot be run, or "".
+func checkRegenerations(rs []regeneration) string {
+	for _, r := range rs {
+		if len(r.Argv) == 0 || slices.Contains(r.Argv, "") {
+			return "the task spec's module regenerations are not commands"
+		}
+		if !regenerateDirShape(r.Dir) {
+			return "the task spec's module regenerations name a dir that is not repo-relative"
+		}
+	}
+	return ""
+}
+
+// regenerateDirShape reports whether dir is a plain repo-relative dir, after an optional
+// "@<repo>/" prefix: non-empty, not absolute, and with no ".." element.
+func regenerateDirShape(dir string) bool {
+	if rest, ok := strings.CutPrefix(dir, "@"); ok {
+		id, d, found := strings.Cut(rest, "/")
+		if !found || !workspaceRepoIDPattern.MatchString(id) {
+			return false
+		}
+		dir = d
+	}
+	if dir == "" || strings.HasPrefix(dir, "/") || filepath.IsAbs(dir) {
+		return false
+	}
+	return !slices.Contains(strings.Split(filepath.ToSlash(dir), "/"), "..")
+}
+
+// splitRegenerateDir splits a regeneration's dir into the workspace repo it names ("" for the own
+// repo) and the dir inside that repo.
+func splitRegenerateDir(dir string) (repo, rel string) {
+	rest, ok := strings.CutPrefix(dir, "@")
+	if !ok {
+		return "", dir
+	}
+	repo, rel, _ = strings.Cut(rest, "/")
+	return repo, rel
 }
 
 // excludeCheckOutput keeps the check output out of every commit (ruling R28): it
@@ -2546,31 +2601,42 @@ func (a *localExecAccess) prepareGate(s dispatchedTaskSpec, parentDir, workDir, 
 func (a *localExecAccess) commitGeneratedOutput(g *localGate, workDir string) (string, error) {
 	a.gitMu.Lock()
 	defer a.gitMu.Unlock()
-	add, err := checkoutGit(workDir, "add", "-A")
-	if err != nil {
+	if _, err := commitAll(workDir, "aiarch: the job's generated output for "+g.branch+" ("+g.attempt+")\n"); err != nil {
 		return "", err
 	}
+	return revParseBranch(a.repoPath, g.branch)
+}
+
+// commitAll stages every change in the worktree through the isolated checkoutGit and commits it
+// with message, as the aiarch identity with no hook, only when something is staged. It reports
+// whether it committed. The caller holds gitMu: the commit moves a ref of the shared repository.
+func commitAll(workDir, message string) (bool, error) {
+	add, err := checkoutGit(workDir, "add", "-A")
+	if err != nil {
+		return false, err
+	}
 	if _, err := gitExec(workDir, add); err != nil {
-		return "", err
+		return false, err
 	}
 	// `diff --cached --quiet` exits 1 when something is staged, 0 when nothing is.
 	if _, err := gitExec(workDir, gateGit("diff", "--cached", "--quiet")); err != nil {
 		var exitErr *exec.ExitError
 		if !errors.As(err, &exitErr) || exitErr.ExitCode() != 1 {
-			return "", err
+			return false, err
 		}
 		commit, cerr := checkoutGit(workDir,
 			"-c", "user.name=aiarch", "-c", "user.email=aiarch@local", "-c", "commit.gpgsign=false",
 			"commit", "--no-verify", "--quiet", "-F", "-")
 		if cerr != nil {
-			return "", cerr
+			return false, cerr
 		}
-		commit.Stdin = strings.NewReader("aiarch: the job's generated output for " + g.branch + " (" + g.attempt + ")\n")
+		commit.Stdin = strings.NewReader(message)
 		if _, err := gitExec(workDir, commit); err != nil {
-			return "", err
+			return false, err
 		}
+		return true, nil
 	}
-	return revParseBranch(a.repoPath, g.branch)
+	return false, nil
 }
 
 // gateWithoutAgent finishes a gated run whose agent never started (its scenario tests
@@ -2584,7 +2650,7 @@ func (a *localExecAccess) gateWithoutAgent(run *localRun, scope completionScope)
 	refusal := scope.gate.generationRefusal()
 	var verdict gateVerdict
 	if revErr == nil {
-		verdict = runGates(scope.gate, scope.workDir, headSHA)
+		verdict = a.runGates(scope.gate, scope.workDir, headSHA)
 		if why := verdict.failure(); why != "" {
 			diagnostic += "; " + why
 		}
@@ -2640,7 +2706,7 @@ func (a *localExecAccess) runJob(run *localRun, scope completionScope) {
 	}
 	if revErr != nil {
 		failures = append(failures, "the branch could not be read: "+revErr.Error())
-	} else if verdict = runGates(scope.gate, scope.workDir, headSHA); verdict.failure() != "" {
+	} else if verdict = a.runGates(scope.gate, scope.workDir, headSHA); verdict.failure() != "" {
 		failures = append(failures, verdict.failure())
 	}
 	a.gitMu.Lock()
@@ -2820,6 +2886,10 @@ func (g *localGate) readSpec() string {
 	if err := json.Unmarshal(raw, &spec); err != nil {
 		return "the resolved task spec is not a task spec: " + err.Error()
 	}
+	if why := checkRegenerations(spec.Regenerate); why != "" {
+		return why
+	}
+	g.regenerate = spec.Regenerate
 	if spec.Identity.Kind == specKindJob {
 		// A job runs no agent: its spec carries no model and no tool allowlist, only the checks
 		// the venue runs. Its generators and contracts are none; nothing else of the spec is read.
@@ -2832,9 +2902,7 @@ func (g *localGate) readSpec() string {
 	if spec.Tools.Builtin == nil {
 		return "the task spec has no tools.builtin list"
 	}
-	if len(strings.Join(*spec.Tools.Builtin, ",")) > 4096 || slices.ContainsFunc(*spec.Tools.Builtin, func(tool string) bool {
-		return !specToolShape.MatchString(tool)
-	}) {
+	if !specToolsPlain(*spec.Tools.Builtin) {
 		return "the task spec's built-in tools are not a tool list"
 	}
 	for _, c := range spec.Contracts {
@@ -2850,6 +2918,13 @@ func (g *localGate) readSpec() string {
 	}
 	g.model, g.builtin, g.contracts = spec.Model.ID, *spec.Tools.Builtin, spec.Contracts
 	return ""
+}
+
+// specToolsPlain reports whether the spec's built-in tool list is bounded and each name plain.
+func specToolsPlain(tools []string) bool {
+	return len(strings.Join(tools, ",")) <= 4096 && !slices.ContainsFunc(tools, func(tool string) bool {
+		return !specToolShape.MatchString(tool)
+	})
 }
 
 // specContractShape is a contract key: an identifier, so it is safe on make's argv.
@@ -2876,9 +2951,16 @@ func localResultsDir(repoPath string) string {
 // credentials): the check gate runs code the agent just wrote, outside the agent's
 // sandbox, and must not hand it what the sandbox's own env allowlist withholds. A check
 // that needs an unlisted variable fails loudly; add it here.
-var gateEnvAllowlist = []string{
+var gateEnvAllowlist = append([]string{
 	"PATH", "HOME", "TERM", "USER", "LOGNAME", "TMPDIR", "LANG",
-	"GOPATH", "GOCACHE", "GOMODCACHE", "GOFLAGS", "GOWORK", "GOTOOLCHAIN",
+	"GOCACHE", "GOWORK",
+}, moduleEnvKeys...)
+
+// moduleEnvKeys are the variables that say where Go modules resolve from and how they are
+// verified: the operator's module settings. They are defined once, for the gate's allowlist and
+// for the agent's env (which receives them as this process holds them, GOCACHE excepted).
+var moduleEnvKeys = []string{
+	"GOPATH", "GOMODCACHE", "GOFLAGS", "GOTOOLCHAIN",
 	"GOPROXY", "GOPRIVATE", "GONOPROXY", "GOSUMDB", "GONOSUMDB",
 }
 
@@ -2895,9 +2977,12 @@ func gateEnv(rig map[string]string, parentDir string) []string {
 }
 
 // allowlistedEnv is gateEnvAllowlist's variables as this process holds them.
-func allowlistedEnv() []string {
+func allowlistedEnv() []string { return allowlistedEnvFor(gateEnvAllowlist) }
+
+// allowlistedEnvFor is the given keys' variables as this process holds them.
+func allowlistedEnvFor(keys []string) []string {
 	var env []string
-	for _, k := range gateEnvAllowlist {
+	for _, k := range keys {
 		if v, ok := os.LookupEnv(k); ok {
 			env = append(env, k+"="+v)
 		}
@@ -2978,40 +3063,6 @@ func buildCacheDir(parentDir string) string { return filepath.Join(parentDir, "g
 // cached position pointing at a live file. It lives under parentDir, so it is removed with
 // the job like gocache.
 func lintCacheDir(parentDir string) string { return filepath.Join(parentDir, "golangci-lint-cache") }
-
-// modCacheDir is the job's own Go module cache, beside the worktree. The host's GOMODCACHE is
-// read-only to the sandbox, so the agent could resolve only versions already extracted there.
-func modCacheDir(parentDir string) string { return filepath.Join(parentDir, "gomodcache") }
-
-// operatorModCache is the operator's Go module cache: GOMODCACHE, else the first GOPATH entry's
-// pkg/mod, else $HOME/go/pkg/mod (the go command's own default).
-func operatorModCache() string {
-	if v := os.Getenv("GOMODCACHE"); v != "" {
-		return v
-	}
-	if v := os.Getenv("GOPATH"); v != "" {
-		return filepath.Join(filepath.SplitList(v)[0], "pkg", "mod")
-	}
-	return filepath.Join(os.Getenv("HOME"), "go", "pkg", "mod")
-}
-
-// goModuleEnv is how the sandboxed agent resolves Go modules with no network (the sandbox allows
-// only the API host and the git remote). GOMODCACHE is the job's own writable cache (modCacheDir);
-// GOPROXY is the operator's module cache served as a file proxy with no fallback, so the agent
-// resolves exactly the versions the operator has fetched and a missing one fails loudly instead of
-// dialling out. GOSUMDB is off because the checksum database is unreachable from the sandbox: the
-// bytes come only from the operator's cache, which the operator's own go command verified when it
-// fetched them, and go.sum still checks every module it already lists. GOFLAGS=-modcacherw keeps
-// the job's cache deletable with the job. The operator pre-fetches what a change needs.
-func goModuleEnv(parentDir string) []string {
-	proxy := url.URL{Scheme: "file", Path: filepath.ToSlash(filepath.Join(operatorModCache(), "cache", "download"))}
-	return []string{
-		"GOMODCACHE=" + modCacheDir(parentDir),
-		"GOPROXY=" + proxy.String() + ",off",
-		"GOSUMDB=off",
-		"GOFLAGS=-modcacherw",
-	}
-}
 
 // The generator names a GenerationRefused carries for the steps that are not a spec generator
 // (a spec generator is named by its argv's first words, as the diagnostic prints them).
@@ -3212,12 +3263,15 @@ func (v gateVerdict) failure() string { return strings.Join(v.failures, "; ") }
 // gates fail the run — the edit scope, then every check that did not pass — and is empty when
 // every gate is green. Each gate runs whatever the one before it found, as the
 // templates' always() steps do.
-func runGates(g *localGate, workDir, headSHA string) gateVerdict {
+func (a *localExecAccess) runGates(g *localGate, workDir, headSHA string) gateVerdict {
 	var v gateVerdict
 	g.fingerprint = ""
 	// incomplete is whether a gate or the checks could not run: such a verdict proves nothing about
 	// the agent's work, so it never earns a progress fingerprint.
 	incomplete := false
+	// The job's module regeneration comes first: its output is committed onto the branch, so the
+	// edit scope, the checks and the fingerprints below all judge the branch with it.
+	regenFailed, headSHA := a.runRegenerations(g, workDir, headSHA, &v)
 	scope := []string{"edit-scope", "--spec", g.specPath, "--base", g.baseSHA, "--head", headSHA}
 	if g.mainSHA != "" {
 		scope = append(scope, "--main", g.mainSHA)
@@ -3228,25 +3282,16 @@ func runGates(g *localGate, workDir, headSHA string) gateVerdict {
 		v.failures = append(v.failures, "the edit scope gate could not run: "+werr.Error())
 		incomplete = true
 	} else {
-		incomplete = !v.runEditScope(g, workDir, append(scope, flags...))
+		incomplete = regenFailed || !v.runEditScope(g, workDir, append(scope, flags...))
 	}
 
 	// The check gate judges exactly what the gated branch holds: the worktree back on that
 	// branch — whatever the agent left checked out — with nothing the agent left
 	// uncommitted, and no stale results from the agent's own run_checks calls. The reset keeps
 	// the job's generated output: the job committed it onto the branch before the agent ran.
-	if err := resetToBranchTip(workDir, g.branch); err != nil {
+	if err := g.resetWorktrees(workDir); err != nil {
 		v.failures = append(v.failures, "the checks could not run: "+err.Error())
 		return v
-	}
-	// The same holds for every workspace repo's worktree: its checks run in it, so it must hold
-	// exactly its repo's gated branch (not a detached head, another branch, uncommitted edits or
-	// untracked files the agent left), or the checks would pass on content the merge never lands.
-	for _, w := range g.workspaces {
-		if err := resetToBranchTip(w.workDir, g.branch); err != nil {
-			v.failures = append(v.failures, "the checks could not run: workspace repo "+w.id+": "+err.Error())
-			return v
-		}
 	}
 	for _, dir := range []string{testResultsDir, checkResultsDir} {
 		if err := os.RemoveAll(filepath.Join(workDir, dir)); err != nil {
@@ -3279,6 +3324,125 @@ func runGates(g *localGate, workDir, headSHA string) gateVerdict {
 		v.failures = append(v.failures, why)
 	}
 	return v
+}
+
+// resetWorktrees puts the worktree and every workspace repo's worktree back on the gated branch.
+// Each holds exactly its repo's branch (not a detached head, another branch, uncommitted edits or
+// untracked files the agent left), or the checks would pass on content the merge never lands.
+func (g *localGate) resetWorktrees(workDir string) error {
+	if err := resetToBranchTip(workDir, g.branch); err != nil {
+		return err
+	}
+	for _, w := range g.workspaces {
+		if err := resetToBranchTip(w.workDir, g.branch); err != nil {
+			return fmt.Errorf("workspace repo %s: %w", w.id, err)
+		}
+	}
+	return nil
+}
+
+// regenerateTimeout bounds one declared module regeneration.
+const regenerateTimeout = 5 * time.Minute
+
+// runRegenerations is the gate's module regeneration (the task spec's "regenerate"). The sandboxed
+// agent has no module network, so the job runs what the project declares, outside it and with the
+// operator's module settings, and commits the output onto the gated branch as the job's own
+// commit, before the edit scope and the checks. Every worktree is first put back on the branch tip,
+// so a regeneration starts from exactly what the branch holds. A regeneration that fails (exit,
+// timeout, start) is recorded in v, no later one runs and nothing is committed. It returns whether
+// one failed and the branch tip after the commits (head, when it did not move). With no
+// regenerations it does nothing.
+func (a *localExecAccess) runRegenerations(g *localGate, workDir, head string, v *gateVerdict) (failed bool, newHead string) {
+	if len(g.regenerate) == 0 {
+		return false, head
+	}
+	if err := g.resetWorktrees(workDir); err != nil {
+		v.failures = append(v.failures, "the module regeneration could not run: "+err.Error())
+		return true, head
+	}
+	for _, r := range g.regenerate {
+		if why := g.runRegeneration(r, workDir); why != "" {
+			v.failures = append(v.failures, why)
+			return true, head
+		}
+	}
+	message := "aiarch: module regeneration for " + g.branch + " (" + g.attempt + ")\n"
+	for _, r := range g.regenerate {
+		message += "\n" + singleLine(r.Title)
+	}
+	message += "\n"
+	dirs := []string{workDir}
+	for _, w := range g.workspaces {
+		dirs = append(dirs, w.workDir)
+	}
+	a.gitMu.Lock()
+	defer a.gitMu.Unlock()
+	committed := false
+	for _, dir := range dirs {
+		c, err := commitAll(dir, message)
+		if err != nil {
+			v.failures = append(v.failures, "the module regeneration's output could not be committed: "+singleLine(outputTail(err.Error(), 600)))
+			return true, head
+		}
+		committed = committed || c
+	}
+	if !committed {
+		return false, head
+	}
+	tip, err := revParseBranch(a.repoPath, g.branch)
+	if err != nil {
+		v.failures = append(v.failures, "the branch could not be read after the module regeneration: "+err.Error())
+		return true, head
+	}
+	return false, tip
+}
+
+// runRegeneration runs one declared regeneration in its dir (the own worktree's, or a workspace
+// repo's worktree for an "@<repo>/<dir>"), and returns why it failed, or "". The env is the
+// allowlist with the workspace and toolchain pinned as tidyMergedModule pins them, never the rig.
+func (g *localGate) runRegeneration(r regeneration, workDir string) string {
+	fail := func(err error, tail string) string {
+		return "the module regeneration " + r.Title + " failed in " + r.Dir + ": " + err.Error() + ": " + singleLine(outputTail(tail, 600))
+	}
+	root := workDir
+	repo, rel := splitRegenerateDir(r.Dir)
+	if repo != "" {
+		i := slices.IndexFunc(g.workspaces, func(w workspaceWorktree) bool { return w.id == repo })
+		if i < 0 {
+			return fail(fmt.Errorf("workspace repo %s is not part of this run", repo), "")
+		}
+		root = g.workspaces[i].workDir
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), regenerateTimeout)
+	defer cancel()
+	//nolint:gosec // G204: the argv is the committed project's declared regeneration, resolved into the task spec the job holds to its dispatched hash.
+	cmd := exec.CommandContext(ctx, r.Argv[0], r.Argv[1:]...)
+	cmd.Dir = filepath.Join(root, filepath.FromSlash(rel))
+	cmd.Env = append(allowlistedEnv(), "GOWORK=off", "GOTOOLCHAIN=local")
+	cmd.WaitDelay = localExecWaitDelay
+	out, err := cmd.CombinedOutput()
+	if err == nil {
+		return ""
+	}
+	if ctx.Err() != nil {
+		err = fmt.Errorf("timed out after %s: %w", regenerateTimeout, err)
+	}
+	return fail(err, string(out))
+}
+
+// regeneratePromptNote tells the agent what the job does about modules, only when the spec
+// declares regenerations ("" otherwise).
+func (g *localGate) regeneratePromptNote() string {
+	if g == nil || len(g.regenerate) == 0 {
+		return ""
+	}
+	var b strings.Builder
+	b.WriteString("\n\nMODULES. This sandbox has no module network. After your run the job runs each module regeneration below outside it and commits the output before the checks:\n")
+	for _, r := range g.regenerate {
+		b.WriteString("- " + r.Title + " (in " + r.Dir + ")\n")
+	}
+	b.WriteString("To bump a pin, edit the require line (and the declared inputs, e.g. method-assets pins) and commit. Never run go get, go mod tidy or a declared regeneration in Bash, and never hand-write go.sum. A module missing from the read-only module cache is expected.\n")
+	return b.String()
 }
 
 // runEditScope runs the edit-scope gate with args and records its verdict. It returns whether the
@@ -4558,7 +4722,7 @@ func (a *localExecAccess) awaitCompletion(
 	// the gates add on top of it.
 	var verdict gateVerdict
 	if scope.gate != nil && revErr == nil {
-		verdict = runGates(scope.gate, workDir, afterSHA)
+		verdict = a.runGates(scope.gate, workDir, afterSHA)
 	}
 	gateFailure := verdict.failure()
 
@@ -5322,12 +5486,16 @@ func logFailedRun(branch, diagnostic, tracePath string, stderr []byte) {
 //     not a gap this package introduces.
 //   - Toolchain build/module caches (Go's GOCACHE/GOPATH, npm's cache, ...)
 //     sit OUTSIDE the sandbox's default filesystem-write allowlist (workDir
-//     + session temp only); a construction task whose Bash tool calls
-//     invoke a toolchain that insists on writing elsewhere may fail under
-//     the sandbox. Widening sandbox.filesystem.allowWrite for specific
-//     known-safe cache paths is a plausible v1.1 follow-up once real
-//     construction runs show which paths are actually needed —
-//     deliberately NOT guessed at here.
+//     + session temp only). The job grants the agent a per-job GOCACHE and
+//     GOLANGCI_LINT_CACHE beside the worktree; the Go module cache is the
+//     operator's, read-only to the sandbox, which also has no module
+//     network (the allowed domains are the API host and the git remote). A
+//     module missing from that cache is expected, never fetched by the
+//     agent: the gate runs the spec's module regenerations outside the
+//     sandbox with the operator's module settings and commits their output
+//     before the checks (runRegenerations). Any other toolchain that
+//     insists on writing elsewhere may fail under the sandbox; widening
+//     sandbox.filesystem.allowWrite is deliberately NOT guessed at here.
 //   - claude's OWN model/API network traffic runs in the (unsandboxed)
 //     PARENT process, never inside the Bash-tool sandbox boundary — the
 //     network allowlist above governs ONLY what Bash-tool subprocesses can
