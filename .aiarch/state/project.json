@@ -42709,6 +42709,33 @@
           ],
           "additionalProperties": false
         },
+        "SpecRegeneration": {
+          "type": "object",
+          "description": "One declared module regeneration a task's job runs after its agent (ruling C), e.g. `go mod tidy` or `go run ./cmd/gen-scaffold-mod`. dir is the working directory: repo-relative in the project's own repo, or @\u003crepo\u003e/\u003cdir\u003e in a declared workspace repo (the form SpecCheckSource.dir uses). title names it in the gate's diagnostics.",
+          "properties": {
+            "title": {
+              "type": "string"
+            },
+            "argv": {
+              "type": [
+                "null",
+                "array"
+              ],
+              "items": {
+                "type": "string"
+              }
+            },
+            "dir": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "title",
+            "argv",
+            "dir"
+          ],
+          "additionalProperties": false
+        },
         "SpecScopeComponent": {
           "type": "object",
           "description": "One component's editable paths (repo-relative globs).",
@@ -42805,7 +42832,7 @@
         },
         "TaskSpec": {
           "type": "object",
-          "description": "One lifecycle task's full agent configuration: who runs it, on which model at what estimated cost, with which prompt and tools, which files it may change and which typed checks decide it. contracts names the contracts whose generated Go the job writes before the agent runs; generate is the generators it runs after those; generated is every repo path those consumers write, which the edit-scope gate holds byte-equal to regeneration. activityRegeneratesTests says the activity's lifecycle has an integration task, so the job-generated scenario tests on the activity's branch are the activity's own output whatever task runs. hash is the sha256 of the canonical JSON with hash cleared (TaskSpecHash).",
+          "description": "One lifecycle task's full agent configuration: who runs it, on which model at what estimated cost, with which prompt and tools, which files it may change and which typed checks decide it. contracts names the contracts whose generated Go the job writes before the agent runs; generate is the generators it runs after those; generated is every repo path those consumers write, which the edit-scope gate holds byte-equal to regeneration. regenerate is the module regeneration the project declares for the modules this task may change (ruling C): the job runs each, in order, outside the agent's sandbox after the agent's run and before the checks, and commits what it changed onto the activity branch. activityRegeneratesTests says the activity's lifecycle has an integration task, so the job-generated scenario tests on the activity's branch are the activity's own output whatever task runs. hash is the sha256 of the canonical JSON with hash cleared (TaskSpecHash).",
           "properties": {
             "activity": {
               "type": "string"
@@ -42869,6 +42896,15 @@
               ],
               "items": {
                 "type": "string"
+              }
+            },
+            "regenerate": {
+              "type": [
+                "null",
+                "array"
+              ],
+              "items": {
+                "$ref": "#/$defs/SpecRegeneration"
               }
             },
             "hash": {
