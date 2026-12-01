@@ -121738,7 +121738,35 @@
   "workspaceRepos": [
     {
       "id": "archistrator-platform",
-      "relPath": "../archistrator-platform"
+      "relPath": "../archistrator-platform",
+      "regenerate": [
+        {
+          "dir": "method-assets",
+          "argv": [
+            "go",
+            "mod",
+            "tidy"
+          ]
+        },
+        {
+          "dir": "method-assets",
+          "argv": [
+            "go",
+            "run",
+            "./cmd/gen-scaffold-mod"
+          ]
+        }
+      ]
+    }
+  ],
+  "regenerate": [
+    {
+      "dir": "server",
+      "argv": [
+        "go",
+        "mod",
+        "tidy"
+      ]
     }
   ],
   "updatedAt": "2026-11-24T08:51:23.992292Z"
