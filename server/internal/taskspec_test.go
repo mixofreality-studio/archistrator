@@ -707,6 +707,73 @@ func deriveSpec(t *testing.T, p *projectstate.Project, activity, task string) re
 	return s
 }
 
+// RULING-C: the declared module regenerations ride in the task spec, on exactly the service tasks
+// that own the module they regenerate. A server service task carries the project's own
+// `go mod tidy in server`; the method-assets entries (a workspace repo's) ride only on a task that
+// owns a method-assets directory of that repo; a design, test-plan or frontend task carries none.
+func TestTaskSpecCarriesTheDeclaredModuleRegenerations(t *testing.T) {
+	p := ownProject(t)
+	tidy := "go mod tidy in server"
+	for _, task := range []string{"construction", "integration"} {
+		s := deriveSpec(t, p, "C-agentic-job-access", task)
+		if !slices.Equal(regenTitles(s), []string{tidy}) {
+			t.Errorf("C-agentic-job-access/%s regenerations %v, want [%s] (no method-assets: the task does not own it)", task, regenTitles(s), tidy)
+		}
+		for _, r := range s.Regenerate {
+			if r.Dir != "server" || !slices.Equal(r.Argv, []string{"go", "mod", "tidy"}) {
+				t.Errorf("C-agentic-job-access/%s regeneration %+v", task, r)
+			}
+		}
+	}
+	// The owner of method-assets carries the server tidy and, after it, both declared platform
+	// regenerations, each naming its repo by id.
+	want := []string{
+		tidy,
+		"go mod tidy in @archistrator-platform/method-assets",
+		"go run ./cmd/gen-scaffold-mod in @archistrator-platform/method-assets",
+	}
+	for _, task := range []string{"construction", "integration"} {
+		if got := regenTitles(deriveSpec(t, p, "C-design-health-engine", task)); !slices.Equal(got, want) {
+			t.Errorf("C-design-health-engine/%s regenerations %v, want %v", task, got, want)
+		}
+	}
+	requireOnlyServiceBuildTasksRegenerate(t, p)
+	design := deriveSpec(t, p, "requirements", designPrefixTasks(t, "requirements")[0])
+	if len(design.Regenerate) != 0 {
+		t.Errorf("a design task carries regenerations: %v", regenTitles(design))
+	}
+}
+
+// requireOnlyServiceBuildTasksRegenerate: no task other than the service construction and
+// integration of a component carries a regeneration.
+func requireOnlyServiceBuildTasksRegenerate(t *testing.T, p *projectstate.Project) {
+	t.Helper()
+	for _, a := range allActivities(t, p) {
+		l, ok := methodassets.LifecycleFor(projectstate.LifecycleKeyFor(a.typ, a.variant))
+		if !ok {
+			t.Fatalf("%s: no lifecycle", a.id)
+		}
+		for _, task := range l.Tasks {
+			s, err := deriveSpecErr(p, a.id, task.ID)
+			if err != nil {
+				t.Fatalf("%s/%s: %v", a.id, task.ID, err)
+			}
+			serviceBuild := s.Identity.Command == "service-construction" || s.Identity.Command == "service-integration"
+			if !serviceBuild && len(s.Regenerate) != 0 {
+				t.Errorf("%s/%s (%s) carries regenerations %v; only a service build task may", a.id, task.ID, s.Identity.Command, regenTitles(s))
+			}
+		}
+	}
+}
+
+func regenTitles(s review.TaskSpec) []string {
+	var out []string
+	for _, r := range s.Regenerate {
+		out = append(out, r.Title)
+	}
+	return out
+}
+
 // specStr is an optional string of a spec's check source: "" when absent.
 func specStr(s *string) string {
 	if s == nil {
