@@ -155,8 +155,8 @@ github.com/mixofreality-studio/archistrator-platform/framework-go v0.54.1 h1:1Ea
 github.com/mixofreality-studio/archistrator-platform/framework-go v0.54.1/go.mod h1:uWhqjg3ovmNrv4G+Q6nequ4GXIL1iGej2+25/U4Hrd8=
 github.com/mixofreality-studio/archistrator-platform/framework-go-app-generator v0.38.0 h1:perywR4br25iXo2dJdW/QqNijM+LOEyVllpuI27r+mk=
 github.com/mixofreality-studio/archistrator-platform/framework-go-app-generator v0.38.0/go.mod h1:oytBfnNdoKwhfCKBMvFWPUKbjQJc3HvjNd8eSEzyMXY=
-github.com/mixofreality-studio/archistrator-platform/framework-go-conformance v0.5.31 h1:WJWedwEOghxCHKoEvOdmjW+2S/t4/5HjsPtzSVQnMGE=
-github.com/mixofreality-studio/archistrator-platform/framework-go-conformance v0.5.31/go.mod h1:/kBPYoVHbGZ/kgGSvhAglJU6LTSsLc3Wa5n/ZOMiuac=
+github.com/mixofreality-studio/archistrator-platform/framework-go-conformance v0.5.32 h1:3o56yCPdBACzpJKuKSRqNSgJjp1+MTwIx8lES4Irra4=
+github.com/mixofreality-studio/archistrator-platform/framework-go-conformance v0.5.32/go.mod h1:2HSEd6KmsF36/xDiv64KIyQSfb4OrNKs/9bBRMYkjPs=
 github.com/mixofreality-studio/archistrator-platform/framework-go-http-generator v0.6.0 h1:9+GZqCpamObXYeI31ITocZk7ysiJGQH0sm4z4rIOaQs=
 github.com/mixofreality-studio/archistrator-platform/framework-go-http-generator v0.6.0/go.mod h1:B+QxMPDv1UNzIhOTY7NqOoeZy8CXxzSuXjEl8uw0jzY=
 github.com/mixofreality-studio/archistrator-platform/framework-go-infrastructure-github v0.3.0 h1:dnAqc4rzD5zKDKvthzlLbi2rUXltFbLNzRtVK8p/cC4=
@@ -173,10 +173,10 @@ github.com/mixofreality-studio/archistrator-platform/framework-go-infrastructure
 github.com/mixofreality-studio/archistrator-platform/framework-go-infrastructure-temporal v0.3.0/go.mod h1:G8WFrT1cjtbsu+0Nd7RYWX21ajQ+tqJIXjOm84GSYOg=
 github.com/mixofreality-studio/archistrator-platform/framework-go-projectmodel v0.9.0 h1:Pv1+jKsEiu9xZVT+eqDKgs8dXaC1D3xxCqnCHvqT4KE=
 github.com/mixofreality-studio/archistrator-platform/framework-go-projectmodel v0.9.0/go.mod h1:YbfS35fW8k0sFydWYKFYdWDP64y4BzigHXUDMJRRDSs=
-github.com/mixofreality-studio/archistrator-platform/framework-go-scenariohost v0.13.2 h1:eJyl6S6zz//XvqIjQCRiJtuGCMOQjj2eAH2T9bZc6o4=
-github.com/mixofreality-studio/archistrator-platform/framework-go-scenariohost v0.13.2/go.mod h1:YqM/QAJD7/ofR0kAnFwUvFbGpme1Ds3vMPx8PQUA+uU=
-github.com/mixofreality-studio/archistrator-platform/method-assets v0.50.0 h1:EvlwWKoCvHKZx3zdNPS23dtRp7iuVUzyD9CoHW9YQP8=
-github.com/mixofreality-studio/archistrator-platform/method-assets v0.50.0/go.mod h1:qKlCW6xoGLF7usqM6sxby/crSkBWxI7/YPJzHeKPSBY=
+github.com/mixofreality-studio/archistrator-platform/framework-go-scenariohost v0.13.3 h1:gHrJu/+QND9SsATeH8BHFLw1aUm6qdpVdgq7+l6F1Nk=
+github.com/mixofreality-studio/archistrator-platform/framework-go-scenariohost v0.13.3/go.mod h1:YqM/QAJD7/ofR0kAnFwUvFbGpme1Ds3vMPx8PQUA+uU=
+github.com/mixofreality-studio/archistrator-platform/method-assets v0.50.1 h1:Zg6M/YyHfG13N7EK1rwzaP0siRhi4HtdPIx/8gUB+8I=
+github.com/mixofreality-studio/archistrator-platform/method-assets v0.50.1/go.mod h1:qKlCW6xoGLF7usqM6sxby/crSkBWxI7/YPJzHeKPSBY=
 github.com/moby/docker-image-spec v1.3.1 h1:jMKff3w6PgbfSa69GfNg+zN/XLhfXJGnEx3Nl2EsFP0=
 github.com/moby/docker-image-spec v1.3.1/go.mod h1:eKmb5VW8vQEh/BAr2yvVNvuiJuY6UIocYsFu/DxxRpo=
 github.com/moby/go-archive v0.2.0 h1:zg5QDUM2mi0JIM9fdQZWC7U8+2ZfixfTYoHL7rWUcP8=
