@@ -1479,7 +1479,8 @@ type localExecAccess struct {
 	// stale binary (R56).
 	stateToolVer string
 	runTimeout   time.Duration
-	// checkGateTimeout bounds the check gate (checkGateTimeout unless a LocalExecOption set it).
+	// checkGateTimeout is the fixed bound a LocalExecOption (WithCheckGateTimeout) set on the check
+	// gate; zero means none was set, and readSpec derives the bound from the spec's check budgets.
 	checkGateTimeout time.Duration
 
 	// claudeBin is the Claude Code CLI, resolved on PATH ONCE at construction
@@ -1514,8 +1515,8 @@ var _ AgenticJobAccess = (*localExecAccess)(nil)
 // LocalExecOption tunes a local executor at construction.
 type LocalExecOption func(*localExecAccess)
 
-// WithCheckGateTimeout bounds the check gate by d instead of the templates' 45 minutes (d <= 0
-// keeps the default). The venue's timeout path — a gate whose run-checks is cancelled while its
+// WithCheckGateTimeout bounds the check gate by exactly d, a fixed override that wins over the
+// bound derived from the spec's check budgets (d <= 0 keeps that derived bound). The venue's timeout path — a gate whose run-checks is cancelled while its
 // make -> testgen -> go test tree runs — is only reachable in a test through this bound.
 func WithCheckGateTimeout(d time.Duration) LocalExecOption {
 	return func(a *localExecAccess) {
@@ -1604,8 +1605,6 @@ func NewLocalExecAgenticJobAccess(repoURL, projectID, stateMCPBin, stateToolVers
 		claudeBin:     claudeBin,
 		claudeLookErr: claudeLookErr,
 		runs:          map[string]*localRun{},
-
-		checkGateTimeout: checkGateTimeout,
 	}
 	for _, opt := range opts {
 		opt(access)
@@ -2398,7 +2397,8 @@ type localGate struct {
 	// resultsRoot is the absolute dir a local CheckRun's results are kept under
 	// (localResultsDir); the run records them repo-relative, as localResultsRoot/<run>.
 	resultsRoot string
-	// checkTimeout bounds the check gate.
+	// checkTimeout bounds the check gate: the fixed override when one was set at construction, else
+	// the bound readSpec derives from the spec's check budgets (checkGateBound).
 	checkTimeout time.Duration
 	// regenerate are the spec's module regenerations, in order (runRegenerations).
 	regenerate []regeneration
@@ -2425,10 +2425,17 @@ const (
 	// generates before the agent (the templates key it on the task, not the phase).
 	localTaskIntegration = "integration"
 	// gateStepTimeout bounds one task-spec, edit-scope or record-check-run call and the
-	// scenario-test generation; checkGateTimeout bounds the check gate (the templates'
-	// timeout-minutes: 45).
-	gateStepTimeout  = 15 * time.Minute
-	checkGateTimeout = 45 * time.Minute
+	// scenario-test generation. The check gate's bound is not fixed: see checkGateBound.
+	gateStepTimeout = 15 * time.Minute
+	// checkGateFloor is the least the check gate is allowed (the templates' checks-step
+	// timeout-minutes: 45), whatever the spec's budgets sum to.
+	checkGateFloor = 45 * time.Minute
+	// checkGateSlack is added to the sum of the spec's check budgets: run-checks' per-batch slack,
+	// the builds it runs, and the writing of its results.
+	checkGateSlack = 10 * time.Minute
+	// checkDefaultBudget is what a check naming no budget counts at: R8's largest run-checks
+	// default.
+	checkDefaultBudget = 900 * time.Second
 	// versionProbeTimeout bounds `aiarch-state-mcp version`: it prints a constant, and a
 	// binary too old to know the subcommand falls into MCP server mode, which reads EOF
 	// on its closed stdin and exits — so a long wait means something else is wrong.
@@ -2465,6 +2472,28 @@ type resolvedTaskSpec struct {
 	// outside the sandbox before the checks and commits the output (runRegenerations). Dir is
 	// repo-relative in the own repo, or "@<repo>/<dir>" in a workspace repo.
 	Regenerate []regeneration `json:"regenerate"`
+	// Checks are the checks the gate runs; only each one's budget is read (checkGateBound).
+	Checks []struct {
+		TimeoutSec int `json:"timeoutSec"`
+	} `json:"checks"`
+}
+
+// checkGateBound is the check gate's bound: the fixed override when one was set (override > 0),
+// else derived from the spec: the sum of its checks' budgets (checkDefaultBudget for a check
+// naming none) plus checkGateSlack, never under checkGateFloor.
+func checkGateBound(spec *resolvedTaskSpec, override time.Duration) time.Duration {
+	if override > 0 {
+		return override
+	}
+	var sum time.Duration
+	for _, c := range spec.Checks {
+		if c.TimeoutSec > 0 {
+			sum += time.Duration(c.TimeoutSec) * time.Second
+		} else {
+			sum += checkDefaultBudget
+		}
+	}
+	return max(checkGateFloor, sum+checkGateSlack)
 }
 
 // regeneration is one declared module regeneration of the task spec.
@@ -2890,6 +2919,7 @@ func (g *localGate) readSpec() string {
 		return why
 	}
 	g.regenerate = spec.Regenerate
+	g.checkTimeout = checkGateBound(&spec, g.checkTimeout)
 	if spec.Identity.Kind == specKindJob {
 		// A job runs no agent: its spec carries no model and no tool allowlist, only the checks
 		// the venue runs. Its generators and contracts are none; nothing else of the spec is read.
@@ -3197,10 +3227,18 @@ func projectModuleDir(workDir string) (string, error) {
 }
 
 // gateToolResult is one state-tool call's outcome: its output and exit code (-1 when
-// it did not run to an exit — it could not start, or its time bound killed it).
+// it did not run to an exit — it could not start, or its time bound killed it). Under an expired
+// bound code stays -1 whatever the process then did, so callers that do not care are unchanged;
+// expired and exitCode say what it did: expired is whether the bound ran out
+// (context.DeadlineExceeded), and exitCode the process's own exit code when it exited (so 1 for a
+// run-checks that cancelled its checks and wrote its results on SIGTERM), -1 when it died on a
+// signal or never started.
 type gateToolResult struct {
 	stdout, stderr string
 	code           int
+	expired        bool
+	exitCode       int
+	bound          time.Duration
 	err            error
 }
 
@@ -3226,14 +3264,20 @@ func (g *localGate) run(timeout time.Duration, dir string, args ...string) gateT
 	var stdout, stderr bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &stdout, &stderr
 	err := cmd.Run()
-	res := gateToolResult{stdout: stdout.String(), stderr: stderr.String(), err: err}
+	res := gateToolResult{stdout: stdout.String(), stderr: stderr.String(), err: err,
+		expired: errors.Is(ctx.Err(), context.DeadlineExceeded), exitCode: -1, bound: timeout}
 	var exitErr *exec.ExitError
 	switch {
 	case err == nil:
+		res.exitCode = 0
 	case errors.As(err, &exitErr) && ctx.Err() == nil:
 		res.code = exitErr.ExitCode()
+		res.exitCode = res.code
 	default:
 		res.code = -1
+		if errors.As(err, &exitErr) {
+			res.exitCode = exitErr.ExitCode()
+		}
 	}
 	return res
 }
@@ -3261,7 +3305,10 @@ func (v gateVerdict) failure() string { return strings.Join(v.failures, "; ") }
 // the edit-scope gate, the check gate over exactly what the branch holds, and the
 // CheckRun record (evidence red or green, committed onto that branch). Its verdict says why the
 // gates fail the run — the edit scope, then every check that did not pass — and is empty when
-// every gate is green. Each gate runs whatever the one before it found, as the
+// every gate is green. A check gate that hit its deadline but left decodable results (run-checks
+// cancels the rest on SIGTERM, writes results.json and exits 1) is a completed red run, recorded
+// and fingerprinted like any other; "the checks could not run" is only for a gate that left none.
+// Each gate runs whatever the one before it found, as the
 // templates' always() steps do.
 func (a *localExecAccess) runGates(g *localGate, workDir, headSHA string) gateVerdict {
 	var v gateVerdict
@@ -3299,22 +3346,8 @@ func (a *localExecAccess) runGates(g *localGate, workDir, headSHA string) gateVe
 			return v
 		}
 	}
-	res := g.run(g.checkTimeout, workDir, "run-checks", "--gate", "--spec", g.specPath, "--out", checkResultsDir)
-	var digest []byte
-	switch res.code {
-	case 0:
-	case 1:
-		why, red := failingChecks(workDir, res)
-		v.failures = append(v.failures, why)
-		v.checksRed, v.redChecks = true, red
-		// Read before the record step: it is the checks' own account of how they failed.
-		digest, _ = readFileInDir(filepath.Join(workDir, checkResultsDir), "failure-digest")
-		if len(digest) == 0 {
-			incomplete = true
-		}
-	default:
-		// An internal error (or a killed run) leaves no results to record.
-		v.failures = append(v.failures, "the checks could not run: "+res.detail())
+	digest, noResults := runCheckGate(g, workDir, &v, &incomplete)
+	if noResults {
 		return v
 	}
 	if !incomplete && (v.checksRed || v.scopeRed) {
@@ -3324,6 +3357,51 @@ func (a *localExecAccess) runGates(g *localGate, workDir, headSHA string) gateVe
 		v.failures = append(v.failures, why)
 	}
 	return v
+}
+
+// runCheckGate runs run-checks and records its verdict in v. It returns the failure digest of a
+// red run and whether the gate left no results to record (the caller then returns v as it is);
+// *incomplete is set when a red verdict has no digest.
+func runCheckGate(g *localGate, workDir string, v *gateVerdict, incomplete *bool) (digest []byte, noResults bool) {
+	res := g.run(g.checkTimeout, workDir, "run-checks", "--gate", "--spec", g.specPath, "--out", checkResultsDir)
+	switch {
+	case res.code == 0:
+		return nil, false
+	case res.code == 1:
+		return recordRedChecks(v, workDir, res, "", incomplete), false
+	case res.expired && res.exitCode == 1 && checkResultsDecode(workDir):
+		// The bound expired and run-checks wrote its results on the way out: a completed red run.
+		return recordRedChecks(v, workDir, res, "the check gate hit its "+res.bound.String()+" deadline: ", incomplete), false
+	default:
+		// An internal error, or a killed run that left no decodable results, has nothing to record.
+		v.failures = append(v.failures, "the checks could not run: "+res.detail())
+		return nil, true
+	}
+}
+
+// recordRedChecks is the red check gate's verdict, shared by a run that exited 1 and one that hit
+// its deadline: it records the failing checks (why prefixed with prefix) and returns the failure
+// digest, read before the record step (it is the checks' own account of how they failed); an
+// absent digest sets *incomplete.
+func recordRedChecks(v *gateVerdict, workDir string, res gateToolResult, prefix string, incomplete *bool) []byte {
+	why, red := failingChecks(workDir, res)
+	v.failures = append(v.failures, prefix+why)
+	v.checksRed, v.redChecks = true, red
+	digest, _ := readFileInDir(filepath.Join(workDir, checkResultsDir), "failure-digest")
+	if len(digest) == 0 {
+		*incomplete = true
+	}
+	return digest
+}
+
+// checkResultsDecode is whether run-checks left a results.json that decodes.
+func checkResultsDecode(workDir string) bool {
+	raw, err := readFileInDir(filepath.Join(workDir, checkResultsDir), "results.json")
+	if err != nil {
+		return false
+	}
+	var results []json.RawMessage
+	return json.Unmarshal(raw, &results) == nil
 }
 
 // resetWorktrees puts the worktree and every workspace repo's worktree back on the gated branch.
