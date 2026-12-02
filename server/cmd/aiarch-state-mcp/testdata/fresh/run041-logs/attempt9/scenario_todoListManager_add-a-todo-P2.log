@@ -1,0 +1,7 @@
+=== RUN   TestScenario_add_a_todo_P2
+=== RUN   TestScenario_add_a_todo_P2/add-a-todo-P2
+2026/12/02 01:40:07 INFO  Started Worker Namespace aiarch-test TaskQueue todo-list WorkerID 57862@Davids-MacBook-Pro.local@
+    manager_scenarios.gen_test.go:91: add-a-todo-P2 probe 1.1 before step 1: result {"outcome":"listed","revision":1,"todos":[{"todoId":"t-1","wording":"Walk dog","completed":false}]} is not a subset of {"outcome":"refused","reason":"unknownActor","owner":"","view":"all","todos":[],"itemsLeft":0,"completedCount":0,"totalCount":0,"revision":0,"announced":false}
+2026/12/02 01:40:07 INFO  Stopped Worker Namespace aiarch-test TaskQueue todo-list WorkerID 57862@Davids-MacBook-Pro.local@
+--- FAIL: TestScenario_add_a_todo_P2/add-a-todo-P2 (0.03s)
+--- FAIL: TestScenario_add_a_todo_P2 (0.14s)
