@@ -533,3 +533,91 @@ func requireAcceptanceWebBatch(t *testing.T, root string, b scenarioBatch) {
 		t.Errorf("web batch = %+v, want argv %v", b, want)
 	}
 }
+
+// --- a run cut short by its own cancellation ---
+
+func cmdCheck(id, argv string) review.SpecCheck {
+	return review.SpecCheck{ID: id, Kind: "command", Source: review.SpecCheckSource{Argv: []string{argv}}, TimeoutSec: 30}
+}
+
+func readCheckLog(t *testing.T, r checkRunner, name string) string {
+	t.Helper()
+	b, err := os.ReadFile(filepath.Join(r.outDir, "checks", name+".log"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(b)
+}
+
+// TestRunCancelledMidCheckIsTimeoutNotFail: a check in flight when the run's context is
+// cancelled is cut short, not failed; the next check is never started and says so.
+func TestRunCancelledMidCheckIsTimeoutNotFail(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	var called []string
+	r := checkRunner{root: t.TempDir(), outDir: t.TempDir(), now: time.Now,
+		exec: func(c context.Context, _ string, _ []string, argv ...string) ([]byte, error) {
+			called = append(called, argv[0])
+			if argv[0] == "block" {
+				cancel()
+				<-c.Done()
+				return nil, c.Err()
+			}
+			return []byte("ran"), nil
+		}}
+	res := r.Run(ctx, []review.SpecCheck{cmdCheck("command:block", "block"), cmdCheck("command:next", "next")})
+	if res[0].Status != "timeout" || res[1].Status != "timeout" {
+		t.Fatalf("statuses %s %s, want timeout timeout", res[0].Status, res[1].Status)
+	}
+	if !strings.Contains(readCheckLog(t, r, "command_block"), "[stopped: the check run was cancelled after ") {
+		t.Errorf("in-flight log lacks the stopped line: %q", readCheckLog(t, r, "command_block"))
+	}
+	if !strings.Contains(readCheckLog(t, r, "command_next"), "[not run: the check run was stopped before this check started (context canceled)]") {
+		t.Errorf("later log lacks the not-run line: %q", readCheckLog(t, r, "command_next"))
+	}
+	if !slices.Equal(called, []string{"block"}) {
+		t.Errorf("exec calls %v: the check after the cancel must never start", called)
+	}
+}
+
+// TestRunFailureBeforeCancelStaysFail: a check that fails on its own is still a fail.
+func TestRunFailureBeforeCancelStaysFail(t *testing.T) {
+	r := checkRunner{root: t.TempDir(), outDir: t.TempDir(), now: time.Now,
+		exec: func(context.Context, string, []string, ...string) ([]byte, error) {
+			return []byte("boom"), errors.New("exit status 1")
+		}}
+	res := r.Run(context.Background(), []review.SpecCheck{cmdCheck("command:bad", "bad")})
+	if res[0].Status != "fail" {
+		t.Fatalf("status %s, want fail", res[0].Status)
+	}
+}
+
+// TestRunCancelledScenarioBatchIsTimeout: a batch cut short by the run's cancellation maps
+// its scenarios without a verdict to timeout (still marked NoVerdict); one the index holds
+// a verdict for keeps it; a batch never started is timeout too.
+func TestRunCancelledScenarioBatchIsTimeout(t *testing.T) {
+	root := repoWithProject(t, goContractProject())
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	r := checkRunner{root: root, outDir: filepath.Join(root, "check-results"), now: time.Now,
+		exec: func(c context.Context, dir string, _ []string, _ ...string) ([]byte, error) {
+			writeIndex(t, filepath.Join(dir, "test-results", "billingStateAccess"), []scenarioVerdict{{Scenario: "bill-P1", Status: "pass"}})
+			cancel()
+			<-c.Done()
+			return nil, c.Err()
+		}}
+	res := r.Run(ctx, []review.SpecCheck{
+		{ID: "scenario:billingStateAccess:bill-P1", Kind: "scenario", Source: review.SpecCheckSource{Contract: ptr("billingStateAccess"), Scenario: ptr("bill-P1")}, TimeoutSec: 30},
+		{ID: "scenario:billingStateAccess:bill-P2", Kind: "scenario", Source: review.SpecCheckSource{Contract: ptr("billingStateAccess"), Scenario: ptr("bill-P2")}, TimeoutSec: 30},
+		cmdCheck("command:after", "after"),
+	})
+	if res[0].Status != "pass" {
+		t.Errorf("a recorded verdict is kept, got %s", res[0].Status)
+	}
+	if res[1].Status != "timeout" || res[1].NoVerdict == nil || !*res[1].NoVerdict {
+		t.Errorf("unverdicted scenario: status %s noVerdict %v, want timeout, no verdict", res[1].Status, res[1].NoVerdict)
+	}
+	if res[2].Status != "timeout" {
+		t.Errorf("the check after the cancel: %s, want timeout", res[2].Status)
+	}
+}

@@ -160,6 +160,7 @@ const admissionTail = 8 << 10
 // admissionmodule.go), since the scaffold never sees its config or hand-written constructors.
 func (r checkRunner) runAdmission(ctx context.Context, c review.SpecCheck) CheckResult {
 	start := r.now()
+	parent := ctx
 	ctx, cancel := context.WithTimeout(ctx, timeoutOf(c, defaultCheckTimeoutSec))
 	defer cancel()
 	raw, err := os.ReadFile(filepath.Join(r.root, statePathPrefix, projectFile))
@@ -194,6 +195,9 @@ func (r checkRunner) runAdmission(ctx context.Context, c review.SpecCheck) Check
 	}
 	status := checkPass
 	switch {
+	case runCancelled(parent):
+		status = checkTimeout
+		log.WriteString(stoppedLine(parent, r.since(start)/1000))
 	case ctx.Err() != nil:
 		status = checkTimeout
 		fmt.Fprintf(&log, "\n[timed out after %ds]\n", int(timeoutOf(c, defaultCheckTimeoutSec)/time.Second))

@@ -115,39 +115,84 @@ func (r checkRunner) Run(ctx context.Context, checks []review.SpecCheck) []Check
 	results := make([]CheckResult, len(checks))
 	batched := map[string]bool{}
 	for i, c := range checks {
-		switch c.Kind {
-		case projectstate.CheckKindRule:
-			results[i] = r.runRule(ctx, c)
-		case projectstate.CheckKindCommand:
-			results[i] = r.runCommand(ctx, c)
-		case projectstate.CheckKindSmoke:
-			results[i] = r.runSmoke(ctx, c)
-		case projectstate.CheckKindAdmission:
-			results[i] = r.runAdmission(ctx, c)
-		case projectstate.CheckKindScenario:
-			contract := strVal(c.Source.Contract)
-			if batched[contract] {
-				continue
+		isScenario := c.Kind == projectstate.CheckKindScenario
+		if isScenario && batched[strVal(c.Source.Contract)] {
+			continue
+		}
+		idx := sameBatch(checks, i)
+		if isScenario {
+			batched[strVal(c.Source.Contract)] = true
+		}
+		var batch []CheckResult
+		if ctx.Err() != nil {
+			// The run was cancelled: start nothing more. A scenario check stands for its
+			// whole contract batch, so every check of that batch is recorded not run.
+			for _, j := range idx {
+				batch = append(batch, r.notRun(ctx, checks[j]))
 			}
-			batched[contract] = true
-			var idx []int
-			for j, o := range checks {
-				if o.Kind == projectstate.CheckKindScenario && strVal(o.Source.Contract) == contract {
-					idx = append(idx, j)
-				}
-			}
-			batch := make([]review.SpecCheck, len(idx))
-			for k, j := range idx {
-				batch[k] = checks[j]
-			}
-			for k, res := range r.runScenarios(ctx, contract, batch) {
-				results[idx[k]] = res
-			}
-		default:
-			results[i] = r.finish(c, checkFail, 0, fmt.Appendf(nil, "unknown check kind %q", c.Kind))
+		} else {
+			batch = r.runOne(ctx, checks, idx)
+		}
+		for k, j := range idx {
+			results[j] = batch[k]
 		}
 	}
 	return results
+}
+
+// runOne runs checks[idx[0]] (with the rest of its scenario batch when it is a scenario
+// check) and returns the results in idx order.
+func (r checkRunner) runOne(ctx context.Context, checks []review.SpecCheck, idx []int) []CheckResult {
+	c := checks[idx[0]]
+	switch c.Kind {
+	case projectstate.CheckKindRule:
+		return []CheckResult{r.runRule(ctx, c)}
+	case projectstate.CheckKindCommand:
+		return []CheckResult{r.runCommand(ctx, c)}
+	case projectstate.CheckKindSmoke:
+		return []CheckResult{r.runSmoke(ctx, c)}
+	case projectstate.CheckKindAdmission:
+		return []CheckResult{r.runAdmission(ctx, c)}
+	case projectstate.CheckKindScenario:
+		batch := make([]review.SpecCheck, len(idx))
+		for k, j := range idx {
+			batch[k] = checks[j]
+		}
+		return r.runScenarios(ctx, strVal(c.Source.Contract), batch)
+	}
+	return []CheckResult{r.finish(c, checkFail, 0, fmt.Appendf(nil, "unknown check kind %q", c.Kind))}
+}
+
+// sameBatch is the indexes of the checks run together with checks[i]: every scenario check of
+// its contract when it is a scenario check, else just i.
+func sameBatch(checks []review.SpecCheck, i int) []int {
+	c := checks[i]
+	if c.Kind != projectstate.CheckKindScenario {
+		return []int{i}
+	}
+	var idx []int
+	for j, o := range checks {
+		if o.Kind == projectstate.CheckKindScenario && strVal(o.Source.Contract) == strVal(c.Source.Contract) {
+			idx = append(idx, j)
+		}
+	}
+	return idx
+}
+
+// runCancelled reports whether the run itself (the context the runner was given, not a
+// check's own time bound derived from it) is done. A check that ends this way was cut short,
+// not failed.
+func runCancelled(parent context.Context) bool { return parent.Err() != nil }
+
+// stoppedLine is the log line of a check the run's cancellation cut short.
+func stoppedLine(parent context.Context, elapsedSec int) string {
+	return fmt.Sprintf("\n[stopped: the check run was cancelled after %ds (%v)]\n", elapsedSec, parent.Err())
+}
+
+// notRun records a check that was never started because the run was already stopped:
+// timeout, with the reason in its log.
+func (r checkRunner) notRun(parent context.Context, c review.SpecCheck) CheckResult {
+	return r.finish(c, checkTimeout, 0, fmt.Appendf(nil, "[not run: the check run was stopped before this check started (%v)]\n", parent.Err()))
 }
 
 // failedOnly is the checks of all whose previous result was not a pass (fail, timeout,
@@ -184,6 +229,7 @@ func (r checkRunner) runRule(ctx context.Context, c review.SpecCheck) CheckResul
 		findings []methodcheck.Finding
 		err      error
 	}
+	parent := ctx
 	ctx, cancel := context.WithTimeout(ctx, timeoutOf(c, defaultCheckTimeoutSec))
 	defer cancel()
 	done := make(chan outcome, 1)
@@ -195,7 +241,11 @@ func (r checkRunner) runRule(ctx context.Context, c review.SpecCheck) CheckResul
 	select {
 	case o = <-done:
 	case <-ctx.Done():
-		return r.finish(c, checkTimeout, r.since(start), []byte("rule check: "+ctx.Err().Error()+"\n"))
+		log := []byte("rule check: " + ctx.Err().Error() + "\n")
+		if runCancelled(parent) {
+			log = append(log, stoppedLine(parent, r.since(start)/1000)...)
+		}
+		return r.finish(c, checkTimeout, r.since(start), log)
 	}
 	if o.err != nil {
 		return r.finish(c, checkFail, r.since(start), []byte("rule check: "+o.err.Error()+"\n"))
@@ -362,6 +412,7 @@ func (r checkRunner) runCommand(ctx context.Context, c review.SpecCheck) CheckRe
 	if len(c.Source.Argv) == 0 {
 		return r.finish(c, checkFail, 0, []byte("command check has no argv\n"))
 	}
+	parent := ctx
 	ctx, cancel := context.WithTimeout(ctx, timeoutOf(c, defaultCheckTimeoutSec))
 	defer cancel()
 	dir, derr := r.dirOf(strVal(c.Source.Dir))
@@ -388,6 +439,9 @@ func (r checkRunner) runCommand(ctx context.Context, c review.SpecCheck) CheckRe
 	case err == nil && boolVal(c.Source.RequireTests) && !ranATest(out):
 		status = checkFail
 		out = append(out, []byte("\n[no test ran: this check names the tests it requires, and none of them exists here]\n")...)
+	case err != nil && runCancelled(parent):
+		status = checkTimeout
+		out = append(out, stoppedLine(parent, r.since(start)/1000)...)
 	case errors.Is(ctx.Err(), context.DeadlineExceeded):
 		status = checkTimeout
 		out = append(out, fmt.Appendf(nil, "\n[timed out after %ds]\n", int(timeoutOf(c, defaultCheckTimeoutSec)/time.Second))...)
@@ -494,12 +548,16 @@ const smokeTeardownSec = 60
 // inventory taken before and after). The log is the launcher's output tail and the verdict.
 func (r checkRunner) runSmoke(ctx context.Context, c review.SpecCheck) CheckResult {
 	start := r.now()
+	parent := ctx
 	ctx, cancel := context.WithTimeout(ctx, timeoutOf(c, defaultCheckTimeoutSec))
 	defer cancel()
 	var log bytes.Buffer
 	err := r.smoke(ctx, filepath.Join(r.root, strVal(c.Source.Dir)), &log)
 	status := checkPass
 	switch {
+	case err != nil && runCancelled(parent):
+		status = checkTimeout
+		log.WriteString(stoppedLine(parent, r.since(start)/1000))
 	case errors.Is(ctx.Err(), context.DeadlineExceeded):
 		status = checkTimeout
 		fmt.Fprintf(&log, "\n[timed out after %ds]\n", int(timeoutOf(c, defaultCheckTimeoutSec)/time.Second))
@@ -736,7 +794,15 @@ func (r checkRunner) runScenarios(ctx context.Context, contract string, checks [
 	}
 	results := make([]CheckResult, len(checks))
 	for _, b := range scenarioBatches(r, proj, contract, checks) {
-		for _, res := range r.runBatch(ctx, b) {
+		batchResults := make([]CheckResult, len(b.checks))
+		if ctx.Err() != nil {
+			for i, c := range b.checks {
+				batchResults[i] = r.notRun(ctx, c)
+			}
+		} else {
+			batchResults = r.runBatch(ctx, b)
+		}
+		for _, res := range batchResults {
 			for i, c := range checks {
 				if c.ID == res.CheckId {
 					results[i] = res
@@ -777,7 +843,11 @@ func (r checkRunner) runBatch(ctx context.Context, b scenarioBatch) []CheckResul
 	bctx, cancel := context.WithTimeout(ctx, time.Duration(b.ctxSec)*time.Second)
 	defer cancel()
 	out, runErr := r.exec(bctx, b.dir, b.env, b.argv...)
-	if errors.Is(bctx.Err(), context.DeadlineExceeded) {
+	cut := runCancelled(ctx)
+	switch {
+	case cut:
+		runErr = errors.New(strings.TrimSpace(stoppedLine(ctx, r.since(start)/1000)))
+	case errors.Is(bctx.Err(), context.DeadlineExceeded):
 		runErr = fmt.Errorf("the batch was stopped after %ds", b.ctxSec)
 	}
 
@@ -794,21 +864,26 @@ func (r checkRunner) runBatch(ctx context.Context, b scenarioBatch) []CheckResul
 	}
 	results := make([]CheckResult, len(checks))
 	for i, c := range checks {
-		results[i] = r.scenarioResult(b, c, index, out, runErr)
+		results[i] = r.scenarioResult(b, c, index, out, runErr, cut)
 	}
 	return results
 }
 
 // scenarioResult is one selected scenario's result out of its contract's index. A
-// scenario the run recorded nothing for fails: no verdict is never a pass.
-func (r checkRunner) scenarioResult(b scenarioBatch, c review.SpecCheck, index map[string]scenarioVerdict, out []byte, runErr error) CheckResult {
+// scenario the run recorded nothing for fails (times out when the run was cancelled): no
+// verdict is never a pass.
+func (r checkRunner) scenarioResult(b scenarioBatch, c review.SpecCheck, index map[string]scenarioVerdict, out []byte, runErr error, cut bool) CheckResult {
 	v, ok := index[strVal(c.Source.Scenario)]
 	if !ok {
 		msg := noVerdict + "\n"
 		if runErr != nil {
 			msg += "[" + runErr.Error() + "]\n"
 		}
-		res := r.finish(c, checkFail, 0, append([]byte(msg+"\n"), logTail(out)...))
+		status := checkFail
+		if cut {
+			status = checkTimeout // the run's cancellation, not the code, left no verdict
+		}
+		res := r.finish(c, status, 0, append([]byte(msg+"\n"), logTail(out)...))
 		res.NoVerdict = ptr(true)
 		return res
 	}
