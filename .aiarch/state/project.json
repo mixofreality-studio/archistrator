@@ -26698,7 +26698,8 @@
         "@archistrator-platform/framework-go-conformance",
         "@archistrator-platform/method-assets",
         "@archistrator-platform/framework-go-app-generator/testgen",
-        "@archistrator-platform/framework-go-scenariohost"
+        "@archistrator-platform/framework-go-scenariohost",
+        "@archistrator-platform/framework-go/scenario"
       ],
       "title": "design-health engine contract",
       "$defs": {
