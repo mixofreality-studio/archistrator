@@ -109,13 +109,12 @@ var (
 	logTimestampRe = regexp.MustCompile(`\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})?`)
 	logClockRe     = regexp.MustCompile(`\b\d{2}:\d{2}:\d{2}\b`)
 	logPortFlagRe  = regexp.MustCompile(`--port[ =]\d+`)
-	// A substrate's own log lines come and go between identical runs, and carry the process's
-	// identity: the scenario host's Temporal dev server, and the in-process Temporal SDK worker's
-	// default-logger lines ("2026/12/02 01:40:07 INFO  Started Worker ... WorkerID <pid>@<host>@").
-	// Dropped outright: a line that sometimes exists changes the tail. A stdlib-format line with no
-	// level token is not dropped: an app's own log.Printf output can be the failure.
-	logInfraLineRe = regexp.MustCompile(`(?m)^.*(?:\blevel=(?:DEBUG|INFO|WARN|ERROR)\b|\bDevServer\b).*\n?|^\d{4}/\d{2}/\d{2} \d{2}:\d{2}:\d{2} (?:DEBUG|INFO|WARN|ERROR)\s.*\n?`)
-	// The SDK's default worker identity, pid@host@, quoted inside a line that is kept.
+	// A substrate's own log lines (the scenario host's Temporal dev server and the SDK worker's
+	// default logger: stdlib date and time, then a level) come and go between identical runs.
+	// Dropped outright: a line that sometimes exists changes the tail. A stdlib line with no level
+	// token stays: an app's own log.Printf can be the failure.
+	logInfraLineRe = regexp.MustCompile(`(?m)^(?:\d{4}/\d{2}/\d{2} \d{2}:\d{2}:\d{2} (?:DEBUG|INFO|WARN|ERROR)\s|.*(?:\blevel=(?:DEBUG|INFO|WARN|ERROR)\b|\bDevServer\b)).*\n?`)
+	// The SDK's WorkerID, pid@host@, quoted in a kept line: the process id is new every run.
 	logWorkerIDRe = regexp.MustCompile(`\b\d+@[\w.-]+@`)
 	// No leading \b: in a go test -json stream a tab is the two characters \t, right before the number.
 	logDurationRe = regexp.MustCompile(`\d+(?:\.\d+)?(?:ns|µs|us|ms|s|m|h)\b`)
@@ -129,7 +128,7 @@ var (
 // scrubLog removes what differs between two runs that failed identically.
 func scrubLog(log string) string {
 	log = logInfraLineRe.ReplaceAllString(log, "")
-	for _, re := range []*regexp.Regexp{logTimestampRe, logClockRe, logWorkerIDRe, logPathRe, logAddressRe, logPortFlagRe, logUUIDRe, logElapsedRe, logDurationRe} {
+	for _, re := range []*regexp.Regexp{logWorkerIDRe, logTimestampRe, logClockRe, logPathRe, logAddressRe, logPortFlagRe, logUUIDRe, logElapsedRe, logDurationRe} {
 		log = re.ReplaceAllString(log, "_")
 	}
 	return log

@@ -536,30 +536,32 @@ func TestFailureDigestSeesThroughRunNoise(t *testing.T) {
 	}
 }
 
-// RUN-041: ten attempts failed identically, but each in-process Temporal worker logged its own
-// PID, so no digest ever repeated and no-progress detection never fired.
-func TestFailureDigestIgnoresWorkerProcessIdentity(t *testing.T) {
+// RUN-041's attempts 9 and 10 of one scenario check failed identically; only the clock and the
+// process id on the Temporal SDK worker's default-logger lines differ. The digest must not see
+// either, or no-progress detection never fires.
+func TestFailureDigestIgnoresProcessIdentity(t *testing.T) {
 	const id = "scenario_todoListManager_add-a-todo-P2"
-	read := func(dir string) string {
-		b, err := os.ReadFile(filepath.Join("testdata", "fresh", "run041-logs", dir, id+".log"))
+	logOf := func(attempt string) string {
+		b, err := os.ReadFile(filepath.Join("testdata", "fresh", "run041-logs", attempt, id+".log"))
 		if err != nil {
 			t.Fatal(err)
 		}
 		return string(b)
 	}
-	results := []CheckResult{{CheckId: id, Status: checkFail}}
-	of := func(log string) func(CheckResult) string { return func(CheckResult) string { return log } }
-	a9, a10 := read("attempt9"), read("attempt10")
-	d9, d10 := failureDigest(results, of(a9)), failureDigest(results, of(a10))
+	digest := func(log string) string {
+		return failureDigest([]CheckResult{{CheckId: id, Status: checkFail}}, func(CheckResult) string { return log })
+	}
+	nine, ten := logOf("attempt9"), logOf("attempt10")
+	d9, d10 := digest(nine), digest(ten)
 	if d9 == "" || d9 != d10 {
 		t.Fatalf("RUN-041's identical failures must digest alike: %q vs %q", d9, d10)
 	}
-	changed := strings.Replace(a9, `"outcome":"listed"`, `"outcome":"other"`, 1)
-	if changed == a9 {
-		t.Fatal("the fixture no longer holds the assertion line this test alters")
+	changed := strings.Replace(nine, "is not a subset of", "does not equal", 1)
+	if changed == nine {
+		t.Fatalf("the attempt-9 log carries no assertion line to change:\n%s", nine)
 	}
-	if failureDigest(results, of(changed)) == d9 {
-		t.Error("a different assertion result must digest differently")
+	if digest(changed) == d9 {
+		t.Error("a different assertion must digest differently")
 	}
 }
 
@@ -632,14 +634,17 @@ func TestScrubLogRemovesRunNoise(t *testing.T) {
 	if got := scrubLog("kept\ntime=x level=ERROR msg=\"Queue reader\"\nINFO  DevServer ready\nalso kept\n"); got != "kept\nalso kept\n" {
 		t.Errorf("a substrate's own log lines must go, got %q", got)
 	}
-	if got := scrubLog("2026/12/02 01:40:07 INFO  Started Worker x\n2026/12/02 01:40:07 WARN  w\n2026/12/02 01:40:07 ERROR e\n2026/12/02 01:40:07 DEBUG d\nkept\n"); got != "kept\n" {
-		t.Errorf("the Temporal SDK's default-logger lines must go, got %q", got)
+	for _, level := range []string{"DEBUG", "INFO", "WARN", "ERROR"} {
+		sdk := "kept\n2026/12/02 01:40:07 " + level + "  Started Worker WorkerID 57862@a.local@\nalso kept\n"
+		if got := scrubLog(sdk); got != "kept\nalso kept\n" {
+			t.Errorf("an SDK default-logger %s line must go, got %q", level, got)
+		}
 	}
-	if got := scrubLog("2026/12/02 01:40:07 app printed this\n"); !strings.Contains(got, "app printed this") {
-		t.Errorf("a stdlib-format line without a level token can be the failure and must stay, got %q", got)
+	if got := scrubLog("2026/12/02 01:40:07 list store is unreachable\n"); !strings.Contains(got, "list store is unreachable") {
+		t.Errorf("an app's own log.Printf line must stay, got %q", got)
 	}
-	if a, b := scrubLog("boom WorkerID 57862@a.local@ gone\n"), scrubLog("boom WorkerID 67792@a.local@ gone\n"); a != b {
-		t.Errorf("a worker identity survived the scrub: %q vs %q", a, b)
+	if a, b := scrubLog("poller WorkerID 57862@a.local@ lost"), scrubLog("poller WorkerID 67792@a.local@ lost"); a != b {
+		t.Errorf("a quoted WorkerID survived the scrub: %q vs %q", a, b)
 	}
 	a := scrubLog(`FAIL pkg (1.234s) at 2026-10-31T17:34:48Z /tmp/x/wt/a.go:3 0xc000123 127.0.0.1:5432 took 12ms {"Elapsed":3.553} localhost:51234 run 3f2a1b4c-9d8e-4f10-a2b3-c4d5e6f70812`)
 	b := scrubLog(`FAIL pkg (9.1s) at 2026-11-01T01:02:03Z /var/y/wt/a.go:3 0xc000abc 127.0.0.1:60000 took 3ms {"Elapsed":0} localhost:60001 run 00000000-1111-4222-8333-444444444444`)
