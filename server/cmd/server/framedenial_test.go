@@ -44,7 +44,8 @@ func TestExtraMounts_DeniesFramingOnEveryResponse(t *testing.T) {
 		{http.MethodGet, "/api/v1/operations/query-operated-system-view/x", http.StatusUnauthorized, "unauthorized"},
 		// Composition-root API routes (dev mode injects a principal).
 		{http.MethodGet, "/api/v1/projects/x/operated-app-id", http.StatusOK, `"operatedAppId"`},
-		{http.MethodGet, "/api/userinfo", http.StatusOK, ""},
+		// The generated session probe, through the SessionProbeMount hook.
+		{http.MethodGet, "/api/userinfo", http.StatusOK, `"sub"`},
 		{http.MethodGet, "/healthz", http.StatusOK, `"status":"ok"`},
 		{http.MethodGet, "/readyz", http.StatusOK, `"status":"ok"`},
 		// A POST with no Content-Type is rejected by the MCP transport itself
@@ -74,6 +75,7 @@ func TestExtraMounts_DeniesFramingOnEveryResponse(t *testing.T) {
 			h := newTestAppHooks()
 			h.embeddedSPA = func() (fs.FS, bool) { return spaTestFS(), true }
 			dev := web.DevConfig{Enabled: true, Principal: devPrincipal()}
+			mountGeneratedSessionProbe(root, h, dev, nil)                       // main.gen.go's GET /api/userinfo mount
 			mountGeneratedMCP(root, h, dev, nil, testSecurity(), WebManagers{}) // main.gen.go's /mcp mount
 			h.ExtraMounts(root, &Config{ProjectStateGitLocal: tc.gitLocal}, dev, nil, testSecurity(), WebManagers{})
 

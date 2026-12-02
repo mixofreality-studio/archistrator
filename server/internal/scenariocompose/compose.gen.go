@@ -99,6 +99,47 @@ func nullOps(iface string, known, ops []string) map[string]bool {
 	return out
 }
 
+// faultKinds is the Manager error kind of each error code a plan may name: the kind's own name or the
+// wire code a generated handler answers it with. A code of no kind is an infrastructure failure.
+var faultKinds = map[string]fwm.Kind{
+	"ContractMisuse":      fwm.ContractMisuse,
+	"contract_misuse":     fwm.ContractMisuse,
+	"NotFound":            fwm.NotFound,
+	"not_found":           fwm.NotFound,
+	"Unauthorized":        fwm.Unauthorized,
+	"forbidden":           fwm.Unauthorized,
+	"FailedPrecondition":  fwm.FailedPrecondition,
+	"failed_precondition": fwm.FailedPrecondition,
+	"Infrastructure":      fwm.Infrastructure,
+	"infrastructure":      fwm.Infrastructure,
+}
+
+// faultError is the error an operation told to fail with code answers with; its detail names the
+// code, so the refusal a client sees says the failure was arranged.
+func faultError(code string) error {
+	kind, ok := faultKinds[code]
+	if !ok {
+		kind = fwm.Infrastructure
+	}
+	return fwm.New(kind, "scenario fault: "+code)
+}
+
+// raFaultError is the error an operation told to fail with code answers with: the
+// ResourceAccess kind of that name (Infrastructure for a code of none), marked not retryable so
+// the activity retry policy cannot retry the one arranged failure away.
+func raFaultError(code string) error {
+	kind := fwra.Infrastructure
+	for _, k := range fwra.Kinds() {
+		if k.String() == code {
+			kind = k
+			break
+		}
+	}
+	e := fwra.New(kind, "scenario fault: "+code)
+	e.Retryable = false
+	return e
+}
+
 // temporal is the Temporal client every Manager and Temporal-backed component shares,
 // dialled like the composition root dials it (the principal propagator included).
 func (s *subject) temporal() client.Client {
@@ -148,9 +189,11 @@ func buildActivityExecutionAccess(s *subject) projectstate.ActivityExecutionAcce
 
 // NewActivityExecutionAccess builds the real ActivityExecutionAccess the scenario drives: the generated component over the
 // substrates the scenario host booted. A test's constructors share their components.
+// The instance fails the operations the scenario registered with failNext.
 func NewActivityExecutionAccess(t *testing.T, h *scenariohost.Host) projectstate.ActivityExecutionAccess {
 	t.Helper()
-	return buildActivityExecutionAccess(subjectFor(t, h))
+	s := subjectFor(t, h)
+	return faultActivityExecutionAccess{inner: buildActivityExecutionAccess(s), take: s.h.TakeFault}
 }
 
 // nullActivityExecutionAccess wraps a ActivityExecutionAccess, answering the operations it was told to with their zero result.
@@ -246,6 +289,92 @@ func (n nullActivityExecutionAccess) ReadActivityExecution(rc fwra.Context, p0 p
 	return zero, nil
 }
 
+// faultActivityExecutionAccess wraps a ActivityExecutionAccess, failing the operations the scenario host was told to.
+type faultActivityExecutionAccess struct {
+	inner projectstate.ActivityExecutionAccess
+	take  func(component, op string) (string, bool)
+}
+
+func (f faultActivityExecutionAccess) OpenActivity(rc fwra.Context, p0 projectstate.ProjectID, p1 int64, p2 string, p3 projectstate.ActivityType, p4 projectstate.TestingVariant, p5 projectstate.LifecyclePin, p6 projectstate.RepoCredential, p7 fwra.IdempotencyKey) (projectstate.Version, error) {
+	if code, ok := f.take("activityExecutionAccess", "OpenActivity"); ok {
+		var zero projectstate.Version
+		return zero, raFaultError(code)
+	}
+	return f.inner.OpenActivity(rc, p0, p1, p2, p3, p4, p5, p6, p7)
+}
+
+func (f faultActivityExecutionAccess) StageTaskOutput(rc fwra.Context, p0 projectstate.ProjectID, p1 projectstate.Version, p2 int64, p3 string, p4 string, p5 string, p6 projectstate.ModelEnvelope, p7 projectstate.RepoCredential, p8 fwra.IdempotencyKey) (projectstate.StagedRef, error) {
+	if code, ok := f.take("activityExecutionAccess", "StageTaskOutput"); ok {
+		var zero projectstate.StagedRef
+		return zero, raFaultError(code)
+	}
+	return f.inner.StageTaskOutput(rc, p0, p1, p2, p3, p4, p5, p6, p7, p8)
+}
+
+func (f faultActivityExecutionAccess) RecordAttemptOutcome(rc fwra.Context, p0 projectstate.ProjectID, p1 int64, p2 string, p3 projectstate.TaskAttemptInput, p4 projectstate.RepoCredential, p5 fwra.IdempotencyKey) (projectstate.Version, error) {
+	if code, ok := f.take("activityExecutionAccess", "RecordAttemptOutcome"); ok {
+		var zero projectstate.Version
+		return zero, raFaultError(code)
+	}
+	return f.inner.RecordAttemptOutcome(rc, p0, p1, p2, p3, p4, p5)
+}
+
+func (f faultActivityExecutionAccess) OpenReviewRound(rc fwra.Context, p0 projectstate.ProjectID, p1 int64, p2 string, p3 projectstate.ReviewRoundInput, p4 projectstate.RepoCredential, p5 fwra.IdempotencyKey) (projectstate.Version, error) {
+	if code, ok := f.take("activityExecutionAccess", "OpenReviewRound"); ok {
+		var zero projectstate.Version
+		return zero, raFaultError(code)
+	}
+	return f.inner.OpenReviewRound(rc, p0, p1, p2, p3, p4, p5)
+}
+
+func (f faultActivityExecutionAccess) AppendReviewVerdict(rc fwra.Context, p0 projectstate.ProjectID, p1 int64, p2 string, p3 string, p4 projectstate.ReviewVerdict, p5 []projectstate.ReviewComment, p6 []projectstate.ReviewReply, p7 projectstate.RepoCredential, p8 fwra.IdempotencyKey) (projectstate.Version, error) {
+	if code, ok := f.take("activityExecutionAccess", "AppendReviewVerdict"); ok {
+		var zero projectstate.Version
+		return zero, raFaultError(code)
+	}
+	return f.inner.AppendReviewVerdict(rc, p0, p1, p2, p3, p4, p5, p6, p7, p8)
+}
+
+func (f faultActivityExecutionAccess) SetReviewCommentStatus(rc fwra.Context, p0 projectstate.ProjectID, p1 int64, p2 string, p3 string, p4 string, p5 string, p6 projectstate.RepoCredential, p7 fwra.IdempotencyKey) (projectstate.Version, error) {
+	if code, ok := f.take("activityExecutionAccess", "SetReviewCommentStatus"); ok {
+		var zero projectstate.Version
+		return zero, raFaultError(code)
+	}
+	return f.inner.SetReviewCommentStatus(rc, p0, p1, p2, p3, p4, p5, p6, p7)
+}
+
+func (f faultActivityExecutionAccess) DecideReviewRound(rc fwra.Context, p0 projectstate.ProjectID, p1 int64, p2 string, p3 string, p4 projectstate.ReviewRoundOutcome, p5 string, p6 projectstate.RepoCredential, p7 fwra.IdempotencyKey) (projectstate.Version, error) {
+	if code, ok := f.take("activityExecutionAccess", "DecideReviewRound"); ok {
+		var zero projectstate.Version
+		return zero, raFaultError(code)
+	}
+	return f.inner.DecideReviewRound(rc, p0, p1, p2, p3, p4, p5, p6, p7)
+}
+
+func (f faultActivityExecutionAccess) RecordActivityOutcome(rc fwra.Context, p0 projectstate.ProjectID, p1 int64, p2 string, p3 projectstate.ActivityOutcome, p4 projectstate.FailureReason, p5 string, p6 projectstate.RepoCredential, p7 fwra.IdempotencyKey) (projectstate.Version, error) {
+	if code, ok := f.take("activityExecutionAccess", "RecordActivityOutcome"); ok {
+		var zero projectstate.Version
+		return zero, raFaultError(code)
+	}
+	return f.inner.RecordActivityOutcome(rc, p0, p1, p2, p3, p4, p5, p6, p7)
+}
+
+func (f faultActivityExecutionAccess) RecordOperatorNote(rc fwra.Context, p0 projectstate.ProjectID, p1 int64, p2 string, p3 projectstate.OperatorNoteInput, p4 string, p5 projectstate.RepoCredential, p6 fwra.IdempotencyKey) (projectstate.Version, error) {
+	if code, ok := f.take("activityExecutionAccess", "RecordOperatorNote"); ok {
+		var zero projectstate.Version
+		return zero, raFaultError(code)
+	}
+	return f.inner.RecordOperatorNote(rc, p0, p1, p2, p3, p4, p5, p6)
+}
+
+func (f faultActivityExecutionAccess) ReadActivityExecution(rc fwra.Context, p0 projectstate.ProjectID, p1 string) (projectstate.ActivityExecution, error) {
+	if code, ok := f.take("activityExecutionAccess", "ReadActivityExecution"); ok {
+		var zero projectstate.ActivityExecution
+		return zero, raFaultError(code)
+	}
+	return f.inner.ReadActivityExecution(rc, p0, p1)
+}
+
 // buildArtifactAccess builds the ArtifactAccess a scenario drives, once per test.
 func buildArtifactAccess(s *subject) artifact.ArtifactAccess {
 	return memoize(s, "artifactAccess", func() artifact.ArtifactAccess {
@@ -255,9 +384,11 @@ func buildArtifactAccess(s *subject) artifact.ArtifactAccess {
 
 // NewArtifactAccess builds the real ArtifactAccess the scenario drives: the generated component over the
 // substrates the scenario host booted. A test's constructors share their components.
+// The instance fails the operations the scenario registered with failNext.
 func NewArtifactAccess(t *testing.T, h *scenariohost.Host) artifact.ArtifactAccess {
 	t.Helper()
-	return buildArtifactAccess(subjectFor(t, h))
+	s := subjectFor(t, h)
+	return faultArtifactAccess{inner: buildArtifactAccess(s), take: s.h.TakeFault}
 }
 
 // nullArtifactAccess wraps a ArtifactAccess, answering the operations it was told to with their zero result.
@@ -303,6 +434,44 @@ func (n nullArtifactAccess) StoreConstructionOutput(rc fwra.Context, p0 artifact
 	}
 	var zero string
 	return zero, nil
+}
+
+// faultArtifactAccess wraps a ArtifactAccess, failing the operations the scenario host was told to.
+type faultArtifactAccess struct {
+	inner artifact.ArtifactAccess
+	take  func(component, op string) (string, bool)
+}
+
+func (f faultArtifactAccess) GetTestRunIndex(rc fwra.Context, p0 artifact.TestRunRef) (artifact.TestRunIndex, error) {
+	if code, ok := f.take("artifactAccess", "GetTestRunIndex"); ok {
+		var zero artifact.TestRunIndex
+		return zero, raFaultError(code)
+	}
+	return f.inner.GetTestRunIndex(rc, p0)
+}
+
+func (f faultArtifactAccess) ReadTestRunFile(rc fwra.Context, p0 artifact.TestRunRef, p1 string) (artifact.ConstructionOutput, error) {
+	if code, ok := f.take("artifactAccess", "ReadTestRunFile"); ok {
+		var zero artifact.ConstructionOutput
+		return zero, raFaultError(code)
+	}
+	return f.inner.ReadTestRunFile(rc, p0, p1)
+}
+
+func (f faultArtifactAccess) RetrieveConstructionOutput(rc fwra.Context, p0 string) (artifact.ConstructionOutput, error) {
+	if code, ok := f.take("artifactAccess", "RetrieveConstructionOutput"); ok {
+		var zero artifact.ConstructionOutput
+		return zero, raFaultError(code)
+	}
+	return f.inner.RetrieveConstructionOutput(rc, p0)
+}
+
+func (f faultArtifactAccess) StoreConstructionOutput(rc fwra.Context, p0 artifact.ConstructionOutput) (string, error) {
+	if code, ok := f.take("artifactAccess", "StoreConstructionOutput"); ok {
+		var zero string
+		return zero, raFaultError(code)
+	}
+	return f.inner.StoreConstructionOutput(rc, p0)
 }
 
 // buildAutoscalerEngine builds the AutoscalerEngine a scenario drives, once per test.
@@ -386,7 +555,7 @@ func (n nullBillingEngine) ProjectCommitTimeComputeCost(rc fweng.Context, p0 eng
 // buildBillingManager builds the BillingManager a scenario drives, once per test.
 func buildBillingManager(s *subject) managerbilling.BillingManager {
 	return memoize(s, "billingManager", func() managerbilling.BillingManager {
-		m := managerbilling.NewBillingManager(s.temporal(), buildBillingStateAccess(s), buildUsageAccess(s), buildMerchantGatewayAccess(s), buildMessageBus(s), buildBillingEngine(s), buildInterventionEngine(s), buildProjectStateAccess(s))
+		m := managerbilling.NewBillingManager(s.temporal(), faultBillingStateAccess{inner: buildBillingStateAccess(s), take: s.h.TakeFault}, faultUsageAccess{inner: buildUsageAccess(s), take: s.h.TakeFault}, faultMerchantGatewayAccess{inner: buildMerchantGatewayAccess(s), take: s.h.TakeFault}, faultMessageBus{inner: buildMessageBus(s), take: s.h.TakeFault}, buildBillingEngine(s), buildInterventionEngine(s), faultProjectStateAccess{inner: buildProjectStateAccess(s), take: s.h.TakeFault})
 		w := worker.New(s.temporal(), managerbilling.TaskQueue, worker.Options{})
 		managerbilling.RegisterManagerWorker(w, m)
 		if err := w.Start(); err != nil {
@@ -402,9 +571,11 @@ func buildBillingManager(s *subject) managerbilling.BillingManager {
 
 // NewBillingManager builds the real BillingManager the scenario drives: the generated component over the
 // substrates the scenario host booted. A test's constructors share their components.
+// The instance fails the operations the scenario registered with failNext.
 func NewBillingManager(t *testing.T, h *scenariohost.Host) managerbilling.BillingManager {
 	t.Helper()
-	return buildBillingManager(subjectFor(t, h))
+	s := subjectFor(t, h)
+	return faultBillingManager{inner: buildBillingManager(s), take: s.h.TakeFault}
 }
 
 // nullBillingManager wraps a BillingManager, answering the operations it was told to with their zero result.
@@ -460,6 +631,52 @@ func (n nullBillingManager) RunShortfallSweep(rc fwm.Context, p0 string) (manage
 	return zero, nil
 }
 
+// faultBillingManager wraps a BillingManager, failing the operations the scenario host was told to.
+type faultBillingManager struct {
+	inner managerbilling.BillingManager
+	take  func(component, op string) (string, bool)
+}
+
+func (f faultBillingManager) CloseBillingCycle(rc fwm.Context, p0 uuid.UUID, p1 string) (managerbilling.CloseCycleResult, error) {
+	if code, ok := f.take("billingManager", "CloseBillingCycle"); ok {
+		var zero managerbilling.CloseCycleResult
+		return zero, faultError(code)
+	}
+	return f.inner.CloseBillingCycle(rc, p0, p1)
+}
+
+func (f faultBillingManager) GetBillingCycle(rc fwm.Context, p0 uuid.UUID, p1 string) (managerbilling.BillingCycleView, error) {
+	if code, ok := f.take("billingManager", "GetBillingCycle"); ok {
+		var zero managerbilling.BillingCycleView
+		return zero, faultError(code)
+	}
+	return f.inner.GetBillingCycle(rc, p0, p1)
+}
+
+func (f faultBillingManager) OnboardPaymentIntegration(rc fwm.Context, p0 uuid.UUID) (managerbilling.BillingRef, error) {
+	if code, ok := f.take("billingManager", "OnboardPaymentIntegration"); ok {
+		var zero managerbilling.BillingRef
+		return zero, faultError(code)
+	}
+	return f.inner.OnboardPaymentIntegration(rc, p0)
+}
+
+func (f faultBillingManager) RegisterCustomer(rc fwm.Context, p0 uuid.UUID, p1 string) (managerbilling.BillingRef, error) {
+	if code, ok := f.take("billingManager", "RegisterCustomer"); ok {
+		var zero managerbilling.BillingRef
+		return zero, faultError(code)
+	}
+	return f.inner.RegisterCustomer(rc, p0, p1)
+}
+
+func (f faultBillingManager) RunShortfallSweep(rc fwm.Context, p0 string) (managerbilling.ShortfallSweepResult, error) {
+	if code, ok := f.take("billingManager", "RunShortfallSweep"); ok {
+		var zero managerbilling.ShortfallSweepResult
+		return zero, faultError(code)
+	}
+	return f.inner.RunShortfallSweep(rc, p0)
+}
+
 // buildBillingStateAccess builds the BillingStateAccess a scenario drives, once per test.
 func buildBillingStateAccess(s *subject) billingstate.BillingStateAccess {
 	return memoize(s, "billingStateAccess", func() billingstate.BillingStateAccess {
@@ -473,9 +690,11 @@ func buildBillingStateAccess(s *subject) billingstate.BillingStateAccess {
 
 // NewBillingStateAccess builds the real BillingStateAccess the scenario drives: the generated component over the
 // substrates the scenario host booted. A test's constructors share their components.
+// The instance fails the operations the scenario registered with failNext.
 func NewBillingStateAccess(t *testing.T, h *scenariohost.Host) billingstate.BillingStateAccess {
 	t.Helper()
-	return buildBillingStateAccess(subjectFor(t, h))
+	s := subjectFor(t, h)
+	return faultBillingStateAccess{inner: buildBillingStateAccess(s), take: s.h.TakeFault}
 }
 
 // nullBillingStateAccess wraps a BillingStateAccess, answering the operations it was told to with their zero result.
@@ -555,10 +774,80 @@ func (n nullBillingStateAccess) SettleCycle(rc fwra.Context, p0 uuid.UUID, p1 bi
 	return zero, nil
 }
 
+// faultBillingStateAccess wraps a BillingStateAccess, failing the operations the scenario host was told to.
+type faultBillingStateAccess struct {
+	inner billingstate.BillingStateAccess
+	take  func(component, op string) (string, bool)
+}
+
+func (f faultBillingStateAccess) BindGatewayLive(rc fwra.Context, p0 uuid.UUID, p1 billingstate.Version, p2 billingstate.GatewayBinding, p3 fwra.IdempotencyKey) (billingstate.Version, error) {
+	if code, ok := f.take("billingStateAccess", "BindGatewayLive"); ok {
+		var zero billingstate.Version
+		return zero, raFaultError(code)
+	}
+	return f.inner.BindGatewayLive(rc, p0, p1, p2, p3)
+}
+
+func (f faultBillingStateAccess) ReadBilling(rc fwra.Context, p0 uuid.UUID) (billingstate.Billing, error) {
+	if code, ok := f.take("billingStateAccess", "ReadBilling"); ok {
+		var zero billingstate.Billing
+		return zero, raFaultError(code)
+	}
+	return f.inner.ReadBilling(rc, p0)
+}
+
+func (f faultBillingStateAccess) ReadCycle(rc fwra.Context, p0 uuid.UUID, p1 string) (billingstate.BillingCycle, error) {
+	if code, ok := f.take("billingStateAccess", "ReadCycle"); ok {
+		var zero billingstate.BillingCycle
+		return zero, raFaultError(code)
+	}
+	return f.inner.ReadCycle(rc, p0, p1)
+}
+
+func (f faultBillingStateAccess) ReadDeclinedCycles(rc fwra.Context, p0 billingstate.DelinquencyScope) ([]billingstate.DeclinedCycle, error) {
+	if code, ok := f.take("billingStateAccess", "ReadDeclinedCycles"); ok {
+		var zero []billingstate.DeclinedCycle
+		return zero, raFaultError(code)
+	}
+	return f.inner.ReadDeclinedCycles(rc, p0)
+}
+
+func (f faultBillingStateAccess) ReadPersistentlyDelinquentCustomers(rc fwra.Context, p0 billingstate.DelinquencyScope) ([]billingstate.CustomerSummary, error) {
+	if code, ok := f.take("billingStateAccess", "ReadPersistentlyDelinquentCustomers"); ok {
+		var zero []billingstate.CustomerSummary
+		return zero, raFaultError(code)
+	}
+	return f.inner.ReadPersistentlyDelinquentCustomers(rc, p0)
+}
+
+func (f faultBillingStateAccess) RegisterCustomer(rc fwra.Context, p0 uuid.UUID, p1 billingstate.Version, p2 billingstate.CustomerProfile, p3 fwra.IdempotencyKey) (billingstate.Version, error) {
+	if code, ok := f.take("billingStateAccess", "RegisterCustomer"); ok {
+		var zero billingstate.Version
+		return zero, raFaultError(code)
+	}
+	return f.inner.RegisterCustomer(rc, p0, p1, p2, p3)
+}
+
+func (f faultBillingStateAccess) ResettleCycle(rc fwra.Context, p0 uuid.UUID, p1 billingstate.Version, p2 string, p3 billingstate.BillingOutcome, p4 fwra.IdempotencyKey) (billingstate.Version, error) {
+	if code, ok := f.take("billingStateAccess", "ResettleCycle"); ok {
+		var zero billingstate.Version
+		return zero, raFaultError(code)
+	}
+	return f.inner.ResettleCycle(rc, p0, p1, p2, p3, p4)
+}
+
+func (f faultBillingStateAccess) SettleCycle(rc fwra.Context, p0 uuid.UUID, p1 billingstate.Version, p2 string, p3 billingstate.BillingOutcome, p4 fwra.IdempotencyKey) (billingstate.Version, error) {
+	if code, ok := f.take("billingStateAccess", "SettleCycle"); ok {
+		var zero billingstate.Version
+		return zero, raFaultError(code)
+	}
+	return f.inner.SettleCycle(rc, p0, p1, p2, p3, p4)
+}
+
 // buildDeliveryManager builds the DeliveryManager a scenario drives, once per test.
 func buildDeliveryManager(s *subject) delivery.DeliveryManager {
 	return memoize(s, "deliveryManager", func() delivery.DeliveryManager {
-		m := delivery.NewDeliveryManager(s.temporal(), buildProjectStateAccess(s), buildArtifactAccess(s), buildInterventionEngine(s), buildReviewEngine(s), buildEstimationEngine(s), buildOperationEstimationEngine(s), buildBillingEngine(s), buildDesignHealthEngine(s), nil, buildSourceControlAccess(s), buildGitActivityStatusAccess(s), buildDesignSessionAccess(s), buildActivityExecutionAccess(s), buildMessageBus(s), buildEpisodeAccess(s), time.Duration(1800000000000), "tiered")
+		m := delivery.NewDeliveryManager(s.temporal(), faultProjectStateAccess{inner: buildProjectStateAccess(s), take: s.h.TakeFault}, faultArtifactAccess{inner: buildArtifactAccess(s), take: s.h.TakeFault}, buildInterventionEngine(s), buildReviewEngine(s), buildEstimationEngine(s), buildOperationEstimationEngine(s), buildBillingEngine(s), buildDesignHealthEngine(s), nil, faultSourceControlAccess{inner: buildSourceControlAccess(s), take: s.h.TakeFault}, faultGitActivityStatusAccess{inner: buildGitActivityStatusAccess(s), take: s.h.TakeFault}, faultDesignSessionAccess{inner: buildDesignSessionAccess(s), take: s.h.TakeFault}, faultActivityExecutionAccess{inner: buildActivityExecutionAccess(s), take: s.h.TakeFault}, faultMessageBus{inner: buildMessageBus(s), take: s.h.TakeFault}, faultEpisodeAccess{inner: buildEpisodeAccess(s), take: s.h.TakeFault}, time.Duration(1800000000000), "tiered")
 		// An optional-dormant dependency has no variant here: the Worker stays unregistered,
 		// as the composition root's Register<Iface>Worker gate would leave it.
 		return m
@@ -567,9 +856,11 @@ func buildDeliveryManager(s *subject) delivery.DeliveryManager {
 
 // NewDeliveryManager builds the real DeliveryManager the scenario drives: the generated component over the
 // substrates the scenario host booted. A test's constructors share their components.
+// The instance fails the operations the scenario registered with failNext.
 func NewDeliveryManager(t *testing.T, h *scenariohost.Host) delivery.DeliveryManager {
 	t.Helper()
-	return buildDeliveryManager(subjectFor(t, h))
+	s := subjectFor(t, h)
+	return faultDeliveryManager{inner: buildDeliveryManager(s), take: s.h.TakeFault}
 }
 
 // nullDeliveryManager wraps a DeliveryManager, answering the operations it was told to with their zero result.
@@ -667,6 +958,94 @@ func (n nullDeliveryManager) QueryActivityView(rc fwm.Context, p0 delivery.Proje
 	return zero, nil
 }
 
+// faultDeliveryManager wraps a DeliveryManager, failing the operations the scenario host was told to.
+type faultDeliveryManager struct {
+	inner delivery.DeliveryManager
+	take  func(component, op string) (string, bool)
+}
+
+func (f faultDeliveryManager) StartProject(rc fwm.Context, p0 delivery.OwnerScope, p1 string, p2 *string, p3 *delivery.OperatingModel, p4 *delivery.ResearchInput, p5 bool) (delivery.StartProjectResult, error) {
+	if code, ok := f.take("deliveryManager", "StartProject"); ok {
+		var zero delivery.StartProjectResult
+		return zero, faultError(code)
+	}
+	return f.inner.StartProject(rc, p0, p1, p2, p3, p4, p5)
+}
+
+func (f faultDeliveryManager) ExecuteNextActivity(rc fwm.Context, p0 delivery.ProjectID, p1 string) (delivery.PumpResult, error) {
+	if code, ok := f.take("deliveryManager", "ExecuteNextActivity"); ok {
+		var zero delivery.PumpResult
+		return zero, faultError(code)
+	}
+	return f.inner.ExecuteNextActivity(rc, p0, p1)
+}
+
+func (f faultDeliveryManager) DispatchActivityTask(rc fwm.Context, p0 delivery.ProjectID, p1 delivery.ActivityID, p2 string, p3 *delivery.ReviewFeedback) (delivery.SessionRef, error) {
+	if code, ok := f.take("deliveryManager", "DispatchActivityTask"); ok {
+		var zero delivery.SessionRef
+		return zero, faultError(code)
+	}
+	return f.inner.DispatchActivityTask(rc, p0, p1, p2, p3)
+}
+
+func (f faultDeliveryManager) SubmitReviewDecision(rc fwm.Context, p0 delivery.ProjectID, p1 delivery.ActivityID, p2 string, p3 delivery.ReviewDecisionInput, p4 *delivery.ReviewFeedback) error {
+	if code, ok := f.take("deliveryManager", "SubmitReviewDecision"); ok {
+		return faultError(code)
+	}
+	return f.inner.SubmitReviewDecision(rc, p0, p1, p2, p3, p4)
+}
+
+func (f faultDeliveryManager) AskQuestions(rc fwm.Context, p0 delivery.ProjectID, p1 delivery.ActivityID, p2 string, p3 string, p4 []delivery.AnchoredComment) error {
+	if code, ok := f.take("deliveryManager", "AskQuestions"); ok {
+		return faultError(code)
+	}
+	return f.inner.AskQuestions(rc, p0, p1, p2, p3, p4)
+}
+
+func (f faultDeliveryManager) AcknowledgeStaleBasis(rc fwm.Context, p0 delivery.ProjectID, p1 delivery.ActivityID, p2 string, p3 string) error {
+	if code, ok := f.take("deliveryManager", "AcknowledgeStaleBasis"); ok {
+		return faultError(code)
+	}
+	return f.inner.AcknowledgeStaleBasis(rc, p0, p1, p2, p3)
+}
+
+func (f faultDeliveryManager) SetProjectRunState(rc fwm.Context, p0 delivery.ProjectID, p1 delivery.ProjectRunState, p2 string) error {
+	if code, ok := f.take("deliveryManager", "SetProjectRunState"); ok {
+		return faultError(code)
+	}
+	return f.inner.SetProjectRunState(rc, p0, p1, p2)
+}
+
+func (f faultDeliveryManager) OverrideActivity(rc fwm.Context, p0 delivery.ProjectID, p1 delivery.ActivityID, p2 delivery.ActivityOverride) error {
+	if code, ok := f.take("deliveryManager", "OverrideActivity"); ok {
+		return faultError(code)
+	}
+	return f.inner.OverrideActivity(rc, p0, p1, p2)
+}
+
+func (f faultDeliveryManager) SetProjectExecutionPolicy(rc fwm.Context, p0 delivery.ProjectID, p1 delivery.ExecutionPolicyInput) error {
+	if code, ok := f.take("deliveryManager", "SetProjectExecutionPolicy"); ok {
+		return faultError(code)
+	}
+	return f.inner.SetProjectExecutionPolicy(rc, p0, p1)
+}
+
+func (f faultDeliveryManager) QueryProjectView(rc fwm.Context, p0 delivery.ProjectViewQuery) (delivery.ProjectView, error) {
+	if code, ok := f.take("deliveryManager", "QueryProjectView"); ok {
+		var zero delivery.ProjectView
+		return zero, faultError(code)
+	}
+	return f.inner.QueryProjectView(rc, p0)
+}
+
+func (f faultDeliveryManager) QueryActivityView(rc fwm.Context, p0 delivery.ProjectID, p1 delivery.ActivityID) (delivery.ActivityView, error) {
+	if code, ok := f.take("deliveryManager", "QueryActivityView"); ok {
+		var zero delivery.ActivityView
+		return zero, faultError(code)
+	}
+	return f.inner.QueryActivityView(rc, p0, p1)
+}
+
 // buildDesignHealthEngine builds the DesignHealthEngine a scenario drives, once per test.
 func buildDesignHealthEngine(s *subject) designhealth.DesignHealthEngine {
 	return memoize(s, "designHealthEngine", func() designhealth.DesignHealthEngine {
@@ -711,9 +1090,11 @@ func buildDesignSessionAccess(s *subject) projectstate.DesignSessionAccess {
 
 // NewDesignSessionAccess builds the real DesignSessionAccess the scenario drives: the generated component over the
 // substrates the scenario host booted. A test's constructors share their components.
+// The instance fails the operations the scenario registered with failNext.
 func NewDesignSessionAccess(t *testing.T, h *scenariohost.Host) projectstate.DesignSessionAccess {
 	t.Helper()
-	return buildDesignSessionAccess(subjectFor(t, h))
+	s := subjectFor(t, h)
+	return faultDesignSessionAccess{inner: buildDesignSessionAccess(s), take: s.h.TakeFault}
 }
 
 // nullDesignSessionAccess wraps a DesignSessionAccess, answering the operations it was told to with their zero result.
@@ -769,6 +1150,52 @@ func (n nullDesignSessionAccess) SeedReviewCommentsOnBranch(rc fwra.Context, p0 
 	return zero, nil
 }
 
+// faultDesignSessionAccess wraps a DesignSessionAccess, failing the operations the scenario host was told to.
+type faultDesignSessionAccess struct {
+	inner projectstate.DesignSessionAccess
+	take  func(component, op string) (string, bool)
+}
+
+func (f faultDesignSessionAccess) ReadProjectOnBranch(rc fwra.Context, p0 projectstate.ProjectID, p1 string) (projectstate.ProjectEnvelope, error) {
+	if code, ok := f.take("designSessionAccess", "ReadProjectOnBranch"); ok {
+		var zero projectstate.ProjectEnvelope
+		return zero, raFaultError(code)
+	}
+	return f.inner.ReadProjectOnBranch(rc, p0, p1)
+}
+
+func (f faultDesignSessionAccess) StageArtifactForReviewOnBranch(rc fwra.Context, p0 projectstate.ProjectID, p1 projectstate.Version, p2 string, p3 projectstate.ModelEnvelope, p4 fwra.IdempotencyKey) (projectstate.Version, error) {
+	if code, ok := f.take("designSessionAccess", "StageArtifactForReviewOnBranch"); ok {
+		var zero projectstate.Version
+		return zero, raFaultError(code)
+	}
+	return f.inner.StageArtifactForReviewOnBranch(rc, p0, p1, p2, p3, p4)
+}
+
+func (f faultDesignSessionAccess) CommitArtifactWithProvenance(rc fwra.Context, p0 projectstate.ProjectID, p1 projectstate.Version, p2 projectstate.ArtifactKind, p3 string, p4 string) (projectstate.Version, error) {
+	if code, ok := f.take("designSessionAccess", "CommitArtifactWithProvenance"); ok {
+		var zero projectstate.Version
+		return zero, raFaultError(code)
+	}
+	return f.inner.CommitArtifactWithProvenance(rc, p0, p1, p2, p3, p4)
+}
+
+func (f faultDesignSessionAccess) ReconcileBranchFromMain(rc fwra.Context, p0 projectstate.ProjectID, p1 projectstate.Version, p2 string, p3 []projectstate.ArtifactKind, p4 fwra.IdempotencyKey) (projectstate.Version, error) {
+	if code, ok := f.take("designSessionAccess", "ReconcileBranchFromMain"); ok {
+		var zero projectstate.Version
+		return zero, raFaultError(code)
+	}
+	return f.inner.ReconcileBranchFromMain(rc, p0, p1, p2, p3, p4)
+}
+
+func (f faultDesignSessionAccess) SeedReviewCommentsOnBranch(rc fwra.Context, p0 projectstate.ProjectID, p1 projectstate.Version, p2 string, p3 projectstate.ArtifactKind, p4 int64, p5 []projectstate.ReviewComment, p6 []projectstate.ReviewReply, p7 fwra.IdempotencyKey) (projectstate.Version, error) {
+	if code, ok := f.take("designSessionAccess", "SeedReviewCommentsOnBranch"); ok {
+		var zero projectstate.Version
+		return zero, raFaultError(code)
+	}
+	return f.inner.SeedReviewCommentsOnBranch(rc, p0, p1, p2, p3, p4, p5, p6, p7)
+}
+
 // buildEpisodeAccess builds the EpisodeAccess a scenario drives, once per test.
 func buildEpisodeAccess(s *subject) episode.EpisodeAccess {
 	return memoize(s, "episodeAccess", func() episode.EpisodeAccess {
@@ -778,9 +1205,11 @@ func buildEpisodeAccess(s *subject) episode.EpisodeAccess {
 
 // NewEpisodeAccess builds the real EpisodeAccess the scenario drives: the generated component over the
 // substrates the scenario host booted. A test's constructors share their components.
+// The instance fails the operations the scenario registered with failNext.
 func NewEpisodeAccess(t *testing.T, h *scenariohost.Host) episode.EpisodeAccess {
 	t.Helper()
-	return buildEpisodeAccess(subjectFor(t, h))
+	s := subjectFor(t, h)
+	return faultEpisodeAccess{inner: buildEpisodeAccess(s), take: s.h.TakeFault}
 }
 
 // nullEpisodeAccess wraps a EpisodeAccess, answering the operations it was told to with their zero result.
@@ -817,6 +1246,35 @@ func (n nullEpisodeAccess) ReadTraceEvents(rc fwra.Context, p0 episode.ProjectID
 	}
 	var zero []json.RawMessage
 	return zero, nil
+}
+
+// faultEpisodeAccess wraps a EpisodeAccess, failing the operations the scenario host was told to.
+type faultEpisodeAccess struct {
+	inner episode.EpisodeAccess
+	take  func(component, op string) (string, bool)
+}
+
+func (f faultEpisodeAccess) AppendEpisode(rc fwra.Context, p0 episode.ProjectID, p1 episode.EpisodeRecord) error {
+	if code, ok := f.take("episodeAccess", "AppendEpisode"); ok {
+		return raFaultError(code)
+	}
+	return f.inner.AppendEpisode(rc, p0, p1)
+}
+
+func (f faultEpisodeAccess) ListEpisodes(rc fwra.Context, p0 episode.EpisodeQuery) ([]episode.EpisodeRecord, error) {
+	if code, ok := f.take("episodeAccess", "ListEpisodes"); ok {
+		var zero []episode.EpisodeRecord
+		return zero, raFaultError(code)
+	}
+	return f.inner.ListEpisodes(rc, p0)
+}
+
+func (f faultEpisodeAccess) ReadTraceEvents(rc fwra.Context, p0 episode.ProjectID, p1 string) ([]json.RawMessage, error) {
+	if code, ok := f.take("episodeAccess", "ReadTraceEvents"); ok {
+		var zero []json.RawMessage
+		return zero, raFaultError(code)
+	}
+	return f.inner.ReadTraceEvents(rc, p0, p1)
 }
 
 // buildEstimationEngine builds the EstimationEngine a scenario drives, once per test.
@@ -887,9 +1345,11 @@ func buildGitActivityStatusAccess(s *subject) projectstate.GitActivityStatusAcce
 
 // NewGitActivityStatusAccess builds the real GitActivityStatusAccess the scenario drives: the generated component over the
 // substrates the scenario host booted. A test's constructors share their components.
+// The instance fails the operations the scenario registered with failNext.
 func NewGitActivityStatusAccess(t *testing.T, h *scenariohost.Host) projectstate.GitActivityStatusAccess {
 	t.Helper()
-	return buildGitActivityStatusAccess(subjectFor(t, h))
+	s := subjectFor(t, h)
+	return faultGitActivityStatusAccess{inner: buildGitActivityStatusAccess(s), take: s.h.TakeFault}
 }
 
 // nullGitActivityStatusAccess wraps a GitActivityStatusAccess, answering the operations it was told to with their zero result.
@@ -919,6 +1379,28 @@ func (n nullGitActivityStatusAccess) RecordActivityCIObserved(rc fwra.Context, p
 	}
 	var zero projectstate.Version
 	return zero, nil
+}
+
+// faultGitActivityStatusAccess wraps a GitActivityStatusAccess, failing the operations the scenario host was told to.
+type faultGitActivityStatusAccess struct {
+	inner projectstate.GitActivityStatusAccess
+	take  func(component, op string) (string, bool)
+}
+
+func (f faultGitActivityStatusAccess) RecordActivityBranchOpened(rc fwra.Context, p0 projectstate.ProjectID, p1 string, p2 string, p3 string, p4 string, p5 string, p6 bool, p7 projectstate.RepoCredential, p8 fwra.IdempotencyKey) (projectstate.Version, error) {
+	if code, ok := f.take("gitActivityStatusAccess", "RecordActivityBranchOpened"); ok {
+		var zero projectstate.Version
+		return zero, raFaultError(code)
+	}
+	return f.inner.RecordActivityBranchOpened(rc, p0, p1, p2, p3, p4, p5, p6, p7, p8)
+}
+
+func (f faultGitActivityStatusAccess) RecordActivityCIObserved(rc fwra.Context, p0 projectstate.ProjectID, p1 string, p2 projectstate.CICheckState, p3 projectstate.RepoCredential, p4 fwra.IdempotencyKey) (projectstate.Version, error) {
+	if code, ok := f.take("gitActivityStatusAccess", "RecordActivityCIObserved"); ok {
+		var zero projectstate.Version
+		return zero, raFaultError(code)
+	}
+	return f.inner.RecordActivityCIObserved(rc, p0, p1, p2, p3, p4)
 }
 
 // buildInterventionEngine builds the InterventionEngine a scenario drives, once per test.
@@ -993,9 +1475,11 @@ func buildMerchantGatewayAccess(s *subject) merchantgateway.MerchantGatewayAcces
 
 // NewMerchantGatewayAccess builds the real MerchantGatewayAccess the scenario drives: the generated component over the
 // substrates the scenario host booted. A test's constructors share their components.
+// The instance fails the operations the scenario registered with failNext.
 func NewMerchantGatewayAccess(t *testing.T, h *scenariohost.Host) merchantgateway.MerchantGatewayAccess {
 	t.Helper()
-	return buildMerchantGatewayAccess(subjectFor(t, h))
+	s := subjectFor(t, h)
+	return faultMerchantGatewayAccess{inner: buildMerchantGatewayAccess(s), take: s.h.TakeFault}
 }
 
 // nullMerchantGatewayAccess wraps a MerchantGatewayAccess, answering the operations it was told to with their zero result.
@@ -1033,6 +1517,34 @@ func (n nullMerchantGatewayAccess) ReadStoredInstrument(rc fwra.Context, p0 uuid
 	return zero, nil
 }
 
+// faultMerchantGatewayAccess wraps a MerchantGatewayAccess, failing the operations the scenario host was told to.
+type faultMerchantGatewayAccess struct {
+	inner merchantgateway.MerchantGatewayAccess
+	take  func(component, op string) (string, bool)
+}
+
+func (f faultMerchantGatewayAccess) ChargeCustomer(rc fwra.Context, p0 uuid.UUID, p1 merchantgateway.Money, p2 string) error {
+	if code, ok := f.take("merchantGatewayAccess", "ChargeCustomer"); ok {
+		return raFaultError(code)
+	}
+	return f.inner.ChargeCustomer(rc, p0, p1, p2)
+}
+
+func (f faultMerchantGatewayAccess) ValidateStoredInstrument(rc fwra.Context, p0 uuid.UUID, p1 string) error {
+	if code, ok := f.take("merchantGatewayAccess", "ValidateStoredInstrument"); ok {
+		return raFaultError(code)
+	}
+	return f.inner.ValidateStoredInstrument(rc, p0, p1)
+}
+
+func (f faultMerchantGatewayAccess) ReadStoredInstrument(rc fwra.Context, p0 uuid.UUID) (merchantgateway.StoredInstrument, error) {
+	if code, ok := f.take("merchantGatewayAccess", "ReadStoredInstrument"); ok {
+		var zero merchantgateway.StoredInstrument
+		return zero, raFaultError(code)
+	}
+	return f.inner.ReadStoredInstrument(rc, p0)
+}
+
 // buildMessageBus builds the MessageBus a scenario drives, once per test.
 func buildMessageBus(s *subject) messagebus.MessageBus {
 	return memoize(s, "messageBus", func() messagebus.MessageBus {
@@ -1042,9 +1554,11 @@ func buildMessageBus(s *subject) messagebus.MessageBus {
 
 // NewMessageBus builds the real MessageBus the scenario drives: the generated component over the
 // substrates the scenario host booted. A test's constructors share their components.
+// The instance fails the operations the scenario registered with failNext.
 func NewMessageBus(t *testing.T, h *scenariohost.Host) messagebus.MessageBus {
 	t.Helper()
-	return buildMessageBus(subjectFor(t, h))
+	s := subjectFor(t, h)
+	return faultMessageBus{inner: buildMessageBus(s), take: s.h.TakeFault}
 }
 
 // nullMessageBus wraps a MessageBus, answering the operations it was told to with their zero result.
@@ -1082,6 +1596,34 @@ func (n nullMessageBus) DescribeSchedule(rc fwra.Context, p0 messagebus.Schedule
 	return zero, nil
 }
 
+// faultMessageBus wraps a MessageBus, failing the operations the scenario host was told to.
+type faultMessageBus struct {
+	inner messagebus.MessageBus
+	take  func(component, op string) (string, bool)
+}
+
+func (f faultMessageBus) DeliverSignal(rc fwra.Context, p0 messagebus.ExecutionID, p1 messagebus.SignalName, p2 messagebus.ExecutionPayload, p3 *messagebus.ExecutionStart) error {
+	if code, ok := f.take("messageBus", "DeliverSignal"); ok {
+		return raFaultError(code)
+	}
+	return f.inner.DeliverSignal(rc, p0, p1, p2, p3)
+}
+
+func (f faultMessageBus) RegisterSchedule(rc fwra.Context, p0 messagebus.ScheduleID, p1 messagebus.ScheduleSpec) error {
+	if code, ok := f.take("messageBus", "RegisterSchedule"); ok {
+		return raFaultError(code)
+	}
+	return f.inner.RegisterSchedule(rc, p0, p1)
+}
+
+func (f faultMessageBus) DescribeSchedule(rc fwra.Context, p0 messagebus.ScheduleID) (messagebus.ScheduleDescription, error) {
+	if code, ok := f.take("messageBus", "DescribeSchedule"); ok {
+		var zero messagebus.ScheduleDescription
+		return zero, raFaultError(code)
+	}
+	return f.inner.DescribeSchedule(rc, p0)
+}
+
 // buildOperatedRuntimeAccess builds the OperatedRuntimeAccess a scenario drives, once per test.
 func buildOperatedRuntimeAccess(s *subject) operatedruntime.OperatedRuntimeAccess {
 	return memoize(s, "operatedRuntimeAccess", func() operatedruntime.OperatedRuntimeAccess {
@@ -1091,9 +1633,11 @@ func buildOperatedRuntimeAccess(s *subject) operatedruntime.OperatedRuntimeAcces
 
 // NewOperatedRuntimeAccess builds the real OperatedRuntimeAccess the scenario drives: the generated component over the
 // substrates the scenario host booted. A test's constructors share their components.
+// The instance fails the operations the scenario registered with failNext.
 func NewOperatedRuntimeAccess(t *testing.T, h *scenariohost.Host) operatedruntime.OperatedRuntimeAccess {
 	t.Helper()
-	return buildOperatedRuntimeAccess(subjectFor(t, h))
+	s := subjectFor(t, h)
+	return faultOperatedRuntimeAccess{inner: buildOperatedRuntimeAccess(s), take: s.h.TakeFault}
 }
 
 // nullOperatedRuntimeAccess wraps a OperatedRuntimeAccess, answering the operations it was told to with their zero result.
@@ -1163,6 +1707,66 @@ func (n nullOperatedRuntimeAccess) Withdraw(rc fwra.Context, p0 uuid.UUID, p1 fw
 	return nil
 }
 
+// faultOperatedRuntimeAccess wraps a OperatedRuntimeAccess, failing the operations the scenario host was told to.
+type faultOperatedRuntimeAccess struct {
+	inner operatedruntime.OperatedRuntimeAccess
+	take  func(component, op string) (string, bool)
+}
+
+func (f faultOperatedRuntimeAccess) GetApplicationHealth(rc fwra.Context, p0 uuid.UUID) (operatedruntime.RuntimeStatus, error) {
+	if code, ok := f.take("operatedRuntimeAccess", "GetApplicationHealth"); ok {
+		var zero operatedruntime.RuntimeStatus
+		return zero, raFaultError(code)
+	}
+	return f.inner.GetApplicationHealth(rc, p0)
+}
+
+func (f faultOperatedRuntimeAccess) GetDeploymentResourceHealth(rc fwra.Context, p0 uuid.UUID, p1 operatedruntime.RuntimeDesiredState) ([]operatedruntime.ModelKeyHealth, error) {
+	if code, ok := f.take("operatedRuntimeAccess", "GetDeploymentResourceHealth"); ok {
+		var zero []operatedruntime.ModelKeyHealth
+		return zero, raFaultError(code)
+	}
+	return f.inner.GetDeploymentResourceHealth(rc, p0, p1)
+}
+
+func (f faultOperatedRuntimeAccess) GetSloStatus(rc fwra.Context, p0 uuid.UUID) (operatedruntime.SloStatus, error) {
+	if code, ok := f.take("operatedRuntimeAccess", "GetSloStatus"); ok {
+		var zero operatedruntime.SloStatus
+		return zero, raFaultError(code)
+	}
+	return f.inner.GetSloStatus(rc, p0)
+}
+
+func (f faultOperatedRuntimeAccess) PublishDesiredState(rc fwra.Context, p0 uuid.UUID, p1 operatedruntime.RuntimeDesiredState, p2 fwra.IdempotencyKey) error {
+	if code, ok := f.take("operatedRuntimeAccess", "PublishDesiredState"); ok {
+		return raFaultError(code)
+	}
+	return f.inner.PublishDesiredState(rc, p0, p1, p2)
+}
+
+func (f faultOperatedRuntimeAccess) ReadComputeAttribution(rc fwra.Context, p0 uuid.UUID, p1 operatedruntime.AttributionWindow) (operatedruntime.ComputeAttribution, error) {
+	if code, ok := f.take("operatedRuntimeAccess", "ReadComputeAttribution"); ok {
+		var zero operatedruntime.ComputeAttribution
+		return zero, raFaultError(code)
+	}
+	return f.inner.ReadComputeAttribution(rc, p0, p1)
+}
+
+func (f faultOperatedRuntimeAccess) ReadWorkloadTelemetry(rc fwra.Context, p0 uuid.UUID) (operatedruntime.WorkloadTelemetry, error) {
+	if code, ok := f.take("operatedRuntimeAccess", "ReadWorkloadTelemetry"); ok {
+		var zero operatedruntime.WorkloadTelemetry
+		return zero, raFaultError(code)
+	}
+	return f.inner.ReadWorkloadTelemetry(rc, p0)
+}
+
+func (f faultOperatedRuntimeAccess) Withdraw(rc fwra.Context, p0 uuid.UUID, p1 fwra.IdempotencyKey) error {
+	if code, ok := f.take("operatedRuntimeAccess", "Withdraw"); ok {
+		return raFaultError(code)
+	}
+	return f.inner.Withdraw(rc, p0, p1)
+}
+
 // buildOperatedSystemStateAccess builds the OperatedSystemStateAccess a scenario drives, once per test.
 func buildOperatedSystemStateAccess(s *subject) operatedsystemstate.OperatedSystemStateAccess {
 	return memoize(s, "operatedSystemStateAccess", func() operatedsystemstate.OperatedSystemStateAccess {
@@ -1176,9 +1780,11 @@ func buildOperatedSystemStateAccess(s *subject) operatedsystemstate.OperatedSyst
 
 // NewOperatedSystemStateAccess builds the real OperatedSystemStateAccess the scenario drives: the generated component over the
 // substrates the scenario host booted. A test's constructors share their components.
+// The instance fails the operations the scenario registered with failNext.
 func NewOperatedSystemStateAccess(t *testing.T, h *scenariohost.Host) operatedsystemstate.OperatedSystemStateAccess {
 	t.Helper()
-	return buildOperatedSystemStateAccess(subjectFor(t, h))
+	s := subjectFor(t, h)
+	return faultOperatedSystemStateAccess{inner: buildOperatedSystemStateAccess(s), take: s.h.TakeFault}
 }
 
 // nullOperatedSystemStateAccess wraps a OperatedSystemStateAccess, answering the operations it was told to with their zero result.
@@ -1250,6 +1856,68 @@ func (n nullOperatedSystemStateAccess) WithdrawSystem(rc fwra.Context, p0 uuid.U
 	return zero, nil
 }
 
+// faultOperatedSystemStateAccess wraps a OperatedSystemStateAccess, failing the operations the scenario host was told to.
+type faultOperatedSystemStateAccess struct {
+	inner operatedsystemstate.OperatedSystemStateAccess
+	take  func(component, op string) (string, bool)
+}
+
+func (f faultOperatedSystemStateAccess) RegisterOperatedSystem(rc fwra.Context, p0 uuid.UUID, p1 uuid.UUID, p2 string, p3 string, p4 fwra.IdempotencyKey) (operatedsystemstate.Version, error) {
+	if code, ok := f.take("operatedSystemStateAccess", "RegisterOperatedSystem"); ok {
+		var zero operatedsystemstate.Version
+		return zero, raFaultError(code)
+	}
+	return f.inner.RegisterOperatedSystem(rc, p0, p1, p2, p3, p4)
+}
+
+func (f faultOperatedSystemStateAccess) PublishDesiredState(rc fwra.Context, p0 uuid.UUID, p1 operatedsystemstate.Version, p2 operatedsystemstate.DesiredStateReason, p3 operatedsystemstate.DesiredScale, p4 fwra.IdempotencyKey) (operatedsystemstate.Version, error) {
+	if code, ok := f.take("operatedSystemStateAccess", "PublishDesiredState"); ok {
+		var zero operatedsystemstate.Version
+		return zero, raFaultError(code)
+	}
+	return f.inner.PublishDesiredState(rc, p0, p1, p2, p3, p4)
+}
+
+func (f faultOperatedSystemStateAccess) ReadInFlightOperatedApps(rc fwra.Context, p0 operatedsystemstate.InFlightScope) ([]operatedsystemstate.OperatedSystemSummary, error) {
+	if code, ok := f.take("operatedSystemStateAccess", "ReadInFlightOperatedApps"); ok {
+		var zero []operatedsystemstate.OperatedSystemSummary
+		return zero, raFaultError(code)
+	}
+	return f.inner.ReadInFlightOperatedApps(rc, p0)
+}
+
+func (f faultOperatedSystemStateAccess) ReadOperatedSystem(rc fwra.Context, p0 uuid.UUID) (operatedsystemstate.OperatedSystem, error) {
+	if code, ok := f.take("operatedSystemStateAccess", "ReadOperatedSystem"); ok {
+		var zero operatedsystemstate.OperatedSystem
+		return zero, raFaultError(code)
+	}
+	return f.inner.ReadOperatedSystem(rc, p0)
+}
+
+func (f faultOperatedSystemStateAccess) RecordDelinquencyAction(rc fwra.Context, p0 uuid.UUID, p1 operatedsystemstate.Version, p2 operatedsystemstate.DelinquencyAction, p3 fwra.IdempotencyKey) (operatedsystemstate.Version, error) {
+	if code, ok := f.take("operatedSystemStateAccess", "RecordDelinquencyAction"); ok {
+		var zero operatedsystemstate.Version
+		return zero, raFaultError(code)
+	}
+	return f.inner.RecordDelinquencyAction(rc, p0, p1, p2, p3)
+}
+
+func (f faultOperatedSystemStateAccess) RecordRuntimeStatusChange(rc fwra.Context, p0 uuid.UUID, p1 operatedsystemstate.Version, p2 operatedsystemstate.RuntimeStatus, p3 fwra.IdempotencyKey) (operatedsystemstate.Version, error) {
+	if code, ok := f.take("operatedSystemStateAccess", "RecordRuntimeStatusChange"); ok {
+		var zero operatedsystemstate.Version
+		return zero, raFaultError(code)
+	}
+	return f.inner.RecordRuntimeStatusChange(rc, p0, p1, p2, p3)
+}
+
+func (f faultOperatedSystemStateAccess) WithdrawSystem(rc fwra.Context, p0 uuid.UUID, p1 operatedsystemstate.Version, p2 fwra.IdempotencyKey) (operatedsystemstate.Version, error) {
+	if code, ok := f.take("operatedSystemStateAccess", "WithdrawSystem"); ok {
+		var zero operatedsystemstate.Version
+		return zero, raFaultError(code)
+	}
+	return f.inner.WithdrawSystem(rc, p0, p1, p2)
+}
+
 // buildOperationEstimationEngine builds the OperationEstimationEngine a scenario drives, once per test.
 func buildOperationEstimationEngine(s *subject) operationestimation.OperationEstimationEngine {
 	return memoize(s, "operationEstimationEngine", func() operationestimation.OperationEstimationEngine {
@@ -1296,7 +1964,7 @@ func (n nullOperationEstimationEngine) ProjectForOperatedApp(rc fweng.Context, p
 // buildOperationsManager builds the OperationsManager a scenario drives, once per test.
 func buildOperationsManager(s *subject) operations.OperationsManager {
 	return memoize(s, "operationsManager", func() operations.OperationsManager {
-		m := operations.NewOperationsManager(s.temporal(), buildOperatedSystemStateAccess(s), buildOperatedRuntimeAccess(s), buildUsageAccess(s), buildArtifactAccess(s), buildMessageBus(s), buildInterventionEngine(s), buildAutoscalerEngine(s), buildOperationEstimationEngine(s), buildProjectStateAccess(s))
+		m := operations.NewOperationsManager(s.temporal(), faultOperatedSystemStateAccess{inner: buildOperatedSystemStateAccess(s), take: s.h.TakeFault}, faultOperatedRuntimeAccess{inner: buildOperatedRuntimeAccess(s), take: s.h.TakeFault}, faultUsageAccess{inner: buildUsageAccess(s), take: s.h.TakeFault}, faultArtifactAccess{inner: buildArtifactAccess(s), take: s.h.TakeFault}, faultMessageBus{inner: buildMessageBus(s), take: s.h.TakeFault}, buildInterventionEngine(s), buildAutoscalerEngine(s), buildOperationEstimationEngine(s), faultProjectStateAccess{inner: buildProjectStateAccess(s), take: s.h.TakeFault})
 		w := worker.New(s.temporal(), operations.TaskQueue, worker.Options{})
 		operations.RegisterManagerWorker(w, m)
 		if err := w.Start(); err != nil {
@@ -1312,9 +1980,11 @@ func buildOperationsManager(s *subject) operations.OperationsManager {
 
 // NewOperationsManager builds the real OperationsManager the scenario drives: the generated component over the
 // substrates the scenario host booted. A test's constructors share their components.
+// The instance fails the operations the scenario registered with failNext.
 func NewOperationsManager(t *testing.T, h *scenariohost.Host) operations.OperationsManager {
 	t.Helper()
-	return buildOperationsManager(subjectFor(t, h))
+	s := subjectFor(t, h)
+	return faultOperationsManager{inner: buildOperationsManager(s), take: s.h.TakeFault}
 }
 
 // nullOperationsManager wraps a OperationsManager, answering the operations it was told to with their zero result.
@@ -1393,6 +2063,75 @@ func (n nullOperationsManager) WithdrawSystem(rc fwm.Context, p0 uuid.UUID, p1 s
 	return zero, nil
 }
 
+// faultOperationsManager wraps a OperationsManager, failing the operations the scenario host was told to.
+type faultOperationsManager struct {
+	inner operations.OperationsManager
+	take  func(component, op string) (string, bool)
+}
+
+func (f faultOperationsManager) ApplyDelinquencyPolicy(rc fwm.Context, p0 uuid.UUID, p1 operations.DelinquencyContext) error {
+	if code, ok := f.take("operationsManager", "ApplyDelinquencyPolicy"); ok {
+		return faultError(code)
+	}
+	return f.inner.ApplyDelinquencyPolicy(rc, p0, p1)
+}
+
+func (f faultOperationsManager) DeployAfterConstruction(rc fwm.Context, p0 uuid.UUID, p1 operations.DesiredStateChange) (operations.DeployResult, error) {
+	if code, ok := f.take("operationsManager", "DeployAfterConstruction"); ok {
+		var zero operations.DeployResult
+		return zero, faultError(code)
+	}
+	return f.inner.DeployAfterConstruction(rc, p0, p1)
+}
+
+func (f faultOperationsManager) QueryCostProjection(rc fwm.Context, p0 uuid.UUID, p1 string, p2 *operations.ScaleWhatIfPoints) (operations.CostProjectionSeam, error) {
+	if code, ok := f.take("operationsManager", "QueryCostProjection"); ok {
+		var zero operations.CostProjectionSeam
+		return zero, faultError(code)
+	}
+	return f.inner.QueryCostProjection(rc, p0, p1, p2)
+}
+
+func (f faultOperationsManager) QueryDeploymentHealth(rc fwm.Context, p0 uuid.UUID) (operations.DeploymentHealth, error) {
+	if code, ok := f.take("operationsManager", "QueryDeploymentHealth"); ok {
+		var zero operations.DeploymentHealth
+		return zero, faultError(code)
+	}
+	return f.inner.QueryDeploymentHealth(rc, p0)
+}
+
+func (f faultOperationsManager) QueryOperatedSystemView(rc fwm.Context, p0 uuid.UUID, p1 string) (operations.OperatedSystemView, error) {
+	if code, ok := f.take("operationsManager", "QueryOperatedSystemView"); ok {
+		var zero operations.OperatedSystemView
+		return zero, faultError(code)
+	}
+	return f.inner.QueryOperatedSystemView(rc, p0, p1)
+}
+
+func (f faultOperationsManager) ReconcileOperatedState(rc fwm.Context, p0 string, p1 *operations.ReconcileScope) (operations.ReconcileResult, error) {
+	if code, ok := f.take("operationsManager", "ReconcileOperatedState"); ok {
+		var zero operations.ReconcileResult
+		return zero, faultError(code)
+	}
+	return f.inner.ReconcileOperatedState(rc, p0, p1)
+}
+
+func (f faultOperationsManager) RegisterOperatedApp(rc fwm.Context, p0 uuid.UUID, p1 uuid.UUID, p2 string, p3 string) (operations.Version, error) {
+	if code, ok := f.take("operationsManager", "RegisterOperatedApp"); ok {
+		var zero operations.Version
+		return zero, faultError(code)
+	}
+	return f.inner.RegisterOperatedApp(rc, p0, p1, p2, p3)
+}
+
+func (f faultOperationsManager) WithdrawSystem(rc fwm.Context, p0 uuid.UUID, p1 string, p2 operations.WithdrawReason) (operations.WithdrawResult, error) {
+	if code, ok := f.take("operationsManager", "WithdrawSystem"); ok {
+		var zero operations.WithdrawResult
+		return zero, faultError(code)
+	}
+	return f.inner.WithdrawSystem(rc, p0, p1, p2)
+}
+
 // buildProjectStateAccess builds the ProjectStateAccess a scenario drives, once per test.
 func buildProjectStateAccess(s *subject) projectstate.ProjectStateAccess {
 	return memoize(s, "projectStateAccess", func() projectstate.ProjectStateAccess {
@@ -1402,9 +2141,11 @@ func buildProjectStateAccess(s *subject) projectstate.ProjectStateAccess {
 
 // NewProjectStateAccess builds the real ProjectStateAccess the scenario drives: the generated component over the
 // substrates the scenario host booted. A test's constructors share their components.
+// The instance fails the operations the scenario registered with failNext.
 func NewProjectStateAccess(t *testing.T, h *scenariohost.Host) projectstate.ProjectStateAccess {
 	t.Helper()
-	return buildProjectStateAccess(subjectFor(t, h))
+	s := subjectFor(t, h)
+	return faultProjectStateAccess{inner: buildProjectStateAccess(s), take: s.h.TakeFault}
 }
 
 // nullProjectStateAccess wraps a ProjectStateAccess, answering the operations it was told to with their zero result.
@@ -1524,6 +2265,116 @@ func (n nullProjectStateAccess) SetResearchInput(rc fwra.Context, p0 projectstat
 	return zero, nil
 }
 
+// faultProjectStateAccess wraps a ProjectStateAccess, failing the operations the scenario host was told to.
+type faultProjectStateAccess struct {
+	inner projectstate.ProjectStateAccess
+	take  func(component, op string) (string, bool)
+}
+
+func (f faultProjectStateAccess) AcknowledgeStaleBasis(rc fwra.Context, p0 projectstate.ProjectID, p1 projectstate.Version, p2 projectstate.ArtifactKind, p3 string, p4 fwra.IdempotencyKey) (projectstate.Version, error) {
+	if code, ok := f.take("projectStateAccess", "AcknowledgeStaleBasis"); ok {
+		var zero projectstate.Version
+		return zero, raFaultError(code)
+	}
+	return f.inner.AcknowledgeStaleBasis(rc, p0, p1, p2, p3, p4)
+}
+
+func (f faultProjectStateAccess) AdvancePhase(rc fwra.Context, p0 projectstate.ProjectID, p1 projectstate.Version) (projectstate.Version, error) {
+	if code, ok := f.take("projectStateAccess", "AdvancePhase"); ok {
+		var zero projectstate.Version
+		return zero, raFaultError(code)
+	}
+	return f.inner.AdvancePhase(rc, p0, p1)
+}
+
+func (f faultProjectStateAccess) CreateProject(rc fwra.Context, p0 projectstate.ProjectID, p1 projectstate.OwnerScope, p2 string) (projectstate.Version, error) {
+	if code, ok := f.take("projectStateAccess", "CreateProject"); ok {
+		var zero projectstate.Version
+		return zero, raFaultError(code)
+	}
+	return f.inner.CreateProject(rc, p0, p1, p2)
+}
+
+func (f faultProjectStateAccess) ListProjects(rc fwra.Context, p0 projectstate.OwnerScope) ([]projectstate.ProjectSummary, error) {
+	if code, ok := f.take("projectStateAccess", "ListProjects"); ok {
+		var zero []projectstate.ProjectSummary
+		return zero, raFaultError(code)
+	}
+	return f.inner.ListProjects(rc, p0)
+}
+
+func (f faultProjectStateAccess) ReadProject(rc fwra.Context, p0 projectstate.ProjectID) (projectstate.Project, error) {
+	if code, ok := f.take("projectStateAccess", "ReadProject"); ok {
+		var zero projectstate.Project
+		return zero, raFaultError(code)
+	}
+	return f.inner.ReadProject(rc, p0)
+}
+
+func (f faultProjectStateAccess) ReadProjectVersion(rc fwra.Context, p0 projectstate.ProjectID) (projectstate.Version, error) {
+	if code, ok := f.take("projectStateAccess", "ReadProjectVersion"); ok {
+		var zero projectstate.Version
+		return zero, raFaultError(code)
+	}
+	return f.inner.ReadProjectVersion(rc, p0)
+}
+
+func (f faultProjectStateAccess) RecordOperatorPaused(rc fwra.Context, p0 projectstate.ProjectID, p1 projectstate.Version, p2 string, p3 fwra.IdempotencyKey) (projectstate.Version, error) {
+	if code, ok := f.take("projectStateAccess", "RecordOperatorPaused"); ok {
+		var zero projectstate.Version
+		return zero, raFaultError(code)
+	}
+	return f.inner.RecordOperatorPaused(rc, p0, p1, p2, p3)
+}
+
+func (f faultProjectStateAccess) RecordOperatorResumed(rc fwra.Context, p0 projectstate.ProjectID, p1 projectstate.Version, p2 fwra.IdempotencyKey) (projectstate.Version, error) {
+	if code, ok := f.take("projectStateAccess", "RecordOperatorResumed"); ok {
+		var zero projectstate.Version
+		return zero, raFaultError(code)
+	}
+	return f.inner.RecordOperatorResumed(rc, p0, p1, p2)
+}
+
+func (f faultProjectStateAccess) RecordReviewPolicy(rc fwra.Context, p0 projectstate.ProjectID, p1 projectstate.Version, p2 projectstate.ReviewPolicy, p3 fwra.IdempotencyKey) (projectstate.Version, error) {
+	if code, ok := f.take("projectStateAccess", "RecordReviewPolicy"); ok {
+		var zero projectstate.Version
+		return zero, raFaultError(code)
+	}
+	return f.inner.RecordReviewPolicy(rc, p0, p1, p2, p3)
+}
+
+func (f faultProjectStateAccess) RecordSdpReviewOutcome(rc fwra.Context, p0 projectstate.ProjectID, p1 projectstate.Version, p2 projectstate.ArtifactReviewStatus, p3 string, p4 fwra.IdempotencyKey) (projectstate.Version, error) {
+	if code, ok := f.take("projectStateAccess", "RecordSdpReviewOutcome"); ok {
+		var zero projectstate.Version
+		return zero, raFaultError(code)
+	}
+	return f.inner.RecordSdpReviewOutcome(rc, p0, p1, p2, p3, p4)
+}
+
+func (f faultProjectStateAccess) RecordTrackingPoint(rc fwra.Context, p0 projectstate.ProjectID, p1 projectstate.Version, p2 projectstate.EvPoint, p3 fwra.IdempotencyKey) (projectstate.Version, error) {
+	if code, ok := f.take("projectStateAccess", "RecordTrackingPoint"); ok {
+		var zero projectstate.Version
+		return zero, raFaultError(code)
+	}
+	return f.inner.RecordTrackingPoint(rc, p0, p1, p2, p3)
+}
+
+func (f faultProjectStateAccess) SetOperatingModel(rc fwra.Context, p0 projectstate.ProjectID, p1 projectstate.Version, p2 projectstate.OperatingModel) (projectstate.Version, error) {
+	if code, ok := f.take("projectStateAccess", "SetOperatingModel"); ok {
+		var zero projectstate.Version
+		return zero, raFaultError(code)
+	}
+	return f.inner.SetOperatingModel(rc, p0, p1, p2)
+}
+
+func (f faultProjectStateAccess) SetResearchInput(rc fwra.Context, p0 projectstate.ProjectID, p1 projectstate.Version, p2 projectstate.ResearchInput) (projectstate.Version, error) {
+	if code, ok := f.take("projectStateAccess", "SetResearchInput"); ok {
+		var zero projectstate.Version
+		return zero, raFaultError(code)
+	}
+	return f.inner.SetResearchInput(rc, p0, p1, p2)
+}
+
 // buildReviewEngine builds the ReviewEngine a scenario drives, once per test.
 func buildReviewEngine(s *subject) review.ReviewEngine {
 	return memoize(s, "reviewEngine", func() review.ReviewEngine {
@@ -1592,9 +2443,11 @@ func buildSourceControlAccess(s *subject) sourcecontrol.SourceControlAccess {
 
 // NewSourceControlAccess builds the real SourceControlAccess the scenario drives: the generated component over the
 // substrates the scenario host booted. A test's constructors share their components.
+// The instance fails the operations the scenario registered with failNext.
 func NewSourceControlAccess(t *testing.T, h *scenariohost.Host) sourcecontrol.SourceControlAccess {
 	t.Helper()
-	return buildSourceControlAccess(subjectFor(t, h))
+	s := subjectFor(t, h)
+	return faultSourceControlAccess{inner: buildSourceControlAccess(s), take: s.h.TakeFault}
 }
 
 // nullSourceControlAccess wraps a SourceControlAccess, answering the operations it was told to with their zero result.
@@ -1697,6 +2550,99 @@ func (n nullSourceControlAccess) ProjectRepo(rc fwra.Context, p0 sourcecontrol.P
 	return zero, nil
 }
 
+// faultSourceControlAccess wraps a SourceControlAccess, failing the operations the scenario host was told to.
+type faultSourceControlAccess struct {
+	inner sourcecontrol.SourceControlAccess
+	take  func(component, op string) (string, bool)
+}
+
+func (f faultSourceControlAccess) AdoptProjectRepo(rc fwra.Context, p0 sourcecontrol.RepoAdoptionSpec) (sourcecontrol.RepoRef, error) {
+	if code, ok := f.take("sourceControlAccess", "AdoptProjectRepo"); ok {
+		var zero sourcecontrol.RepoRef
+		return zero, raFaultError(code)
+	}
+	return f.inner.AdoptProjectRepo(rc, p0)
+}
+
+func (f faultSourceControlAccess) CommitManagedFiles(rc fwra.Context, p0 sourcecontrol.RepoRef, p1 []sourcecontrol.ManagedFile, p2 sourcecontrol.RepoCredential) (sourcecontrol.CommitRef, error) {
+	if code, ok := f.take("sourceControlAccess", "CommitManagedFiles"); ok {
+		var zero sourcecontrol.CommitRef
+		return zero, raFaultError(code)
+	}
+	return f.inner.CommitManagedFiles(rc, p0, p1, p2)
+}
+
+func (f faultSourceControlAccess) GetInstallationToken(rc fwra.Context, p0 sourcecontrol.RepoRef) (sourcecontrol.RepoCredential, error) {
+	if code, ok := f.take("sourceControlAccess", "GetInstallationToken"); ok {
+		var zero sourcecontrol.RepoCredential
+		return zero, raFaultError(code)
+	}
+	return f.inner.GetInstallationToken(rc, p0)
+}
+
+func (f faultSourceControlAccess) GetPullRequestStatus(rc fwra.Context, p0 sourcecontrol.RepoRef, p1 sourcecontrol.PullRequestRef, p2 sourcecontrol.RepoCredential) (sourcecontrol.PullRequestStatus, error) {
+	if code, ok := f.take("sourceControlAccess", "GetPullRequestStatus"); ok {
+		var zero sourcecontrol.PullRequestStatus
+		return zero, raFaultError(code)
+	}
+	return f.inner.GetPullRequestStatus(rc, p0, p1, p2)
+}
+
+func (f faultSourceControlAccess) MergePullRequest(rc fwra.Context, p0 sourcecontrol.RepoRef, p1 sourcecontrol.PullRequestRef, p2 sourcecontrol.RepoCredential) (sourcecontrol.MergeResult, error) {
+	if code, ok := f.take("sourceControlAccess", "MergePullRequest"); ok {
+		var zero sourcecontrol.MergeResult
+		return zero, raFaultError(code)
+	}
+	return f.inner.MergePullRequest(rc, p0, p1, p2)
+}
+
+func (f faultSourceControlAccess) OpenBranch(rc fwra.Context, p0 sourcecontrol.RepoRef, p1 sourcecontrol.BranchName, p2 sourcecontrol.RepoCredential) (sourcecontrol.BranchRef, error) {
+	if code, ok := f.take("sourceControlAccess", "OpenBranch"); ok {
+		var zero sourcecontrol.BranchRef
+		return zero, raFaultError(code)
+	}
+	return f.inner.OpenBranch(rc, p0, p1, p2)
+}
+
+func (f faultSourceControlAccess) OpenPullRequest(rc fwra.Context, p0 sourcecontrol.RepoRef, p1 sourcecontrol.PullRequestSpec, p2 sourcecontrol.RepoCredential) (sourcecontrol.PullRequestRef, error) {
+	if code, ok := f.take("sourceControlAccess", "OpenPullRequest"); ok {
+		var zero sourcecontrol.PullRequestRef
+		return zero, raFaultError(code)
+	}
+	return f.inner.OpenPullRequest(rc, p0, p1, p2)
+}
+
+func (f faultSourceControlAccess) PostReview(rc fwra.Context, p0 sourcecontrol.RepoRef, p1 sourcecontrol.PullRequestRef, p2 sourcecontrol.ReviewSubmission, p3 sourcecontrol.RepoCredential) error {
+	if code, ok := f.take("sourceControlAccess", "PostReview"); ok {
+		return raFaultError(code)
+	}
+	return f.inner.PostReview(rc, p0, p1, p2, p3)
+}
+
+func (f faultSourceControlAccess) SyncManagedScaffold(rc fwra.Context, p0 sourcecontrol.RepoRef, p1 sourcecontrol.RepoCredential) (bool, error) {
+	if code, ok := f.take("sourceControlAccess", "SyncManagedScaffold"); ok {
+		var zero bool
+		return zero, raFaultError(code)
+	}
+	return f.inner.SyncManagedScaffold(rc, p0, p1)
+}
+
+func (f faultSourceControlAccess) ReadManagedFile(rc fwra.Context, p0 sourcecontrol.RepoRef, p1 string, p2 sourcecontrol.RepoCredential) (sourcecontrol.ManagedFileRead, error) {
+	if code, ok := f.take("sourceControlAccess", "ReadManagedFile"); ok {
+		var zero sourcecontrol.ManagedFileRead
+		return zero, raFaultError(code)
+	}
+	return f.inner.ReadManagedFile(rc, p0, p1, p2)
+}
+
+func (f faultSourceControlAccess) ProjectRepo(rc fwra.Context, p0 sourcecontrol.ProjectID) (sourcecontrol.ProjectRepoInfo, error) {
+	if code, ok := f.take("sourceControlAccess", "ProjectRepo"); ok {
+		var zero sourcecontrol.ProjectRepoInfo
+		return zero, raFaultError(code)
+	}
+	return f.inner.ProjectRepo(rc, p0)
+}
+
 // buildUsageAccess builds the UsageAccess a scenario drives, once per test.
 func buildUsageAccess(s *subject) usage.UsageAccess {
 	return memoize(s, "usageAccess", func() usage.UsageAccess {
@@ -1710,9 +2656,11 @@ func buildUsageAccess(s *subject) usage.UsageAccess {
 
 // NewUsageAccess builds the real UsageAccess the scenario drives: the generated component over the
 // substrates the scenario host booted. A test's constructors share their components.
+// The instance fails the operations the scenario registered with failNext.
 func NewUsageAccess(t *testing.T, h *scenariohost.Host) usage.UsageAccess {
 	t.Helper()
-	return buildUsageAccess(subjectFor(t, h))
+	s := subjectFor(t, h)
+	return faultUsageAccess{inner: buildUsageAccess(s), take: s.h.TakeFault}
 }
 
 // nullUsageAccess wraps a UsageAccess, answering the operations it was told to with their zero result.
@@ -1742,6 +2690,28 @@ func (n nullUsageAccess) RecordComputeUsage(rc fwra.Context, p0 []usage.UsageEve
 	}
 	var zero []usage.EntryRef
 	return zero, nil
+}
+
+// faultUsageAccess wraps a UsageAccess, failing the operations the scenario host was told to.
+type faultUsageAccess struct {
+	inner usage.UsageAccess
+	take  func(component, op string) (string, bool)
+}
+
+func (f faultUsageAccess) ReadRange(rc fwra.Context, p0 usage.UsageRangeQuery) ([]usage.UsageEvent, error) {
+	if code, ok := f.take("usageAccess", "ReadRange"); ok {
+		var zero []usage.UsageEvent
+		return zero, raFaultError(code)
+	}
+	return f.inner.ReadRange(rc, p0)
+}
+
+func (f faultUsageAccess) RecordComputeUsage(rc fwra.Context, p0 []usage.UsageEvent) ([]usage.EntryRef, error) {
+	if code, ok := f.take("usageAccess", "RecordComputeUsage"); ok {
+		var zero []usage.EntryRef
+		return zero, raFaultError(code)
+	}
+	return f.inner.RecordComputeUsage(rc, p0)
 }
 
 // Workflows registers every Manager's workflows exactly as the composition root registers

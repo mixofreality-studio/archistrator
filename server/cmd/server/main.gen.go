@@ -95,13 +95,21 @@ type Hooks interface {
 	// Return the argument unchanged for no wrapping.
 	WrapManagers(managers WebManagers) WebManagers
 
-	// ExtraMounts contributes the routes only the app can write (e.g.
-	// /api/userinfo) onto the root mux, behind the same auth boundary. Every
-	// Client surface the design declares is already mounted by generated code:
-	// the REST handlers, the MCP tool tables at /mcp, and the browser surfaces.
+	// ExtraMounts contributes the routes only the app can write onto the root
+	// mux, behind the same auth boundary. Every Client surface the design
+	// declares is already mounted by generated code: the REST handlers, the MCP
+	// tool tables at /mcp, and the browser surfaces. The generated root itself
+	// mounts the browser surfaces' session probe GET /api/userinfo.
 	// sec is the security Utility those transports hold; a hand route authorizes
 	// against the same one.
 	ExtraMounts(root *http.ServeMux, cfg *Config, dev web.DevConfig, validator security.Validator, sec security.Security, managers WebManagers)
+
+	// SessionProbeMount receives the browser surfaces' session probe, framework-go's
+	// userinfo handler already behind the auth boundary, and returns the handler the
+	// generated root mounts at GET /api/userinfo. Add outer wraps (anti-framing) here;
+	// never mount that route in ExtraMounts, which would collide. Return authed
+	// unchanged for none.
+	SessionProbeMount(authed http.Handler) http.Handler
 
 	// MCPMount receives the MCP server carrying every generated tool table and the
 	// streamable-HTTP transport already behind the auth boundary, and returns the
@@ -647,6 +655,9 @@ func RunGenerated(cfg *Config, hooks Hooks, logger *slog.Logger) error {
 	} else {
 		root.Handle("/", genServer)
 	}
+	// The SPA's session probe: framework-go's userinfo handler behind the same auth boundary
+	// as /api and /mcp (a bearer token, or the local dev principal).
+	root.Handle("GET /api/userinfo", hooks.SessionProbeMount(web.AuthMiddleware(dev, validator)(http.HandlerFunc(security.UserInfoHandler))))
 	if scenariohostURL != "" {
 		root.Handle("/__scenariohost/", arrangeForwarder(scenariohostURL))
 	}

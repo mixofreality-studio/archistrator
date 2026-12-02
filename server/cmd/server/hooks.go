@@ -556,10 +556,9 @@ func (h *appHooks) WrapManagers(managers WebManagers) WebManagers {
 	}
 }
 
-// ExtraMounts adds the composition-root-only routes behind the same auth boundary:
-// GET /api/userinfo (the SPA session probe — not a manager op) and /mcp (the MCP
-// transport over the SAME three wrapped managers the REST handlers use, plus the
-// ui://archistrator/shell.html MCP-Apps resource). On the local profile, also
+// ExtraMounts adds the composition-root-only routes behind the same auth boundary
+// (the generated root owns GET /api/userinfo, the SPA session probe, and /mcp; their
+// framing wraps ride SessionProbeMount and MCPMount below). On the local profile, also
 // mounts the embedded SPA at "/" (local-first-init-funnel Task 4, spa_handler.go)
 // — the single-binary `archistrator init` boot serves design (UC1+UC2) AND
 // construction from the same process that answers /api + /mcp. Gated on BOTH the
@@ -602,6 +601,14 @@ func (h *appHooks) MCPMount(server *mcp.Server, dev web.DevConfig, authed http.H
 	return denyFraming(devCORS(dev.Enabled, authed))
 }
 
+// SessionProbeMount is the seam on the generated GET /api/userinfo mount (composegen owns
+// that pattern, so a hand mount of it in mountRoutes would sit behind the generated one,
+// dead). It wraps the authenticated session probe in the anti-framing headers every other
+// response carries.
+func (h *appHooks) SessionProbeMount(authed http.Handler) http.Handler {
+	return denyFraming(authed)
+}
+
 // mountRoutes is ExtraMounts' route table; root here is the inner mux
 // ExtraMounts wraps, already carrying the generated surface at "/".
 func (h *appHooks) mountRoutes(root *http.ServeMux, cfg *Config, dev web.DevConfig, validator security.Validator) {
@@ -617,10 +624,9 @@ func (h *appHooks) mountRoutes(root *http.ServeMux, cfg *Config, dev web.DevConf
 	if apiSurface, pat := root.Handler(&http.Request{Method: http.MethodGet, URL: &url.URL{Path: "/api/v1/"}}); pat != "" {
 		root.Handle("/api/v1/", log5xxResponses(h.logger, apiSurface))
 	}
-	root.Handle("GET /api/userinfo", web.AuthMiddleware(dev, validator)(http.HandlerFunc(security.UserInfoHandler)))
 	// GET /api/v1/projects/{projectID}/operated-app-id — the D13 derivation, answered
 	// server-side so the browser never reimplements it (see OperatedAppIDForProject).
-	// Same auth boundary and same composition-root-only status as /api/userinfo;
+	// Same auth boundary as the generated session probe GET /api/userinfo;
 	// mounted in BOTH profiles, like every operations route.
 	root.Handle("GET /api/v1/projects/{projectID}/operated-app-id",
 		web.AuthMiddleware(dev, validator)(h.handleOperatedAppID()))

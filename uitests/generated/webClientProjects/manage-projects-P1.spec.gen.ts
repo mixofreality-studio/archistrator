@@ -8,6 +8,7 @@ test('manage-projects-P1 — Manage Projects — [no: self-operated]', async ({ 
   testInfo.annotations.push({ type: 'scenario', description: 'manage-projects-P1' });
   await installLatency(page, Number(process.env.AIARCH_UI_LATENCY_MS ?? 1500));
   // step 1: CreateProject (node prepare-repo)
+  await page.goto('/');
   await locate(page, 'new-project-button').click();
   await locate(page, 'new-project-name-input').fill('dct-manage-projects-p1');
   await expect(locate(page, 'new-project-name-input')).toHaveValue('dct-manage-projects-p1', immediate);

@@ -7,7 +7,7 @@ export default defineConfig({
   fullyParallel: false,
   timeout: Number(process.env.AIARCH_SCENARIO_TIMEOUT_MS ?? 300000),
   outputDir: '../../test-results/webClientPlan',
-  use: { video: 'on', trace: 'on' },
+  use: { actionTimeout: 15000, navigationTimeout: 30000, video: 'on', trace: 'on' },
   reporter: [
     ['json', { outputFile: '../../test-results/webClientPlan/playwright.json' }],
     ['list'],

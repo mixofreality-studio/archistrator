@@ -8,6 +8,7 @@ test('view-a-billing-cycle-P2 — View a Billing Cycle — [yes]', async ({ page
   testInfo.annotations.push({ type: 'scenario', description: 'view-a-billing-cycle-P2' });
   await installLatency(page, Number(process.env.AIARCH_UI_LATENCY_MS ?? 1500));
   // step 1: OpenBillingCycle (node open-billing-cycle)
+  await page.goto('/');
   await locate(page, 'billing-customer-id').fill('c1b10000-0000-4000-8000-000000000502');
   await expect(locate(page, 'billing-customer-id')).toHaveValue('c1b10000-0000-4000-8000-000000000502', immediate);
   await locate(page, 'billing-cycle-id').fill('2026-09');

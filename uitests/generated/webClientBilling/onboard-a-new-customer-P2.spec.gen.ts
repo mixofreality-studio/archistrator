@@ -8,6 +8,7 @@ test('onboard-a-new-customer-P2 — Onboard a New Customer — [no] · [yes]', a
   testInfo.annotations.push({ type: 'scenario', description: 'onboard-a-new-customer-P2' });
   await installLatency(page, Number(process.env.AIARCH_UI_LATENCY_MS ?? 1500));
   // step 1: OpenPaymentOnboarding (node resolve-app)
+  await page.goto('/');
   await locate(page, 'billing-onboard-app-id').fill('c1b10000-0000-4000-8000-000000000402');
   await expect(locate(page, 'billing-onboard-app-id')).toHaveValue('c1b10000-0000-4000-8000-000000000402', immediate);
   await locate(page, 'billing-onboard-submit').click();

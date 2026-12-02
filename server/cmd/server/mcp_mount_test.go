@@ -103,6 +103,12 @@ func mountGeneratedMCP(root *http.ServeMux, hooks Hooks, dev web.DevConfig, vali
 	root.Handle("/mcp", hooks.MCPMount(mcpServer, dev, web.AuthMiddleware(dev, validator)(mcp.NewStreamableHTTPHandler(func(*http.Request) *mcp.Server { return mcpServer }, nil))))
 }
 
+// mountGeneratedSessionProbe reproduces main.gen.go's GET /api/userinfo mount: framework-go's
+// userinfo handler behind the auth boundary, handed through the SessionProbeMount hook.
+func mountGeneratedSessionProbe(root *http.ServeMux, hooks Hooks, dev web.DevConfig, validator security.Validator) {
+	root.Handle("GET /api/userinfo", hooks.SessionProbeMount(web.AuthMiddleware(dev, validator)(http.HandlerFunc(security.UserInfoHandler))))
+}
+
 // composedMCPRoot is the real composed mux in main.gen.go's order: the generated server at "/",
 // the generated /mcp mount, then the hand routes (ExtraMounts) — in dev mode, with nil Managers
 // (tools/list and resources/read never invoke one). The shell resource is keyed by the two
