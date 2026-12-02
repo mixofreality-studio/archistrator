@@ -37375,6 +37375,24 @@
             "ArrangeSeedResource"
           ]
         },
+        "ArrangeRef": {
+          "type": "object",
+          "description": "Refers to the result of the binding's arrange contractCall at 0-based index \u003carrange\u003e, at \u003cpath\u003e; it resolves only to an earlier contractCall that declares a result (TP-ARG-REF).",
+          "properties": {
+            "arrange": {
+              "type": "integer",
+              "x-go-type": "int"
+            },
+            "path": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "arrange",
+            "path"
+          ],
+          "additionalProperties": false
+        },
         "ArtifactKind": {
           "type": "integer",
           "enum": [
@@ -40392,7 +40410,7 @@
           "additionalProperties": false
         },
         "TestArgValue": {
-          "description": "An argument's value: a literal JSON value, or a reference to an earlier result of the same scenario.",
+          "description": "An argument's value: a literal JSON value, a reference to an earlier step's result of the same scenario, or a reference to the result of one of the binding's arrange contract calls.",
           "oneOf": [
             {
               "type": "object",
@@ -40441,6 +40459,22 @@
                 "model"
               ],
               "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "const": "arrangeRef"
+                },
+                "model": {
+                  "$ref": "#/$defs/ArrangeRef"
+                }
+              },
+              "required": [
+                "kind",
+                "model"
+              ],
+              "additionalProperties": false
             }
           ],
           "x-go-sumtype": {
@@ -40463,6 +40497,11 @@
                 "kind": "planRef",
                 "type": "PlanRef",
                 "kindConst": "TestArgPlanRef"
+              },
+              {
+                "kind": "arrangeRef",
+                "type": "ArrangeRef",
+                "kindConst": "TestArgArrangeRef"
               }
             ]
           }
@@ -40472,12 +40511,14 @@
           "enum": [
             "literal",
             "ref",
-            "planRef"
+            "planRef",
+            "arrangeRef"
           ],
           "x-enum-varnames": [
             "TestArgLiteral",
             "TestArgRef",
-            "TestArgPlanRef"
+            "TestArgPlanRef",
+            "TestArgArrangeRef"
           ]
         },
         "TestExpect": {

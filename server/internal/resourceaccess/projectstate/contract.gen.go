@@ -253,6 +253,11 @@ const (
 	ArrangeSeedResource ArrangeKind = "seedResource"
 )
 
+type ArrangeRef struct {
+	Arrange int    `json:"arrange"`
+	Path    string `json:"path"`
+}
+
 type ArtifactKind int
 
 const (
@@ -1419,6 +1424,9 @@ func (*RefValue) Kind() TestArgValueKind { return TestArgRef }
 func (*PlanRef) isTestArgValue()        {}
 func (*PlanRef) Kind() TestArgValueKind { return TestArgPlanRef }
 
+func (*ArrangeRef) isTestArgValue()        {}
+func (*ArrangeRef) Kind() TestArgValueKind { return TestArgArrangeRef }
+
 // TestArgValueEnvelope is the wire form of a TestArgValue: the string kind discriminator + the
 // concrete variant's own JSON under "model".
 type TestArgValueEnvelope struct {
@@ -1435,6 +1443,8 @@ func kindStringTestArgValue(k TestArgValueKind) (string, bool) {
 		return "ref", true
 	case TestArgPlanRef:
 		return "planRef", true
+	case TestArgArrangeRef:
+		return "arrangeRef", true
 	default:
 		return "", false
 	}
@@ -1467,6 +1477,8 @@ func newTestArgValueForKind(kind string) (TestArgValue, bool) {
 		return &RefValue{}, true
 	case "planRef":
 		return &PlanRef{}, true
+	case "arrangeRef":
+		return &ArrangeRef{}, true
 	default:
 		return nil, false
 	}
@@ -1495,9 +1507,10 @@ func UnmarshalTestArgValue(data []byte) (TestArgValue, error) {
 type TestArgValueKind string
 
 const (
-	TestArgLiteral TestArgValueKind = "literal"
-	TestArgRef     TestArgValueKind = "ref"
-	TestArgPlanRef TestArgValueKind = "planRef"
+	TestArgLiteral    TestArgValueKind = "literal"
+	TestArgRef        TestArgValueKind = "ref"
+	TestArgPlanRef    TestArgValueKind = "planRef"
+	TestArgArrangeRef TestArgValueKind = "arrangeRef"
 )
 
 type TestExpect struct {

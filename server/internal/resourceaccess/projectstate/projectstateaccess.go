@@ -14691,7 +14691,7 @@ func (a TestArg) MarshalJSON() ([]byte, error) {
 	}{a.Name, value, a.SchemaRef})
 }
 
-// UnmarshalJSON strictly decodes an argument; its value is a literal or a ref, nothing else.
+// UnmarshalJSON strictly decodes an argument; its value is one of the TestArgValue variants.
 func (a *TestArg) UnmarshalJSON(raw []byte) error {
 	var aux struct {
 		Name      string          `json:"name"`

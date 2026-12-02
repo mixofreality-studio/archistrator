@@ -15127,7 +15127,8 @@ func argsToContract(args []projectstate.TestArg) []TestArgView {
 }
 
 // argValueText renders a binding value for the scenario view: a literal as its JSON text (a string
-// without its quotes), a reference as the result it reads.
+// without its quotes), a step reference or an arrange reference as the result it reads, a plan
+// reference as the input it borrows.
 func argValueText(v projectstate.TestArgValue) string {
 	switch t := v.(type) {
 	case *projectstate.LiteralValue:
@@ -15141,6 +15142,8 @@ func argValueText(v projectstate.TestArgValue) string {
 			return fmt.Sprintf("step%d.probe%d.%s", t.Step, *t.Probe, t.Path)
 		}
 		return fmt.Sprintf("step%d.result.%s", t.Step, t.Path)
+	case *projectstate.ArrangeRef:
+		return fmt.Sprintf("arrange%d.result.%s", t.Arrange, t.Path)
 	case *projectstate.PlanRef:
 		return fmt.Sprintf("plan(%s/%s step%d.%s)", t.Component, t.Scenario, t.Seq, t.Input)
 	case nil:
