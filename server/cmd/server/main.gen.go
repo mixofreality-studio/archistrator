@@ -621,6 +621,7 @@ func RunGenerated(cfg *Config, hooks Hooks, logger *slog.Logger) error {
 		OperationsManager: operationsManager,
 	}
 	webManagers = hooks.WrapManagers(webManagers)
+	arrangeManagers := webManagers
 	scenariohostURL, err := cfg.LocalScenariohostURL(hooks.ResolveProfile(cfg))
 	if err != nil {
 		return err
@@ -638,6 +639,11 @@ func RunGenerated(cfg *Config, hooks Hooks, logger *slog.Logger) error {
 		&billingweb.Handler{Manager: webManagers.BillingManager, Security: sec},
 		&deliveryweb.Handler{Manager: webManagers.DeliveryManager, Security: sec},
 		&operationsweb.Handler{Manager: webManagers.OperationsManager, Security: sec},
+	)
+	arrangeServer := web.NewServer(dev, validator,
+		&billingweb.Handler{Manager: arrangeManagers.BillingManager, Security: sec},
+		&deliveryweb.Handler{Manager: arrangeManagers.DeliveryManager, Security: sec},
+		&operationsweb.Handler{Manager: arrangeManagers.OperationsManager, Security: sec},
 	)
 	root := http.NewServeMux()
 	// The built browser surfaces share the API's origin, so their relative /api calls
@@ -659,6 +665,7 @@ func RunGenerated(cfg *Config, hooks Hooks, logger *slog.Logger) error {
 	// as /api and /mcp (a bearer token, or the local dev principal).
 	root.Handle("GET /api/userinfo", hooks.SessionProbeMount(web.AuthMiddleware(dev, validator)(http.HandlerFunc(security.UserInfoHandler))))
 	if scenariohostURL != "" {
+		root.Handle("/__scenariohost/contractCall/", http.StripPrefix("/__scenariohost/contractCall", arrangeServer))
 		root.Handle("/__scenariohost/", arrangeForwarder(scenariohostURL))
 	}
 	// MCP machine clients: every generated tool table on one server, behind the same

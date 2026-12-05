@@ -37513,22 +37513,6 @@
                 "model"
               ],
               "additionalProperties": false
-            },
-            {
-              "type": "object",
-              "properties": {
-                "kind": {
-                  "const": "seedResource"
-                },
-                "model": {
-                  "$ref": "#/$defs/SeedResource"
-                }
-              },
-              "required": [
-                "kind",
-                "model"
-              ],
-              "additionalProperties": false
             }
           ],
           "x-go-sumtype": {
@@ -37551,11 +37535,6 @@
                 "kind": "failNext",
                 "type": "FailNext",
                 "kindConst": "ArrangeFailNext"
-              },
-              {
-                "kind": "seedResource",
-                "type": "SeedResource",
-                "kindConst": "ArrangeSeedResource"
               }
             ]
           }
@@ -37565,14 +37544,12 @@
           "enum": [
             "contractCall",
             "advanceClock",
-            "failNext",
-            "seedResource"
+            "failNext"
           ],
           "x-enum-varnames": [
             "ArrangeContractCall",
             "ArrangeAdvanceClock",
-            "ArrangeFailNext",
-            "ArrangeSeedResource"
+            "ArrangeFailNext"
           ]
         },
         "ArrangeRef": {
@@ -40441,24 +40418,6 @@
             "options",
             "recommendation",
             "rationale"
-          ],
-          "additionalProperties": false
-        },
-        "SeedResource": {
-          "type": "object",
-          "description": "Loads a fixture into a resource.",
-          "properties": {
-            "resource": {
-              "type": "string"
-            },
-            "fixture": {
-              "x-go-type": "json.RawMessage",
-              "x-go-import": "encoding/json"
-            }
-          },
-          "required": [
-            "resource",
-            "fixture"
           ],
           "additionalProperties": false
         },

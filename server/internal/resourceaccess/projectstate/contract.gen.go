@@ -164,9 +164,6 @@ func (*AdvanceClock) Kind() ArrangeKind { return ArrangeAdvanceClock }
 func (*FailNext) isArrangeCall()    {}
 func (*FailNext) Kind() ArrangeKind { return ArrangeFailNext }
 
-func (*SeedResource) isArrangeCall()    {}
-func (*SeedResource) Kind() ArrangeKind { return ArrangeSeedResource }
-
 // ArrangeCallEnvelope is the wire form of a ArrangeCall: the string kind discriminator + the
 // concrete variant's own JSON under "model".
 type ArrangeCallEnvelope struct {
@@ -183,8 +180,6 @@ func kindStringArrangeCall(k ArrangeKind) (string, bool) {
 		return "advanceClock", true
 	case ArrangeFailNext:
 		return "failNext", true
-	case ArrangeSeedResource:
-		return "seedResource", true
 	default:
 		return "", false
 	}
@@ -217,8 +212,6 @@ func newArrangeCallForKind(kind string) (ArrangeCall, bool) {
 		return &AdvanceClock{}, true
 	case "failNext":
 		return &FailNext{}, true
-	case "seedResource":
-		return &SeedResource{}, true
 	default:
 		return nil, false
 	}
@@ -250,7 +243,6 @@ const (
 	ArrangeContractCall ArrangeKind = "contractCall"
 	ArrangeAdvanceClock ArrangeKind = "advanceClock"
 	ArrangeFailNext     ArrangeKind = "failNext"
-	ArrangeSeedResource ArrangeKind = "seedResource"
 )
 
 type ArrangeRef struct {
@@ -1409,11 +1401,6 @@ type SdpReview struct {
 	Recommendation OptionID       `json:"recommendation"`
 	Rationale      string         `json:"rationale"`
 	ChosenOption   *OptionID      `json:"chosenOption,omitempty"`
-}
-
-type SeedResource struct {
-	Resource string          `json:"resource"`
-	Fixture  json.RawMessage `json:"fixture"`
 }
 
 type SettlementTerms struct {

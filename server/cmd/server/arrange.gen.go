@@ -10,8 +10,7 @@ import (
 	"time"
 )
 
-// arrangeTimeout bounds one forwarded arrange call (a seedResource may run SQL, nothing here waits
-// longer than a test would).
+// arrangeTimeout bounds one forwarded arrange call (nothing here waits longer than a test would).
 const arrangeTimeout = 30 * time.Second
 
 // arrangeForwarder serves POST /__scenariohost/<kind> by forwarding it, as POST /<kind>, to the
