@@ -28,7 +28,7 @@ func TestScenario_commit_to_a_project_option_P1(t *testing.T) {
 	h := scenariohost.Start(t)
 	h.RunScenario(t, "estimationEngine", "commit-to-a-project-option-P1", func(t *testing.T) {
 		var subject estimation.EstimationEngine = scenariocompose.NewEstimationEngine(t, h)
-		subject = nullSubjectEstimationEngine(subject) // the null-subject run (AIARCH_NULL_OPS) swaps the subject here
+		subject = nullSubjectEstimationEngine(subject) // the null-subject run (AIARCH_NULL_OPS) swaps the stimulus subject here
 		// step 1: EstimateForOption (node bind-option; guards decision=[commit], revoke-window=[no])
 		var out1 any
 		var err1 error
@@ -124,7 +124,7 @@ func TestScenario_commit_to_a_project_option_P2(t *testing.T) {
 	h := scenariohost.Start(t)
 	h.RunScenario(t, "estimationEngine", "commit-to-a-project-option-P2", func(t *testing.T) {
 		var subject estimation.EstimationEngine = scenariocompose.NewEstimationEngine(t, h)
-		subject = nullSubjectEstimationEngine(subject) // the null-subject run (AIARCH_NULL_OPS) swaps the subject here
+		subject = nullSubjectEstimationEngine(subject) // the null-subject run (AIARCH_NULL_OPS) swaps the stimulus subject here
 		// step 1: EstimateForOption (node bind-option; guards decision=[commit], revoke-window=[yes])
 		var out1 any
 		var err1 error
@@ -283,7 +283,7 @@ func TestScenario_manage_projects_P1(t *testing.T) {
 	h := scenariohost.Start(t)
 	h.RunScenario(t, "estimationEngine", "manage-projects-P1", func(t *testing.T) {
 		var subject estimation.EstimationEngine = scenariocompose.NewEstimationEngine(t, h)
-		subject = nullSubjectEstimationEngine(subject) // the null-subject run (AIARCH_NULL_OPS) swaps the subject here
+		subject = nullSubjectEstimationEngine(subject) // the null-subject run (AIARCH_NULL_OPS) swaps the stimulus subject here
 		// step 1: DerivePlan (node create-head-state; guards operating-model=[no: self-operated])
 		var out1 any
 		var err1 error
@@ -360,7 +360,7 @@ func TestScenario_manage_projects_P2(t *testing.T) {
 	h := scenariohost.Start(t)
 	h.RunScenario(t, "estimationEngine", "manage-projects-P2", func(t *testing.T) {
 		var subject estimation.EstimationEngine = scenariocompose.NewEstimationEngine(t, h)
-		subject = nullSubjectEstimationEngine(subject) // the null-subject run (AIARCH_NULL_OPS) swaps the subject here
+		subject = nullSubjectEstimationEngine(subject) // the null-subject run (AIARCH_NULL_OPS) swaps the stimulus subject here
 		// step 1: DerivePlan (node create-head-state; guards operating-model=[yes])
 		var out1 any
 		var err1 error
@@ -434,7 +434,7 @@ func TestScenario_replan_under_scope_change_P1(t *testing.T) {
 	h := scenariohost.Start(t)
 	h.RunScenario(t, "estimationEngine", "replan-under-scope-change-P1", func(t *testing.T) {
 		var subject estimation.EstimationEngine = scenariocompose.NewEstimationEngine(t, h)
-		subject = nullSubjectEstimationEngine(subject) // the null-subject run (AIARCH_NULL_OPS) swaps the subject here
+		subject = nullSubjectEstimationEngine(subject) // the null-subject run (AIARCH_NULL_OPS) swaps the stimulus subject here
 		// step 1: ComputeEarnedValue (node snapshot; guards classify=[yes])
 		var out1 any
 		var err1 error
@@ -491,7 +491,7 @@ func TestScenario_replan_under_scope_change_P2(t *testing.T) {
 	h := scenariohost.Start(t)
 	h.RunScenario(t, "estimationEngine", "replan-under-scope-change-P2", func(t *testing.T) {
 		var subject estimation.EstimationEngine = scenariocompose.NewEstimationEngine(t, h)
-		subject = nullSubjectEstimationEngine(subject) // the null-subject run (AIARCH_NULL_OPS) swaps the subject here
+		subject = nullSubjectEstimationEngine(subject) // the null-subject run (AIARCH_NULL_OPS) swaps the stimulus subject here
 		// step 1: ComputeEarnedValue (node snapshot; guards classify=[no: scope change], mgmt=[accept])
 		var out1 any
 		var err1 error
@@ -634,7 +634,7 @@ func TestScenario_replan_under_scope_change_P3(t *testing.T) {
 	h := scenariohost.Start(t)
 	h.RunScenario(t, "estimationEngine", "replan-under-scope-change-P3", func(t *testing.T) {
 		var subject estimation.EstimationEngine = scenariocompose.NewEstimationEngine(t, h)
-		subject = nullSubjectEstimationEngine(subject) // the null-subject run (AIARCH_NULL_OPS) swaps the subject here
+		subject = nullSubjectEstimationEngine(subject) // the null-subject run (AIARCH_NULL_OPS) swaps the stimulus subject here
 		// step 1: ComputeEarnedValue (node snapshot; guards classify=[no: scope change], mgmt=[reject])
 		var out1 any
 		var err1 error
@@ -773,7 +773,7 @@ func TestScenario_track_weekly_project_progress_P1(t *testing.T) {
 	h := scenariohost.Start(t)
 	h.RunScenario(t, "estimationEngine", "track-weekly-project-progress-P1", func(t *testing.T) {
 		var subject estimation.EstimationEngine = scenariocompose.NewEstimationEngine(t, h)
-		subject = nullSubjectEstimationEngine(subject) // the null-subject run (AIARCH_NULL_OPS) swaps the subject here
+		subject = nullSubjectEstimationEngine(subject) // the null-subject run (AIARCH_NULL_OPS) swaps the stimulus subject here
 		// step 1: ComputeEarnedValue (node compute-ev; guards enough-points=[no], off-track=[yes])
 		var out1 any
 		var err1 error
@@ -825,7 +825,7 @@ func TestScenario_track_weekly_project_progress_P2(t *testing.T) {
 	h := scenariohost.Start(t)
 	h.RunScenario(t, "estimationEngine", "track-weekly-project-progress-P2", func(t *testing.T) {
 		var subject estimation.EstimationEngine = scenariocompose.NewEstimationEngine(t, h)
-		subject = nullSubjectEstimationEngine(subject) // the null-subject run (AIARCH_NULL_OPS) swaps the subject here
+		subject = nullSubjectEstimationEngine(subject) // the null-subject run (AIARCH_NULL_OPS) swaps the stimulus subject here
 		// step 1: ComputeEarnedValue (node compute-ev; guards enough-points=[no], off-track=[no])
 		var out1 any
 		var err1 error
@@ -887,7 +887,7 @@ func TestScenario_track_weekly_project_progress_P3(t *testing.T) {
 	h := scenariohost.Start(t)
 	h.RunScenario(t, "estimationEngine", "track-weekly-project-progress-P3", func(t *testing.T) {
 		var subject estimation.EstimationEngine = scenariocompose.NewEstimationEngine(t, h)
-		subject = nullSubjectEstimationEngine(subject) // the null-subject run (AIARCH_NULL_OPS) swaps the subject here
+		subject = nullSubjectEstimationEngine(subject) // the null-subject run (AIARCH_NULL_OPS) swaps the stimulus subject here
 		// step 1: ComputeEarnedValue (node compute-ev; guards enough-points=[yes], off-track=[yes])
 		var out1 any
 		var err1 error
@@ -982,7 +982,7 @@ func TestScenario_track_weekly_project_progress_P4(t *testing.T) {
 	h := scenariohost.Start(t)
 	h.RunScenario(t, "estimationEngine", "track-weekly-project-progress-P4", func(t *testing.T) {
 		var subject estimation.EstimationEngine = scenariocompose.NewEstimationEngine(t, h)
-		subject = nullSubjectEstimationEngine(subject) // the null-subject run (AIARCH_NULL_OPS) swaps the subject here
+		subject = nullSubjectEstimationEngine(subject) // the null-subject run (AIARCH_NULL_OPS) swaps the stimulus subject here
 		// step 1: ComputeEarnedValue (node compute-ev; guards enough-points=[yes], off-track=[no])
 		var out1 any
 		var err1 error

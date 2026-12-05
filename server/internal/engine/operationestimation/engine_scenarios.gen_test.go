@@ -30,7 +30,7 @@ func TestScenario_commit_to_a_project_option_P1(t *testing.T) {
 	h := scenariohost.Start(t)
 	h.RunScenario(t, "operationEstimationEngine", "commit-to-a-project-option-P1", func(t *testing.T) {
 		var subject operationestimation.OperationEstimationEngine = scenariocompose.NewOperationEstimationEngine(t, h)
-		subject = nullSubjectOperationEstimationEngine(subject) // the null-subject run (AIARCH_NULL_OPS) swaps the subject here
+		subject = nullSubjectOperationEstimationEngine(subject) // the null-subject run (AIARCH_NULL_OPS) swaps the stimulus subject here
 		// step 1: EstimateForOption (node apply-price; guards decision=[commit], revoke-window=[no])
 		var out1 any
 		var err1 error
@@ -64,7 +64,7 @@ func TestScenario_commit_to_a_project_option_P2(t *testing.T) {
 	h := scenariohost.Start(t)
 	h.RunScenario(t, "operationEstimationEngine", "commit-to-a-project-option-P2", func(t *testing.T) {
 		var subject operationestimation.OperationEstimationEngine = scenariocompose.NewOperationEstimationEngine(t, h)
-		subject = nullSubjectOperationEstimationEngine(subject) // the null-subject run (AIARCH_NULL_OPS) swaps the subject here
+		subject = nullSubjectOperationEstimationEngine(subject) // the null-subject run (AIARCH_NULL_OPS) swaps the stimulus subject here
 		// step 1: EstimateForOption (node apply-price; guards decision=[commit], revoke-window=[yes])
 		var out1 any
 		var err1 error
@@ -98,7 +98,7 @@ func TestScenario_execute_a_project_activity_P1(t *testing.T) {
 	h := scenariohost.Start(t)
 	h.RunScenario(t, "operationEstimationEngine", "execute-a-project-activity-P1", func(t *testing.T) {
 		var subject operationestimation.OperationEstimationEngine = scenariocompose.NewOperationEstimationEngine(t, h)
-		subject = nullSubjectOperationEstimationEngine(subject) // the null-subject run (AIARCH_NULL_OPS) swaps the subject here
+		subject = nullSubjectOperationEstimationEngine(subject) // the null-subject run (AIARCH_NULL_OPS) swaps the stimulus subject here
 		// step 1: EstimateForOption (node record-exit; guards task-kind=dispatch, exit-met=yes)
 		var out1 any
 		var err1 error
@@ -132,7 +132,7 @@ func TestScenario_execute_a_project_activity_P2(t *testing.T) {
 	h := scenariohost.Start(t)
 	h.RunScenario(t, "operationEstimationEngine", "execute-a-project-activity-P2", func(t *testing.T) {
 		var subject operationestimation.OperationEstimationEngine = scenariocompose.NewOperationEstimationEngine(t, h)
-		subject = nullSubjectOperationEstimationEngine(subject) // the null-subject run (AIARCH_NULL_OPS) swaps the subject here
+		subject = nullSubjectOperationEstimationEngine(subject) // the null-subject run (AIARCH_NULL_OPS) swaps the stimulus subject here
 		// step 1: EstimateForOption (node record-exit; guards task-kind=dispatch, exit-met=no, retry-remain=no: exhausted, operator-intervened=yes)
 		var out1 any
 		var err1 error
@@ -166,7 +166,7 @@ func TestScenario_execute_a_project_activity_P3(t *testing.T) {
 	h := scenariohost.Start(t)
 	h.RunScenario(t, "operationEstimationEngine", "execute-a-project-activity-P3", func(t *testing.T) {
 		var subject operationestimation.OperationEstimationEngine = scenariocompose.NewOperationEstimationEngine(t, h)
-		subject = nullSubjectOperationEstimationEngine(subject) // the null-subject run (AIARCH_NULL_OPS) swaps the subject here
+		subject = nullSubjectOperationEstimationEngine(subject) // the null-subject run (AIARCH_NULL_OPS) swaps the stimulus subject here
 		// step 1: EstimateForOption (node record-exit; guards task-kind=review, requires-human=agents only, verdict=approve)
 		var out1 any
 		var err1 error
@@ -200,7 +200,7 @@ func TestScenario_execute_a_project_activity_P4(t *testing.T) {
 	h := scenariohost.Start(t)
 	h.RunScenario(t, "operationEstimationEngine", "execute-a-project-activity-P4", func(t *testing.T) {
 		var subject operationestimation.OperationEstimationEngine = scenariocompose.NewOperationEstimationEngine(t, h)
-		subject = nullSubjectOperationEstimationEngine(subject) // the null-subject run (AIARCH_NULL_OPS) swaps the subject here
+		subject = nullSubjectOperationEstimationEngine(subject) // the null-subject run (AIARCH_NULL_OPS) swaps the stimulus subject here
 		// step 1: EstimateForOption (node record-exit; guards task-kind=review, requires-human=human required, verdict=approve)
 		var out1 any
 		var err1 error
@@ -234,7 +234,7 @@ func TestScenario_execute_a_project_activity_P5(t *testing.T) {
 	h := scenariohost.Start(t)
 	h.RunScenario(t, "operationEstimationEngine", "execute-a-project-activity-P5", func(t *testing.T) {
 		var subject operationestimation.OperationEstimationEngine = scenariocompose.NewOperationEstimationEngine(t, h)
-		subject = nullSubjectOperationEstimationEngine(subject) // the null-subject run (AIARCH_NULL_OPS) swaps the subject here
+		subject = nullSubjectOperationEstimationEngine(subject) // the null-subject run (AIARCH_NULL_OPS) swaps the stimulus subject here
 		// step 1: EstimateForOption (node record-exit; guards task-kind=dispatch, exit-met=no, retry-remain=yes: retry, exit-met=yes)
 		var out1 any
 		var err1 error
@@ -268,7 +268,7 @@ func TestScenario_execute_a_project_activity_P6(t *testing.T) {
 	h := scenariohost.Start(t)
 	h.RunScenario(t, "operationEstimationEngine", "execute-a-project-activity-P6", func(t *testing.T) {
 		var subject operationestimation.OperationEstimationEngine = scenariocompose.NewOperationEstimationEngine(t, h)
-		subject = nullSubjectOperationEstimationEngine(subject) // the null-subject run (AIARCH_NULL_OPS) swaps the subject here
+		subject = nullSubjectOperationEstimationEngine(subject) // the null-subject run (AIARCH_NULL_OPS) swaps the stimulus subject here
 		// step 1: EstimateForOption (node record-exit; guards task-kind=dispatch, exit-met=no, retry-remain=no: exhausted, operator-intervened=no, operator-intervened=yes)
 		var out1 any
 		var err1 error
@@ -302,7 +302,7 @@ func TestScenario_execute_a_project_activity_P7(t *testing.T) {
 	h := scenariohost.Start(t)
 	h.RunScenario(t, "operationEstimationEngine", "execute-a-project-activity-P7", func(t *testing.T) {
 		var subject operationestimation.OperationEstimationEngine = scenariocompose.NewOperationEstimationEngine(t, h)
-		subject = nullSubjectOperationEstimationEngine(subject) // the null-subject run (AIARCH_NULL_OPS) swaps the subject here
+		subject = nullSubjectOperationEstimationEngine(subject) // the null-subject run (AIARCH_NULL_OPS) swaps the stimulus subject here
 		// step 1: EstimateForOption (node record-exit; guards task-kind=review, requires-human=agents only, verdict=sendBack: reopens the judged task as revision n+1, task-kind=dispatch, exit-met=yes)
 		var out1 any
 		var err1 error
@@ -336,7 +336,7 @@ func TestScenario_replan_under_scope_change_P2(t *testing.T) {
 	h := scenariohost.Start(t)
 	h.RunScenario(t, "operationEstimationEngine", "replan-under-scope-change-P2", func(t *testing.T) {
 		var subject operationestimation.OperationEstimationEngine = scenariocompose.NewOperationEstimationEngine(t, h)
-		subject = nullSubjectOperationEstimationEngine(subject) // the null-subject run (AIARCH_NULL_OPS) swaps the subject here
+		subject = nullSubjectOperationEstimationEngine(subject) // the null-subject run (AIARCH_NULL_OPS) swaps the stimulus subject here
 		// step 1: EstimateForOption (node rebuild-options; guards classify=[no: scope change], mgmt=[accept])
 		var out1 any
 		var err1 error
@@ -370,7 +370,7 @@ func TestScenario_replan_under_scope_change_P3(t *testing.T) {
 	h := scenariohost.Start(t)
 	h.RunScenario(t, "operationEstimationEngine", "replan-under-scope-change-P3", func(t *testing.T) {
 		var subject operationestimation.OperationEstimationEngine = scenariocompose.NewOperationEstimationEngine(t, h)
-		subject = nullSubjectOperationEstimationEngine(subject) // the null-subject run (AIARCH_NULL_OPS) swaps the subject here
+		subject = nullSubjectOperationEstimationEngine(subject) // the null-subject run (AIARCH_NULL_OPS) swaps the stimulus subject here
 		// step 1: EstimateForOption (node rebuild-options; guards classify=[no: scope change], mgmt=[reject])
 		var out1 any
 		var err1 error
@@ -404,7 +404,7 @@ func TestScenario_view_operating_cost_projection_P1(t *testing.T) {
 	h := scenariohost.Start(t)
 	h.RunScenario(t, "operationEstimationEngine", "view-operating-cost-projection-P1", func(t *testing.T) {
 		var subject operationestimation.OperationEstimationEngine = scenariocompose.NewOperationEstimationEngine(t, h)
-		subject = nullSubjectOperationEstimationEngine(subject) // the null-subject run (AIARCH_NULL_OPS) swaps the subject here
+		subject = nullSubjectOperationEstimationEngine(subject) // the null-subject run (AIARCH_NULL_OPS) swaps the stimulus subject here
 		// step 1: ProjectForOperatedApp (node project-costs; guards app-known=[yes])
 		var out1 any
 		var err1 error

@@ -28,7 +28,7 @@ func TestScenario_add_a_use_case_to_an_in_flight_project_P3(t *testing.T) {
 	h := scenariohost.Start(t)
 	h.RunScenario(t, "designHealthEngine", "add-a-use-case-to-an-in-flight-project-P3", func(t *testing.T) {
 		var subject designhealth.DesignHealthEngine = scenariocompose.NewDesignHealthEngine(t, h)
-		subject = nullSubjectDesignHealthEngine(subject) // the null-subject run (AIARCH_NULL_OPS) swaps the subject here
+		subject = nullSubjectDesignHealthEngine(subject) // the null-subject run (AIARCH_NULL_OPS) swaps the stimulus subject here
 		// step 1: EvaluateDesignHealth (node revalidate; guards core-check=[core: rare], replan-check=[no])
 		var out1 any
 		var err1 error
@@ -49,7 +49,7 @@ func TestScenario_add_a_use_case_to_an_in_flight_project_P4(t *testing.T) {
 	h := scenariohost.Start(t)
 	h.RunScenario(t, "designHealthEngine", "add-a-use-case-to-an-in-flight-project-P4", func(t *testing.T) {
 		var subject designhealth.DesignHealthEngine = scenariocompose.NewDesignHealthEngine(t, h)
-		subject = nullSubjectDesignHealthEngine(subject) // the null-subject run (AIARCH_NULL_OPS) swaps the subject here
+		subject = nullSubjectDesignHealthEngine(subject) // the null-subject run (AIARCH_NULL_OPS) swaps the stimulus subject here
 		// step 1: EvaluateDesignHealth (node revalidate; guards core-check=[core: rare], replan-check=[yes])
 		var out1 any
 		var err1 error
@@ -70,7 +70,7 @@ func TestScenario_execute_a_project_activity_P3(t *testing.T) {
 	h := scenariohost.Start(t)
 	h.RunScenario(t, "designHealthEngine", "execute-a-project-activity-P3", func(t *testing.T) {
 		var subject designhealth.DesignHealthEngine = scenariocompose.NewDesignHealthEngine(t, h)
-		subject = nullSubjectDesignHealthEngine(subject) // the null-subject run (AIARCH_NULL_OPS) swaps the subject here
+		subject = nullSubjectDesignHealthEngine(subject) // the null-subject run (AIARCH_NULL_OPS) swaps the stimulus subject here
 		// step 1: EvaluateDesignHealth (node commit-artifact; guards task-kind=review, requires-human=agents only, verdict=approve)
 		var out1 any
 		var err1 error
@@ -91,7 +91,7 @@ func TestScenario_execute_a_project_activity_P4(t *testing.T) {
 	h := scenariohost.Start(t)
 	h.RunScenario(t, "designHealthEngine", "execute-a-project-activity-P4", func(t *testing.T) {
 		var subject designhealth.DesignHealthEngine = scenariocompose.NewDesignHealthEngine(t, h)
-		subject = nullSubjectDesignHealthEngine(subject) // the null-subject run (AIARCH_NULL_OPS) swaps the subject here
+		subject = nullSubjectDesignHealthEngine(subject) // the null-subject run (AIARCH_NULL_OPS) swaps the stimulus subject here
 		// step 1: EvaluateDesignHealth (node commit-artifact; guards task-kind=review, requires-human=human required, verdict=approve)
 		var out1 any
 		var err1 error

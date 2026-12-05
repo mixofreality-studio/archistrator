@@ -28,7 +28,7 @@ func TestScenario_execute_a_project_activity_P2(t *testing.T) {
 	h := scenariohost.Start(t)
 	h.RunScenario(t, "interventionEngine", "execute-a-project-activity-P2", func(t *testing.T) {
 		var subject intervention.InterventionEngine = scenariocompose.NewInterventionEngine(t, h)
-		subject = nullSubjectInterventionEngine(subject) // the null-subject run (AIARCH_NULL_OPS) swaps the subject here
+		subject = nullSubjectInterventionEngine(subject) // the null-subject run (AIARCH_NULL_OPS) swaps the stimulus subject here
 		// step 1: DecideOnVariance (node retry-remain; guards task-kind=dispatch, exit-met=no, retry-remain=no: exhausted, operator-intervened=yes)
 		var out1 any
 		var err1 error
@@ -61,7 +61,7 @@ func TestScenario_execute_a_project_activity_P5(t *testing.T) {
 	h := scenariohost.Start(t)
 	h.RunScenario(t, "interventionEngine", "execute-a-project-activity-P5", func(t *testing.T) {
 		var subject intervention.InterventionEngine = scenariocompose.NewInterventionEngine(t, h)
-		subject = nullSubjectInterventionEngine(subject) // the null-subject run (AIARCH_NULL_OPS) swaps the subject here
+		subject = nullSubjectInterventionEngine(subject) // the null-subject run (AIARCH_NULL_OPS) swaps the stimulus subject here
 		// step 1: DecideOnVariance (node retry-remain; guards task-kind=dispatch, exit-met=no, retry-remain=yes: retry, exit-met=yes)
 		var out1 any
 		var err1 error
@@ -94,7 +94,7 @@ func TestScenario_execute_a_project_activity_P6(t *testing.T) {
 	h := scenariohost.Start(t)
 	h.RunScenario(t, "interventionEngine", "execute-a-project-activity-P6", func(t *testing.T) {
 		var subject intervention.InterventionEngine = scenariocompose.NewInterventionEngine(t, h)
-		subject = nullSubjectInterventionEngine(subject) // the null-subject run (AIARCH_NULL_OPS) swaps the subject here
+		subject = nullSubjectInterventionEngine(subject) // the null-subject run (AIARCH_NULL_OPS) swaps the stimulus subject here
 		// step 1: DecideOnVariance (node retry-remain; guards task-kind=dispatch, exit-met=no, retry-remain=no: exhausted, operator-intervened=no, operator-intervened=yes)
 		var out1 any
 		var err1 error
@@ -143,7 +143,7 @@ func TestScenario_pause_construction_P1(t *testing.T) {
 	h := scenariohost.Start(t)
 	h.RunScenario(t, "interventionEngine", "pause-construction-P1", func(t *testing.T) {
 		var subject intervention.InterventionEngine = scenariocompose.NewInterventionEngine(t, h)
-		subject = nullSubjectInterventionEngine(subject) // the null-subject run (AIARCH_NULL_OPS) swaps the subject here
+		subject = nullSubjectInterventionEngine(subject) // the null-subject run (AIARCH_NULL_OPS) swaps the stimulus subject here
 		// step 1: ApplyPausePolicy (node decide-pause-plan)
 		var out1 any
 		var err1 error
@@ -173,7 +173,7 @@ func TestScenario_retry_a_declined_service_invoice_P1(t *testing.T) {
 	h := scenariohost.Start(t)
 	h.RunScenario(t, "interventionEngine", "retry-a-declined-service-invoice-P1", func(t *testing.T) {
 		var subject intervention.InterventionEngine = scenariocompose.NewInterventionEngine(t, h)
-		subject = nullSubjectInterventionEngine(subject) // the null-subject run (AIARCH_NULL_OPS) swaps the subject here
+		subject = nullSubjectInterventionEngine(subject) // the null-subject run (AIARCH_NULL_OPS) swaps the stimulus subject here
 		// step 1: DecideOnSettlementFailure (node consult-policy; guards retry-budget=[yes: retry], charge-ok=[yes])
 		var out1 any
 		var err1 error
@@ -206,7 +206,7 @@ func TestScenario_retry_a_declined_service_invoice_P2(t *testing.T) {
 	h := scenariohost.Start(t)
 	h.RunScenario(t, "interventionEngine", "retry-a-declined-service-invoice-P2", func(t *testing.T) {
 		var subject intervention.InterventionEngine = scenariocompose.NewInterventionEngine(t, h)
-		subject = nullSubjectInterventionEngine(subject) // the null-subject run (AIARCH_NULL_OPS) swaps the subject here
+		subject = nullSubjectInterventionEngine(subject) // the null-subject run (AIARCH_NULL_OPS) swaps the stimulus subject here
 		// step 1: DecideOnSettlementFailure (node consult-policy; guards retry-budget=[yes: retry], charge-ok=[no: declined again])
 		var out1 any
 		var err1 error
@@ -239,7 +239,7 @@ func TestScenario_retry_a_declined_service_invoice_P3(t *testing.T) {
 	h := scenariohost.Start(t)
 	h.RunScenario(t, "interventionEngine", "retry-a-declined-service-invoice-P3", func(t *testing.T) {
 		var subject intervention.InterventionEngine = scenariocompose.NewInterventionEngine(t, h)
-		subject = nullSubjectInterventionEngine(subject) // the null-subject run (AIARCH_NULL_OPS) swaps the subject here
+		subject = nullSubjectInterventionEngine(subject) // the null-subject run (AIARCH_NULL_OPS) swaps the stimulus subject here
 		// step 1: DecideOnSettlementFailure (node consult-policy; guards retry-budget=[no: exhausted], tolerance=[yes: delay])
 		var out1 any
 		var err1 error
@@ -272,7 +272,7 @@ func TestScenario_retry_a_declined_service_invoice_P4(t *testing.T) {
 	h := scenariohost.Start(t)
 	h.RunScenario(t, "interventionEngine", "retry-a-declined-service-invoice-P4", func(t *testing.T) {
 		var subject intervention.InterventionEngine = scenariocompose.NewInterventionEngine(t, h)
-		subject = nullSubjectInterventionEngine(subject) // the null-subject run (AIARCH_NULL_OPS) swaps the subject here
+		subject = nullSubjectInterventionEngine(subject) // the null-subject run (AIARCH_NULL_OPS) swaps the stimulus subject here
 		// step 1: DecideOnSettlementFailure (node consult-policy; guards retry-budget=[no: exhausted], tolerance=[no: aged out])
 		var out1 any
 		var err1 error

@@ -39,7 +39,7 @@ func TestScenario_bill_the_user_for_usage_P2(t *testing.T) {
 	h := scenariohost.Start(t)
 	h.RunScenario(t, "merchantGatewayAccess", "bill-the-user-for-usage-P2", func(t *testing.T) {
 		var subject merchantgateway.MerchantGatewayAccess = scenariocompose.NewMerchantGatewayAccess(t, h)
-		subject = nullSubjectMerchantGatewayAccess(subject) // the null-subject run (AIARCH_NULL_OPS) swaps the subject here
+		subject = nullSubjectMerchantGatewayAccess(subject) // the null-subject run (AIARCH_NULL_OPS) swaps the stimulus subject here
 		// step 1: ChargeCustomer (node charge-user; guards charge-succeeded=[no])
 		var out1 any
 		var err1 error
@@ -81,7 +81,7 @@ func TestScenario_retry_a_declined_service_invoice_P1(t *testing.T) {
 	h := scenariohost.Start(t)
 	h.RunScenario(t, "merchantGatewayAccess", "retry-a-declined-service-invoice-P1", func(t *testing.T) {
 		var subject merchantgateway.MerchantGatewayAccess = scenariocompose.NewMerchantGatewayAccess(t, h)
-		subject = nullSubjectMerchantGatewayAccess(subject) // the null-subject run (AIARCH_NULL_OPS) swaps the subject here
+		subject = nullSubjectMerchantGatewayAccess(subject) // the null-subject run (AIARCH_NULL_OPS) swaps the stimulus subject here
 		// step 1: ChargeCustomer (node recharge; guards retry-budget=[yes: retry], charge-ok=[yes])
 		var out1 any
 		var err1 error

@@ -29,7 +29,7 @@ func TestScenario_execute_a_project_activity_P1(t *testing.T) {
 	h := scenariohost.Start(t)
 	h.RunScenario(t, "episodeAccess", "execute-a-project-activity-P1", func(t *testing.T) {
 		var subject episode.EpisodeAccess = scenariocompose.NewEpisodeAccess(t, h)
-		subject = nullSubjectEpisodeAccess(subject) // the null-subject run (AIARCH_NULL_OPS) swaps the subject here
+		subject = nullSubjectEpisodeAccess(subject) // the null-subject run (AIARCH_NULL_OPS) swaps the stimulus subject here
 		// step 1: AppendEpisode (node observe-validate; guards task-kind=dispatch, exit-met=yes)
 		var out1 any
 		var err1 error
@@ -37,6 +37,7 @@ func TestScenario_execute_a_project_activity_P1(t *testing.T) {
 		var pout1_1 any
 		var perr1_1 error
 		run1_1 := func() (any, error) {
+			defer h.BeginNonStimulus()()
 			pc := h.ProbeContext(t)
 			var in struct {
 				Query episode.EpisodeQuery `json:"query"`
@@ -110,7 +111,7 @@ func TestScenario_execute_a_project_activity_P2(t *testing.T) {
 	h := scenariohost.Start(t)
 	h.RunScenario(t, "episodeAccess", "execute-a-project-activity-P2", func(t *testing.T) {
 		var subject episode.EpisodeAccess = scenariocompose.NewEpisodeAccess(t, h)
-		subject = nullSubjectEpisodeAccess(subject) // the null-subject run (AIARCH_NULL_OPS) swaps the subject here
+		subject = nullSubjectEpisodeAccess(subject) // the null-subject run (AIARCH_NULL_OPS) swaps the stimulus subject here
 		// step 1: AppendEpisode (node observe-validate; guards task-kind=dispatch, exit-met=no, retry-remain=no: exhausted, operator-intervened=yes)
 		var out1 any
 		var err1 error
@@ -118,6 +119,7 @@ func TestScenario_execute_a_project_activity_P2(t *testing.T) {
 		var pout1_1 any
 		var perr1_1 error
 		run1_1 := func() (any, error) {
+			defer h.BeginNonStimulus()()
 			pc := h.ProbeContext(t)
 			var in struct {
 				Query episode.EpisodeQuery `json:"query"`
@@ -169,7 +171,7 @@ func TestScenario_execute_a_project_activity_P5(t *testing.T) {
 	h := scenariohost.Start(t)
 	h.RunScenario(t, "episodeAccess", "execute-a-project-activity-P5", func(t *testing.T) {
 		var subject episode.EpisodeAccess = scenariocompose.NewEpisodeAccess(t, h)
-		subject = nullSubjectEpisodeAccess(subject) // the null-subject run (AIARCH_NULL_OPS) swaps the subject here
+		subject = nullSubjectEpisodeAccess(subject) // the null-subject run (AIARCH_NULL_OPS) swaps the stimulus subject here
 		// step 1: AppendEpisode (node observe-validate; guards task-kind=dispatch, exit-met=no, retry-remain=yes: retry, exit-met=yes)
 		var out1 any
 		var err1 error
@@ -177,6 +179,7 @@ func TestScenario_execute_a_project_activity_P5(t *testing.T) {
 		var pout1_1 any
 		var perr1_1 error
 		run1_1 := func() (any, error) {
+			defer h.BeginNonStimulus()()
 			pc := h.ProbeContext(t)
 			var in struct {
 				Query episode.EpisodeQuery `json:"query"`
@@ -222,6 +225,7 @@ func TestScenario_execute_a_project_activity_P5(t *testing.T) {
 		var pout2_1 any
 		var perr2_1 error
 		run2_1 := func() (any, error) {
+			defer h.BeginNonStimulus()()
 			pc := h.ProbeContext(t)
 			var in struct {
 				Query episode.EpisodeQuery `json:"query"`
@@ -274,7 +278,7 @@ func TestScenario_execute_a_project_activity_P6(t *testing.T) {
 	h := scenariohost.Start(t)
 	h.RunScenario(t, "episodeAccess", "execute-a-project-activity-P6", func(t *testing.T) {
 		var subject episode.EpisodeAccess = scenariocompose.NewEpisodeAccess(t, h)
-		subject = nullSubjectEpisodeAccess(subject) // the null-subject run (AIARCH_NULL_OPS) swaps the subject here
+		subject = nullSubjectEpisodeAccess(subject) // the null-subject run (AIARCH_NULL_OPS) swaps the stimulus subject here
 		// step 1: AppendEpisode (node observe-validate; guards task-kind=dispatch, exit-met=no, retry-remain=no: exhausted, operator-intervened=no, operator-intervened=yes)
 		var out1 any
 		var err1 error
@@ -282,6 +286,7 @@ func TestScenario_execute_a_project_activity_P6(t *testing.T) {
 		var pout1_1 any
 		var perr1_1 error
 		run1_1 := func() (any, error) {
+			defer h.BeginNonStimulus()()
 			pc := h.ProbeContext(t)
 			var in struct {
 				Query episode.EpisodeQuery `json:"query"`
@@ -335,7 +340,7 @@ func TestScenario_execute_a_project_activity_P7(t *testing.T) {
 	h := scenariohost.Start(t)
 	h.RunScenario(t, "episodeAccess", "execute-a-project-activity-P7", func(t *testing.T) {
 		var subject episode.EpisodeAccess = scenariocompose.NewEpisodeAccess(t, h)
-		subject = nullSubjectEpisodeAccess(subject) // the null-subject run (AIARCH_NULL_OPS) swaps the subject here
+		subject = nullSubjectEpisodeAccess(subject) // the null-subject run (AIARCH_NULL_OPS) swaps the stimulus subject here
 		// step 1: AppendEpisode (node observe-validate; guards task-kind=review, requires-human=agents only, verdict=sendBack: reopens the judged task as revision n+1, task-kind=dispatch, exit-met=yes)
 		var out1 any
 		var err1 error
@@ -343,6 +348,7 @@ func TestScenario_execute_a_project_activity_P7(t *testing.T) {
 		var pout1_1 any
 		var perr1_1 error
 		run1_1 := func() (any, error) {
+			defer h.BeginNonStimulus()()
 			pc := h.ProbeContext(t)
 			var in struct {
 				Query episode.EpisodeQuery `json:"query"`

@@ -89,7 +89,7 @@ func TestScenario_register_a_delivered_system_for_operation_P1(t *testing.T) {
 	h := scenariohost.Start(t)
 	h.RunScenario(t, "operatedSystemStateAccess", "register-a-delivered-system-for-operation-P1", func(t *testing.T) {
 		var subject operatedsystemstate.OperatedSystemStateAccess = scenariocompose.NewOperatedSystemStateAccess(t, h)
-		subject = nullSubjectOperatedSystemStateAccess(subject) // the null-subject run (AIARCH_NULL_OPS) swaps the subject here
+		subject = nullSubjectOperatedSystemStateAccess(subject) // the null-subject run (AIARCH_NULL_OPS) swaps the stimulus subject here
 		// step 1: RegisterOperatedSystem (node seed-head-state)
 		var out1 any
 		var err1 error
@@ -97,6 +97,7 @@ func TestScenario_register_a_delivered_system_for_operation_P1(t *testing.T) {
 		var pout1_1 any
 		var perr1_1 error
 		run1_1 := func() (any, error) {
+			defer h.BeginNonStimulus()()
 			pc := h.ProbeContext(t)
 			var in struct {
 				OperatedAppID uuid.UUID `json:"operatedAppID"`
@@ -108,6 +109,7 @@ func TestScenario_register_a_delivered_system_for_operation_P1(t *testing.T) {
 		var pout1_2 any
 		var perr1_2 error
 		run1_2 := func() (any, error) {
+			defer h.BeginNonStimulus()()
 			pc := h.ProbeContext(t)
 			var in struct {
 				OperatedAppID uuid.UUID `json:"operatedAppID"`
@@ -119,6 +121,7 @@ func TestScenario_register_a_delivered_system_for_operation_P1(t *testing.T) {
 		var pout1_3 any
 		var perr1_3 error
 		run1_3 := func() (any, error) {
+			defer h.BeginNonStimulus()()
 			pc := h.ProbeContext(t)
 			var in struct {
 				Scope operatedsystemstate.InFlightScope `json:"scope"`
@@ -180,7 +183,7 @@ func TestScenario_view_operating_cost_projection_P2(t *testing.T) {
 	h := scenariohost.Start(t)
 	h.RunScenario(t, "operatedSystemStateAccess", "view-operating-cost-projection-P2", func(t *testing.T) {
 		var subject operatedsystemstate.OperatedSystemStateAccess = scenariocompose.NewOperatedSystemStateAccess(t, h)
-		subject = nullSubjectOperatedSystemStateAccess(subject) // the null-subject run (AIARCH_NULL_OPS) swaps the subject here
+		subject = nullSubjectOperatedSystemStateAccess(subject) // the null-subject run (AIARCH_NULL_OPS) swaps the stimulus subject here
 		// step 1: ReadOperatedSystem (node request-projection; guards app-known=[no])
 		var out1 any
 		var err1 error

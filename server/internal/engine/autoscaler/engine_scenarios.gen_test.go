@@ -31,7 +31,7 @@ func TestScenario_operate_a_delivered_system_P2(t *testing.T) {
 	h := scenariohost.Start(t)
 	h.RunScenario(t, "autoscalerEngine", "operate-a-delivered-system-P2", func(t *testing.T) {
 		var subject autoscaler.AutoscalerEngine = scenariocompose.NewAutoscalerEngine(t, h)
-		subject = nullSubjectAutoscalerEngine(subject) // the null-subject run (AIARCH_NULL_OPS) swaps the subject here
+		subject = nullSubjectAutoscalerEngine(subject) // the null-subject run (AIARCH_NULL_OPS) swaps the stimulus subject here
 		// step 1: ProposeDesiredState (node autoscale-decide; guards state-transition=[no], decision-nochange=[yes])
 		var out1 any
 		var err1 error
@@ -86,7 +86,7 @@ func TestScenario_operate_a_delivered_system_P3(t *testing.T) {
 	h := scenariohost.Start(t)
 	h.RunScenario(t, "autoscalerEngine", "operate-a-delivered-system-P3", func(t *testing.T) {
 		var subject autoscaler.AutoscalerEngine = scenariocompose.NewAutoscalerEngine(t, h)
-		subject = nullSubjectAutoscalerEngine(subject) // the null-subject run (AIARCH_NULL_OPS) swaps the subject here
+		subject = nullSubjectAutoscalerEngine(subject) // the null-subject run (AIARCH_NULL_OPS) swaps the stimulus subject here
 		// step 1: ProposeDesiredState (node autoscale-decide; guards state-transition=[no], decision-nochange=[no: scale/pause/resume])
 		var out1 any
 		var err1 error
@@ -141,7 +141,7 @@ func TestScenario_operate_a_delivered_system_P4(t *testing.T) {
 	h := scenariohost.Start(t)
 	h.RunScenario(t, "autoscalerEngine", "operate-a-delivered-system-P4", func(t *testing.T) {
 		var subject autoscaler.AutoscalerEngine = scenariocompose.NewAutoscalerEngine(t, h)
-		subject = nullSubjectAutoscalerEngine(subject) // the null-subject run (AIARCH_NULL_OPS) swaps the subject here
+		subject = nullSubjectAutoscalerEngine(subject) // the null-subject run (AIARCH_NULL_OPS) swaps the stimulus subject here
 		// step 1: ProposeDesiredState (node autoscale-decide; guards state-transition=[yes], decision-nochange=[yes])
 		var out1 any
 		var err1 error
@@ -196,7 +196,7 @@ func TestScenario_operate_a_delivered_system_P5(t *testing.T) {
 	h := scenariohost.Start(t)
 	h.RunScenario(t, "autoscalerEngine", "operate-a-delivered-system-P5", func(t *testing.T) {
 		var subject autoscaler.AutoscalerEngine = scenariocompose.NewAutoscalerEngine(t, h)
-		subject = nullSubjectAutoscalerEngine(subject) // the null-subject run (AIARCH_NULL_OPS) swaps the subject here
+		subject = nullSubjectAutoscalerEngine(subject) // the null-subject run (AIARCH_NULL_OPS) swaps the stimulus subject here
 		// step 1: ProposeDesiredState (node autoscale-decide; guards state-transition=[yes], decision-nochange=[no: scale/pause/resume])
 		var out1 any
 		var err1 error

@@ -42,18 +42,21 @@ type inputAskAClarifyingQuestionDuringReviewP2S2 struct {
 func TestScenario_ask_a_clarifying_question_during_review_P2(t *testing.T) {
 	h := scenariohost.Start(t)
 	h.RunScenario(t, "sourceControlAccess", "ask-a-clarifying-question-during-review-P2", func(t *testing.T) {
+		var realSourceControlAccess sourcecontrol.SourceControlAccess = scenariocompose.NewRealSourceControlAccess(t, h) // setup runs on the real component: no null, no fault seam
 		var subject sourcecontrol.SourceControlAccess = scenariocompose.NewSourceControlAccess(t, h)
-		subject = nullSubjectSourceControlAccess(subject) // the null-subject run (AIARCH_NULL_OPS) swaps the subject here
+		subject = nullSubjectSourceControlAccess(subject) // the null-subject run (AIARCH_NULL_OPS) swaps the stimulus subject here
 		// arrange 1: contractCall
 		{
 			var aout any
 			var aerr error
-			var in struct {
-				Repo  sourcecontrol.RepoRef        `json:"repo"`
-				Files []sourcecontrol.ManagedFile  `json:"files"`
-				Cred  sourcecontrol.RepoCredential `json:"cred"`
-			}
-			mustUnmarshal(t, `{"repo":"local|local/stp-sca-acq-p2","files":[
+			func() {
+				defer h.BeginNonStimulus()()
+				var in struct {
+					Repo  sourcecontrol.RepoRef        `json:"repo"`
+					Files []sourcecontrol.ManagedFile  `json:"files"`
+					Cred  sourcecontrol.RepoCredential `json:"cred"`
+				}
+				mustUnmarshal(t, `{"repo":"local|local/stp-sca-acq-p2","files":[
                             {
                               "Path": ".claude/.method-assets-manifest.json",
                               "Content": "eyJ2ZXJzaW9uIjoidGVzdCJ9"
@@ -62,7 +65,8 @@ func TestScenario_ask_a_clarifying_question_during_review_P2(t *testing.T) {
                             "Bytes": "bG9jYWw=",
                             "ExpiresAt": "9999-12-31T00:00:00Z"
                           }}`, &in)
-			aout, aerr = subject.CommitManagedFiles(h.ResourceAccessContext(t, "arrange-1"), in.Repo, in.Files, in.Cred)
+				aout, aerr = realSourceControlAccess.CommitManagedFiles(h.ResourceAccessContext(t, "arrange-1"), in.Repo, in.Files, in.Cred)
+			}()
 			expect(t, "ask-a-clarifying-question-during-review-P2 arrange 1", 0, aout, aerr, `{"kind":"succeeds","model":{}}`)
 		}
 		// step 1: ProjectRepo (node dispatch-answer-job; guards artifact-state=[yes: session branch], answer-ran=[no: dispatch miss])
@@ -109,18 +113,21 @@ type inputAskAClarifyingQuestionDuringReviewP4S2 struct {
 func TestScenario_ask_a_clarifying_question_during_review_P4(t *testing.T) {
 	h := scenariohost.Start(t)
 	h.RunScenario(t, "sourceControlAccess", "ask-a-clarifying-question-during-review-P4", func(t *testing.T) {
+		var realSourceControlAccess sourcecontrol.SourceControlAccess = scenariocompose.NewRealSourceControlAccess(t, h) // setup runs on the real component: no null, no fault seam
 		var subject sourcecontrol.SourceControlAccess = scenariocompose.NewSourceControlAccess(t, h)
-		subject = nullSubjectSourceControlAccess(subject) // the null-subject run (AIARCH_NULL_OPS) swaps the subject here
+		subject = nullSubjectSourceControlAccess(subject) // the null-subject run (AIARCH_NULL_OPS) swaps the stimulus subject here
 		// arrange 1: contractCall
 		{
 			var aout any
 			var aerr error
-			var in struct {
-				Repo  sourcecontrol.RepoRef        `json:"repo"`
-				Files []sourcecontrol.ManagedFile  `json:"files"`
-				Cred  sourcecontrol.RepoCredential `json:"cred"`
-			}
-			mustUnmarshal(t, `{"repo":"local|local/stp-sca-acq-p4","files":[
+			func() {
+				defer h.BeginNonStimulus()()
+				var in struct {
+					Repo  sourcecontrol.RepoRef        `json:"repo"`
+					Files []sourcecontrol.ManagedFile  `json:"files"`
+					Cred  sourcecontrol.RepoCredential `json:"cred"`
+				}
+				mustUnmarshal(t, `{"repo":"local|local/stp-sca-acq-p4","files":[
                             {
                               "Path": ".claude/.method-assets-manifest.json",
                               "Content": "eyJ2ZXJzaW9uIjoidGVzdCJ9"
@@ -129,7 +136,8 @@ func TestScenario_ask_a_clarifying_question_during_review_P4(t *testing.T) {
                             "Bytes": "bG9jYWw=",
                             "ExpiresAt": "9999-12-31T00:00:00Z"
                           }}`, &in)
-			aout, aerr = subject.CommitManagedFiles(h.ResourceAccessContext(t, "arrange-1"), in.Repo, in.Files, in.Cred)
+				aout, aerr = realSourceControlAccess.CommitManagedFiles(h.ResourceAccessContext(t, "arrange-1"), in.Repo, in.Files, in.Cred)
+			}()
 			expect(t, "ask-a-clarifying-question-during-review-P4 arrange 1", 0, aout, aerr, `{"kind":"succeeds","model":{}}`)
 		}
 		// step 1: ProjectRepo (node dispatch-answer-job; guards artifact-state=[no: committed], answer-ran=[no: dispatch miss])
@@ -188,7 +196,7 @@ func TestScenario_execute_a_project_activity_P1(t *testing.T) {
 	h := scenariohost.Start(t)
 	h.RunScenario(t, "sourceControlAccess", "execute-a-project-activity-P1", func(t *testing.T) {
 		var subject sourcecontrol.SourceControlAccess = scenariocompose.NewSourceControlAccess(t, h)
-		subject = nullSubjectSourceControlAccess(subject) // the null-subject run (AIARCH_NULL_OPS) swaps the subject here
+		subject = nullSubjectSourceControlAccess(subject) // the null-subject run (AIARCH_NULL_OPS) swaps the stimulus subject here
 		// step 1: ProjectRepo (node dispatch-task; guards task-kind=dispatch, exit-met=yes)
 		var out1 any
 		var err1 error
@@ -278,7 +286,7 @@ func TestScenario_execute_a_project_activity_P2(t *testing.T) {
 	h := scenariohost.Start(t)
 	h.RunScenario(t, "sourceControlAccess", "execute-a-project-activity-P2", func(t *testing.T) {
 		var subject sourcecontrol.SourceControlAccess = scenariocompose.NewSourceControlAccess(t, h)
-		subject = nullSubjectSourceControlAccess(subject) // the null-subject run (AIARCH_NULL_OPS) swaps the subject here
+		subject = nullSubjectSourceControlAccess(subject) // the null-subject run (AIARCH_NULL_OPS) swaps the stimulus subject here
 		// step 1: ProjectRepo (node dispatch-task; guards task-kind=dispatch, exit-met=no, retry-remain=no: exhausted, operator-intervened=yes)
 		var out1 any
 		var err1 error
@@ -415,7 +423,7 @@ func TestScenario_execute_a_project_activity_P5(t *testing.T) {
 	h := scenariohost.Start(t)
 	h.RunScenario(t, "sourceControlAccess", "execute-a-project-activity-P5", func(t *testing.T) {
 		var subject sourcecontrol.SourceControlAccess = scenariocompose.NewSourceControlAccess(t, h)
-		subject = nullSubjectSourceControlAccess(subject) // the null-subject run (AIARCH_NULL_OPS) swaps the subject here
+		subject = nullSubjectSourceControlAccess(subject) // the null-subject run (AIARCH_NULL_OPS) swaps the stimulus subject here
 		// step 1: ProjectRepo (node dispatch-task; guards task-kind=dispatch, exit-met=no, retry-remain=yes: retry, exit-met=yes)
 		var out1 any
 		var err1 error
@@ -555,7 +563,7 @@ func TestScenario_execute_a_project_activity_P6(t *testing.T) {
 	h := scenariohost.Start(t)
 	h.RunScenario(t, "sourceControlAccess", "execute-a-project-activity-P6", func(t *testing.T) {
 		var subject sourcecontrol.SourceControlAccess = scenariocompose.NewSourceControlAccess(t, h)
-		subject = nullSubjectSourceControlAccess(subject) // the null-subject run (AIARCH_NULL_OPS) swaps the subject here
+		subject = nullSubjectSourceControlAccess(subject) // the null-subject run (AIARCH_NULL_OPS) swaps the stimulus subject here
 		// step 1: ProjectRepo (node dispatch-task; guards task-kind=dispatch, exit-met=no, retry-remain=no: exhausted, operator-intervened=no, operator-intervened=yes)
 		var out1 any
 		var err1 error
@@ -645,7 +653,7 @@ func TestScenario_execute_a_project_activity_P7(t *testing.T) {
 	h := scenariohost.Start(t)
 	h.RunScenario(t, "sourceControlAccess", "execute-a-project-activity-P7", func(t *testing.T) {
 		var subject sourcecontrol.SourceControlAccess = scenariocompose.NewSourceControlAccess(t, h)
-		subject = nullSubjectSourceControlAccess(subject) // the null-subject run (AIARCH_NULL_OPS) swaps the subject here
+		subject = nullSubjectSourceControlAccess(subject) // the null-subject run (AIARCH_NULL_OPS) swaps the stimulus subject here
 		// step 1: ProjectRepo (node dispatch-task; guards task-kind=review, requires-human=agents only, verdict=sendBack: reopens the judged task as revision n+1, task-kind=dispatch, exit-met=yes)
 		var out1 any
 		var err1 error
@@ -737,7 +745,7 @@ func TestScenario_replan_under_scope_change_P2(t *testing.T) {
 	h := scenariohost.Start(t)
 	h.RunScenario(t, "sourceControlAccess", "replan-under-scope-change-P2", func(t *testing.T) {
 		var subject sourcecontrol.SourceControlAccess = scenariocompose.NewSourceControlAccess(t, h)
-		subject = nullSubjectSourceControlAccess(subject) // the null-subject run (AIARCH_NULL_OPS) swaps the subject here
+		subject = nullSubjectSourceControlAccess(subject) // the null-subject run (AIARCH_NULL_OPS) swaps the stimulus subject here
 		// step 1: ProjectRepo (node reenter; guards classify=[no: scope change], mgmt=[accept])
 		var out1 any
 		var err1 error
@@ -759,6 +767,7 @@ func TestScenario_replan_under_scope_change_P2(t *testing.T) {
 		var pout3_1 any
 		var perr3_1 error
 		run3_1 := func() (any, error) {
+			defer h.BeginNonStimulus()()
 			pc := h.ProbeContext(t)
 			var in struct {
 				Repo sourcecontrol.RepoRef        `json:"repo"`

@@ -39,7 +39,7 @@ func TestScenario_ActivityExecutionAccess_add_a_use_case_to_an_in_flight_project
 	h := scenariohost.Start(t)
 	h.RunScenario(t, "activityExecutionAccess", "add-a-use-case-to-an-in-flight-project-P1", func(t *testing.T) {
 		var subject projectstate.ActivityExecutionAccess = scenariocompose.NewActivityExecutionAccess(t, h)
-		subject = nullSubjectActivityExecutionAccess(subject) // the null-subject run (AIARCH_NULL_OPS) swaps the subject here
+		subject = nullSubjectActivityExecutionAccess(subject) // the null-subject run (AIARCH_NULL_OPS) swaps the stimulus subject here
 		// step 1: StageTaskOutput (node redraft-review; guards core-check=[variation], replan-check=[no])
 		var out1 any
 		var err1 error
@@ -47,6 +47,7 @@ func TestScenario_ActivityExecutionAccess_add_a_use_case_to_an_in_flight_project
 		var pout1_1 any
 		var perr1_1 error
 		run1_1 := func() (any, error) {
+			defer h.BeginNonStimulus()()
 			pc := h.ProbeContext(t)
 			var in struct {
 				ProjectID projectstate.ProjectID `json:"projectID"`
@@ -176,58 +177,67 @@ type inputActivityExecutionAccessAskAClarifyingQuestionDuringReviewP2S1 struct {
 func TestScenario_ActivityExecutionAccess_ask_a_clarifying_question_during_review_P2(t *testing.T) {
 	h := scenariohost.Start(t)
 	h.RunScenario(t, "activityExecutionAccess", "ask-a-clarifying-question-during-review-P2", func(t *testing.T) {
+		var realActivityExecutionAccess projectstate.ActivityExecutionAccess = scenariocompose.NewRealActivityExecutionAccess(t, h) // setup runs on the real component: no null, no fault seam
 		var subject projectstate.ActivityExecutionAccess = scenariocompose.NewActivityExecutionAccess(t, h)
-		subject = nullSubjectActivityExecutionAccess(subject) // the null-subject run (AIARCH_NULL_OPS) swaps the subject here
+		subject = nullSubjectActivityExecutionAccess(subject) // the null-subject run (AIARCH_NULL_OPS) swaps the stimulus subject here
 		// arrange 1: contractCall
 		{
 			var aout any
 			var aerr error
-			var in struct {
-				ProjectID projectstate.ProjectID  `json:"projectID"`
-				Owner     projectstate.OwnerScope `json:"owner"`
-				Name      string                  `json:"name"`
-			}
-			mustUnmarshal(t, `{"projectID":"stp-aea-ask-p2","owner":"stp-aea-owner-auc-p1","name":"STP Ask P2"}`, &in)
-			aout, aerr = scenariocompose.NewProjectStateAccess(t, h).CreateProject(h.ResourceAccessContext(t, "arrange-1"), in.ProjectID, in.Owner, in.Name)
+			func() {
+				defer h.BeginNonStimulus()()
+				var in struct {
+					ProjectID projectstate.ProjectID  `json:"projectID"`
+					Owner     projectstate.OwnerScope `json:"owner"`
+					Name      string                  `json:"name"`
+				}
+				mustUnmarshal(t, `{"projectID":"stp-aea-ask-p2","owner":"stp-aea-owner-auc-p1","name":"STP Ask P2"}`, &in)
+				aout, aerr = scenariocompose.NewRealProjectStateAccess(t, h).CreateProject(h.ResourceAccessContext(t, "arrange-1"), in.ProjectID, in.Owner, in.Name)
+			}()
 			expect(t, "ask-a-clarifying-question-during-review-P2 arrange 1", 0, aout, aerr, `{"kind":"returns","model":{"value":1}}`)
 		}
 		// arrange 2: contractCall
 		{
 			var aout any
 			var aerr error
-			var in struct {
-				ProjectID               projectstate.ProjectID      `json:"projectID"`
-				ExpectedActivityVersion int64                       `json:"expectedActivityVersion"`
-				ActivityID              string                      `json:"activityID"`
-				Typ                     projectstate.ActivityType   `json:"typ"`
-				Variant                 projectstate.TestingVariant `json:"variant"`
-				Pin                     projectstate.LifecyclePin   `json:"pin"`
-				Cred                    projectstate.RepoCredential `json:"cred"`
-				IdempotencyKey          fwra.IdempotencyKey         `json:"idempotencyKey"`
-			}
-			mustUnmarshal(t, `{"projectID":"stp-aea-ask-p2","expectedActivityVersion":0,"activityID":"D-REQ","typ":7,"variant":0,"pin":{
+			func() {
+				defer h.BeginNonStimulus()()
+				var in struct {
+					ProjectID               projectstate.ProjectID      `json:"projectID"`
+					ExpectedActivityVersion int64                       `json:"expectedActivityVersion"`
+					ActivityID              string                      `json:"activityID"`
+					Typ                     projectstate.ActivityType   `json:"typ"`
+					Variant                 projectstate.TestingVariant `json:"variant"`
+					Pin                     projectstate.LifecyclePin   `json:"pin"`
+					Cred                    projectstate.RepoCredential `json:"cred"`
+					IdempotencyKey          fwra.IdempotencyKey         `json:"idempotencyKey"`
+				}
+				mustUnmarshal(t, `{"projectID":"stp-aea-ask-p2","expectedActivityVersion":0,"activityID":"D-REQ","typ":7,"variant":0,"pin":{
                             "typeKey": "requirements",
                             "assetsVersion": "v0.10.1"
                           },"cred":{
                             "Bytes": "",
                             "ExpiresAt": "2027-01-01T00:00:00Z"
                           },"idempotencyKey":"stp-aea-ask-p2:arr:1"}`, &in)
-			aout, aerr = subject.OpenActivity(h.ResourceAccessContext(t, "arrange-2"), in.ProjectID, in.ExpectedActivityVersion, in.ActivityID, in.Typ, in.Variant, in.Pin, in.Cred, in.IdempotencyKey)
+				aout, aerr = realActivityExecutionAccess.OpenActivity(h.ResourceAccessContext(t, "arrange-2"), in.ProjectID, in.ExpectedActivityVersion, in.ActivityID, in.Typ, in.Variant, in.Pin, in.Cred, in.IdempotencyKey)
+			}()
 			expect(t, "ask-a-clarifying-question-during-review-P2 arrange 2", 0, aout, aerr, `{"kind":"succeeds","model":{}}`)
 		}
 		// arrange 3: contractCall
 		{
 			var aout any
 			var aerr error
-			var in struct {
-				ProjectID               projectstate.ProjectID        `json:"projectID"`
-				ExpectedActivityVersion int64                         `json:"expectedActivityVersion"`
-				ActivityID              string                        `json:"activityID"`
-				Round                   projectstate.ReviewRoundInput `json:"round"`
-				Cred                    projectstate.RepoCredential   `json:"cred"`
-				IdempotencyKey          fwra.IdempotencyKey           `json:"idempotencyKey"`
-			}
-			mustUnmarshal(t, `{"projectID":"stp-aea-ask-p2","expectedActivityVersion":0,"activityID":"D-REQ","round":{
+			func() {
+				defer h.BeginNonStimulus()()
+				var in struct {
+					ProjectID               projectstate.ProjectID        `json:"projectID"`
+					ExpectedActivityVersion int64                         `json:"expectedActivityVersion"`
+					ActivityID              string                        `json:"activityID"`
+					Round                   projectstate.ReviewRoundInput `json:"round"`
+					Cred                    projectstate.RepoCredential   `json:"cred"`
+					IdempotencyKey          fwra.IdempotencyKey           `json:"idempotencyKey"`
+				}
+				mustUnmarshal(t, `{"projectID":"stp-aea-ask-p2","expectedActivityVersion":0,"activityID":"D-REQ","round":{
                             "roundId": "D-REQ:missionReview:mission:1",
                             "taskId": "missionReview",
                             "reviews": "missionDraft",
@@ -241,106 +251,121 @@ func TestScenario_ActivityExecutionAccess_ask_a_clarifying_question_during_revie
                             "Bytes": "",
                             "ExpiresAt": "2027-01-01T00:00:00Z"
                           },"idempotencyKey":"stp-aea-ask-p2:arr:2"}`, &in)
-			aout, aerr = subject.OpenReviewRound(h.ResourceAccessContext(t, "arrange-3"), in.ProjectID, in.ExpectedActivityVersion, in.ActivityID, in.Round, in.Cred, in.IdempotencyKey)
+				aout, aerr = realActivityExecutionAccess.OpenReviewRound(h.ResourceAccessContext(t, "arrange-3"), in.ProjectID, in.ExpectedActivityVersion, in.ActivityID, in.Round, in.Cred, in.IdempotencyKey)
+			}()
 			expect(t, "ask-a-clarifying-question-during-review-P2 arrange 3", 0, aout, aerr, `{"kind":"succeeds","model":{}}`)
 		}
 		// arrange 4: contractCall
 		{
 			var aout any
 			var aerr error
-			var in struct {
-				ProjectID               projectstate.ProjectID      `json:"projectID"`
-				ExpectedActivityVersion int64                       `json:"expectedActivityVersion"`
-				ActivityID              string                      `json:"activityID"`
-				Typ                     projectstate.ActivityType   `json:"typ"`
-				Variant                 projectstate.TestingVariant `json:"variant"`
-				Pin                     projectstate.LifecyclePin   `json:"pin"`
-				Cred                    projectstate.RepoCredential `json:"cred"`
-				IdempotencyKey          fwra.IdempotencyKey         `json:"idempotencyKey"`
-			}
-			mustUnmarshal(t, `{"projectID":"stp-aea-ask-p2","expectedActivityVersion":0,"activityID":"D-PIN-LIVE","typ":7,"variant":0,"pin":{
+			func() {
+				defer h.BeginNonStimulus()()
+				var in struct {
+					ProjectID               projectstate.ProjectID      `json:"projectID"`
+					ExpectedActivityVersion int64                       `json:"expectedActivityVersion"`
+					ActivityID              string                      `json:"activityID"`
+					Typ                     projectstate.ActivityType   `json:"typ"`
+					Variant                 projectstate.TestingVariant `json:"variant"`
+					Pin                     projectstate.LifecyclePin   `json:"pin"`
+					Cred                    projectstate.RepoCredential `json:"cred"`
+					IdempotencyKey          fwra.IdempotencyKey         `json:"idempotencyKey"`
+				}
+				mustUnmarshal(t, `{"projectID":"stp-aea-ask-p2","expectedActivityVersion":0,"activityID":"D-PIN-LIVE","typ":7,"variant":0,"pin":{
                             "typeKey": "requirements",
                             "assetsVersion": "v0.10.1"
                           },"cred":{
                             "Bytes": "",
                             "ExpiresAt": "2027-01-01T00:00:00Z"
                           },"idempotencyKey":"stp-aea-ask-p2:arr:3"}`, &in)
-			aout, aerr = subject.OpenActivity(h.ResourceAccessContext(t, "arrange-4"), in.ProjectID, in.ExpectedActivityVersion, in.ActivityID, in.Typ, in.Variant, in.Pin, in.Cred, in.IdempotencyKey)
+				aout, aerr = realActivityExecutionAccess.OpenActivity(h.ResourceAccessContext(t, "arrange-4"), in.ProjectID, in.ExpectedActivityVersion, in.ActivityID, in.Typ, in.Variant, in.Pin, in.Cred, in.IdempotencyKey)
+			}()
 			expect(t, "ask-a-clarifying-question-during-review-P2 arrange 4", 0, aout, aerr, `{"kind":"succeeds","model":{}}`)
 		}
 		// arrange 5: contractCall
 		{
 			var aout any
 			var aerr error
-			var in struct {
-				ProjectID               projectstate.ProjectID      `json:"projectID"`
-				ExpectedActivityVersion int64                       `json:"expectedActivityVersion"`
-				ActivityID              string                      `json:"activityID"`
-				Typ                     projectstate.ActivityType   `json:"typ"`
-				Variant                 projectstate.TestingVariant `json:"variant"`
-				Pin                     projectstate.LifecyclePin   `json:"pin"`
-				Cred                    projectstate.RepoCredential `json:"cred"`
-				IdempotencyKey          fwra.IdempotencyKey         `json:"idempotencyKey"`
-			}
-			mustUnmarshal(t, `{"projectID":"stp-aea-ask-p2","expectedActivityVersion":0,"activityID":"D-PIN-LIVE","typ":7,"variant":0,"pin":{
+			func() {
+				defer h.BeginNonStimulus()()
+				var in struct {
+					ProjectID               projectstate.ProjectID      `json:"projectID"`
+					ExpectedActivityVersion int64                       `json:"expectedActivityVersion"`
+					ActivityID              string                      `json:"activityID"`
+					Typ                     projectstate.ActivityType   `json:"typ"`
+					Variant                 projectstate.TestingVariant `json:"variant"`
+					Pin                     projectstate.LifecyclePin   `json:"pin"`
+					Cred                    projectstate.RepoCredential `json:"cred"`
+					IdempotencyKey          fwra.IdempotencyKey         `json:"idempotencyKey"`
+				}
+				mustUnmarshal(t, `{"projectID":"stp-aea-ask-p2","expectedActivityVersion":0,"activityID":"D-PIN-LIVE","typ":7,"variant":0,"pin":{
                             "typeKey": "requirements",
                             "assetsVersion": "v0.10.2"
                           },"cred":{
                             "Bytes": "",
                             "ExpiresAt": "2027-01-01T00:00:00Z"
                           },"idempotencyKey":"stp-aea-ask-p2:arr:4"}`, &in)
-			aout, aerr = subject.OpenActivity(h.ResourceAccessContext(t, "arrange-5"), in.ProjectID, in.ExpectedActivityVersion, in.ActivityID, in.Typ, in.Variant, in.Pin, in.Cred, in.IdempotencyKey)
+				aout, aerr = realActivityExecutionAccess.OpenActivity(h.ResourceAccessContext(t, "arrange-5"), in.ProjectID, in.ExpectedActivityVersion, in.ActivityID, in.Typ, in.Variant, in.Pin, in.Cred, in.IdempotencyKey)
+			}()
 			expect(t, "ask-a-clarifying-question-during-review-P2 arrange 5", 0, aout, aerr, `{"kind":"fails","model":{"code":"ContractMisuse"}}`)
 		}
 		// arrange 6: contractCall
 		{
 			var aout any
 			var aerr error
-			var in struct {
-				ProjectID  projectstate.ProjectID `json:"projectID"`
-				ActivityID string                 `json:"activityID"`
-			}
-			mustUnmarshal(t, `{"projectID":"stp-aea-ask-p2","activityID":"D-PIN-LIVE"}`, &in)
-			aout, aerr = subject.ReadActivityExecution(h.ResourceAccessContext(t, "arrange-6"), in.ProjectID, in.ActivityID)
+			func() {
+				defer h.BeginNonStimulus()()
+				var in struct {
+					ProjectID  projectstate.ProjectID `json:"projectID"`
+					ActivityID string                 `json:"activityID"`
+				}
+				mustUnmarshal(t, `{"projectID":"stp-aea-ask-p2","activityID":"D-PIN-LIVE"}`, &in)
+				aout, aerr = realActivityExecutionAccess.ReadActivityExecution(h.ResourceAccessContext(t, "arrange-6"), in.ProjectID, in.ActivityID)
+			}()
 			expect(t, "ask-a-clarifying-question-during-review-P2 arrange 6", 0, aout, aerr, `{"kind":"returns","model":{"value":{"activityID":"D-PIN-LIVE","lifecyclePin":{"typeKey":"requirements","assetsVersion":"v0.10.1"}}}}`)
 		}
 		// arrange 7: contractCall
 		{
 			var aout any
 			var aerr error
-			var in struct {
-				ProjectID               projectstate.ProjectID      `json:"projectID"`
-				ExpectedActivityVersion int64                       `json:"expectedActivityVersion"`
-				ActivityID              string                      `json:"activityID"`
-				Typ                     projectstate.ActivityType   `json:"typ"`
-				Variant                 projectstate.TestingVariant `json:"variant"`
-				Pin                     projectstate.LifecyclePin   `json:"pin"`
-				Cred                    projectstate.RepoCredential `json:"cred"`
-				IdempotencyKey          fwra.IdempotencyKey         `json:"idempotencyKey"`
-			}
-			mustUnmarshal(t, `{"projectID":"stp-aea-ask-p2","expectedActivityVersion":0,"activityID":"D-PIN-REPIN","typ":7,"variant":0,"pin":{
+			func() {
+				defer h.BeginNonStimulus()()
+				var in struct {
+					ProjectID               projectstate.ProjectID      `json:"projectID"`
+					ExpectedActivityVersion int64                       `json:"expectedActivityVersion"`
+					ActivityID              string                      `json:"activityID"`
+					Typ                     projectstate.ActivityType   `json:"typ"`
+					Variant                 projectstate.TestingVariant `json:"variant"`
+					Pin                     projectstate.LifecyclePin   `json:"pin"`
+					Cred                    projectstate.RepoCredential `json:"cred"`
+					IdempotencyKey          fwra.IdempotencyKey         `json:"idempotencyKey"`
+				}
+				mustUnmarshal(t, `{"projectID":"stp-aea-ask-p2","expectedActivityVersion":0,"activityID":"D-PIN-REPIN","typ":7,"variant":0,"pin":{
                             "typeKey": "requirements",
                             "assetsVersion": "v0.10.1"
                           },"cred":{
                             "Bytes": "",
                             "ExpiresAt": "2027-01-01T00:00:00Z"
                           },"idempotencyKey":"stp-aea-ask-p2:arr:5"}`, &in)
-			aout, aerr = subject.OpenActivity(h.ResourceAccessContext(t, "arrange-7"), in.ProjectID, in.ExpectedActivityVersion, in.ActivityID, in.Typ, in.Variant, in.Pin, in.Cred, in.IdempotencyKey)
+				aout, aerr = realActivityExecutionAccess.OpenActivity(h.ResourceAccessContext(t, "arrange-7"), in.ProjectID, in.ExpectedActivityVersion, in.ActivityID, in.Typ, in.Variant, in.Pin, in.Cred, in.IdempotencyKey)
+			}()
 			expect(t, "ask-a-clarifying-question-during-review-P2 arrange 7", 0, aout, aerr, `{"kind":"succeeds","model":{}}`)
 		}
 		// arrange 8: contractCall
 		{
 			var aout any
 			var aerr error
-			var in struct {
-				ProjectID               projectstate.ProjectID        `json:"projectID"`
-				ExpectedActivityVersion int64                         `json:"expectedActivityVersion"`
-				ActivityID              string                        `json:"activityID"`
-				Attempt                 projectstate.TaskAttemptInput `json:"attempt"`
-				Cred                    projectstate.RepoCredential   `json:"cred"`
-				IdempotencyKey          fwra.IdempotencyKey           `json:"idempotencyKey"`
-			}
-			mustUnmarshal(t, `{"projectID":"stp-aea-ask-p2","expectedActivityVersion":0,"activityID":"D-PIN-REPIN","attempt":{
+			func() {
+				defer h.BeginNonStimulus()()
+				var in struct {
+					ProjectID               projectstate.ProjectID        `json:"projectID"`
+					ExpectedActivityVersion int64                         `json:"expectedActivityVersion"`
+					ActivityID              string                        `json:"activityID"`
+					Attempt                 projectstate.TaskAttemptInput `json:"attempt"`
+					Cred                    projectstate.RepoCredential   `json:"cred"`
+					IdempotencyKey          fwra.IdempotencyKey           `json:"idempotencyKey"`
+				}
+				mustUnmarshal(t, `{"projectID":"stp-aea-ask-p2","expectedActivityVersion":0,"activityID":"D-PIN-REPIN","attempt":{
                             "attemptId": "D-PIN-REPIN:missionDraft:1",
                             "taskId": "missionDraft",
                             "attempt": 1,
@@ -353,44 +378,50 @@ func TestScenario_ActivityExecutionAccess_ask_a_clarifying_question_during_revie
                             "Bytes": "",
                             "ExpiresAt": "2027-01-01T00:00:00Z"
                           },"idempotencyKey":"stp-aea-ask-p2:arr:6"}`, &in)
-			aout, aerr = subject.RecordAttemptOutcome(h.ResourceAccessContext(t, "arrange-8"), in.ProjectID, in.ExpectedActivityVersion, in.ActivityID, in.Attempt, in.Cred, in.IdempotencyKey)
+				aout, aerr = realActivityExecutionAccess.RecordAttemptOutcome(h.ResourceAccessContext(t, "arrange-8"), in.ProjectID, in.ExpectedActivityVersion, in.ActivityID, in.Attempt, in.Cred, in.IdempotencyKey)
+			}()
 			expect(t, "ask-a-clarifying-question-during-review-P2 arrange 8", 0, aout, aerr, `{"kind":"succeeds","model":{}}`)
 		}
 		// arrange 9: contractCall
 		{
 			var aout any
 			var aerr error
-			var in struct {
-				ProjectID               projectstate.ProjectID       `json:"projectID"`
-				ExpectedActivityVersion int64                        `json:"expectedActivityVersion"`
-				ActivityID              string                       `json:"activityID"`
-				Outcome                 projectstate.ActivityOutcome `json:"outcome"`
-				Reason                  projectstate.FailureReason   `json:"reason"`
-				Detail                  string                       `json:"detail"`
-				Cred                    projectstate.RepoCredential  `json:"cred"`
-				IdempotencyKey          fwra.IdempotencyKey          `json:"idempotencyKey"`
-			}
-			mustUnmarshal(t, `{"projectID":"stp-aea-ask-p2","expectedActivityVersion":0,"activityID":"D-PIN-REPIN","outcome":0,"reason":1,"detail":"failed","cred":{
+			func() {
+				defer h.BeginNonStimulus()()
+				var in struct {
+					ProjectID               projectstate.ProjectID       `json:"projectID"`
+					ExpectedActivityVersion int64                        `json:"expectedActivityVersion"`
+					ActivityID              string                       `json:"activityID"`
+					Outcome                 projectstate.ActivityOutcome `json:"outcome"`
+					Reason                  projectstate.FailureReason   `json:"reason"`
+					Detail                  string                       `json:"detail"`
+					Cred                    projectstate.RepoCredential  `json:"cred"`
+					IdempotencyKey          fwra.IdempotencyKey          `json:"idempotencyKey"`
+				}
+				mustUnmarshal(t, `{"projectID":"stp-aea-ask-p2","expectedActivityVersion":0,"activityID":"D-PIN-REPIN","outcome":0,"reason":1,"detail":"failed","cred":{
                             "Bytes": "",
                             "ExpiresAt": "2027-01-01T00:00:00Z"
                           },"idempotencyKey":"stp-aea-ask-p2:arr:7"}`, &in)
-			aout, aerr = subject.RecordActivityOutcome(h.ResourceAccessContext(t, "arrange-9"), in.ProjectID, in.ExpectedActivityVersion, in.ActivityID, in.Outcome, in.Reason, in.Detail, in.Cred, in.IdempotencyKey)
+				aout, aerr = realActivityExecutionAccess.RecordActivityOutcome(h.ResourceAccessContext(t, "arrange-9"), in.ProjectID, in.ExpectedActivityVersion, in.ActivityID, in.Outcome, in.Reason, in.Detail, in.Cred, in.IdempotencyKey)
+			}()
 			expect(t, "ask-a-clarifying-question-during-review-P2 arrange 9", 0, aout, aerr, `{"kind":"succeeds","model":{}}`)
 		}
 		// arrange 10: contractCall
 		{
 			var aout any
 			var aerr error
-			var in struct {
-				ProjectID               projectstate.ProjectID         `json:"projectID"`
-				ExpectedActivityVersion int64                          `json:"expectedActivityVersion"`
-				ActivityID              string                         `json:"activityID"`
-				Note                    projectstate.OperatorNoteInput `json:"note"`
-				DeliveredToAttemptID    string                         `json:"deliveredToAttemptID"`
-				Cred                    projectstate.RepoCredential    `json:"cred"`
-				IdempotencyKey          fwra.IdempotencyKey            `json:"idempotencyKey"`
-			}
-			mustUnmarshal(t, `{"projectID":"stp-aea-ask-p2","expectedActivityVersion":0,"activityID":"D-PIN-REPIN","note":{
+			func() {
+				defer h.BeginNonStimulus()()
+				var in struct {
+					ProjectID               projectstate.ProjectID         `json:"projectID"`
+					ExpectedActivityVersion int64                          `json:"expectedActivityVersion"`
+					ActivityID              string                         `json:"activityID"`
+					Note                    projectstate.OperatorNoteInput `json:"note"`
+					DeliveredToAttemptID    string                         `json:"deliveredToAttemptID"`
+					Cred                    projectstate.RepoCredential    `json:"cred"`
+					IdempotencyKey          fwra.IdempotencyKey            `json:"idempotencyKey"`
+				}
+				mustUnmarshal(t, `{"projectID":"stp-aea-ask-p2","expectedActivityVersion":0,"activityID":"D-PIN-REPIN","note":{
                             "noteId": "requeue:D-PIN-REPIN",
                             "kind": 6,
                             "gate": "construction",
@@ -400,82 +431,94 @@ func TestScenario_ActivityExecutionAccess_ask_a_clarifying_question_during_revie
                             "Bytes": "",
                             "ExpiresAt": "2027-01-01T00:00:00Z"
                           },"idempotencyKey":"stp-aea-ask-p2:arr:8"}`, &in)
-			aout, aerr = subject.RecordOperatorNote(h.ResourceAccessContext(t, "arrange-10"), in.ProjectID, in.ExpectedActivityVersion, in.ActivityID, in.Note, in.DeliveredToAttemptID, in.Cred, in.IdempotencyKey)
+				aout, aerr = realActivityExecutionAccess.RecordOperatorNote(h.ResourceAccessContext(t, "arrange-10"), in.ProjectID, in.ExpectedActivityVersion, in.ActivityID, in.Note, in.DeliveredToAttemptID, in.Cred, in.IdempotencyKey)
+			}()
 			expect(t, "ask-a-clarifying-question-during-review-P2 arrange 10", 0, aout, aerr, `{"kind":"succeeds","model":{}}`)
 		}
 		// arrange 11: contractCall
 		{
 			var aout any
 			var aerr error
-			var in struct {
-				ProjectID               projectstate.ProjectID      `json:"projectID"`
-				ExpectedActivityVersion int64                       `json:"expectedActivityVersion"`
-				ActivityID              string                      `json:"activityID"`
-				Typ                     projectstate.ActivityType   `json:"typ"`
-				Variant                 projectstate.TestingVariant `json:"variant"`
-				Pin                     projectstate.LifecyclePin   `json:"pin"`
-				Cred                    projectstate.RepoCredential `json:"cred"`
-				IdempotencyKey          fwra.IdempotencyKey         `json:"idempotencyKey"`
-			}
-			mustUnmarshal(t, `{"projectID":"stp-aea-ask-p2","expectedActivityVersion":0,"activityID":"D-PIN-REPIN","typ":7,"variant":0,"pin":{
+			func() {
+				defer h.BeginNonStimulus()()
+				var in struct {
+					ProjectID               projectstate.ProjectID      `json:"projectID"`
+					ExpectedActivityVersion int64                       `json:"expectedActivityVersion"`
+					ActivityID              string                      `json:"activityID"`
+					Typ                     projectstate.ActivityType   `json:"typ"`
+					Variant                 projectstate.TestingVariant `json:"variant"`
+					Pin                     projectstate.LifecyclePin   `json:"pin"`
+					Cred                    projectstate.RepoCredential `json:"cred"`
+					IdempotencyKey          fwra.IdempotencyKey         `json:"idempotencyKey"`
+				}
+				mustUnmarshal(t, `{"projectID":"stp-aea-ask-p2","expectedActivityVersion":0,"activityID":"D-PIN-REPIN","typ":7,"variant":0,"pin":{
                             "typeKey": "requirements",
                             "assetsVersion": "v0.10.2"
                           },"cred":{
                             "Bytes": "",
                             "ExpiresAt": "2027-01-01T00:00:00Z"
                           },"idempotencyKey":"stp-aea-ask-p2:arr:9"}`, &in)
-			aout, aerr = subject.OpenActivity(h.ResourceAccessContext(t, "arrange-11"), in.ProjectID, in.ExpectedActivityVersion, in.ActivityID, in.Typ, in.Variant, in.Pin, in.Cred, in.IdempotencyKey)
+				aout, aerr = realActivityExecutionAccess.OpenActivity(h.ResourceAccessContext(t, "arrange-11"), in.ProjectID, in.ExpectedActivityVersion, in.ActivityID, in.Typ, in.Variant, in.Pin, in.Cred, in.IdempotencyKey)
+			}()
 			expect(t, "ask-a-clarifying-question-during-review-P2 arrange 11", 0, aout, aerr, `{"kind":"succeeds","model":{}}`)
 		}
 		// arrange 12: contractCall
 		{
 			var aout any
 			var aerr error
-			var in struct {
-				ProjectID  projectstate.ProjectID `json:"projectID"`
-				ActivityID string                 `json:"activityID"`
-			}
-			mustUnmarshal(t, `{"projectID":"stp-aea-ask-p2","activityID":"D-PIN-REPIN"}`, &in)
-			aout, aerr = subject.ReadActivityExecution(h.ResourceAccessContext(t, "arrange-12"), in.ProjectID, in.ActivityID)
+			func() {
+				defer h.BeginNonStimulus()()
+				var in struct {
+					ProjectID  projectstate.ProjectID `json:"projectID"`
+					ActivityID string                 `json:"activityID"`
+				}
+				mustUnmarshal(t, `{"projectID":"stp-aea-ask-p2","activityID":"D-PIN-REPIN"}`, &in)
+				aout, aerr = realActivityExecutionAccess.ReadActivityExecution(h.ResourceAccessContext(t, "arrange-12"), in.ProjectID, in.ActivityID)
+			}()
 			expect(t, "ask-a-clarifying-question-during-review-P2 arrange 12", 0, aout, aerr, `{"kind":"returns","model":{"value":{"activityID":"D-PIN-REPIN","lifecyclePin":{"typeKey":"requirements","assetsVersion":"v0.10.2"},"lifecyclePinHistory":[{"pin":{"typeKey":"requirements","assetsVersion":"v0.10.1"}}]}}}`)
 		}
 		// arrange 13: contractCall
 		{
 			var aout any
 			var aerr error
-			var in struct {
-				ProjectID               projectstate.ProjectID      `json:"projectID"`
-				ExpectedActivityVersion int64                       `json:"expectedActivityVersion"`
-				ActivityID              string                      `json:"activityID"`
-				Typ                     projectstate.ActivityType   `json:"typ"`
-				Variant                 projectstate.TestingVariant `json:"variant"`
-				Pin                     projectstate.LifecyclePin   `json:"pin"`
-				Cred                    projectstate.RepoCredential `json:"cred"`
-				IdempotencyKey          fwra.IdempotencyKey         `json:"idempotencyKey"`
-			}
-			mustUnmarshal(t, `{"projectID":"stp-aea-ask-p2","expectedActivityVersion":0,"activityID":"D-PIN-MISSING","typ":7,"variant":0,"pin":{
+			func() {
+				defer h.BeginNonStimulus()()
+				var in struct {
+					ProjectID               projectstate.ProjectID      `json:"projectID"`
+					ExpectedActivityVersion int64                       `json:"expectedActivityVersion"`
+					ActivityID              string                      `json:"activityID"`
+					Typ                     projectstate.ActivityType   `json:"typ"`
+					Variant                 projectstate.TestingVariant `json:"variant"`
+					Pin                     projectstate.LifecyclePin   `json:"pin"`
+					Cred                    projectstate.RepoCredential `json:"cred"`
+					IdempotencyKey          fwra.IdempotencyKey         `json:"idempotencyKey"`
+				}
+				mustUnmarshal(t, `{"projectID":"stp-aea-ask-p2","expectedActivityVersion":0,"activityID":"D-PIN-MISSING","typ":7,"variant":0,"pin":{
                             "typeKey": "requirements",
                             "assetsVersion": "v0.10.1"
                           },"cred":{
                             "Bytes": "",
                             "ExpiresAt": "2027-01-01T00:00:00Z"
                           },"idempotencyKey":"stp-aea-ask-p2:arr:10"}`, &in)
-			aout, aerr = subject.OpenActivity(h.ResourceAccessContext(t, "arrange-13"), in.ProjectID, in.ExpectedActivityVersion, in.ActivityID, in.Typ, in.Variant, in.Pin, in.Cred, in.IdempotencyKey)
+				aout, aerr = realActivityExecutionAccess.OpenActivity(h.ResourceAccessContext(t, "arrange-13"), in.ProjectID, in.ExpectedActivityVersion, in.ActivityID, in.Typ, in.Variant, in.Pin, in.Cred, in.IdempotencyKey)
+			}()
 			expect(t, "ask-a-clarifying-question-during-review-P2 arrange 13", 0, aout, aerr, `{"kind":"succeeds","model":{}}`)
 		}
 		// arrange 14: contractCall
 		{
 			var aout any
 			var aerr error
-			var in struct {
-				ProjectID               projectstate.ProjectID        `json:"projectID"`
-				ExpectedActivityVersion int64                         `json:"expectedActivityVersion"`
-				ActivityID              string                        `json:"activityID"`
-				Attempt                 projectstate.TaskAttemptInput `json:"attempt"`
-				Cred                    projectstate.RepoCredential   `json:"cred"`
-				IdempotencyKey          fwra.IdempotencyKey           `json:"idempotencyKey"`
-			}
-			mustUnmarshal(t, `{"projectID":"stp-aea-ask-p2","expectedActivityVersion":0,"activityID":"D-PIN-MISSING","attempt":{
+			func() {
+				defer h.BeginNonStimulus()()
+				var in struct {
+					ProjectID               projectstate.ProjectID        `json:"projectID"`
+					ExpectedActivityVersion int64                         `json:"expectedActivityVersion"`
+					ActivityID              string                        `json:"activityID"`
+					Attempt                 projectstate.TaskAttemptInput `json:"attempt"`
+					Cred                    projectstate.RepoCredential   `json:"cred"`
+					IdempotencyKey          fwra.IdempotencyKey           `json:"idempotencyKey"`
+				}
+				mustUnmarshal(t, `{"projectID":"stp-aea-ask-p2","expectedActivityVersion":0,"activityID":"D-PIN-MISSING","attempt":{
                             "attemptId": "D-PIN-MISSING:no-such-task:1",
                             "taskId": "no-such-task",
                             "attempt": 1,
@@ -488,44 +531,50 @@ func TestScenario_ActivityExecutionAccess_ask_a_clarifying_question_during_revie
                             "Bytes": "",
                             "ExpiresAt": "2027-01-01T00:00:00Z"
                           },"idempotencyKey":"stp-aea-ask-p2:arr:11"}`, &in)
-			aout, aerr = subject.RecordAttemptOutcome(h.ResourceAccessContext(t, "arrange-14"), in.ProjectID, in.ExpectedActivityVersion, in.ActivityID, in.Attempt, in.Cred, in.IdempotencyKey)
+				aout, aerr = realActivityExecutionAccess.RecordAttemptOutcome(h.ResourceAccessContext(t, "arrange-14"), in.ProjectID, in.ExpectedActivityVersion, in.ActivityID, in.Attempt, in.Cred, in.IdempotencyKey)
+			}()
 			expect(t, "ask-a-clarifying-question-during-review-P2 arrange 14", 0, aout, aerr, `{"kind":"succeeds","model":{}}`)
 		}
 		// arrange 15: contractCall
 		{
 			var aout any
 			var aerr error
-			var in struct {
-				ProjectID               projectstate.ProjectID       `json:"projectID"`
-				ExpectedActivityVersion int64                        `json:"expectedActivityVersion"`
-				ActivityID              string                       `json:"activityID"`
-				Outcome                 projectstate.ActivityOutcome `json:"outcome"`
-				Reason                  projectstate.FailureReason   `json:"reason"`
-				Detail                  string                       `json:"detail"`
-				Cred                    projectstate.RepoCredential  `json:"cred"`
-				IdempotencyKey          fwra.IdempotencyKey          `json:"idempotencyKey"`
-			}
-			mustUnmarshal(t, `{"projectID":"stp-aea-ask-p2","expectedActivityVersion":0,"activityID":"D-PIN-MISSING","outcome":0,"reason":1,"detail":"failed","cred":{
+			func() {
+				defer h.BeginNonStimulus()()
+				var in struct {
+					ProjectID               projectstate.ProjectID       `json:"projectID"`
+					ExpectedActivityVersion int64                        `json:"expectedActivityVersion"`
+					ActivityID              string                       `json:"activityID"`
+					Outcome                 projectstate.ActivityOutcome `json:"outcome"`
+					Reason                  projectstate.FailureReason   `json:"reason"`
+					Detail                  string                       `json:"detail"`
+					Cred                    projectstate.RepoCredential  `json:"cred"`
+					IdempotencyKey          fwra.IdempotencyKey          `json:"idempotencyKey"`
+				}
+				mustUnmarshal(t, `{"projectID":"stp-aea-ask-p2","expectedActivityVersion":0,"activityID":"D-PIN-MISSING","outcome":0,"reason":1,"detail":"failed","cred":{
                             "Bytes": "",
                             "ExpiresAt": "2027-01-01T00:00:00Z"
                           },"idempotencyKey":"stp-aea-ask-p2:arr:12"}`, &in)
-			aout, aerr = subject.RecordActivityOutcome(h.ResourceAccessContext(t, "arrange-15"), in.ProjectID, in.ExpectedActivityVersion, in.ActivityID, in.Outcome, in.Reason, in.Detail, in.Cred, in.IdempotencyKey)
+				aout, aerr = realActivityExecutionAccess.RecordActivityOutcome(h.ResourceAccessContext(t, "arrange-15"), in.ProjectID, in.ExpectedActivityVersion, in.ActivityID, in.Outcome, in.Reason, in.Detail, in.Cred, in.IdempotencyKey)
+			}()
 			expect(t, "ask-a-clarifying-question-during-review-P2 arrange 15", 0, aout, aerr, `{"kind":"succeeds","model":{}}`)
 		}
 		// arrange 16: contractCall
 		{
 			var aout any
 			var aerr error
-			var in struct {
-				ProjectID               projectstate.ProjectID         `json:"projectID"`
-				ExpectedActivityVersion int64                          `json:"expectedActivityVersion"`
-				ActivityID              string                         `json:"activityID"`
-				Note                    projectstate.OperatorNoteInput `json:"note"`
-				DeliveredToAttemptID    string                         `json:"deliveredToAttemptID"`
-				Cred                    projectstate.RepoCredential    `json:"cred"`
-				IdempotencyKey          fwra.IdempotencyKey            `json:"idempotencyKey"`
-			}
-			mustUnmarshal(t, `{"projectID":"stp-aea-ask-p2","expectedActivityVersion":0,"activityID":"D-PIN-MISSING","note":{
+			func() {
+				defer h.BeginNonStimulus()()
+				var in struct {
+					ProjectID               projectstate.ProjectID         `json:"projectID"`
+					ExpectedActivityVersion int64                          `json:"expectedActivityVersion"`
+					ActivityID              string                         `json:"activityID"`
+					Note                    projectstate.OperatorNoteInput `json:"note"`
+					DeliveredToAttemptID    string                         `json:"deliveredToAttemptID"`
+					Cred                    projectstate.RepoCredential    `json:"cred"`
+					IdempotencyKey          fwra.IdempotencyKey            `json:"idempotencyKey"`
+				}
+				mustUnmarshal(t, `{"projectID":"stp-aea-ask-p2","expectedActivityVersion":0,"activityID":"D-PIN-MISSING","note":{
                             "noteId": "requeue:D-PIN-MISSING",
                             "kind": 6,
                             "gate": "construction",
@@ -535,104 +584,119 @@ func TestScenario_ActivityExecutionAccess_ask_a_clarifying_question_during_revie
                             "Bytes": "",
                             "ExpiresAt": "2027-01-01T00:00:00Z"
                           },"idempotencyKey":"stp-aea-ask-p2:arr:13"}`, &in)
-			aout, aerr = subject.RecordOperatorNote(h.ResourceAccessContext(t, "arrange-16"), in.ProjectID, in.ExpectedActivityVersion, in.ActivityID, in.Note, in.DeliveredToAttemptID, in.Cred, in.IdempotencyKey)
+				aout, aerr = realActivityExecutionAccess.RecordOperatorNote(h.ResourceAccessContext(t, "arrange-16"), in.ProjectID, in.ExpectedActivityVersion, in.ActivityID, in.Note, in.DeliveredToAttemptID, in.Cred, in.IdempotencyKey)
+			}()
 			expect(t, "ask-a-clarifying-question-during-review-P2 arrange 16", 0, aout, aerr, `{"kind":"succeeds","model":{}}`)
 		}
 		// arrange 17: contractCall
 		{
 			var aout any
 			var aerr error
-			var in struct {
-				ProjectID               projectstate.ProjectID      `json:"projectID"`
-				ExpectedActivityVersion int64                       `json:"expectedActivityVersion"`
-				ActivityID              string                      `json:"activityID"`
-				Typ                     projectstate.ActivityType   `json:"typ"`
-				Variant                 projectstate.TestingVariant `json:"variant"`
-				Pin                     projectstate.LifecyclePin   `json:"pin"`
-				Cred                    projectstate.RepoCredential `json:"cred"`
-				IdempotencyKey          fwra.IdempotencyKey         `json:"idempotencyKey"`
-			}
-			mustUnmarshal(t, `{"projectID":"stp-aea-ask-p2","expectedActivityVersion":0,"activityID":"D-PIN-MISSING","typ":7,"variant":0,"pin":{
+			func() {
+				defer h.BeginNonStimulus()()
+				var in struct {
+					ProjectID               projectstate.ProjectID      `json:"projectID"`
+					ExpectedActivityVersion int64                       `json:"expectedActivityVersion"`
+					ActivityID              string                      `json:"activityID"`
+					Typ                     projectstate.ActivityType   `json:"typ"`
+					Variant                 projectstate.TestingVariant `json:"variant"`
+					Pin                     projectstate.LifecyclePin   `json:"pin"`
+					Cred                    projectstate.RepoCredential `json:"cred"`
+					IdempotencyKey          fwra.IdempotencyKey         `json:"idempotencyKey"`
+				}
+				mustUnmarshal(t, `{"projectID":"stp-aea-ask-p2","expectedActivityVersion":0,"activityID":"D-PIN-MISSING","typ":7,"variant":0,"pin":{
                             "typeKey": "requirements",
                             "assetsVersion": "v0.10.2"
                           },"cred":{
                             "Bytes": "",
                             "ExpiresAt": "2027-01-01T00:00:00Z"
                           },"idempotencyKey":"stp-aea-ask-p2:arr:14"}`, &in)
-			aout, aerr = subject.OpenActivity(h.ResourceAccessContext(t, "arrange-17"), in.ProjectID, in.ExpectedActivityVersion, in.ActivityID, in.Typ, in.Variant, in.Pin, in.Cred, in.IdempotencyKey)
+				aout, aerr = realActivityExecutionAccess.OpenActivity(h.ResourceAccessContext(t, "arrange-17"), in.ProjectID, in.ExpectedActivityVersion, in.ActivityID, in.Typ, in.Variant, in.Pin, in.Cred, in.IdempotencyKey)
+			}()
 			expect(t, "ask-a-clarifying-question-during-review-P2 arrange 17", 0, aout, aerr, `{"kind":"fails","model":{"code":"Conflict"}}`)
 		}
 		// arrange 18: contractCall
 		{
 			var aout any
 			var aerr error
-			var in struct {
-				ProjectID  projectstate.ProjectID `json:"projectID"`
-				ActivityID string                 `json:"activityID"`
-			}
-			mustUnmarshal(t, `{"projectID":"stp-aea-ask-p2","activityID":"D-PIN-MISSING"}`, &in)
-			aout, aerr = subject.ReadActivityExecution(h.ResourceAccessContext(t, "arrange-18"), in.ProjectID, in.ActivityID)
+			func() {
+				defer h.BeginNonStimulus()()
+				var in struct {
+					ProjectID  projectstate.ProjectID `json:"projectID"`
+					ActivityID string                 `json:"activityID"`
+				}
+				mustUnmarshal(t, `{"projectID":"stp-aea-ask-p2","activityID":"D-PIN-MISSING"}`, &in)
+				aout, aerr = realActivityExecutionAccess.ReadActivityExecution(h.ResourceAccessContext(t, "arrange-18"), in.ProjectID, in.ActivityID)
+			}()
 			expect(t, "ask-a-clarifying-question-during-review-P2 arrange 18", 0, aout, aerr, `{"kind":"returns","model":{"value":{"activityID":"D-PIN-MISSING","lifecyclePin":{"typeKey":"requirements","assetsVersion":"v0.10.1"}}}}`)
 		}
 		// arrange 19: contractCall
 		{
 			var aout any
 			var aerr error
-			var in struct {
-				ProjectID               projectstate.ProjectID      `json:"projectID"`
-				ExpectedActivityVersion int64                       `json:"expectedActivityVersion"`
-				ActivityID              string                      `json:"activityID"`
-				Typ                     projectstate.ActivityType   `json:"typ"`
-				Variant                 projectstate.TestingVariant `json:"variant"`
-				Pin                     projectstate.LifecyclePin   `json:"pin"`
-				Cred                    projectstate.RepoCredential `json:"cred"`
-				IdempotencyKey          fwra.IdempotencyKey         `json:"idempotencyKey"`
-			}
-			mustUnmarshal(t, `{"projectID":"stp-aea-ask-p2","expectedActivityVersion":0,"activityID":"D-PIN-TYPE","typ":7,"variant":0,"pin":{
+			func() {
+				defer h.BeginNonStimulus()()
+				var in struct {
+					ProjectID               projectstate.ProjectID      `json:"projectID"`
+					ExpectedActivityVersion int64                       `json:"expectedActivityVersion"`
+					ActivityID              string                      `json:"activityID"`
+					Typ                     projectstate.ActivityType   `json:"typ"`
+					Variant                 projectstate.TestingVariant `json:"variant"`
+					Pin                     projectstate.LifecyclePin   `json:"pin"`
+					Cred                    projectstate.RepoCredential `json:"cred"`
+					IdempotencyKey          fwra.IdempotencyKey         `json:"idempotencyKey"`
+				}
+				mustUnmarshal(t, `{"projectID":"stp-aea-ask-p2","expectedActivityVersion":0,"activityID":"D-PIN-TYPE","typ":7,"variant":0,"pin":{
                             "typeKey": "requirements",
                             "assetsVersion": "v0.10.1"
                           },"cred":{
                             "Bytes": "",
                             "ExpiresAt": "2027-01-01T00:00:00Z"
                           },"idempotencyKey":"stp-aea-ask-p2:arr:15"}`, &in)
-			aout, aerr = subject.OpenActivity(h.ResourceAccessContext(t, "arrange-19"), in.ProjectID, in.ExpectedActivityVersion, in.ActivityID, in.Typ, in.Variant, in.Pin, in.Cred, in.IdempotencyKey)
+				aout, aerr = realActivityExecutionAccess.OpenActivity(h.ResourceAccessContext(t, "arrange-19"), in.ProjectID, in.ExpectedActivityVersion, in.ActivityID, in.Typ, in.Variant, in.Pin, in.Cred, in.IdempotencyKey)
+			}()
 			expect(t, "ask-a-clarifying-question-during-review-P2 arrange 19", 0, aout, aerr, `{"kind":"succeeds","model":{}}`)
 		}
 		// arrange 20: contractCall
 		{
 			var aout any
 			var aerr error
-			var in struct {
-				ProjectID               projectstate.ProjectID       `json:"projectID"`
-				ExpectedActivityVersion int64                        `json:"expectedActivityVersion"`
-				ActivityID              string                       `json:"activityID"`
-				Outcome                 projectstate.ActivityOutcome `json:"outcome"`
-				Reason                  projectstate.FailureReason   `json:"reason"`
-				Detail                  string                       `json:"detail"`
-				Cred                    projectstate.RepoCredential  `json:"cred"`
-				IdempotencyKey          fwra.IdempotencyKey          `json:"idempotencyKey"`
-			}
-			mustUnmarshal(t, `{"projectID":"stp-aea-ask-p2","expectedActivityVersion":0,"activityID":"D-PIN-TYPE","outcome":0,"reason":1,"detail":"failed","cred":{
+			func() {
+				defer h.BeginNonStimulus()()
+				var in struct {
+					ProjectID               projectstate.ProjectID       `json:"projectID"`
+					ExpectedActivityVersion int64                        `json:"expectedActivityVersion"`
+					ActivityID              string                       `json:"activityID"`
+					Outcome                 projectstate.ActivityOutcome `json:"outcome"`
+					Reason                  projectstate.FailureReason   `json:"reason"`
+					Detail                  string                       `json:"detail"`
+					Cred                    projectstate.RepoCredential  `json:"cred"`
+					IdempotencyKey          fwra.IdempotencyKey          `json:"idempotencyKey"`
+				}
+				mustUnmarshal(t, `{"projectID":"stp-aea-ask-p2","expectedActivityVersion":0,"activityID":"D-PIN-TYPE","outcome":0,"reason":1,"detail":"failed","cred":{
                             "Bytes": "",
                             "ExpiresAt": "2027-01-01T00:00:00Z"
                           },"idempotencyKey":"stp-aea-ask-p2:arr:16"}`, &in)
-			aout, aerr = subject.RecordActivityOutcome(h.ResourceAccessContext(t, "arrange-20"), in.ProjectID, in.ExpectedActivityVersion, in.ActivityID, in.Outcome, in.Reason, in.Detail, in.Cred, in.IdempotencyKey)
+				aout, aerr = realActivityExecutionAccess.RecordActivityOutcome(h.ResourceAccessContext(t, "arrange-20"), in.ProjectID, in.ExpectedActivityVersion, in.ActivityID, in.Outcome, in.Reason, in.Detail, in.Cred, in.IdempotencyKey)
+			}()
 			expect(t, "ask-a-clarifying-question-during-review-P2 arrange 20", 0, aout, aerr, `{"kind":"succeeds","model":{}}`)
 		}
 		// arrange 21: contractCall
 		{
 			var aout any
 			var aerr error
-			var in struct {
-				ProjectID               projectstate.ProjectID         `json:"projectID"`
-				ExpectedActivityVersion int64                          `json:"expectedActivityVersion"`
-				ActivityID              string                         `json:"activityID"`
-				Note                    projectstate.OperatorNoteInput `json:"note"`
-				DeliveredToAttemptID    string                         `json:"deliveredToAttemptID"`
-				Cred                    projectstate.RepoCredential    `json:"cred"`
-				IdempotencyKey          fwra.IdempotencyKey            `json:"idempotencyKey"`
-			}
-			mustUnmarshal(t, `{"projectID":"stp-aea-ask-p2","expectedActivityVersion":0,"activityID":"D-PIN-TYPE","note":{
+			func() {
+				defer h.BeginNonStimulus()()
+				var in struct {
+					ProjectID               projectstate.ProjectID         `json:"projectID"`
+					ExpectedActivityVersion int64                          `json:"expectedActivityVersion"`
+					ActivityID              string                         `json:"activityID"`
+					Note                    projectstate.OperatorNoteInput `json:"note"`
+					DeliveredToAttemptID    string                         `json:"deliveredToAttemptID"`
+					Cred                    projectstate.RepoCredential    `json:"cred"`
+					IdempotencyKey          fwra.IdempotencyKey            `json:"idempotencyKey"`
+				}
+				mustUnmarshal(t, `{"projectID":"stp-aea-ask-p2","expectedActivityVersion":0,"activityID":"D-PIN-TYPE","note":{
                             "noteId": "requeue:D-PIN-TYPE",
                             "kind": 6,
                             "gate": "construction",
@@ -642,82 +706,94 @@ func TestScenario_ActivityExecutionAccess_ask_a_clarifying_question_during_revie
                             "Bytes": "",
                             "ExpiresAt": "2027-01-01T00:00:00Z"
                           },"idempotencyKey":"stp-aea-ask-p2:arr:17"}`, &in)
-			aout, aerr = subject.RecordOperatorNote(h.ResourceAccessContext(t, "arrange-21"), in.ProjectID, in.ExpectedActivityVersion, in.ActivityID, in.Note, in.DeliveredToAttemptID, in.Cred, in.IdempotencyKey)
+				aout, aerr = realActivityExecutionAccess.RecordOperatorNote(h.ResourceAccessContext(t, "arrange-21"), in.ProjectID, in.ExpectedActivityVersion, in.ActivityID, in.Note, in.DeliveredToAttemptID, in.Cred, in.IdempotencyKey)
+			}()
 			expect(t, "ask-a-clarifying-question-during-review-P2 arrange 21", 0, aout, aerr, `{"kind":"succeeds","model":{}}`)
 		}
 		// arrange 22: contractCall
 		{
 			var aout any
 			var aerr error
-			var in struct {
-				ProjectID               projectstate.ProjectID      `json:"projectID"`
-				ExpectedActivityVersion int64                       `json:"expectedActivityVersion"`
-				ActivityID              string                      `json:"activityID"`
-				Typ                     projectstate.ActivityType   `json:"typ"`
-				Variant                 projectstate.TestingVariant `json:"variant"`
-				Pin                     projectstate.LifecyclePin   `json:"pin"`
-				Cred                    projectstate.RepoCredential `json:"cred"`
-				IdempotencyKey          fwra.IdempotencyKey         `json:"idempotencyKey"`
-			}
-			mustUnmarshal(t, `{"projectID":"stp-aea-ask-p2","expectedActivityVersion":0,"activityID":"D-PIN-TYPE","typ":7,"variant":0,"pin":{
+			func() {
+				defer h.BeginNonStimulus()()
+				var in struct {
+					ProjectID               projectstate.ProjectID      `json:"projectID"`
+					ExpectedActivityVersion int64                       `json:"expectedActivityVersion"`
+					ActivityID              string                      `json:"activityID"`
+					Typ                     projectstate.ActivityType   `json:"typ"`
+					Variant                 projectstate.TestingVariant `json:"variant"`
+					Pin                     projectstate.LifecyclePin   `json:"pin"`
+					Cred                    projectstate.RepoCredential `json:"cred"`
+					IdempotencyKey          fwra.IdempotencyKey         `json:"idempotencyKey"`
+				}
+				mustUnmarshal(t, `{"projectID":"stp-aea-ask-p2","expectedActivityVersion":0,"activityID":"D-PIN-TYPE","typ":7,"variant":0,"pin":{
                             "typeKey": "service",
                             "assetsVersion": "v0.10.1"
                           },"cred":{
                             "Bytes": "",
                             "ExpiresAt": "2027-01-01T00:00:00Z"
                           },"idempotencyKey":"stp-aea-ask-p2:arr:18"}`, &in)
-			aout, aerr = subject.OpenActivity(h.ResourceAccessContext(t, "arrange-22"), in.ProjectID, in.ExpectedActivityVersion, in.ActivityID, in.Typ, in.Variant, in.Pin, in.Cred, in.IdempotencyKey)
+				aout, aerr = realActivityExecutionAccess.OpenActivity(h.ResourceAccessContext(t, "arrange-22"), in.ProjectID, in.ExpectedActivityVersion, in.ActivityID, in.Typ, in.Variant, in.Pin, in.Cred, in.IdempotencyKey)
+			}()
 			expect(t, "ask-a-clarifying-question-during-review-P2 arrange 22", 0, aout, aerr, `{"kind":"fails","model":{"code":"ContractMisuse"}}`)
 		}
 		// arrange 23: contractCall
 		{
 			var aout any
 			var aerr error
-			var in struct {
-				ProjectID  projectstate.ProjectID `json:"projectID"`
-				ActivityID string                 `json:"activityID"`
-			}
-			mustUnmarshal(t, `{"projectID":"stp-aea-ask-p2","activityID":"D-PIN-TYPE"}`, &in)
-			aout, aerr = subject.ReadActivityExecution(h.ResourceAccessContext(t, "arrange-23"), in.ProjectID, in.ActivityID)
+			func() {
+				defer h.BeginNonStimulus()()
+				var in struct {
+					ProjectID  projectstate.ProjectID `json:"projectID"`
+					ActivityID string                 `json:"activityID"`
+				}
+				mustUnmarshal(t, `{"projectID":"stp-aea-ask-p2","activityID":"D-PIN-TYPE"}`, &in)
+				aout, aerr = realActivityExecutionAccess.ReadActivityExecution(h.ResourceAccessContext(t, "arrange-23"), in.ProjectID, in.ActivityID)
+			}()
 			expect(t, "ask-a-clarifying-question-during-review-P2 arrange 23", 0, aout, aerr, `{"kind":"returns","model":{"value":{"activityID":"D-PIN-TYPE","lifecyclePin":{"typeKey":"requirements","assetsVersion":"v0.10.1"}}}}`)
 		}
 		// arrange 24: contractCall
 		{
 			var aout any
 			var aerr error
-			var in struct {
-				ProjectID               projectstate.ProjectID      `json:"projectID"`
-				ExpectedActivityVersion int64                       `json:"expectedActivityVersion"`
-				ActivityID              string                      `json:"activityID"`
-				Typ                     projectstate.ActivityType   `json:"typ"`
-				Variant                 projectstate.TestingVariant `json:"variant"`
-				Pin                     projectstate.LifecyclePin   `json:"pin"`
-				Cred                    projectstate.RepoCredential `json:"cred"`
-				IdempotencyKey          fwra.IdempotencyKey         `json:"idempotencyKey"`
-			}
-			mustUnmarshal(t, `{"projectID":"stp-aea-ask-p2","expectedActivityVersion":0,"activityID":"D-PIN-RTASK","typ":7,"variant":0,"pin":{
+			func() {
+				defer h.BeginNonStimulus()()
+				var in struct {
+					ProjectID               projectstate.ProjectID      `json:"projectID"`
+					ExpectedActivityVersion int64                       `json:"expectedActivityVersion"`
+					ActivityID              string                      `json:"activityID"`
+					Typ                     projectstate.ActivityType   `json:"typ"`
+					Variant                 projectstate.TestingVariant `json:"variant"`
+					Pin                     projectstate.LifecyclePin   `json:"pin"`
+					Cred                    projectstate.RepoCredential `json:"cred"`
+					IdempotencyKey          fwra.IdempotencyKey         `json:"idempotencyKey"`
+				}
+				mustUnmarshal(t, `{"projectID":"stp-aea-ask-p2","expectedActivityVersion":0,"activityID":"D-PIN-RTASK","typ":7,"variant":0,"pin":{
                             "typeKey": "requirements",
                             "assetsVersion": "v0.10.1"
                           },"cred":{
                             "Bytes": "",
                             "ExpiresAt": "2027-01-01T00:00:00Z"
                           },"idempotencyKey":"stp-aea-ask-p2:arr:19"}`, &in)
-			aout, aerr = subject.OpenActivity(h.ResourceAccessContext(t, "arrange-24"), in.ProjectID, in.ExpectedActivityVersion, in.ActivityID, in.Typ, in.Variant, in.Pin, in.Cred, in.IdempotencyKey)
+				aout, aerr = realActivityExecutionAccess.OpenActivity(h.ResourceAccessContext(t, "arrange-24"), in.ProjectID, in.ExpectedActivityVersion, in.ActivityID, in.Typ, in.Variant, in.Pin, in.Cred, in.IdempotencyKey)
+			}()
 			expect(t, "ask-a-clarifying-question-during-review-P2 arrange 24", 0, aout, aerr, `{"kind":"succeeds","model":{}}`)
 		}
 		// arrange 25: contractCall
 		{
 			var aout any
 			var aerr error
-			var in struct {
-				ProjectID               projectstate.ProjectID        `json:"projectID"`
-				ExpectedActivityVersion int64                         `json:"expectedActivityVersion"`
-				ActivityID              string                        `json:"activityID"`
-				Round                   projectstate.ReviewRoundInput `json:"round"`
-				Cred                    projectstate.RepoCredential   `json:"cred"`
-				IdempotencyKey          fwra.IdempotencyKey           `json:"idempotencyKey"`
-			}
-			mustUnmarshal(t, `{"projectID":"stp-aea-ask-p2","expectedActivityVersion":0,"activityID":"D-PIN-RTASK","round":{
+			func() {
+				defer h.BeginNonStimulus()()
+				var in struct {
+					ProjectID               projectstate.ProjectID        `json:"projectID"`
+					ExpectedActivityVersion int64                         `json:"expectedActivityVersion"`
+					ActivityID              string                        `json:"activityID"`
+					Round                   projectstate.ReviewRoundInput `json:"round"`
+					Cred                    projectstate.RepoCredential   `json:"cred"`
+					IdempotencyKey          fwra.IdempotencyKey           `json:"idempotencyKey"`
+				}
+				mustUnmarshal(t, `{"projectID":"stp-aea-ask-p2","expectedActivityVersion":0,"activityID":"D-PIN-RTASK","round":{
                             "roundId": "D-PIN-RTASK:no-such-review:missionDraft:1",
                             "taskId": "no-such-review",
                             "reviews": "missionDraft",
@@ -731,44 +807,50 @@ func TestScenario_ActivityExecutionAccess_ask_a_clarifying_question_during_revie
                             "Bytes": "",
                             "ExpiresAt": "2027-01-01T00:00:00Z"
                           },"idempotencyKey":"stp-aea-ask-p2:arr:20"}`, &in)
-			aout, aerr = subject.OpenReviewRound(h.ResourceAccessContext(t, "arrange-25"), in.ProjectID, in.ExpectedActivityVersion, in.ActivityID, in.Round, in.Cred, in.IdempotencyKey)
+				aout, aerr = realActivityExecutionAccess.OpenReviewRound(h.ResourceAccessContext(t, "arrange-25"), in.ProjectID, in.ExpectedActivityVersion, in.ActivityID, in.Round, in.Cred, in.IdempotencyKey)
+			}()
 			expect(t, "ask-a-clarifying-question-during-review-P2 arrange 25", 0, aout, aerr, `{"kind":"succeeds","model":{}}`)
 		}
 		// arrange 26: contractCall
 		{
 			var aout any
 			var aerr error
-			var in struct {
-				ProjectID               projectstate.ProjectID       `json:"projectID"`
-				ExpectedActivityVersion int64                        `json:"expectedActivityVersion"`
-				ActivityID              string                       `json:"activityID"`
-				Outcome                 projectstate.ActivityOutcome `json:"outcome"`
-				Reason                  projectstate.FailureReason   `json:"reason"`
-				Detail                  string                       `json:"detail"`
-				Cred                    projectstate.RepoCredential  `json:"cred"`
-				IdempotencyKey          fwra.IdempotencyKey          `json:"idempotencyKey"`
-			}
-			mustUnmarshal(t, `{"projectID":"stp-aea-ask-p2","expectedActivityVersion":0,"activityID":"D-PIN-RTASK","outcome":0,"reason":1,"detail":"failed","cred":{
+			func() {
+				defer h.BeginNonStimulus()()
+				var in struct {
+					ProjectID               projectstate.ProjectID       `json:"projectID"`
+					ExpectedActivityVersion int64                        `json:"expectedActivityVersion"`
+					ActivityID              string                       `json:"activityID"`
+					Outcome                 projectstate.ActivityOutcome `json:"outcome"`
+					Reason                  projectstate.FailureReason   `json:"reason"`
+					Detail                  string                       `json:"detail"`
+					Cred                    projectstate.RepoCredential  `json:"cred"`
+					IdempotencyKey          fwra.IdempotencyKey          `json:"idempotencyKey"`
+				}
+				mustUnmarshal(t, `{"projectID":"stp-aea-ask-p2","expectedActivityVersion":0,"activityID":"D-PIN-RTASK","outcome":0,"reason":1,"detail":"failed","cred":{
                             "Bytes": "",
                             "ExpiresAt": "2027-01-01T00:00:00Z"
                           },"idempotencyKey":"stp-aea-ask-p2:arr:21"}`, &in)
-			aout, aerr = subject.RecordActivityOutcome(h.ResourceAccessContext(t, "arrange-26"), in.ProjectID, in.ExpectedActivityVersion, in.ActivityID, in.Outcome, in.Reason, in.Detail, in.Cred, in.IdempotencyKey)
+				aout, aerr = realActivityExecutionAccess.RecordActivityOutcome(h.ResourceAccessContext(t, "arrange-26"), in.ProjectID, in.ExpectedActivityVersion, in.ActivityID, in.Outcome, in.Reason, in.Detail, in.Cred, in.IdempotencyKey)
+			}()
 			expect(t, "ask-a-clarifying-question-during-review-P2 arrange 26", 0, aout, aerr, `{"kind":"succeeds","model":{}}`)
 		}
 		// arrange 27: contractCall
 		{
 			var aout any
 			var aerr error
-			var in struct {
-				ProjectID               projectstate.ProjectID         `json:"projectID"`
-				ExpectedActivityVersion int64                          `json:"expectedActivityVersion"`
-				ActivityID              string                         `json:"activityID"`
-				Note                    projectstate.OperatorNoteInput `json:"note"`
-				DeliveredToAttemptID    string                         `json:"deliveredToAttemptID"`
-				Cred                    projectstate.RepoCredential    `json:"cred"`
-				IdempotencyKey          fwra.IdempotencyKey            `json:"idempotencyKey"`
-			}
-			mustUnmarshal(t, `{"projectID":"stp-aea-ask-p2","expectedActivityVersion":0,"activityID":"D-PIN-RTASK","note":{
+			func() {
+				defer h.BeginNonStimulus()()
+				var in struct {
+					ProjectID               projectstate.ProjectID         `json:"projectID"`
+					ExpectedActivityVersion int64                          `json:"expectedActivityVersion"`
+					ActivityID              string                         `json:"activityID"`
+					Note                    projectstate.OperatorNoteInput `json:"note"`
+					DeliveredToAttemptID    string                         `json:"deliveredToAttemptID"`
+					Cred                    projectstate.RepoCredential    `json:"cred"`
+					IdempotencyKey          fwra.IdempotencyKey            `json:"idempotencyKey"`
+				}
+				mustUnmarshal(t, `{"projectID":"stp-aea-ask-p2","expectedActivityVersion":0,"activityID":"D-PIN-RTASK","note":{
                             "noteId": "requeue:D-PIN-RTASK",
                             "kind": 6,
                             "gate": "construction",
@@ -778,82 +860,94 @@ func TestScenario_ActivityExecutionAccess_ask_a_clarifying_question_during_revie
                             "Bytes": "",
                             "ExpiresAt": "2027-01-01T00:00:00Z"
                           },"idempotencyKey":"stp-aea-ask-p2:arr:22"}`, &in)
-			aout, aerr = subject.RecordOperatorNote(h.ResourceAccessContext(t, "arrange-27"), in.ProjectID, in.ExpectedActivityVersion, in.ActivityID, in.Note, in.DeliveredToAttemptID, in.Cred, in.IdempotencyKey)
+				aout, aerr = realActivityExecutionAccess.RecordOperatorNote(h.ResourceAccessContext(t, "arrange-27"), in.ProjectID, in.ExpectedActivityVersion, in.ActivityID, in.Note, in.DeliveredToAttemptID, in.Cred, in.IdempotencyKey)
+			}()
 			expect(t, "ask-a-clarifying-question-during-review-P2 arrange 27", 0, aout, aerr, `{"kind":"succeeds","model":{}}`)
 		}
 		// arrange 28: contractCall
 		{
 			var aout any
 			var aerr error
-			var in struct {
-				ProjectID               projectstate.ProjectID      `json:"projectID"`
-				ExpectedActivityVersion int64                       `json:"expectedActivityVersion"`
-				ActivityID              string                      `json:"activityID"`
-				Typ                     projectstate.ActivityType   `json:"typ"`
-				Variant                 projectstate.TestingVariant `json:"variant"`
-				Pin                     projectstate.LifecyclePin   `json:"pin"`
-				Cred                    projectstate.RepoCredential `json:"cred"`
-				IdempotencyKey          fwra.IdempotencyKey         `json:"idempotencyKey"`
-			}
-			mustUnmarshal(t, `{"projectID":"stp-aea-ask-p2","expectedActivityVersion":0,"activityID":"D-PIN-RTASK","typ":7,"variant":0,"pin":{
+			func() {
+				defer h.BeginNonStimulus()()
+				var in struct {
+					ProjectID               projectstate.ProjectID      `json:"projectID"`
+					ExpectedActivityVersion int64                       `json:"expectedActivityVersion"`
+					ActivityID              string                      `json:"activityID"`
+					Typ                     projectstate.ActivityType   `json:"typ"`
+					Variant                 projectstate.TestingVariant `json:"variant"`
+					Pin                     projectstate.LifecyclePin   `json:"pin"`
+					Cred                    projectstate.RepoCredential `json:"cred"`
+					IdempotencyKey          fwra.IdempotencyKey         `json:"idempotencyKey"`
+				}
+				mustUnmarshal(t, `{"projectID":"stp-aea-ask-p2","expectedActivityVersion":0,"activityID":"D-PIN-RTASK","typ":7,"variant":0,"pin":{
                             "typeKey": "requirements",
                             "assetsVersion": "v0.10.2"
                           },"cred":{
                             "Bytes": "",
                             "ExpiresAt": "2027-01-01T00:00:00Z"
                           },"idempotencyKey":"stp-aea-ask-p2:arr:23"}`, &in)
-			aout, aerr = subject.OpenActivity(h.ResourceAccessContext(t, "arrange-28"), in.ProjectID, in.ExpectedActivityVersion, in.ActivityID, in.Typ, in.Variant, in.Pin, in.Cred, in.IdempotencyKey)
+				aout, aerr = realActivityExecutionAccess.OpenActivity(h.ResourceAccessContext(t, "arrange-28"), in.ProjectID, in.ExpectedActivityVersion, in.ActivityID, in.Typ, in.Variant, in.Pin, in.Cred, in.IdempotencyKey)
+			}()
 			expect(t, "ask-a-clarifying-question-during-review-P2 arrange 28", 0, aout, aerr, `{"kind":"fails","model":{"code":"Conflict"}}`)
 		}
 		// arrange 29: contractCall
 		{
 			var aout any
 			var aerr error
-			var in struct {
-				ProjectID  projectstate.ProjectID `json:"projectID"`
-				ActivityID string                 `json:"activityID"`
-			}
-			mustUnmarshal(t, `{"projectID":"stp-aea-ask-p2","activityID":"D-PIN-RTASK"}`, &in)
-			aout, aerr = subject.ReadActivityExecution(h.ResourceAccessContext(t, "arrange-29"), in.ProjectID, in.ActivityID)
+			func() {
+				defer h.BeginNonStimulus()()
+				var in struct {
+					ProjectID  projectstate.ProjectID `json:"projectID"`
+					ActivityID string                 `json:"activityID"`
+				}
+				mustUnmarshal(t, `{"projectID":"stp-aea-ask-p2","activityID":"D-PIN-RTASK"}`, &in)
+				aout, aerr = realActivityExecutionAccess.ReadActivityExecution(h.ResourceAccessContext(t, "arrange-29"), in.ProjectID, in.ActivityID)
+			}()
 			expect(t, "ask-a-clarifying-question-during-review-P2 arrange 29", 0, aout, aerr, `{"kind":"returns","model":{"value":{"activityID":"D-PIN-RTASK","lifecyclePin":{"typeKey":"requirements","assetsVersion":"v0.10.1"}}}}`)
 		}
 		// arrange 30: contractCall
 		{
 			var aout any
 			var aerr error
-			var in struct {
-				ProjectID               projectstate.ProjectID      `json:"projectID"`
-				ExpectedActivityVersion int64                       `json:"expectedActivityVersion"`
-				ActivityID              string                      `json:"activityID"`
-				Typ                     projectstate.ActivityType   `json:"typ"`
-				Variant                 projectstate.TestingVariant `json:"variant"`
-				Pin                     projectstate.LifecyclePin   `json:"pin"`
-				Cred                    projectstate.RepoCredential `json:"cred"`
-				IdempotencyKey          fwra.IdempotencyKey         `json:"idempotencyKey"`
-			}
-			mustUnmarshal(t, `{"projectID":"stp-aea-ask-p2","expectedActivityVersion":0,"activityID":"D-PIN-RREV","typ":7,"variant":0,"pin":{
+			func() {
+				defer h.BeginNonStimulus()()
+				var in struct {
+					ProjectID               projectstate.ProjectID      `json:"projectID"`
+					ExpectedActivityVersion int64                       `json:"expectedActivityVersion"`
+					ActivityID              string                      `json:"activityID"`
+					Typ                     projectstate.ActivityType   `json:"typ"`
+					Variant                 projectstate.TestingVariant `json:"variant"`
+					Pin                     projectstate.LifecyclePin   `json:"pin"`
+					Cred                    projectstate.RepoCredential `json:"cred"`
+					IdempotencyKey          fwra.IdempotencyKey         `json:"idempotencyKey"`
+				}
+				mustUnmarshal(t, `{"projectID":"stp-aea-ask-p2","expectedActivityVersion":0,"activityID":"D-PIN-RREV","typ":7,"variant":0,"pin":{
                             "typeKey": "requirements",
                             "assetsVersion": "v0.10.1"
                           },"cred":{
                             "Bytes": "",
                             "ExpiresAt": "2027-01-01T00:00:00Z"
                           },"idempotencyKey":"stp-aea-ask-p2:arr:24"}`, &in)
-			aout, aerr = subject.OpenActivity(h.ResourceAccessContext(t, "arrange-30"), in.ProjectID, in.ExpectedActivityVersion, in.ActivityID, in.Typ, in.Variant, in.Pin, in.Cred, in.IdempotencyKey)
+				aout, aerr = realActivityExecutionAccess.OpenActivity(h.ResourceAccessContext(t, "arrange-30"), in.ProjectID, in.ExpectedActivityVersion, in.ActivityID, in.Typ, in.Variant, in.Pin, in.Cred, in.IdempotencyKey)
+			}()
 			expect(t, "ask-a-clarifying-question-during-review-P2 arrange 30", 0, aout, aerr, `{"kind":"succeeds","model":{}}`)
 		}
 		// arrange 31: contractCall
 		{
 			var aout any
 			var aerr error
-			var in struct {
-				ProjectID               projectstate.ProjectID        `json:"projectID"`
-				ExpectedActivityVersion int64                         `json:"expectedActivityVersion"`
-				ActivityID              string                        `json:"activityID"`
-				Round                   projectstate.ReviewRoundInput `json:"round"`
-				Cred                    projectstate.RepoCredential   `json:"cred"`
-				IdempotencyKey          fwra.IdempotencyKey           `json:"idempotencyKey"`
-			}
-			mustUnmarshal(t, `{"projectID":"stp-aea-ask-p2","expectedActivityVersion":0,"activityID":"D-PIN-RREV","round":{
+			func() {
+				defer h.BeginNonStimulus()()
+				var in struct {
+					ProjectID               projectstate.ProjectID        `json:"projectID"`
+					ExpectedActivityVersion int64                         `json:"expectedActivityVersion"`
+					ActivityID              string                        `json:"activityID"`
+					Round                   projectstate.ReviewRoundInput `json:"round"`
+					Cred                    projectstate.RepoCredential   `json:"cred"`
+					IdempotencyKey          fwra.IdempotencyKey           `json:"idempotencyKey"`
+				}
+				mustUnmarshal(t, `{"projectID":"stp-aea-ask-p2","expectedActivityVersion":0,"activityID":"D-PIN-RREV","round":{
                             "roundId": "D-PIN-RREV:missionReview:no-such-draft:1",
                             "taskId": "missionReview",
                             "reviews": "no-such-draft",
@@ -867,44 +961,50 @@ func TestScenario_ActivityExecutionAccess_ask_a_clarifying_question_during_revie
                             "Bytes": "",
                             "ExpiresAt": "2027-01-01T00:00:00Z"
                           },"idempotencyKey":"stp-aea-ask-p2:arr:25"}`, &in)
-			aout, aerr = subject.OpenReviewRound(h.ResourceAccessContext(t, "arrange-31"), in.ProjectID, in.ExpectedActivityVersion, in.ActivityID, in.Round, in.Cred, in.IdempotencyKey)
+				aout, aerr = realActivityExecutionAccess.OpenReviewRound(h.ResourceAccessContext(t, "arrange-31"), in.ProjectID, in.ExpectedActivityVersion, in.ActivityID, in.Round, in.Cred, in.IdempotencyKey)
+			}()
 			expect(t, "ask-a-clarifying-question-during-review-P2 arrange 31", 0, aout, aerr, `{"kind":"succeeds","model":{}}`)
 		}
 		// arrange 32: contractCall
 		{
 			var aout any
 			var aerr error
-			var in struct {
-				ProjectID               projectstate.ProjectID       `json:"projectID"`
-				ExpectedActivityVersion int64                        `json:"expectedActivityVersion"`
-				ActivityID              string                       `json:"activityID"`
-				Outcome                 projectstate.ActivityOutcome `json:"outcome"`
-				Reason                  projectstate.FailureReason   `json:"reason"`
-				Detail                  string                       `json:"detail"`
-				Cred                    projectstate.RepoCredential  `json:"cred"`
-				IdempotencyKey          fwra.IdempotencyKey          `json:"idempotencyKey"`
-			}
-			mustUnmarshal(t, `{"projectID":"stp-aea-ask-p2","expectedActivityVersion":0,"activityID":"D-PIN-RREV","outcome":0,"reason":1,"detail":"failed","cred":{
+			func() {
+				defer h.BeginNonStimulus()()
+				var in struct {
+					ProjectID               projectstate.ProjectID       `json:"projectID"`
+					ExpectedActivityVersion int64                        `json:"expectedActivityVersion"`
+					ActivityID              string                       `json:"activityID"`
+					Outcome                 projectstate.ActivityOutcome `json:"outcome"`
+					Reason                  projectstate.FailureReason   `json:"reason"`
+					Detail                  string                       `json:"detail"`
+					Cred                    projectstate.RepoCredential  `json:"cred"`
+					IdempotencyKey          fwra.IdempotencyKey          `json:"idempotencyKey"`
+				}
+				mustUnmarshal(t, `{"projectID":"stp-aea-ask-p2","expectedActivityVersion":0,"activityID":"D-PIN-RREV","outcome":0,"reason":1,"detail":"failed","cred":{
                             "Bytes": "",
                             "ExpiresAt": "2027-01-01T00:00:00Z"
                           },"idempotencyKey":"stp-aea-ask-p2:arr:26"}`, &in)
-			aout, aerr = subject.RecordActivityOutcome(h.ResourceAccessContext(t, "arrange-32"), in.ProjectID, in.ExpectedActivityVersion, in.ActivityID, in.Outcome, in.Reason, in.Detail, in.Cred, in.IdempotencyKey)
+				aout, aerr = realActivityExecutionAccess.RecordActivityOutcome(h.ResourceAccessContext(t, "arrange-32"), in.ProjectID, in.ExpectedActivityVersion, in.ActivityID, in.Outcome, in.Reason, in.Detail, in.Cred, in.IdempotencyKey)
+			}()
 			expect(t, "ask-a-clarifying-question-during-review-P2 arrange 32", 0, aout, aerr, `{"kind":"succeeds","model":{}}`)
 		}
 		// arrange 33: contractCall
 		{
 			var aout any
 			var aerr error
-			var in struct {
-				ProjectID               projectstate.ProjectID         `json:"projectID"`
-				ExpectedActivityVersion int64                          `json:"expectedActivityVersion"`
-				ActivityID              string                         `json:"activityID"`
-				Note                    projectstate.OperatorNoteInput `json:"note"`
-				DeliveredToAttemptID    string                         `json:"deliveredToAttemptID"`
-				Cred                    projectstate.RepoCredential    `json:"cred"`
-				IdempotencyKey          fwra.IdempotencyKey            `json:"idempotencyKey"`
-			}
-			mustUnmarshal(t, `{"projectID":"stp-aea-ask-p2","expectedActivityVersion":0,"activityID":"D-PIN-RREV","note":{
+			func() {
+				defer h.BeginNonStimulus()()
+				var in struct {
+					ProjectID               projectstate.ProjectID         `json:"projectID"`
+					ExpectedActivityVersion int64                          `json:"expectedActivityVersion"`
+					ActivityID              string                         `json:"activityID"`
+					Note                    projectstate.OperatorNoteInput `json:"note"`
+					DeliveredToAttemptID    string                         `json:"deliveredToAttemptID"`
+					Cred                    projectstate.RepoCredential    `json:"cred"`
+					IdempotencyKey          fwra.IdempotencyKey            `json:"idempotencyKey"`
+				}
+				mustUnmarshal(t, `{"projectID":"stp-aea-ask-p2","expectedActivityVersion":0,"activityID":"D-PIN-RREV","note":{
                             "noteId": "requeue:D-PIN-RREV",
                             "kind": 6,
                             "gate": "construction",
@@ -914,118 +1014,136 @@ func TestScenario_ActivityExecutionAccess_ask_a_clarifying_question_during_revie
                             "Bytes": "",
                             "ExpiresAt": "2027-01-01T00:00:00Z"
                           },"idempotencyKey":"stp-aea-ask-p2:arr:27"}`, &in)
-			aout, aerr = subject.RecordOperatorNote(h.ResourceAccessContext(t, "arrange-33"), in.ProjectID, in.ExpectedActivityVersion, in.ActivityID, in.Note, in.DeliveredToAttemptID, in.Cred, in.IdempotencyKey)
+				aout, aerr = realActivityExecutionAccess.RecordOperatorNote(h.ResourceAccessContext(t, "arrange-33"), in.ProjectID, in.ExpectedActivityVersion, in.ActivityID, in.Note, in.DeliveredToAttemptID, in.Cred, in.IdempotencyKey)
+			}()
 			expect(t, "ask-a-clarifying-question-during-review-P2 arrange 33", 0, aout, aerr, `{"kind":"succeeds","model":{}}`)
 		}
 		// arrange 34: contractCall
 		{
 			var aout any
 			var aerr error
-			var in struct {
-				ProjectID               projectstate.ProjectID      `json:"projectID"`
-				ExpectedActivityVersion int64                       `json:"expectedActivityVersion"`
-				ActivityID              string                      `json:"activityID"`
-				Typ                     projectstate.ActivityType   `json:"typ"`
-				Variant                 projectstate.TestingVariant `json:"variant"`
-				Pin                     projectstate.LifecyclePin   `json:"pin"`
-				Cred                    projectstate.RepoCredential `json:"cred"`
-				IdempotencyKey          fwra.IdempotencyKey         `json:"idempotencyKey"`
-			}
-			mustUnmarshal(t, `{"projectID":"stp-aea-ask-p2","expectedActivityVersion":0,"activityID":"D-PIN-RREV","typ":7,"variant":0,"pin":{
+			func() {
+				defer h.BeginNonStimulus()()
+				var in struct {
+					ProjectID               projectstate.ProjectID      `json:"projectID"`
+					ExpectedActivityVersion int64                       `json:"expectedActivityVersion"`
+					ActivityID              string                      `json:"activityID"`
+					Typ                     projectstate.ActivityType   `json:"typ"`
+					Variant                 projectstate.TestingVariant `json:"variant"`
+					Pin                     projectstate.LifecyclePin   `json:"pin"`
+					Cred                    projectstate.RepoCredential `json:"cred"`
+					IdempotencyKey          fwra.IdempotencyKey         `json:"idempotencyKey"`
+				}
+				mustUnmarshal(t, `{"projectID":"stp-aea-ask-p2","expectedActivityVersion":0,"activityID":"D-PIN-RREV","typ":7,"variant":0,"pin":{
                             "typeKey": "requirements",
                             "assetsVersion": "v0.10.2"
                           },"cred":{
                             "Bytes": "",
                             "ExpiresAt": "2027-01-01T00:00:00Z"
                           },"idempotencyKey":"stp-aea-ask-p2:arr:28"}`, &in)
-			aout, aerr = subject.OpenActivity(h.ResourceAccessContext(t, "arrange-34"), in.ProjectID, in.ExpectedActivityVersion, in.ActivityID, in.Typ, in.Variant, in.Pin, in.Cred, in.IdempotencyKey)
+				aout, aerr = realActivityExecutionAccess.OpenActivity(h.ResourceAccessContext(t, "arrange-34"), in.ProjectID, in.ExpectedActivityVersion, in.ActivityID, in.Typ, in.Variant, in.Pin, in.Cred, in.IdempotencyKey)
+			}()
 			expect(t, "ask-a-clarifying-question-during-review-P2 arrange 34", 0, aout, aerr, `{"kind":"fails","model":{"code":"Conflict"}}`)
 		}
 		// arrange 35: contractCall
 		{
 			var aout any
 			var aerr error
-			var in struct {
-				ProjectID  projectstate.ProjectID `json:"projectID"`
-				ActivityID string                 `json:"activityID"`
-			}
-			mustUnmarshal(t, `{"projectID":"stp-aea-ask-p2","activityID":"D-PIN-RREV"}`, &in)
-			aout, aerr = subject.ReadActivityExecution(h.ResourceAccessContext(t, "arrange-35"), in.ProjectID, in.ActivityID)
+			func() {
+				defer h.BeginNonStimulus()()
+				var in struct {
+					ProjectID  projectstate.ProjectID `json:"projectID"`
+					ActivityID string                 `json:"activityID"`
+				}
+				mustUnmarshal(t, `{"projectID":"stp-aea-ask-p2","activityID":"D-PIN-RREV"}`, &in)
+				aout, aerr = realActivityExecutionAccess.ReadActivityExecution(h.ResourceAccessContext(t, "arrange-35"), in.ProjectID, in.ActivityID)
+			}()
 			expect(t, "ask-a-clarifying-question-during-review-P2 arrange 35", 0, aout, aerr, `{"kind":"returns","model":{"value":{"activityID":"D-PIN-RREV","lifecyclePin":{"typeKey":"requirements","assetsVersion":"v0.10.1"}}}}`)
 		}
 		// arrange 36: contractCall
 		{
 			var aout any
 			var aerr error
-			var in struct {
-				ProjectID               projectstate.ProjectID      `json:"projectID"`
-				ExpectedActivityVersion int64                       `json:"expectedActivityVersion"`
-				ActivityID              string                      `json:"activityID"`
-				Typ                     projectstate.ActivityType   `json:"typ"`
-				Variant                 projectstate.TestingVariant `json:"variant"`
-				Pin                     projectstate.LifecyclePin   `json:"pin"`
-				Cred                    projectstate.RepoCredential `json:"cred"`
-				IdempotencyKey          fwra.IdempotencyKey         `json:"idempotencyKey"`
-			}
-			mustUnmarshal(t, `{"projectID":"stp-aea-ask-p2","expectedActivityVersion":0,"activityID":"D-PIN-LIVE","typ":7,"variant":0,"pin":{
+			func() {
+				defer h.BeginNonStimulus()()
+				var in struct {
+					ProjectID               projectstate.ProjectID      `json:"projectID"`
+					ExpectedActivityVersion int64                       `json:"expectedActivityVersion"`
+					ActivityID              string                      `json:"activityID"`
+					Typ                     projectstate.ActivityType   `json:"typ"`
+					Variant                 projectstate.TestingVariant `json:"variant"`
+					Pin                     projectstate.LifecyclePin   `json:"pin"`
+					Cred                    projectstate.RepoCredential `json:"cred"`
+					IdempotencyKey          fwra.IdempotencyKey         `json:"idempotencyKey"`
+				}
+				mustUnmarshal(t, `{"projectID":"stp-aea-ask-p2","expectedActivityVersion":0,"activityID":"D-PIN-LIVE","typ":7,"variant":0,"pin":{
                             "typeKey": "requirements",
                             "assetsVersion": "v0.10.1"
                           },"cred":{
                             "Bytes": "",
                             "ExpiresAt": "2027-01-01T00:00:00Z"
                           },"idempotencyKey":"stp-aea-ask-p2:arr:29"}`, &in)
-			aout, aerr = subject.OpenActivity(h.ResourceAccessContext(t, "arrange-36"), in.ProjectID, in.ExpectedActivityVersion, in.ActivityID, in.Typ, in.Variant, in.Pin, in.Cred, in.IdempotencyKey)
+				aout, aerr = realActivityExecutionAccess.OpenActivity(h.ResourceAccessContext(t, "arrange-36"), in.ProjectID, in.ExpectedActivityVersion, in.ActivityID, in.Typ, in.Variant, in.Pin, in.Cred, in.IdempotencyKey)
+			}()
 			expect(t, "ask-a-clarifying-question-during-review-P2 arrange 36", 0, aout, aerr, `{"kind":"succeeds","model":{}}`)
 		}
 		// arrange 37: contractCall
 		{
 			var aout any
 			var aerr error
-			var in struct {
-				ProjectID  projectstate.ProjectID `json:"projectID"`
-				ActivityID string                 `json:"activityID"`
-			}
-			mustUnmarshal(t, `{"projectID":"stp-aea-ask-p2","activityID":"D-PIN-LIVE"}`, &in)
-			aout, aerr = subject.ReadActivityExecution(h.ResourceAccessContext(t, "arrange-37"), in.ProjectID, in.ActivityID)
+			func() {
+				defer h.BeginNonStimulus()()
+				var in struct {
+					ProjectID  projectstate.ProjectID `json:"projectID"`
+					ActivityID string                 `json:"activityID"`
+				}
+				mustUnmarshal(t, `{"projectID":"stp-aea-ask-p2","activityID":"D-PIN-LIVE"}`, &in)
+				aout, aerr = realActivityExecutionAccess.ReadActivityExecution(h.ResourceAccessContext(t, "arrange-37"), in.ProjectID, in.ActivityID)
+			}()
 			expect(t, "ask-a-clarifying-question-during-review-P2 arrange 37", 0, aout, aerr, `{"kind":"returns","model":{"value":{"activityID":"D-PIN-LIVE","lifecyclePin":{"typeKey":"requirements","assetsVersion":"v0.10.1"}}}}`)
 		}
 		// arrange 38: contractCall
 		{
 			var aout any
 			var aerr error
-			var in struct {
-				ProjectID               projectstate.ProjectID      `json:"projectID"`
-				ExpectedActivityVersion int64                       `json:"expectedActivityVersion"`
-				ActivityID              string                      `json:"activityID"`
-				Typ                     projectstate.ActivityType   `json:"typ"`
-				Variant                 projectstate.TestingVariant `json:"variant"`
-				Pin                     projectstate.LifecyclePin   `json:"pin"`
-				Cred                    projectstate.RepoCredential `json:"cred"`
-				IdempotencyKey          fwra.IdempotencyKey         `json:"idempotencyKey"`
-			}
-			mustUnmarshal(t, `{"projectID":"stp-aea-ask-p2","expectedActivityVersion":0,"activityID":"D-PIN-KEEP","typ":7,"variant":0,"pin":{
+			func() {
+				defer h.BeginNonStimulus()()
+				var in struct {
+					ProjectID               projectstate.ProjectID      `json:"projectID"`
+					ExpectedActivityVersion int64                       `json:"expectedActivityVersion"`
+					ActivityID              string                      `json:"activityID"`
+					Typ                     projectstate.ActivityType   `json:"typ"`
+					Variant                 projectstate.TestingVariant `json:"variant"`
+					Pin                     projectstate.LifecyclePin   `json:"pin"`
+					Cred                    projectstate.RepoCredential `json:"cred"`
+					IdempotencyKey          fwra.IdempotencyKey         `json:"idempotencyKey"`
+				}
+				mustUnmarshal(t, `{"projectID":"stp-aea-ask-p2","expectedActivityVersion":0,"activityID":"D-PIN-KEEP","typ":7,"variant":0,"pin":{
                             "typeKey": "requirements",
                             "assetsVersion": "v0.10.1"
                           },"cred":{
                             "Bytes": "",
                             "ExpiresAt": "2027-01-01T00:00:00Z"
                           },"idempotencyKey":"stp-aea-ask-p2:arr:30"}`, &in)
-			aout, aerr = subject.OpenActivity(h.ResourceAccessContext(t, "arrange-38"), in.ProjectID, in.ExpectedActivityVersion, in.ActivityID, in.Typ, in.Variant, in.Pin, in.Cred, in.IdempotencyKey)
+				aout, aerr = realActivityExecutionAccess.OpenActivity(h.ResourceAccessContext(t, "arrange-38"), in.ProjectID, in.ExpectedActivityVersion, in.ActivityID, in.Typ, in.Variant, in.Pin, in.Cred, in.IdempotencyKey)
+			}()
 			expect(t, "ask-a-clarifying-question-during-review-P2 arrange 38", 0, aout, aerr, `{"kind":"succeeds","model":{}}`)
 		}
 		// arrange 39: contractCall
 		{
 			var aout any
 			var aerr error
-			var in struct {
-				ProjectID               projectstate.ProjectID        `json:"projectID"`
-				ExpectedActivityVersion int64                         `json:"expectedActivityVersion"`
-				ActivityID              string                        `json:"activityID"`
-				Attempt                 projectstate.TaskAttemptInput `json:"attempt"`
-				Cred                    projectstate.RepoCredential   `json:"cred"`
-				IdempotencyKey          fwra.IdempotencyKey           `json:"idempotencyKey"`
-			}
-			mustUnmarshal(t, `{"projectID":"stp-aea-ask-p2","expectedActivityVersion":0,"activityID":"D-PIN-KEEP","attempt":{
+			func() {
+				defer h.BeginNonStimulus()()
+				var in struct {
+					ProjectID               projectstate.ProjectID        `json:"projectID"`
+					ExpectedActivityVersion int64                         `json:"expectedActivityVersion"`
+					ActivityID              string                        `json:"activityID"`
+					Attempt                 projectstate.TaskAttemptInput `json:"attempt"`
+					Cred                    projectstate.RepoCredential   `json:"cred"`
+					IdempotencyKey          fwra.IdempotencyKey           `json:"idempotencyKey"`
+				}
+				mustUnmarshal(t, `{"projectID":"stp-aea-ask-p2","expectedActivityVersion":0,"activityID":"D-PIN-KEEP","attempt":{
                             "attemptId": "D-PIN-KEEP:missionDraft:1",
                             "taskId": "missionDraft",
                             "attempt": 1,
@@ -1038,44 +1156,50 @@ func TestScenario_ActivityExecutionAccess_ask_a_clarifying_question_during_revie
                             "Bytes": "",
                             "ExpiresAt": "2027-01-01T00:00:00Z"
                           },"idempotencyKey":"stp-aea-ask-p2:arr:31"}`, &in)
-			aout, aerr = subject.RecordAttemptOutcome(h.ResourceAccessContext(t, "arrange-39"), in.ProjectID, in.ExpectedActivityVersion, in.ActivityID, in.Attempt, in.Cred, in.IdempotencyKey)
+				aout, aerr = realActivityExecutionAccess.RecordAttemptOutcome(h.ResourceAccessContext(t, "arrange-39"), in.ProjectID, in.ExpectedActivityVersion, in.ActivityID, in.Attempt, in.Cred, in.IdempotencyKey)
+			}()
 			expect(t, "ask-a-clarifying-question-during-review-P2 arrange 39", 0, aout, aerr, `{"kind":"succeeds","model":{}}`)
 		}
 		// arrange 40: contractCall
 		{
 			var aout any
 			var aerr error
-			var in struct {
-				ProjectID               projectstate.ProjectID       `json:"projectID"`
-				ExpectedActivityVersion int64                        `json:"expectedActivityVersion"`
-				ActivityID              string                       `json:"activityID"`
-				Outcome                 projectstate.ActivityOutcome `json:"outcome"`
-				Reason                  projectstate.FailureReason   `json:"reason"`
-				Detail                  string                       `json:"detail"`
-				Cred                    projectstate.RepoCredential  `json:"cred"`
-				IdempotencyKey          fwra.IdempotencyKey          `json:"idempotencyKey"`
-			}
-			mustUnmarshal(t, `{"projectID":"stp-aea-ask-p2","expectedActivityVersion":0,"activityID":"D-PIN-KEEP","outcome":0,"reason":1,"detail":"failed","cred":{
+			func() {
+				defer h.BeginNonStimulus()()
+				var in struct {
+					ProjectID               projectstate.ProjectID       `json:"projectID"`
+					ExpectedActivityVersion int64                        `json:"expectedActivityVersion"`
+					ActivityID              string                       `json:"activityID"`
+					Outcome                 projectstate.ActivityOutcome `json:"outcome"`
+					Reason                  projectstate.FailureReason   `json:"reason"`
+					Detail                  string                       `json:"detail"`
+					Cred                    projectstate.RepoCredential  `json:"cred"`
+					IdempotencyKey          fwra.IdempotencyKey          `json:"idempotencyKey"`
+				}
+				mustUnmarshal(t, `{"projectID":"stp-aea-ask-p2","expectedActivityVersion":0,"activityID":"D-PIN-KEEP","outcome":0,"reason":1,"detail":"failed","cred":{
                             "Bytes": "",
                             "ExpiresAt": "2027-01-01T00:00:00Z"
                           },"idempotencyKey":"stp-aea-ask-p2:arr:32"}`, &in)
-			aout, aerr = subject.RecordActivityOutcome(h.ResourceAccessContext(t, "arrange-40"), in.ProjectID, in.ExpectedActivityVersion, in.ActivityID, in.Outcome, in.Reason, in.Detail, in.Cred, in.IdempotencyKey)
+				aout, aerr = realActivityExecutionAccess.RecordActivityOutcome(h.ResourceAccessContext(t, "arrange-40"), in.ProjectID, in.ExpectedActivityVersion, in.ActivityID, in.Outcome, in.Reason, in.Detail, in.Cred, in.IdempotencyKey)
+			}()
 			expect(t, "ask-a-clarifying-question-during-review-P2 arrange 40", 0, aout, aerr, `{"kind":"succeeds","model":{}}`)
 		}
 		// arrange 41: contractCall
 		{
 			var aout any
 			var aerr error
-			var in struct {
-				ProjectID               projectstate.ProjectID         `json:"projectID"`
-				ExpectedActivityVersion int64                          `json:"expectedActivityVersion"`
-				ActivityID              string                         `json:"activityID"`
-				Note                    projectstate.OperatorNoteInput `json:"note"`
-				DeliveredToAttemptID    string                         `json:"deliveredToAttemptID"`
-				Cred                    projectstate.RepoCredential    `json:"cred"`
-				IdempotencyKey          fwra.IdempotencyKey            `json:"idempotencyKey"`
-			}
-			mustUnmarshal(t, `{"projectID":"stp-aea-ask-p2","expectedActivityVersion":0,"activityID":"D-PIN-KEEP","note":{
+			func() {
+				defer h.BeginNonStimulus()()
+				var in struct {
+					ProjectID               projectstate.ProjectID         `json:"projectID"`
+					ExpectedActivityVersion int64                          `json:"expectedActivityVersion"`
+					ActivityID              string                         `json:"activityID"`
+					Note                    projectstate.OperatorNoteInput `json:"note"`
+					DeliveredToAttemptID    string                         `json:"deliveredToAttemptID"`
+					Cred                    projectstate.RepoCredential    `json:"cred"`
+					IdempotencyKey          fwra.IdempotencyKey            `json:"idempotencyKey"`
+				}
+				mustUnmarshal(t, `{"projectID":"stp-aea-ask-p2","expectedActivityVersion":0,"activityID":"D-PIN-KEEP","note":{
                             "noteId": "requeue:D-PIN-KEEP:1",
                             "kind": 6,
                             "gate": "construction",
@@ -1085,58 +1209,67 @@ func TestScenario_ActivityExecutionAccess_ask_a_clarifying_question_during_revie
                             "Bytes": "",
                             "ExpiresAt": "2027-01-01T00:00:00Z"
                           },"idempotencyKey":"stp-aea-ask-p2:arr:33"}`, &in)
-			aout, aerr = subject.RecordOperatorNote(h.ResourceAccessContext(t, "arrange-41"), in.ProjectID, in.ExpectedActivityVersion, in.ActivityID, in.Note, in.DeliveredToAttemptID, in.Cred, in.IdempotencyKey)
+				aout, aerr = realActivityExecutionAccess.RecordOperatorNote(h.ResourceAccessContext(t, "arrange-41"), in.ProjectID, in.ExpectedActivityVersion, in.ActivityID, in.Note, in.DeliveredToAttemptID, in.Cred, in.IdempotencyKey)
+			}()
 			expect(t, "ask-a-clarifying-question-during-review-P2 arrange 41", 0, aout, aerr, `{"kind":"succeeds","model":{}}`)
 		}
 		// arrange 42: contractCall
 		{
 			var aout any
 			var aerr error
-			var in struct {
-				ProjectID               projectstate.ProjectID      `json:"projectID"`
-				ExpectedActivityVersion int64                       `json:"expectedActivityVersion"`
-				ActivityID              string                      `json:"activityID"`
-				Typ                     projectstate.ActivityType   `json:"typ"`
-				Variant                 projectstate.TestingVariant `json:"variant"`
-				Pin                     projectstate.LifecyclePin   `json:"pin"`
-				Cred                    projectstate.RepoCredential `json:"cred"`
-				IdempotencyKey          fwra.IdempotencyKey         `json:"idempotencyKey"`
-			}
-			mustUnmarshal(t, `{"projectID":"stp-aea-ask-p2","expectedActivityVersion":0,"activityID":"D-PIN-KEEP","typ":7,"variant":0,"pin":{
+			func() {
+				defer h.BeginNonStimulus()()
+				var in struct {
+					ProjectID               projectstate.ProjectID      `json:"projectID"`
+					ExpectedActivityVersion int64                       `json:"expectedActivityVersion"`
+					ActivityID              string                      `json:"activityID"`
+					Typ                     projectstate.ActivityType   `json:"typ"`
+					Variant                 projectstate.TestingVariant `json:"variant"`
+					Pin                     projectstate.LifecyclePin   `json:"pin"`
+					Cred                    projectstate.RepoCredential `json:"cred"`
+					IdempotencyKey          fwra.IdempotencyKey         `json:"idempotencyKey"`
+				}
+				mustUnmarshal(t, `{"projectID":"stp-aea-ask-p2","expectedActivityVersion":0,"activityID":"D-PIN-KEEP","typ":7,"variant":0,"pin":{
                             "typeKey": "requirements",
                             "assetsVersion": "v0.10.1"
                           },"cred":{
                             "Bytes": "",
                             "ExpiresAt": "2027-01-01T00:00:00Z"
                           },"idempotencyKey":"stp-aea-ask-p2:arr:34"}`, &in)
-			aout, aerr = subject.OpenActivity(h.ResourceAccessContext(t, "arrange-42"), in.ProjectID, in.ExpectedActivityVersion, in.ActivityID, in.Typ, in.Variant, in.Pin, in.Cred, in.IdempotencyKey)
+				aout, aerr = realActivityExecutionAccess.OpenActivity(h.ResourceAccessContext(t, "arrange-42"), in.ProjectID, in.ExpectedActivityVersion, in.ActivityID, in.Typ, in.Variant, in.Pin, in.Cred, in.IdempotencyKey)
+			}()
 			expect(t, "ask-a-clarifying-question-during-review-P2 arrange 42", 0, aout, aerr, `{"kind":"succeeds","model":{}}`)
 		}
 		// arrange 43: contractCall
 		{
 			var aout any
 			var aerr error
-			var in struct {
-				ProjectID  projectstate.ProjectID `json:"projectID"`
-				ActivityID string                 `json:"activityID"`
-			}
-			mustUnmarshal(t, `{"projectID":"stp-aea-ask-p2","activityID":"D-PIN-KEEP"}`, &in)
-			aout, aerr = subject.ReadActivityExecution(h.ResourceAccessContext(t, "arrange-43"), in.ProjectID, in.ActivityID)
+			func() {
+				defer h.BeginNonStimulus()()
+				var in struct {
+					ProjectID  projectstate.ProjectID `json:"projectID"`
+					ActivityID string                 `json:"activityID"`
+				}
+				mustUnmarshal(t, `{"projectID":"stp-aea-ask-p2","activityID":"D-PIN-KEEP"}`, &in)
+				aout, aerr = realActivityExecutionAccess.ReadActivityExecution(h.ResourceAccessContext(t, "arrange-43"), in.ProjectID, in.ActivityID)
+			}()
 			expect(t, "ask-a-clarifying-question-during-review-P2 arrange 43", 0, aout, aerr, `{"kind":"returns","model":{"value":{"activityID":"D-PIN-KEEP","lifecyclePin":{"typeKey":"requirements","assetsVersion":"v0.10.1"}}}}`)
 		}
 		// arrange 44: contractCall
 		{
 			var aout any
 			var aerr error
-			var in struct {
-				ProjectID               projectstate.ProjectID        `json:"projectID"`
-				ExpectedActivityVersion int64                         `json:"expectedActivityVersion"`
-				ActivityID              string                        `json:"activityID"`
-				Attempt                 projectstate.TaskAttemptInput `json:"attempt"`
-				Cred                    projectstate.RepoCredential   `json:"cred"`
-				IdempotencyKey          fwra.IdempotencyKey           `json:"idempotencyKey"`
-			}
-			mustUnmarshal(t, `{"projectID":"stp-aea-ask-p2","expectedActivityVersion":0,"activityID":"D-PIN-KEEP","attempt":{
+			func() {
+				defer h.BeginNonStimulus()()
+				var in struct {
+					ProjectID               projectstate.ProjectID        `json:"projectID"`
+					ExpectedActivityVersion int64                         `json:"expectedActivityVersion"`
+					ActivityID              string                        `json:"activityID"`
+					Attempt                 projectstate.TaskAttemptInput `json:"attempt"`
+					Cred                    projectstate.RepoCredential   `json:"cred"`
+					IdempotencyKey          fwra.IdempotencyKey           `json:"idempotencyKey"`
+				}
+				mustUnmarshal(t, `{"projectID":"stp-aea-ask-p2","expectedActivityVersion":0,"activityID":"D-PIN-KEEP","attempt":{
                             "attemptId": "D-PIN-KEEP:missionDraft:2",
                             "taskId": "missionDraft",
                             "attempt": 1,
@@ -1149,44 +1282,50 @@ func TestScenario_ActivityExecutionAccess_ask_a_clarifying_question_during_revie
                             "Bytes": "",
                             "ExpiresAt": "2027-01-01T00:00:00Z"
                           },"idempotencyKey":"stp-aea-ask-p2:arr:35"}`, &in)
-			aout, aerr = subject.RecordAttemptOutcome(h.ResourceAccessContext(t, "arrange-44"), in.ProjectID, in.ExpectedActivityVersion, in.ActivityID, in.Attempt, in.Cred, in.IdempotencyKey)
+				aout, aerr = realActivityExecutionAccess.RecordAttemptOutcome(h.ResourceAccessContext(t, "arrange-44"), in.ProjectID, in.ExpectedActivityVersion, in.ActivityID, in.Attempt, in.Cred, in.IdempotencyKey)
+			}()
 			expect(t, "ask-a-clarifying-question-during-review-P2 arrange 44", 0, aout, aerr, `{"kind":"succeeds","model":{}}`)
 		}
 		// arrange 45: contractCall
 		{
 			var aout any
 			var aerr error
-			var in struct {
-				ProjectID               projectstate.ProjectID       `json:"projectID"`
-				ExpectedActivityVersion int64                        `json:"expectedActivityVersion"`
-				ActivityID              string                       `json:"activityID"`
-				Outcome                 projectstate.ActivityOutcome `json:"outcome"`
-				Reason                  projectstate.FailureReason   `json:"reason"`
-				Detail                  string                       `json:"detail"`
-				Cred                    projectstate.RepoCredential  `json:"cred"`
-				IdempotencyKey          fwra.IdempotencyKey          `json:"idempotencyKey"`
-			}
-			mustUnmarshal(t, `{"projectID":"stp-aea-ask-p2","expectedActivityVersion":0,"activityID":"D-PIN-KEEP","outcome":0,"reason":1,"detail":"failed","cred":{
+			func() {
+				defer h.BeginNonStimulus()()
+				var in struct {
+					ProjectID               projectstate.ProjectID       `json:"projectID"`
+					ExpectedActivityVersion int64                        `json:"expectedActivityVersion"`
+					ActivityID              string                       `json:"activityID"`
+					Outcome                 projectstate.ActivityOutcome `json:"outcome"`
+					Reason                  projectstate.FailureReason   `json:"reason"`
+					Detail                  string                       `json:"detail"`
+					Cred                    projectstate.RepoCredential  `json:"cred"`
+					IdempotencyKey          fwra.IdempotencyKey          `json:"idempotencyKey"`
+				}
+				mustUnmarshal(t, `{"projectID":"stp-aea-ask-p2","expectedActivityVersion":0,"activityID":"D-PIN-KEEP","outcome":0,"reason":1,"detail":"failed","cred":{
                             "Bytes": "",
                             "ExpiresAt": "2027-01-01T00:00:00Z"
                           },"idempotencyKey":"stp-aea-ask-p2:arr:36"}`, &in)
-			aout, aerr = subject.RecordActivityOutcome(h.ResourceAccessContext(t, "arrange-45"), in.ProjectID, in.ExpectedActivityVersion, in.ActivityID, in.Outcome, in.Reason, in.Detail, in.Cred, in.IdempotencyKey)
+				aout, aerr = realActivityExecutionAccess.RecordActivityOutcome(h.ResourceAccessContext(t, "arrange-45"), in.ProjectID, in.ExpectedActivityVersion, in.ActivityID, in.Outcome, in.Reason, in.Detail, in.Cred, in.IdempotencyKey)
+			}()
 			expect(t, "ask-a-clarifying-question-during-review-P2 arrange 45", 0, aout, aerr, `{"kind":"succeeds","model":{}}`)
 		}
 		// arrange 46: contractCall
 		{
 			var aout any
 			var aerr error
-			var in struct {
-				ProjectID               projectstate.ProjectID         `json:"projectID"`
-				ExpectedActivityVersion int64                          `json:"expectedActivityVersion"`
-				ActivityID              string                         `json:"activityID"`
-				Note                    projectstate.OperatorNoteInput `json:"note"`
-				DeliveredToAttemptID    string                         `json:"deliveredToAttemptID"`
-				Cred                    projectstate.RepoCredential    `json:"cred"`
-				IdempotencyKey          fwra.IdempotencyKey            `json:"idempotencyKey"`
-			}
-			mustUnmarshal(t, `{"projectID":"stp-aea-ask-p2","expectedActivityVersion":0,"activityID":"D-PIN-KEEP","note":{
+			func() {
+				defer h.BeginNonStimulus()()
+				var in struct {
+					ProjectID               projectstate.ProjectID         `json:"projectID"`
+					ExpectedActivityVersion int64                          `json:"expectedActivityVersion"`
+					ActivityID              string                         `json:"activityID"`
+					Note                    projectstate.OperatorNoteInput `json:"note"`
+					DeliveredToAttemptID    string                         `json:"deliveredToAttemptID"`
+					Cred                    projectstate.RepoCredential    `json:"cred"`
+					IdempotencyKey          fwra.IdempotencyKey            `json:"idempotencyKey"`
+				}
+				mustUnmarshal(t, `{"projectID":"stp-aea-ask-p2","expectedActivityVersion":0,"activityID":"D-PIN-KEEP","note":{
                             "noteId": "requeue:D-PIN-KEEP:2",
                             "kind": 6,
                             "gate": "construction",
@@ -1196,43 +1335,50 @@ func TestScenario_ActivityExecutionAccess_ask_a_clarifying_question_during_revie
                             "Bytes": "",
                             "ExpiresAt": "2027-01-01T00:00:00Z"
                           },"idempotencyKey":"stp-aea-ask-p2:arr:37"}`, &in)
-			aout, aerr = subject.RecordOperatorNote(h.ResourceAccessContext(t, "arrange-46"), in.ProjectID, in.ExpectedActivityVersion, in.ActivityID, in.Note, in.DeliveredToAttemptID, in.Cred, in.IdempotencyKey)
+				aout, aerr = realActivityExecutionAccess.RecordOperatorNote(h.ResourceAccessContext(t, "arrange-46"), in.ProjectID, in.ExpectedActivityVersion, in.ActivityID, in.Note, in.DeliveredToAttemptID, in.Cred, in.IdempotencyKey)
+			}()
 			expect(t, "ask-a-clarifying-question-during-review-P2 arrange 46", 0, aout, aerr, `{"kind":"succeeds","model":{}}`)
 		}
 		// arrange 47: contractCall
 		{
 			var aout any
 			var aerr error
-			var in struct {
-				ProjectID               projectstate.ProjectID      `json:"projectID"`
-				ExpectedActivityVersion int64                       `json:"expectedActivityVersion"`
-				ActivityID              string                      `json:"activityID"`
-				Typ                     projectstate.ActivityType   `json:"typ"`
-				Variant                 projectstate.TestingVariant `json:"variant"`
-				Pin                     projectstate.LifecyclePin   `json:"pin"`
-				Cred                    projectstate.RepoCredential `json:"cred"`
-				IdempotencyKey          fwra.IdempotencyKey         `json:"idempotencyKey"`
-			}
-			mustUnmarshal(t, `{"projectID":"stp-aea-ask-p2","expectedActivityVersion":0,"activityID":"D-PIN-KEEP","typ":7,"variant":0,"pin":{
+			func() {
+				defer h.BeginNonStimulus()()
+				var in struct {
+					ProjectID               projectstate.ProjectID      `json:"projectID"`
+					ExpectedActivityVersion int64                       `json:"expectedActivityVersion"`
+					ActivityID              string                      `json:"activityID"`
+					Typ                     projectstate.ActivityType   `json:"typ"`
+					Variant                 projectstate.TestingVariant `json:"variant"`
+					Pin                     projectstate.LifecyclePin   `json:"pin"`
+					Cred                    projectstate.RepoCredential `json:"cred"`
+					IdempotencyKey          fwra.IdempotencyKey         `json:"idempotencyKey"`
+				}
+				mustUnmarshal(t, `{"projectID":"stp-aea-ask-p2","expectedActivityVersion":0,"activityID":"D-PIN-KEEP","typ":7,"variant":0,"pin":{
                             "typeKey": "requirements",
                             "assetsVersion": "v0.10.2"
                           },"cred":{
                             "Bytes": "",
                             "ExpiresAt": "2027-01-01T00:00:00Z"
                           },"idempotencyKey":"stp-aea-ask-p2:arr:38"}`, &in)
-			aout, aerr = subject.OpenActivity(h.ResourceAccessContext(t, "arrange-47"), in.ProjectID, in.ExpectedActivityVersion, in.ActivityID, in.Typ, in.Variant, in.Pin, in.Cred, in.IdempotencyKey)
+				aout, aerr = realActivityExecutionAccess.OpenActivity(h.ResourceAccessContext(t, "arrange-47"), in.ProjectID, in.ExpectedActivityVersion, in.ActivityID, in.Typ, in.Variant, in.Pin, in.Cred, in.IdempotencyKey)
+			}()
 			expect(t, "ask-a-clarifying-question-during-review-P2 arrange 47", 0, aout, aerr, `{"kind":"succeeds","model":{}}`)
 		}
 		// arrange 48: contractCall
 		{
 			var aout any
 			var aerr error
-			var in struct {
-				ProjectID  projectstate.ProjectID `json:"projectID"`
-				ActivityID string                 `json:"activityID"`
-			}
-			mustUnmarshal(t, `{"projectID":"stp-aea-ask-p2","activityID":"D-PIN-KEEP"}`, &in)
-			aout, aerr = subject.ReadActivityExecution(h.ResourceAccessContext(t, "arrange-48"), in.ProjectID, in.ActivityID)
+			func() {
+				defer h.BeginNonStimulus()()
+				var in struct {
+					ProjectID  projectstate.ProjectID `json:"projectID"`
+					ActivityID string                 `json:"activityID"`
+				}
+				mustUnmarshal(t, `{"projectID":"stp-aea-ask-p2","activityID":"D-PIN-KEEP"}`, &in)
+				aout, aerr = realActivityExecutionAccess.ReadActivityExecution(h.ResourceAccessContext(t, "arrange-48"), in.ProjectID, in.ActivityID)
+			}()
 			expect(t, "ask-a-clarifying-question-during-review-P2 arrange 48", 0, aout, aerr, `{"kind":"returns","model":{"value":{"activityID":"D-PIN-KEEP","lifecyclePin":{"typeKey":"requirements","assetsVersion":"v0.10.2"},"lifecyclePinHistory":[{"pin":{"typeKey":"requirements","assetsVersion":"v0.10.1"}}]}}}`)
 		}
 		// step 1: AppendReviewVerdict (node append-session-branch; guards artifact-state=[yes: session branch], answer-ran=[no: dispatch miss])
@@ -1242,6 +1388,7 @@ func TestScenario_ActivityExecutionAccess_ask_a_clarifying_question_during_revie
 		var pout1_1 any
 		var perr1_1 error
 		run1_1 := func() (any, error) {
+			defer h.BeginNonStimulus()()
 			pc := h.ProbeContext(t)
 			var in struct {
 				ProjectID  projectstate.ProjectID `json:"projectID"`
@@ -1819,7 +1966,7 @@ func TestScenario_ProjectStateAccess_manage_projects_P1(t *testing.T) {
 	h := scenariohost.Start(t)
 	h.RunScenario(t, "projectStateAccess", "manage-projects-P1", func(t *testing.T) {
 		var subject projectstate.ProjectStateAccess = scenariocompose.NewProjectStateAccess(t, h)
-		subject = nullSubjectProjectStateAccess(subject) // the null-subject run (AIARCH_NULL_OPS) swaps the subject here
+		subject = nullSubjectProjectStateAccess(subject) // the null-subject run (AIARCH_NULL_OPS) swaps the stimulus subject here
 		// step 1: CreateProject (node create-head-state; guards operating-model=[no: self-operated])
 		var out1 any
 		var err1 error
@@ -1827,6 +1974,7 @@ func TestScenario_ProjectStateAccess_manage_projects_P1(t *testing.T) {
 		var pout1_1 any
 		var perr1_1 error
 		run1_1 := func() (any, error) {
+			defer h.BeginNonStimulus()()
 			pc := h.ProbeContext(t)
 			var in struct {
 				ProjectID projectstate.ProjectID `json:"projectID"`
@@ -1863,6 +2011,7 @@ func TestScenario_ProjectStateAccess_manage_projects_P1(t *testing.T) {
 		var pout4_1 any
 		var perr4_1 error
 		run4_1 := func() (any, error) {
+			defer h.BeginNonStimulus()()
 			pc := h.ProbeContext(t)
 			var in struct {
 				ProjectID projectstate.ProjectID `json:"projectID"`
@@ -1887,6 +2036,7 @@ func TestScenario_ProjectStateAccess_manage_projects_P1(t *testing.T) {
 		var pout5_1 any
 		var perr5_1 error
 		run5_1 := func() (any, error) {
+			defer h.BeginNonStimulus()()
 			pc := h.ProbeContext(t)
 			var in struct {
 				ProjectID projectstate.ProjectID `json:"projectID"`
@@ -2086,47 +2236,56 @@ type inputProjectStateAccessViewTheProjectStateLogP2S2 struct {
 func TestScenario_ProjectStateAccess_view_the_project_state_log_P2(t *testing.T) {
 	h := scenariohost.Start(t)
 	h.RunScenario(t, "projectStateAccess", "view-the-project-state-log-P2", func(t *testing.T) {
+		var realProjectStateAccess projectstate.ProjectStateAccess = scenariocompose.NewRealProjectStateAccess(t, h) // setup runs on the real component: no null, no fault seam
 		var subject projectstate.ProjectStateAccess = scenariocompose.NewProjectStateAccess(t, h)
-		subject = nullSubjectProjectStateAccess(subject) // the null-subject run (AIARCH_NULL_OPS) swaps the subject here
+		subject = nullSubjectProjectStateAccess(subject) // the null-subject run (AIARCH_NULL_OPS) swaps the stimulus subject here
 		// arrange 1: contractCall
 		{
 			var aout any
 			var aerr error
-			var in struct {
-				ProjectID projectstate.ProjectID  `json:"projectID"`
-				Owner     projectstate.OwnerScope `json:"owner"`
-				Name      string                  `json:"name"`
-			}
-			mustUnmarshal(t, `{"projectID":"stp-psa-vsl-p2","owner":"stp-psa-owner-vsl-p2","name":"STP View State Log P2"}`, &in)
-			aout, aerr = subject.CreateProject(h.ResourceAccessContext(t, "arrange-1"), in.ProjectID, in.Owner, in.Name)
+			func() {
+				defer h.BeginNonStimulus()()
+				var in struct {
+					ProjectID projectstate.ProjectID  `json:"projectID"`
+					Owner     projectstate.OwnerScope `json:"owner"`
+					Name      string                  `json:"name"`
+				}
+				mustUnmarshal(t, `{"projectID":"stp-psa-vsl-p2","owner":"stp-psa-owner-vsl-p2","name":"STP View State Log P2"}`, &in)
+				aout, aerr = realProjectStateAccess.CreateProject(h.ResourceAccessContext(t, "arrange-1"), in.ProjectID, in.Owner, in.Name)
+			}()
 			expect(t, "view-the-project-state-log-P2 arrange 1", 0, aout, aerr, `{"kind":"returns","model":{"value":1}}`)
 		}
 		// arrange 2: contractCall
 		{
 			var aout any
 			var aerr error
-			var in struct {
-				ProjectID       projectstate.ProjectID    `json:"projectID"`
-				ExpectedVersion projectstate.Version      `json:"expectedVersion"`
-				Policy          projectstate.ReviewPolicy `json:"policy"`
-				IdempotencyKey  fwra.IdempotencyKey       `json:"idempotencyKey"`
-			}
-			mustUnmarshal(t, `{"projectID":"stp-psa-vsl-p2","expectedVersion":1,"policy":{
+			func() {
+				defer h.BeginNonStimulus()()
+				var in struct {
+					ProjectID       projectstate.ProjectID    `json:"projectID"`
+					ExpectedVersion projectstate.Version      `json:"expectedVersion"`
+					Policy          projectstate.ReviewPolicy `json:"policy"`
+					IdempotencyKey  fwra.IdempotencyKey       `json:"idempotencyKey"`
+				}
+				mustUnmarshal(t, `{"projectID":"stp-psa-vsl-p2","expectedVersion":1,"policy":{
                             "preset": "full"
                           },"idempotencyKey":"stp-psa-vsl-p2:policy"}`, &in)
-			aout, aerr = subject.RecordReviewPolicy(h.ResourceAccessContext(t, "arrange-2"), in.ProjectID, in.ExpectedVersion, in.Policy, in.IdempotencyKey)
+				aout, aerr = realProjectStateAccess.RecordReviewPolicy(h.ResourceAccessContext(t, "arrange-2"), in.ProjectID, in.ExpectedVersion, in.Policy, in.IdempotencyKey)
+			}()
 			expect(t, "view-the-project-state-log-P2 arrange 2", 0, aout, aerr, `{"kind":"returns","model":{"value":2}}`)
 		}
 		// arrange 3: contractCall
 		{
 			var aout any
 			var aerr error
-			var in struct {
-				ProjectID       projectstate.ProjectID     `json:"projectID"`
-				ExpectedVersion projectstate.Version       `json:"expectedVersion"`
-				Research        projectstate.ResearchInput `json:"research"`
-			}
-			mustUnmarshal(t, `{"projectID":"stp-psa-vsl-p2","expectedVersion":2,"research":{
+			func() {
+				defer h.BeginNonStimulus()()
+				var in struct {
+					ProjectID       projectstate.ProjectID     `json:"projectID"`
+					ExpectedVersion projectstate.Version       `json:"expectedVersion"`
+					Research        projectstate.ResearchInput `json:"research"`
+				}
+				mustUnmarshal(t, `{"projectID":"stp-psa-vsl-p2","expectedVersion":2,"research":{
                             "Sources": [
                               {
                                 "Title": "Founder brief",
@@ -2134,7 +2293,8 @@ func TestScenario_ProjectStateAccess_view_the_project_state_log_P2(t *testing.T)
                               }
                             ]
                           }}`, &in)
-			aout, aerr = subject.SetResearchInput(h.ResourceAccessContext(t, "arrange-3"), in.ProjectID, in.ExpectedVersion, in.Research)
+				aout, aerr = realProjectStateAccess.SetResearchInput(h.ResourceAccessContext(t, "arrange-3"), in.ProjectID, in.ExpectedVersion, in.Research)
+			}()
 			expect(t, "view-the-project-state-log-P2 arrange 3", 0, aout, aerr, `{"kind":"returns","model":{"value":3}}`)
 		}
 		// step 1: ReadProjectVersion (node read-commits; guards inspect=[no])

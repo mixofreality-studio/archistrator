@@ -187,6 +187,13 @@ func buildActivityExecutionAccess(s *subject) projectstate.ActivityExecutionAcce
 	})
 }
 
+// NewRealActivityExecutionAccess is the ActivityExecutionAccess a scenario's setup calls: the instance NewActivityExecutionAccess wraps, without its fault
+// seam, so a failNext registered for the stimulus is never consumed by setup.
+func NewRealActivityExecutionAccess(t *testing.T, h *scenariohost.Host) projectstate.ActivityExecutionAccess {
+	t.Helper()
+	return buildActivityExecutionAccess(subjectFor(t, h))
+}
+
 // NewActivityExecutionAccess builds the real ActivityExecutionAccess the scenario drives: the generated component over the
 // substrates the scenario host booted. A test's constructors share their components.
 // The instance fails the operations the scenario registered with failNext.
@@ -382,6 +389,13 @@ func buildArtifactAccess(s *subject) artifact.ArtifactAccess {
 	})
 }
 
+// NewRealArtifactAccess is the ArtifactAccess a scenario's setup calls: the instance NewArtifactAccess wraps, without its fault
+// seam, so a failNext registered for the stimulus is never consumed by setup.
+func NewRealArtifactAccess(t *testing.T, h *scenariohost.Host) artifact.ArtifactAccess {
+	t.Helper()
+	return buildArtifactAccess(subjectFor(t, h))
+}
+
 // NewArtifactAccess builds the real ArtifactAccess the scenario drives: the generated component over the
 // substrates the scenario host booted. A test's constructors share their components.
 // The instance fails the operations the scenario registered with failNext.
@@ -481,6 +495,13 @@ func buildAutoscalerEngine(s *subject) autoscaler.AutoscalerEngine {
 	})
 }
 
+// NewRealAutoscalerEngine is the AutoscalerEngine a scenario's setup calls: the instance NewAutoscalerEngine wraps, without its fault
+// seam, so a failNext registered for the stimulus is never consumed by setup.
+func NewRealAutoscalerEngine(t *testing.T, h *scenariohost.Host) autoscaler.AutoscalerEngine {
+	t.Helper()
+	return buildAutoscalerEngine(subjectFor(t, h))
+}
+
 // NewAutoscalerEngine builds the real AutoscalerEngine the scenario drives: the generated component over the
 // substrates the scenario host booted. A test's constructors share their components.
 func NewAutoscalerEngine(t *testing.T, h *scenariohost.Host) autoscaler.AutoscalerEngine {
@@ -514,6 +535,13 @@ func buildBillingEngine(s *subject) enginebilling.BillingEngine {
 	return memoize(s, "billingEngine", func() enginebilling.BillingEngine {
 		return enginebilling.NewBillingEngine()
 	})
+}
+
+// NewRealBillingEngine is the BillingEngine a scenario's setup calls: the instance NewBillingEngine wraps, without its fault
+// seam, so a failNext registered for the stimulus is never consumed by setup.
+func NewRealBillingEngine(t *testing.T, h *scenariohost.Host) enginebilling.BillingEngine {
+	t.Helper()
+	return buildBillingEngine(subjectFor(t, h))
 }
 
 // NewBillingEngine builds the real BillingEngine the scenario drives: the generated component over the
@@ -567,6 +595,13 @@ func buildBillingManager(s *subject) managerbilling.BillingManager {
 		}
 		return m
 	})
+}
+
+// NewRealBillingManager is the BillingManager a scenario's setup calls: the instance NewBillingManager wraps, without its fault
+// seam, so a failNext registered for the stimulus is never consumed by setup.
+func NewRealBillingManager(t *testing.T, h *scenariohost.Host) managerbilling.BillingManager {
+	t.Helper()
+	return buildBillingManager(subjectFor(t, h))
 }
 
 // NewBillingManager builds the real BillingManager the scenario drives: the generated component over the
@@ -686,6 +721,13 @@ func buildBillingStateAccess(s *subject) billingstate.BillingStateAccess {
 		}
 		return v
 	})
+}
+
+// NewRealBillingStateAccess is the BillingStateAccess a scenario's setup calls: the instance NewBillingStateAccess wraps, without its fault
+// seam, so a failNext registered for the stimulus is never consumed by setup.
+func NewRealBillingStateAccess(t *testing.T, h *scenariohost.Host) billingstate.BillingStateAccess {
+	t.Helper()
+	return buildBillingStateAccess(subjectFor(t, h))
 }
 
 // NewBillingStateAccess builds the real BillingStateAccess the scenario drives: the generated component over the
@@ -852,6 +894,13 @@ func buildDeliveryManager(s *subject) delivery.DeliveryManager {
 		// as the composition root's Register<Iface>Worker gate would leave it.
 		return m
 	})
+}
+
+// NewRealDeliveryManager is the DeliveryManager a scenario's setup calls: the instance NewDeliveryManager wraps, without its fault
+// seam, so a failNext registered for the stimulus is never consumed by setup.
+func NewRealDeliveryManager(t *testing.T, h *scenariohost.Host) delivery.DeliveryManager {
+	t.Helper()
+	return buildDeliveryManager(subjectFor(t, h))
 }
 
 // NewDeliveryManager builds the real DeliveryManager the scenario drives: the generated component over the
@@ -1053,6 +1102,13 @@ func buildDesignHealthEngine(s *subject) designhealth.DesignHealthEngine {
 	})
 }
 
+// NewRealDesignHealthEngine is the DesignHealthEngine a scenario's setup calls: the instance NewDesignHealthEngine wraps, without its fault
+// seam, so a failNext registered for the stimulus is never consumed by setup.
+func NewRealDesignHealthEngine(t *testing.T, h *scenariohost.Host) designhealth.DesignHealthEngine {
+	t.Helper()
+	return buildDesignHealthEngine(subjectFor(t, h))
+}
+
 // NewDesignHealthEngine builds the real DesignHealthEngine the scenario drives: the generated component over the
 // substrates the scenario host booted. A test's constructors share their components.
 func NewDesignHealthEngine(t *testing.T, h *scenariohost.Host) designhealth.DesignHealthEngine {
@@ -1086,6 +1142,13 @@ func buildDesignSessionAccess(s *subject) projectstate.DesignSessionAccess {
 	return memoize(s, "designSessionAccess", func() projectstate.DesignSessionAccess {
 		return projectstate.NewGitLocalDesignSessionAccess(s.h.Input(s.t, "project-state-git-repo", "git-repo", "URL"))
 	})
+}
+
+// NewRealDesignSessionAccess is the DesignSessionAccess a scenario's setup calls: the instance NewDesignSessionAccess wraps, without its fault
+// seam, so a failNext registered for the stimulus is never consumed by setup.
+func NewRealDesignSessionAccess(t *testing.T, h *scenariohost.Host) projectstate.DesignSessionAccess {
+	t.Helper()
+	return buildDesignSessionAccess(subjectFor(t, h))
 }
 
 // NewDesignSessionAccess builds the real DesignSessionAccess the scenario drives: the generated component over the
@@ -1203,6 +1266,13 @@ func buildEpisodeAccess(s *subject) episode.EpisodeAccess {
 	})
 }
 
+// NewRealEpisodeAccess is the EpisodeAccess a scenario's setup calls: the instance NewEpisodeAccess wraps, without its fault
+// seam, so a failNext registered for the stimulus is never consumed by setup.
+func NewRealEpisodeAccess(t *testing.T, h *scenariohost.Host) episode.EpisodeAccess {
+	t.Helper()
+	return buildEpisodeAccess(subjectFor(t, h))
+}
+
 // NewEpisodeAccess builds the real EpisodeAccess the scenario drives: the generated component over the
 // substrates the scenario host booted. A test's constructors share their components.
 // The instance fails the operations the scenario registered with failNext.
@@ -1284,6 +1354,13 @@ func buildEstimationEngine(s *subject) estimation.EstimationEngine {
 	})
 }
 
+// NewRealEstimationEngine is the EstimationEngine a scenario's setup calls: the instance NewEstimationEngine wraps, without its fault
+// seam, so a failNext registered for the stimulus is never consumed by setup.
+func NewRealEstimationEngine(t *testing.T, h *scenariohost.Host) estimation.EstimationEngine {
+	t.Helper()
+	return buildEstimationEngine(subjectFor(t, h))
+}
+
 // NewEstimationEngine builds the real EstimationEngine the scenario drives: the generated component over the
 // substrates the scenario host booted. A test's constructors share their components.
 func NewEstimationEngine(t *testing.T, h *scenariohost.Host) estimation.EstimationEngine {
@@ -1341,6 +1418,13 @@ func buildGitActivityStatusAccess(s *subject) projectstate.GitActivityStatusAcce
 	return memoize(s, "gitActivityStatusAccess", func() projectstate.GitActivityStatusAccess {
 		return projectstate.NewGitLocalGitActivityStatusAccess(s.h.Input(s.t, "project-state-git-repo", "git-repo", "URL"))
 	})
+}
+
+// NewRealGitActivityStatusAccess is the GitActivityStatusAccess a scenario's setup calls: the instance NewGitActivityStatusAccess wraps, without its fault
+// seam, so a failNext registered for the stimulus is never consumed by setup.
+func NewRealGitActivityStatusAccess(t *testing.T, h *scenariohost.Host) projectstate.GitActivityStatusAccess {
+	t.Helper()
+	return buildGitActivityStatusAccess(subjectFor(t, h))
 }
 
 // NewGitActivityStatusAccess builds the real GitActivityStatusAccess the scenario drives: the generated component over the
@@ -1410,6 +1494,13 @@ func buildInterventionEngine(s *subject) intervention.InterventionEngine {
 	})
 }
 
+// NewRealInterventionEngine is the InterventionEngine a scenario's setup calls: the instance NewInterventionEngine wraps, without its fault
+// seam, so a failNext registered for the stimulus is never consumed by setup.
+func NewRealInterventionEngine(t *testing.T, h *scenariohost.Host) intervention.InterventionEngine {
+	t.Helper()
+	return buildInterventionEngine(subjectFor(t, h))
+}
+
 // NewInterventionEngine builds the real InterventionEngine the scenario drives: the generated component over the
 // substrates the scenario host booted. A test's constructors share their components.
 func NewInterventionEngine(t *testing.T, h *scenariohost.Host) intervention.InterventionEngine {
@@ -1471,6 +1562,13 @@ func buildMerchantGatewayAccess(s *subject) merchantgateway.MerchantGatewayAcces
 		}
 		return v
 	})
+}
+
+// NewRealMerchantGatewayAccess is the MerchantGatewayAccess a scenario's setup calls: the instance NewMerchantGatewayAccess wraps, without its fault
+// seam, so a failNext registered for the stimulus is never consumed by setup.
+func NewRealMerchantGatewayAccess(t *testing.T, h *scenariohost.Host) merchantgateway.MerchantGatewayAccess {
+	t.Helper()
+	return buildMerchantGatewayAccess(subjectFor(t, h))
 }
 
 // NewMerchantGatewayAccess builds the real MerchantGatewayAccess the scenario drives: the generated component over the
@@ -1552,6 +1650,13 @@ func buildMessageBus(s *subject) messagebus.MessageBus {
 	})
 }
 
+// NewRealMessageBus is the MessageBus a scenario's setup calls: the instance NewMessageBus wraps, without its fault
+// seam, so a failNext registered for the stimulus is never consumed by setup.
+func NewRealMessageBus(t *testing.T, h *scenariohost.Host) messagebus.MessageBus {
+	t.Helper()
+	return buildMessageBus(subjectFor(t, h))
+}
+
 // NewMessageBus builds the real MessageBus the scenario drives: the generated component over the
 // substrates the scenario host booted. A test's constructors share their components.
 // The instance fails the operations the scenario registered with failNext.
@@ -1629,6 +1734,13 @@ func buildOperatedRuntimeAccess(s *subject) operatedruntime.OperatedRuntimeAcces
 	return memoize(s, "operatedRuntimeAccess", func() operatedruntime.OperatedRuntimeAccess {
 		return operatedruntime.NewLocalOperatedRuntimeAccess()
 	})
+}
+
+// NewRealOperatedRuntimeAccess is the OperatedRuntimeAccess a scenario's setup calls: the instance NewOperatedRuntimeAccess wraps, without its fault
+// seam, so a failNext registered for the stimulus is never consumed by setup.
+func NewRealOperatedRuntimeAccess(t *testing.T, h *scenariohost.Host) operatedruntime.OperatedRuntimeAccess {
+	t.Helper()
+	return buildOperatedRuntimeAccess(subjectFor(t, h))
 }
 
 // NewOperatedRuntimeAccess builds the real OperatedRuntimeAccess the scenario drives: the generated component over the
@@ -1778,6 +1890,13 @@ func buildOperatedSystemStateAccess(s *subject) operatedsystemstate.OperatedSyst
 	})
 }
 
+// NewRealOperatedSystemStateAccess is the OperatedSystemStateAccess a scenario's setup calls: the instance NewOperatedSystemStateAccess wraps, without its fault
+// seam, so a failNext registered for the stimulus is never consumed by setup.
+func NewRealOperatedSystemStateAccess(t *testing.T, h *scenariohost.Host) operatedsystemstate.OperatedSystemStateAccess {
+	t.Helper()
+	return buildOperatedSystemStateAccess(subjectFor(t, h))
+}
+
 // NewOperatedSystemStateAccess builds the real OperatedSystemStateAccess the scenario drives: the generated component over the
 // substrates the scenario host booted. A test's constructors share their components.
 // The instance fails the operations the scenario registered with failNext.
@@ -1925,6 +2044,13 @@ func buildOperationEstimationEngine(s *subject) operationestimation.OperationEst
 	})
 }
 
+// NewRealOperationEstimationEngine is the OperationEstimationEngine a scenario's setup calls: the instance NewOperationEstimationEngine wraps, without its fault
+// seam, so a failNext registered for the stimulus is never consumed by setup.
+func NewRealOperationEstimationEngine(t *testing.T, h *scenariohost.Host) operationestimation.OperationEstimationEngine {
+	t.Helper()
+	return buildOperationEstimationEngine(subjectFor(t, h))
+}
+
 // NewOperationEstimationEngine builds the real OperationEstimationEngine the scenario drives: the generated component over the
 // substrates the scenario host booted. A test's constructors share their components.
 func NewOperationEstimationEngine(t *testing.T, h *scenariohost.Host) operationestimation.OperationEstimationEngine {
@@ -1976,6 +2102,13 @@ func buildOperationsManager(s *subject) operations.OperationsManager {
 		}
 		return m
 	})
+}
+
+// NewRealOperationsManager is the OperationsManager a scenario's setup calls: the instance NewOperationsManager wraps, without its fault
+// seam, so a failNext registered for the stimulus is never consumed by setup.
+func NewRealOperationsManager(t *testing.T, h *scenariohost.Host) operations.OperationsManager {
+	t.Helper()
+	return buildOperationsManager(subjectFor(t, h))
 }
 
 // NewOperationsManager builds the real OperationsManager the scenario drives: the generated component over the
@@ -2137,6 +2270,13 @@ func buildProjectStateAccess(s *subject) projectstate.ProjectStateAccess {
 	return memoize(s, "projectStateAccess", func() projectstate.ProjectStateAccess {
 		return projectstate.NewGitLocalProjectStateAccess(s.h.Input(s.t, "project-state-git-repo", "git-repo", "URL"))
 	})
+}
+
+// NewRealProjectStateAccess is the ProjectStateAccess a scenario's setup calls: the instance NewProjectStateAccess wraps, without its fault
+// seam, so a failNext registered for the stimulus is never consumed by setup.
+func NewRealProjectStateAccess(t *testing.T, h *scenariohost.Host) projectstate.ProjectStateAccess {
+	t.Helper()
+	return buildProjectStateAccess(subjectFor(t, h))
 }
 
 // NewProjectStateAccess builds the real ProjectStateAccess the scenario drives: the generated component over the
@@ -2382,6 +2522,13 @@ func buildReviewEngine(s *subject) review.ReviewEngine {
 	})
 }
 
+// NewRealReviewEngine is the ReviewEngine a scenario's setup calls: the instance NewReviewEngine wraps, without its fault
+// seam, so a failNext registered for the stimulus is never consumed by setup.
+func NewRealReviewEngine(t *testing.T, h *scenariohost.Host) review.ReviewEngine {
+	t.Helper()
+	return buildReviewEngine(subjectFor(t, h))
+}
+
 // NewReviewEngine builds the real ReviewEngine the scenario drives: the generated component over the
 // substrates the scenario host booted. A test's constructors share their components.
 func NewReviewEngine(t *testing.T, h *scenariohost.Host) review.ReviewEngine {
@@ -2439,6 +2586,13 @@ func buildSourceControlAccess(s *subject) sourcecontrol.SourceControlAccess {
 	return memoize(s, "sourceControlAccess", func() sourcecontrol.SourceControlAccess {
 		return sourcecontrol.NewGitLocalSourceControlAccess(s.h.Input(s.t, "project-state-git-repo", "git-repo", "URL"))
 	})
+}
+
+// NewRealSourceControlAccess is the SourceControlAccess a scenario's setup calls: the instance NewSourceControlAccess wraps, without its fault
+// seam, so a failNext registered for the stimulus is never consumed by setup.
+func NewRealSourceControlAccess(t *testing.T, h *scenariohost.Host) sourcecontrol.SourceControlAccess {
+	t.Helper()
+	return buildSourceControlAccess(subjectFor(t, h))
 }
 
 // NewSourceControlAccess builds the real SourceControlAccess the scenario drives: the generated component over the
@@ -2652,6 +2806,13 @@ func buildUsageAccess(s *subject) usage.UsageAccess {
 		}
 		return v
 	})
+}
+
+// NewRealUsageAccess is the UsageAccess a scenario's setup calls: the instance NewUsageAccess wraps, without its fault
+// seam, so a failNext registered for the stimulus is never consumed by setup.
+func NewRealUsageAccess(t *testing.T, h *scenariohost.Host) usage.UsageAccess {
+	t.Helper()
+	return buildUsageAccess(subjectFor(t, h))
 }
 
 // NewUsageAccess builds the real UsageAccess the scenario drives: the generated component over the

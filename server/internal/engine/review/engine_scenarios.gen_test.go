@@ -34,7 +34,7 @@ func TestScenario_commit_to_a_project_option_P1(t *testing.T) {
 	h := scenariohost.Start(t)
 	h.RunScenario(t, "reviewEngine", "commit-to-a-project-option-P1", func(t *testing.T) {
 		var subject review.ReviewEngine = scenariocompose.NewReviewEngine(t, h)
-		subject = nullSubjectReviewEngine(subject) // the null-subject run (AIARCH_NULL_OPS) swaps the subject here
+		subject = nullSubjectReviewEngine(subject) // the null-subject run (AIARCH_NULL_OPS) swaps the stimulus subject here
 		// step 1: ProposeReviews (node await-decision; guards decision=[commit], revoke-window=[no])
 		var out1 any
 		var err1 error
@@ -74,7 +74,7 @@ func TestScenario_commit_to_a_project_option_P2(t *testing.T) {
 	h := scenariohost.Start(t)
 	h.RunScenario(t, "reviewEngine", "commit-to-a-project-option-P2", func(t *testing.T) {
 		var subject review.ReviewEngine = scenariocompose.NewReviewEngine(t, h)
-		subject = nullSubjectReviewEngine(subject) // the null-subject run (AIARCH_NULL_OPS) swaps the subject here
+		subject = nullSubjectReviewEngine(subject) // the null-subject run (AIARCH_NULL_OPS) swaps the stimulus subject here
 		// step 1: ProposeReviews (node await-decision; guards decision=[commit], revoke-window=[yes])
 		var out1 any
 		var err1 error
@@ -114,7 +114,7 @@ func TestScenario_commit_to_a_project_option_P3(t *testing.T) {
 	h := scenariohost.Start(t)
 	h.RunScenario(t, "reviewEngine", "commit-to-a-project-option-P3", func(t *testing.T) {
 		var subject review.ReviewEngine = scenariocompose.NewReviewEngine(t, h)
-		subject = nullSubjectReviewEngine(subject) // the null-subject run (AIARCH_NULL_OPS) swaps the subject here
+		subject = nullSubjectReviewEngine(subject) // the null-subject run (AIARCH_NULL_OPS) swaps the stimulus subject here
 		// step 1: ProposeReviews (node await-decision; guards decision=[reject-all + feedback])
 		var out1 any
 		var err1 error
@@ -162,7 +162,7 @@ func TestScenario_execute_a_project_activity_P1(t *testing.T) {
 	h := scenariohost.Start(t)
 	h.RunScenario(t, "reviewEngine", "execute-a-project-activity-P1", func(t *testing.T) {
 		var subject review.ReviewEngine = scenariocompose.NewReviewEngine(t, h)
-		subject = nullSubjectReviewEngine(subject) // the null-subject run (AIARCH_NULL_OPS) swaps the subject here
+		subject = nullSubjectReviewEngine(subject) // the null-subject run (AIARCH_NULL_OPS) swaps the stimulus subject here
 		// step 1: DeriveTaskSpec (node dispatch-task; guards task-kind=dispatch, exit-met=yes)
 		var out1 any
 		var err1 error
@@ -276,7 +276,7 @@ func TestScenario_execute_a_project_activity_P2(t *testing.T) {
 	h := scenariohost.Start(t)
 	h.RunScenario(t, "reviewEngine", "execute-a-project-activity-P2", func(t *testing.T) {
 		var subject review.ReviewEngine = scenariocompose.NewReviewEngine(t, h)
-		subject = nullSubjectReviewEngine(subject) // the null-subject run (AIARCH_NULL_OPS) swaps the subject here
+		subject = nullSubjectReviewEngine(subject) // the null-subject run (AIARCH_NULL_OPS) swaps the stimulus subject here
 		// step 1: DeriveTaskSpec (node dispatch-task; guards task-kind=dispatch, exit-met=no, retry-remain=no: exhausted, operator-intervened=yes)
 		var out1 any
 		var err1 error
@@ -393,7 +393,7 @@ func TestScenario_execute_a_project_activity_P3(t *testing.T) {
 	h := scenariohost.Start(t)
 	h.RunScenario(t, "reviewEngine", "execute-a-project-activity-P3", func(t *testing.T) {
 		var subject review.ReviewEngine = scenariocompose.NewReviewEngine(t, h)
-		subject = nullSubjectReviewEngine(subject) // the null-subject run (AIARCH_NULL_OPS) swaps the subject here
+		subject = nullSubjectReviewEngine(subject) // the null-subject run (AIARCH_NULL_OPS) swaps the stimulus subject here
 		// step 1: ProposeReviews (node propose-reviews; guards task-kind=review, requires-human=agents only, verdict=approve)
 		var out1 any
 		var err1 error
@@ -464,7 +464,7 @@ func TestScenario_execute_a_project_activity_P4(t *testing.T) {
 	h := scenariohost.Start(t)
 	h.RunScenario(t, "reviewEngine", "execute-a-project-activity-P4", func(t *testing.T) {
 		var subject review.ReviewEngine = scenariocompose.NewReviewEngine(t, h)
-		subject = nullSubjectReviewEngine(subject) // the null-subject run (AIARCH_NULL_OPS) swaps the subject here
+		subject = nullSubjectReviewEngine(subject) // the null-subject run (AIARCH_NULL_OPS) swaps the stimulus subject here
 		// step 1: ProposeReviews (node propose-reviews; guards task-kind=review, requires-human=human required, verdict=approve)
 		var out1 any
 		var err1 error
@@ -551,7 +551,7 @@ func TestScenario_execute_a_project_activity_P5(t *testing.T) {
 	h := scenariohost.Start(t)
 	h.RunScenario(t, "reviewEngine", "execute-a-project-activity-P5", func(t *testing.T) {
 		var subject review.ReviewEngine = scenariocompose.NewReviewEngine(t, h)
-		subject = nullSubjectReviewEngine(subject) // the null-subject run (AIARCH_NULL_OPS) swaps the subject here
+		subject = nullSubjectReviewEngine(subject) // the null-subject run (AIARCH_NULL_OPS) swaps the stimulus subject here
 		// step 1: DeriveTaskSpec (node dispatch-task; guards task-kind=dispatch, exit-met=no, retry-remain=yes: retry, exit-met=yes)
 		var out1 any
 		var err1 error
@@ -751,7 +751,7 @@ func TestScenario_execute_a_project_activity_P6(t *testing.T) {
 	h := scenariohost.Start(t)
 	h.RunScenario(t, "reviewEngine", "execute-a-project-activity-P6", func(t *testing.T) {
 		var subject review.ReviewEngine = scenariocompose.NewReviewEngine(t, h)
-		subject = nullSubjectReviewEngine(subject) // the null-subject run (AIARCH_NULL_OPS) swaps the subject here
+		subject = nullSubjectReviewEngine(subject) // the null-subject run (AIARCH_NULL_OPS) swaps the stimulus subject here
 		// step 1: DeriveTaskSpec (node dispatch-task; guards task-kind=dispatch, exit-met=no, retry-remain=no: exhausted, operator-intervened=no, operator-intervened=yes)
 		var out1 any
 		var err1 error
@@ -887,7 +887,7 @@ func TestScenario_execute_a_project_activity_P7(t *testing.T) {
 	h := scenariohost.Start(t)
 	h.RunScenario(t, "reviewEngine", "execute-a-project-activity-P7", func(t *testing.T) {
 		var subject review.ReviewEngine = scenariocompose.NewReviewEngine(t, h)
-		subject = nullSubjectReviewEngine(subject) // the null-subject run (AIARCH_NULL_OPS) swaps the subject here
+		subject = nullSubjectReviewEngine(subject) // the null-subject run (AIARCH_NULL_OPS) swaps the stimulus subject here
 		// step 1: ProposeReviews (node propose-reviews; guards task-kind=review, requires-human=agents only, verdict=sendBack: reopens the judged task as revision n+1, task-kind=dispatch, exit-met=yes)
 		var out1 any
 		var err1 error

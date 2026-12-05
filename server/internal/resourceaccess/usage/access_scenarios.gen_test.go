@@ -44,7 +44,7 @@ func TestScenario_operate_a_delivered_system_P4(t *testing.T) {
 	h := scenariohost.Start(t)
 	h.RunScenario(t, "usageAccess", "operate-a-delivered-system-P4", func(t *testing.T) {
 		var subject usage.UsageAccess = scenariocompose.NewUsageAccess(t, h)
-		subject = nullSubjectUsageAccess(subject) // the null-subject run (AIARCH_NULL_OPS) swaps the subject here
+		subject = nullSubjectUsageAccess(subject) // the null-subject run (AIARCH_NULL_OPS) swaps the stimulus subject here
 		// step 1: RecordComputeUsage (node record-status; guards state-transition=[yes], decision-nochange=[yes])
 		var out1 any
 		var err1 error
@@ -52,6 +52,7 @@ func TestScenario_operate_a_delivered_system_P4(t *testing.T) {
 		var pout1_1 any
 		var perr1_1 error
 		run1_1 := func() (any, error) {
+			defer h.BeginNonStimulus()()
 			pc := h.ProbeContext(t)
 			var in struct {
 				Query usage.UsageRangeQuery `json:"query"`
@@ -101,7 +102,7 @@ func TestScenario_operate_a_delivered_system_P5(t *testing.T) {
 	h := scenariohost.Start(t)
 	h.RunScenario(t, "usageAccess", "operate-a-delivered-system-P5", func(t *testing.T) {
 		var subject usage.UsageAccess = scenariocompose.NewUsageAccess(t, h)
-		subject = nullSubjectUsageAccess(subject) // the null-subject run (AIARCH_NULL_OPS) swaps the subject here
+		subject = nullSubjectUsageAccess(subject) // the null-subject run (AIARCH_NULL_OPS) swaps the stimulus subject here
 		// step 1: RecordComputeUsage (node record-status; guards state-transition=[yes], decision-nochange=[no: scale/pause/resume])
 		var out1 any
 		var err1 error
@@ -109,6 +110,7 @@ func TestScenario_operate_a_delivered_system_P5(t *testing.T) {
 		var pout1_1 any
 		var perr1_1 error
 		run1_1 := func() (any, error) {
+			defer h.BeginNonStimulus()()
 			pc := h.ProbeContext(t)
 			var in struct {
 				Query usage.UsageRangeQuery `json:"query"`
@@ -182,7 +184,7 @@ func TestScenario_withdraw_a_delivered_system_P2(t *testing.T) {
 	h := scenariohost.Start(t)
 	h.RunScenario(t, "usageAccess", "withdraw-a-delivered-system-P2", func(t *testing.T) {
 		var subject usage.UsageAccess = scenariocompose.NewUsageAccess(t, h)
-		subject = nullSubjectUsageAccess(subject) // the null-subject run (AIARCH_NULL_OPS) swaps the subject here
+		subject = nullSubjectUsageAccess(subject) // the null-subject run (AIARCH_NULL_OPS) swaps the stimulus subject here
 		// step 1: RecordComputeUsage (node record-final-usage; guards already-withdrawn=[no: in flight])
 		var out1 any
 		var err1 error
@@ -190,6 +192,7 @@ func TestScenario_withdraw_a_delivered_system_P2(t *testing.T) {
 		var pout1_1 any
 		var perr1_1 error
 		run1_1 := func() (any, error) {
+			defer h.BeginNonStimulus()()
 			pc := h.ProbeContext(t)
 			var in struct {
 				Query usage.UsageRangeQuery `json:"query"`
@@ -205,6 +208,7 @@ func TestScenario_withdraw_a_delivered_system_P2(t *testing.T) {
 		var pout1_2 any
 		var perr1_2 error
 		run1_2 := func() (any, error) {
+			defer h.BeginNonStimulus()()
 			pc := h.ProbeContext(t)
 			var in struct {
 				Query usage.UsageRangeQuery `json:"query"`

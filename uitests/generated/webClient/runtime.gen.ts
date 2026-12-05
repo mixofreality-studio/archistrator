@@ -16,9 +16,11 @@
 //     only for a subject its allowlist holds. mcpCall is the same for a tool of the /mcp endpoint,
 //     with one session per (app, actor); contractCall is a step of an acceptance spec that is not a
 //     browser action, made the same way;
-//     The three setup actions only the scenario host can perform (advanceClock, failNext,
-//     seedResource) are POSTed to the server's /__scenariohost/<kind> endpoint, which the local
-//     profile forwards to the host serving the run (go tool webscenarios);
+//     A setup contract call is made on the server's real component through /__scenariohost/contractCall,
+//     which sits outside the null-operation middleware, so a null-subject run never nulls setup. The
+//     two setup actions only the scenario host can perform (advanceClock, failNext) are POSTed to the
+//     server's /__scenariohost/<kind> endpoint, which the local profile forwards to the host serving
+//     the run (go tool webscenarios);
 //   - assertNever: the exhaustiveness check of every switch over a sum type.
 import { expect } from '@playwright/test';
 import type { FrameLocator, Page, TestInfo } from '@playwright/test';
@@ -102,21 +104,19 @@ export type ToolCall = {
   readonly as?: string;
 };
 
-/** The typed setup of a scenario: exactly the four things the scenario host can arrange. */
+/** The typed setup of a scenario: exactly the three things the scenario host can arrange. */
 export type ArrangeCall =
   | ({ readonly kind: 'contractCall' } & ContractCall)
   | { readonly kind: 'advanceClock'; readonly duration: string }
-  | { readonly kind: 'failNext'; readonly component: string; readonly operation: string; readonly errorCode: string }
-  | { readonly kind: 'seedResource'; readonly resource: string; readonly fixture: unknown };
+  | { readonly kind: 'failNext'; readonly component: string; readonly operation: string; readonly errorCode: string };
 
 /** Runs one arrange step; the switch is exhaustive over ArrangeCall. */
 export async function arrange(testInfo: TestInfo, call: ArrangeCall): Promise<void> {
   switch (call.kind) {
     case 'contractCall':
-      return callContract(testInfo, call, 'arrange');
+      return callContract(testInfo, call, 'arrange', arrangeContractPath);
     case 'advanceClock':
     case 'failNext':
-    case 'seedResource':
       return callHost(testInfo, call);
     default:
       return assertNever(call);
@@ -125,6 +125,13 @@ export async function arrange(testInfo: TestInfo, call: ArrangeCall): Promise<vo
 
 /** The path the local-profile server forwards to the scenario host's arrange endpoint. */
 const hostPath = '/__scenariohost/';
+
+/**
+ * The prefix under which the local-profile server serves its generated routes over the real
+ * components, outside the null-operation middleware: a setup contract call goes to
+ * <prefix><route path>, never to the route itself, which a null-subject run may have nulled.
+ */
+const arrangeContractPath = hostPath + 'contractCall';
 
 /**
  * Performs one of the setup actions only the scenario host can: POST /__scenariohost/<kind> with the
@@ -144,9 +151,13 @@ async function callHost(testInfo: TestInfo, call: Exclude<ArrangeCall, { kind: '
   expect(res.status, 'arrange ' + kind + ' failed: ' + res.status + ' ' + text).toBeLessThan(400);
 }
 
-/** Runs one probe: a read-only operation observed after the step. */
+/**
+ * Runs one probe: a read-only operation observed after the step. It reads the real component through
+ * the arrange route (outside the fault seam and the null-operation middleware), so a probe consumes no
+ * failNext and a null-subject run cannot null what it reads.
+ */
 export async function probe(testInfo: TestInfo, call: ContractCall): Promise<void> {
-  return callContract(testInfo, call, 'probe');
+  return callContract(testInfo, call, 'probe', arrangeContractPath);
 }
 
 /**
@@ -185,7 +196,7 @@ function wireText(value: unknown): string {
  * takes its value from the arguments, and the rest is the query of a GET or the JSON body of
  * anything else.
  */
-function requestFor(base: string, call: ContractCall): { url: string; init: RequestInit } {
+function requestFor(base: string, call: ContractCall, prefix: string): { url: string; init: RequestInit } {
   const fields: Record<string, unknown> = { ...call.args };
   let path = call.path;
   for (const name of Object.keys(fields)) {
@@ -195,7 +206,7 @@ function requestFor(base: string, call: ContractCall): { url: string; init: Requ
       delete fields[name];
     }
   }
-  const url = new URL(path, base);
+  const url = new URL(prefix + path, base);
   if (call.verb === 'GET') {
     for (const [name, value] of Object.entries(fields)) {
       url.searchParams.set(name, wireText(value));
@@ -217,8 +228,8 @@ const wireCodes: Readonly<Record<string, string>> = {
   Infrastructure: 'infrastructure',
 };
 
-async function callContract(testInfo: TestInfo, call: ContractCall, label: string): Promise<void> {
-  const { url, init } = requestFor(baseURL(testInfo), call);
+async function callContract(testInfo: TestInfo, call: ContractCall, label: string, prefix = ''): Promise<void> {
+  const { url, init } = requestFor(baseURL(testInfo), call, prefix);
   const res = await fetch(url, init);
   const text = await res.text();
   const where = label + ' ' + call.verb + ' ' + call.path;
