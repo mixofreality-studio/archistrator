@@ -1569,29 +1569,29 @@ func (tp *taskProject) scopeAndChecksBase(ms methodassets.MethodSpec, item taskI
 
 // testPlanChecks is the test_plan task's rule checks: one per contract the component owns, each
 // naming the plan it requires, so a contract with no recorded test plan fails its check rather
-// than passing vacuously. A component with no contract names no plan to require, so it keeps the
-// single unscoped check. Beside them runs the contract rules' check (rule:contract).
+// than passing vacuously, and beside it that contract's own rules (rule:contract:<contract>). A
+// component with no contract names no plan to require, so it keeps the single unscoped check.
 func (tp *taskProject) testPlanChecks(componentID string) []SpecCheck {
 	contracts := tp.componentContracts(componentID)
-	checks := []SpecCheck{contractRuleCheck()}
 	if len(contracts) == 0 {
-		checks = append(checks, tpRuleCheck(""))
+		return []SpecCheck{tpRuleCheck("")}
 	}
+	checks := make([]SpecCheck, 0, 2*len(contracts))
 	for _, c := range contracts {
-		checks = append(checks, tpRuleCheck(c))
+		checks = append(checks, tpRuleCheck(c), contractRuleCheck(c))
 	}
 	sortChecks(checks)
 	return checks
 }
 
-// contractRuleCheck is the contract rules' check (CONTRACT-*: every operation reached by a view,
-// every client contracted, every label naming an operation, every client's operations its design's).
-// They were TP-* until S5 and gated the test plan task under rule:tp; renamed for what they judge,
-// they keep gating it under their own check.
-func contractRuleCheck() SpecCheck {
+// contractRuleCheck is one contract's own rules' check (CONTRACT-* located at
+// serviceContracts.<contract>: every operation reached by a view). They were TP-* until S5 and gated
+// the test plan task under rule:tp; renamed for what they judge, they keep gating it under their own
+// check, scoped to the contract so another contract's finding never fails this plan's task.
+func contractRuleCheck(contract string) SpecCheck {
 	return SpecCheck{
-		ID: "rule:contract", Kind: checkKindRule, Title: "Contract rules (CONTRACT-*)",
-		Source: SpecCheckSource{RulePrefixes: []string{"CONTRACT-"}}, TimeoutSec: ruleCheckTimeoutSec,
+		ID: "rule:contract:" + contract, Kind: checkKindRule, Title: "Contract rules (CONTRACT-*) for " + contract,
+		Source: SpecCheckSource{RulePrefixes: []string{"CONTRACT-"}, Contract: &contract}, TimeoutSec: ruleCheckTimeoutSec,
 	}
 }
 

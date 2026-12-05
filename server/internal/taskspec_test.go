@@ -185,8 +185,12 @@ func ownedContractKeys(t *testing.T, p *projectstate.Project, component string) 
 // to have a recorded plan: one rule check per key.
 func assertStpChecks(t *testing.T, stp review.TaskSpec, keys []string) {
 	t.Helper()
-	// The contract rules (CONTRACT-*, TP-* until S5) keep gating the plan under their own check.
-	wantIDs := []string{"admission:tier2", "rule:contract"}
+	// The contract rules (CONTRACT-*, TP-* until S5) keep gating the plan under their own check, scoped
+	// to each contract as the plan's check is.
+	wantIDs := []string{"admission:tier2"}
+	for _, k := range keys {
+		wantIDs = append(wantIDs, "rule:contract:"+k)
+	}
 	for _, k := range keys {
 		wantIDs = append(wantIDs, "rule:tp:"+k)
 	}
@@ -194,18 +198,12 @@ func assertStpChecks(t *testing.T, stp review.TaskSpec, keys []string) {
 		t.Fatalf("stp spec: %+v %+v, want checks %v", stp.EditScope, stp.Checks, wantIDs)
 	}
 	for _, k := range keys {
-		var c review.SpecCheck
-		for _, sc := range stp.Checks {
-			if sc.ID == "rule:tp:"+k {
-				c = sc
+		for id, prefix := range map[string]string{"rule:tp:" + k: "TP-", "rule:contract:" + k: "CONTRACT-"} {
+			c := checkByID(t, stp, id)
+			if !slices.Equal(c.Source.RulePrefixes, []string{prefix}) || c.Source.Contract == nil || *c.Source.Contract != k {
+				t.Fatalf("stp check %s: prefixes %v contract %v, want %s and %q", c.ID, c.Source.RulePrefixes, c.Source.Contract, prefix, k)
 			}
 		}
-		if !slices.Equal(c.Source.RulePrefixes, []string{"TP-"}) || c.Source.Contract == nil || *c.Source.Contract != k {
-			t.Fatalf("stp check %s: prefixes %v contract %v, want TP- and %q", c.ID, c.Source.RulePrefixes, c.Source.Contract, k)
-		}
-	}
-	if c := checkByID(t, stp, "rule:contract"); !slices.Equal(c.Source.RulePrefixes, []string{"CONTRACT-"}) || c.Source.Contract != nil {
-		t.Fatalf("stp check rule:contract: prefixes %v contract %v, want CONTRACT- unscoped", c.Source.RulePrefixes, c.Source.Contract)
 	}
 }
 

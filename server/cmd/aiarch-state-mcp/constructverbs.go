@@ -40,7 +40,6 @@ import (
 	projectmodel "github.com/mixofreality-studio/archistrator-platform/framework-go-projectmodel"
 	"github.com/mixofreality-studio/archistrator-platform/framework-go/methodcheck"
 	"github.com/mixofreality-studio/archistrator-platform/framework-go/scenario"
-	"github.com/mixofreality-studio/archistrator-platform/framework-go/testplan"
 	"github.com/mixofreality-studio/archistrator/server/internal/resourceaccess/projectstate"
 )
 
@@ -65,7 +64,7 @@ type recordTestingStateInput struct {
 // remedies.
 type gateVerdict struct {
 	Errors []methodcheck.Finding
-	typed  []testplan.Finding
+	typed  typedIndex // aligned with Errors
 }
 
 // documentGate is a write gate over the encoded document and its typed project.
@@ -86,7 +85,8 @@ func writeGate(raw []byte, proj projectstate.Project) (gateVerdict, error) {
 	if err != nil {
 		return gateVerdict{}, fmt.Errorf("the Method coherence check failed: %w", err)
 	}
-	return gateVerdict{Errors: filterErrorFindings(applyGateSeverityPolicies(proj, 0, false, findings)), typed: typed}, nil
+	errs, errTyped := errorsOf(applyGateSeverityPoliciesTyped(proj, 0, false, findings, typed), typed)
+	return gateVerdict{Errors: errs, typed: errTyped}, nil
 }
 
 // writeGateErrors is writeGate's Errors.
@@ -149,7 +149,7 @@ func (s *Session) applyGatedMutation(what string, mutate func(*projectstate.Proj
 		return ferr
 	}
 	if len(v.Errors) > 0 {
-		s.recordRefusal(what, v.Errors, v.typed)
+		s.recordRefusal(what, v.Errors, v.typed, proj)
 		return fmt.Errorf("the %s change violates %d Method rule(s) that the required CI check enforces — fix them and record again:\n%s",
 			what, len(v.Errors), formatTypedFindings(v.Errors, v.typed))
 	}
@@ -262,11 +262,38 @@ func (s *Session) recordServiceContractJSON(b []byte) error {
 			p.ServiceContracts = make(map[string]projectstate.ServiceContract)
 		}
 		p.ServiceContracts[key] = sc
-		if strings.EqualFold(sc.Layer, "manager") || strings.EqualFold(sc.Interface.Layer, "manager") {
-			return recordManagerContract(p, comp.ID, key, sc)
+		if err := deriveManagerReadOnly(p, comp.ID, key, sc); err != nil {
+			return err
 		}
-		return nil
+		return refuseBlockingWrite(key, p.ServiceContracts[key])
 	}, string(appgen.KindServiceContract))
+}
+
+// deriveManagerReadOnly files a Manager's contract through recordManagerContract, which derives its
+// readOnly flags; any other layer's contract is filed already.
+func deriveManagerReadOnly(p *projectstate.Project, componentID, key string, sc projectstate.ServiceContract) error {
+	if strings.EqualFold(sc.Layer, "manager") || strings.EqualFold(sc.Interface.Layer, "manager") {
+		return recordManagerContract(p, componentID, key, sc)
+	}
+	return nil
+}
+
+// refuseBlockingWrite refuses a contract that declares blocking on an operation that is not a read:
+// blocking says a read waits for something to happen (a long poll), so on a write it means nothing
+// the design gates could use. The readOnly flags are derived first (from the name and layer, or a
+// Manager's designed call chain), so the refusal judges the operation as recorded.
+func refuseBlockingWrite(key string, sc projectstate.ServiceContract) error {
+	var bad []string
+	for _, op := range sc.Interface.Operations {
+		if op.Blocking && !op.ReadOnly {
+			bad = append(bad, op.Name)
+		}
+	}
+	if len(bad) == 0 {
+		return nil
+	}
+	return fmt.Errorf("recordServiceContract: %s declares blocking on %s, which %s not a read: blocking marks only a read that waits for something to happen (a long poll); drop it from a write",
+		key, strings.Join(bad, ", "), map[bool]string{true: "is", false: "are"}[len(bad) == 1])
 }
 
 // recordManagerContract files a Manager's contract with its readOnly flags derived from its designed
@@ -1034,10 +1061,31 @@ func decodePhaseArtifactPayload(payload map[string]any) (projectstate.PhaseArtif
 		return projectstate.PhaseArtifactPayload{}, fmt.Errorf("the payload does not conform to PhaseArtifactPayload: %v"+
 			" — set exactly one payload field, with only the fields its record declares%s, and try again", err, hint)
 	}
+	if set := payloadFieldsSet(pl); len(set) > 1 {
+		// One payload records one artifact: the record verb picks its write gate by what it records
+		// (a test plan's own gate, the whole document's for the rest), so a payload carrying a plan
+		// beside another artifact would carry that artifact past the whole-document gate.
+		return projectstate.PhaseArtifactPayload{}, fmt.Errorf("the payload sets %d fields (%s): set exactly one payload field per record, and record each artifact separately",
+			len(set), strings.Join(set, ", "))
+	}
 	if err := refuseBlankContent(pl); err != nil {
 		return projectstate.PhaseArtifactPayload{}, err
 	}
 	return pl, nil
+}
+
+// payloadFieldsSet is the names of the payload's fields that are set: a non-nil record, or the
+// non-empty audit report.
+func payloadFieldsSet(pl projectstate.PhaseArtifactPayload) []string {
+	v := reflect.ValueOf(pl)
+	var set []string
+	for i := range v.NumField() {
+		f := v.Field(i)
+		if (f.Kind() == reflect.Pointer && !f.IsNil()) || (f.Kind() == reflect.String && f.String() != "") {
+			set = append(set, v.Type().Field(i).Name)
+		}
+	}
+	return set
 }
 
 // testPlanShape is a testPlan record's shape, named when one is refused: a strict decode names

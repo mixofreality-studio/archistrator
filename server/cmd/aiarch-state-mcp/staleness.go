@@ -60,7 +60,6 @@ import (
 	"time"
 
 	"github.com/mixofreality-studio/archistrator-platform/framework-go/methodcheck"
-	"github.com/mixofreality-studio/archistrator-platform/framework-go/testplan"
 	"github.com/mixofreality-studio/archistrator/server/internal/resourceaccess/projectstate"
 )
 
@@ -79,7 +78,7 @@ func applyGateSeverityPolicies(proj projectstate.Project, ambient projectstate.A
 // applyGateSeverityPoliciesTyped is applyGateSeverityPolicies over a finding set that carries the
 // typed design findings it was rendered from (framework-go/validate, designgates.go): the slot-scoped
 // downgrade attributes each of those to the slot its Owner names, never by its rule id.
-func applyGateSeverityPoliciesTyped(proj projectstate.Project, ambient projectstate.ArtifactKind, hasAmbient bool, findings []methodcheck.Finding, typed []testplan.Finding) []methodcheck.Finding {
+func applyGateSeverityPoliciesTyped(proj projectstate.Project, ambient projectstate.ArtifactKind, hasAmbient bool, findings []methodcheck.Finding, typed typedIndex) []methodcheck.Finding {
 	findings = appendAppSideCrossArtifactFindings(proj, findings)
 	findings = applyStaleBasisDowngrades(proj, findings)
 	if hasAmbient {
@@ -177,14 +176,14 @@ func applySlotScopeDowngrades(ambient projectstate.ArtifactKind, findings []meth
 // applySlotScopeDowngradesTyped is applySlotScopeDowngrades where a finding rendered from a typed
 // design finding is attributed by its Owner: Architecture and UseCases to their slots, a contract's or
 // a plan's to that construction artifact (which no design session writes), a platform gap to none.
-func applySlotScopeDowngradesTyped(ambient projectstate.ArtifactKind, findings []methodcheck.Finding, typed []testplan.Finding) []methodcheck.Finding {
+func applySlotScopeDowngradesTyped(ambient projectstate.ArtifactKind, findings []methodcheck.Finding, typed typedIndex) []methodcheck.Finding {
 	out := make([]methodcheck.Finding, len(findings))
 	for i, f := range findings {
 		out[i] = f
 		if f.Severity != methodcheck.SeverityError {
 			continue
 		}
-		if t, ok := typedOf(typed, f); ok {
+		if t, ok := typed.at(i); ok {
 			kind, isSlot, elsewhere := ownerScope(t.Owner())
 			switch {
 			case isSlot && kind != ambient:

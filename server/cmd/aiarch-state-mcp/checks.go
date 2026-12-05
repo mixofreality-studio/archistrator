@@ -39,6 +39,7 @@ import (
 	"github.com/mixofreality-studio/archistrator-platform/framework-go-app-generator/devstack"
 	"github.com/mixofreality-studio/archistrator-platform/framework-go-projectmodel"
 	"github.com/mixofreality-studio/archistrator-platform/framework-go/methodcheck"
+	"github.com/mixofreality-studio/archistrator-platform/framework-go/validate"
 	"github.com/mixofreality-studio/archistrator/server/internal/engine/review"
 	"github.com/mixofreality-studio/archistrator/server/internal/resourceaccess/projectstate"
 )
@@ -233,8 +234,9 @@ func (r checkRunner) runRule(ctx context.Context, c review.SpecCheck) CheckResul
 	ctx, cancel := context.WithTimeout(ctx, timeoutOf(c, defaultCheckTimeoutSec))
 	defer cancel()
 	done := make(chan outcome, 1)
+	scope := scopeOf(c)
 	go func() {
-		f, err := validateFindings(r.root, ambient, hasAmbient)
+		f, err := scopeFindings(r.root, scope, ambient, hasAmbient)
 		done <- outcome{f, err}
 	}()
 	var o outcome
@@ -252,7 +254,7 @@ func (r checkRunner) runRule(ctx context.Context, c review.SpecCheck) CheckResul
 	}
 	var log bytes.Buffer
 	status := checkPass
-	if msg, merr := missingPlanLine(r.root, c); merr != nil {
+	if msg, merr := missingPlanLine(r.root, scope); merr != nil {
 		return r.finish(c, checkFail, r.since(start), []byte("rule check: "+merr.Error()+"\n"))
 	} else if msg != "" {
 		status = checkFail
@@ -260,7 +262,7 @@ func (r checkRunner) runRule(ctx context.Context, c review.SpecCheck) CheckResul
 	}
 	kept := 0
 	for _, f := range o.findings {
-		if !ruleInScope(string(f.RuleID), ambient, hasAmbient, c.Source.RulePrefixes) {
+		if !findingInScope(f, scope, ambient, hasAmbient, c.Source.RulePrefixes) {
 			continue
 		}
 		kept++
@@ -272,13 +274,98 @@ func (r checkRunner) runRule(ctx context.Context, c review.SpecCheck) CheckResul
 	if kept == 0 {
 		log.WriteString("no findings in scope\n")
 	}
-	if gerr := appendWriteGateAgreement(r.root, c, hasAmbient, &log, &status); gerr != nil {
-		return r.finish(c, checkFail, r.since(start), []byte("rule check: "+gerr.Error()+"\n"))
+	if _, whole := scope.(documentScope); whole {
+		if gerr := appendWriteGateAgreement(r.root, c, hasAmbient, &log, &status); gerr != nil {
+			return r.finish(c, checkFail, r.since(start), []byte("rule check: "+gerr.Error()+"\n"))
+		}
 	}
 	return r.finish(c, status, r.since(start), log.Bytes())
 }
 
-// appendWriteGateAgreement makes a prefix-scoped check (no RuleSlot, e.g. rule:tp / rule:atp)
+// ruleScope is what a rule check judges. Every switch over it is exhaustive (gochecksumtype).
+//
+//sumtype:decl
+type ruleScope interface{ ruleScope() }
+
+// documentScope is the whole document under the policies (validateFindings), kept by the check's
+// prefixes or its slot, and held to agree with the whole-document write gate.
+type documentScope struct{}
+
+// planScope is one contract's test plan (rule:tp:<contract>): the findings validate.PlanWriteGate
+// locates in that plan, the very gate the plan's write is held to (planWriteErrors), so the check
+// and the write agree by construction and a finding elsewhere (another contract's design, another
+// plan) fails neither (SPEC §5.1, REVIEW §1).
+type planScope struct{ contract string }
+
+// contractScope is one contract's own rules (rule:contract:<contract>): the CONTRACT-* findings
+// located at serviceContracts.<contract>.
+type contractScope struct{ contract string }
+
+func (documentScope) ruleScope() {}
+func (planScope) ruleScope()     {}
+func (contractScope) ruleScope() {}
+
+// contractRulePrefix leads every contract rule (CONTRACT-*).
+const contractRulePrefix = "CONTRACT-"
+
+// scopeOf is the scope a check names: a check with no contract judges the document; a contract-scoped
+// check of the contract rules judges that contract, any other contract-scoped check its test plan.
+func scopeOf(c review.SpecCheck) ruleScope {
+	contract := strings.TrimSpace(strVal(c.Source.Contract))
+	switch {
+	case contract == "":
+		return documentScope{}
+	case len(c.Source.RulePrefixes) == 1 && c.Source.RulePrefixes[0] == contractRulePrefix:
+		return contractScope{contract: contract}
+	default:
+		return planScope{contract: contract}
+	}
+}
+
+// scopeFindings is the findings a rule check of scope reads.
+func scopeFindings(root string, scope ruleScope, ambient projectstate.ArtifactKind, hasAmbient bool) ([]methodcheck.Finding, error) {
+	switch v := scope.(type) {
+	case documentScope, contractScope:
+		return validateFindings(root, ambient, hasAmbient)
+	case planScope:
+		return planCheckFindings(root, v.contract)
+	}
+	return nil, fmt.Errorf("rule check: unknown scope %T", scope)
+}
+
+// findingInScope reports whether a rule check of scope keeps f.
+func findingInScope(f methodcheck.Finding, scope ruleScope, ambient projectstate.ArtifactKind, hasAmbient bool, prefixes []string) bool {
+	switch v := scope.(type) {
+	case documentScope:
+		return ruleInScope(string(f.RuleID), ambient, hasAmbient, prefixes)
+	case planScope:
+		return true
+	case contractScope:
+		return strings.HasPrefix(string(f.RuleID), contractRulePrefix) && sectionOf(f) == "serviceContracts."+v.contract
+	}
+	return false
+}
+
+// planCheckFindings is validate.PlanWriteGate's findings for contract's plan in the checkout's state
+// document. A document or a plan that does not exist yields none: missingPlanLine fails the check.
+func planCheckFindings(root, contract string) ([]methodcheck.Finding, error) {
+	has, err := testPlanRecorded(root, contract)
+	if err != nil || !has {
+		return nil, err
+	}
+	raw, err := os.ReadFile(filepath.Join(root, statePathPrefix, projectFile)) //nolint:gosec // path is the caller's checkout root joined to a constant
+	if err != nil {
+		return nil, err
+	}
+	r, err := validate.PlanWriteGate(raw, contract, validateOptions())
+	if err != nil {
+		return nil, fmt.Errorf("the test plan gate: %w", err)
+	}
+	return r.Method, nil
+}
+
+// appendWriteGateAgreement makes a document-scoped prefix check (no RuleSlot, e.g. rule:atp or an
+// unscoped rule:tp; a plan or contract check is scoped instead, see ruleScope)
 // agree with the state write gate, which refuses on every Error in the whole document: an
 // Error outside the prefixes is invisible to the scoped findings yet fatal to the write the
 // task is about to make. It logs those Errors and sets status to checkFail when there are any.
@@ -305,11 +392,12 @@ func appendWriteGateAgreement(root string, c review.SpecCheck, hasAmbient bool, 
 // when its contract has no plan record: methodcheck runs TP-BOUND only over components that
 // HAVE a testPlan entry, so a contract with none yields no finding and the TP-* rules pass
 // vacuously. Empty for an unscoped check or a recorded plan.
-func missingPlanLine(root string, c review.SpecCheck) (string, error) {
-	contract := strings.TrimSpace(strVal(c.Source.Contract))
-	if contract == "" {
+func missingPlanLine(root string, scope ruleScope) (string, error) {
+	ps, ok := scope.(planScope)
+	if !ok {
 		return "", nil
 	}
+	contract := ps.contract
 	has, err := testPlanRecorded(root, contract)
 	if err != nil || has {
 		return "", err

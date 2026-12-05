@@ -124,7 +124,7 @@ func TestRun028ValidateReportsTheEightUCErrorsWithSystemAmbient(t *testing.T) {
 	errs := run028Errors(t)
 	n, obs := 0, 0
 	for _, f := range errs {
-		// Since S5 the design ∃ gate OBS-E (which replaced the deleted twin SYS-LEAF-UNOBSERVED) also
+		// Since S5 the design ∃ gate OBS-E (which replaced the deleted architecture twin rule) also
 		// holds RUN-028's System: its message bus is only published to. Owned by the architecture, it
 		// stays an Error under the ambient System.
 		if f.RuleID == "OBS-E" && strings.Contains(f.Message, "into message-bus") {

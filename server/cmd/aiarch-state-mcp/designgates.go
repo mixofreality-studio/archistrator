@@ -22,31 +22,54 @@ func validateOptions() validate.Options {
 	return validate.Options{Method: methodcheckOptions()}
 }
 
+// typedIndex is, for a flattened finding list, the typed finding each one was rendered from, by
+// position (nil: a methodcheck finding, or one appended after the gate ran). The severity policies
+// keep every finding at its position and only append, so the index stays aligned through them.
+type typedIndex []*testplan.Finding
+
+// at is the typed finding at position i, if any.
+func (x typedIndex) at(i int) (testplan.Finding, bool) {
+	if i < 0 || i >= len(x) || x[i] == nil {
+		return testplan.Finding{}, false
+	}
+	return *x[i], true
+}
+
 // documentFindings is validate.Run over raw: every finding flattened (validate.ProjectJSON's order:
-// the methodcheck findings, then each typed finding rendered) and the typed findings themselves.
-func documentFindings(raw []byte) ([]methodcheck.Finding, []testplan.Finding, error) {
+// the methodcheck findings, then each typed finding rendered), and the typed finding each one was
+// rendered from, by position.
+func documentFindings(raw []byte) ([]methodcheck.Finding, typedIndex, error) {
 	r, err := validate.Run(raw, validateOptions())
 	if err != nil {
 		return nil, nil, err
 	}
 	out := make([]methodcheck.Finding, 0, len(r.Method)+len(r.Plan))
+	idx := make(typedIndex, len(r.Method), len(r.Method)+len(r.Plan))
 	out = append(out, r.Method...)
-	for _, f := range r.Plan {
-		out = append(out, f.ToMethodcheck())
+	for i := range r.Plan {
+		out = append(out, r.Plan[i].ToMethodcheck())
+		idx = append(idx, &r.Plan[i])
 	}
-	return out, r.Plan, nil
+	return out, idx, nil
 }
 
-// typedOf is the typed finding f was rendered from, if any. A policy may append a note to a
-// finding's message, so the rendered message need only lead it.
-func typedOf(typed []testplan.Finding, f methodcheck.Finding) (testplan.Finding, bool) {
-	for _, t := range typed {
-		r := t.ToMethodcheck()
-		if r.RuleID == f.RuleID && sectionOf(r) == sectionOf(f) && strings.HasPrefix(f.Message, r.Message) {
-			return t, true
+// errorsOf is the Error findings of a policy-applied list and, aligned with them, the typed finding
+// each was rendered from.
+func errorsOf(findings []methodcheck.Finding, idx typedIndex) ([]methodcheck.Finding, typedIndex) {
+	var errs []methodcheck.Finding
+	var typed typedIndex
+	for i, f := range findings {
+		if f.Severity != methodcheck.SeverityError {
+			continue
+		}
+		errs = append(errs, f)
+		if t, ok := idx.at(i); ok {
+			typed = append(typed, &t)
+		} else {
+			typed = append(typed, nil)
 		}
 	}
-	return testplan.Finding{}, false
+	return errs, typed
 }
 
 // sectionOf is a finding's location section, "" when it has none.
@@ -138,14 +161,14 @@ func typedText(t testplan.Finding) string {
 }
 
 // formatTypedFindings is formatFindings with each typed finding's owner and remedies under it.
-func formatTypedFindings(findings []methodcheck.Finding, typed []testplan.Finding) string {
+func formatTypedFindings(findings []methodcheck.Finding, typed typedIndex) string {
 	var b strings.Builder
 	for i, f := range findings {
 		if i > 0 {
 			b.WriteString("\n")
 		}
 		b.WriteString(formatFindings([]methodcheck.Finding{f}))
-		if t, ok := typedOf(typed, f); ok {
+		if t, ok := typed.at(i); ok {
 			b.WriteString("\n      " + typedText(t))
 		}
 	}

@@ -130,10 +130,10 @@ func (s *Session) putDraftModel(modelJSON []byte) error {
 	if ferr != nil {
 		return fmt.Errorf("the Method coherence check failed: %w", ferr)
 	}
-	findings = applyGateSeverityPoliciesTyped(proj, s.Kind, true, findings, typed)
-	if errs := filterErrorFindings(findings); len(errs) > 0 {
+	errs, errTyped := errorsOf(applyGateSeverityPoliciesTyped(proj, s.Kind, true, findings, typed), typed)
+	if len(errs) > 0 {
 		return fmt.Errorf("the %s draft violates %d Method rule(s) that the required CI check enforces — fix them and call putDraftModel again:\n%s",
-			s.Kind.WireName(), len(errs), formatTypedFindings(errs, typed))
+			s.Kind.WireName(), len(errs), formatTypedFindings(errs, errTyped))
 	}
 
 	// GATE 3 — TIER 1 ADMISSION (FPC Task 6.3). A kind a generator reads (the System, the
