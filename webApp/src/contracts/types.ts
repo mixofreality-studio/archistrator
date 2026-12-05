@@ -1049,9 +1049,9 @@ export type ExpectView =
   | { kind: 'fails'; code: string }
   | { kind: 'succeeds' };
 
-/** A call that proves one expected state / output node of a stimulus (§3). */
+/** A call that proves one reply node of a stimulus (§3). */
 export interface ProbeView {
-  /** The expectedState / expectedOutput node id this probe proves. */
+  /** The reply node id this probe proves. */
   for: string;
   component: string;
   operation: string;

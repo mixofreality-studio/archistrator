@@ -13,8 +13,8 @@
  * be observable after it. Everything here is read off committed data:
  *
  *   header   the use case's name, trigger, actors and the guards the path takes
- *   path     the nodes and edges it walks on the use case's own diagram (plus the
- *            notes anchored to them), for ActivityFlow's highlight
+ *   path     the nodes and edges it walks on the use case's own diagram, for
+ *            ActivityFlow's highlight
  *   stimuli  one row per stimulus: caller → component.op (and the `via`
  *            alternatives, A4), the contract's params with the bound values, the
  *            expectation, each reply to an actor with the probe that proves
@@ -116,9 +116,14 @@ export interface ReplyRow extends Expectation {
   immediate: boolean;
 }
 
-/** How a reply reads: who it is addressed to, and that it is immediate. */
-export function replyText(r: { to: string; immediate: boolean }): string {
-  return `replies to ${r.to}${r.immediate ? ' (immediate)' : ''}`;
+/** Who a reply is addressed to, and that it is immediate: "Operator (immediate)". */
+export function replyAddressee(r: Pick<ReplyRow, 'to' | 'immediate'>): string {
+  return `${r.to}${r.immediate ? ' (immediate)' : ''}`;
+}
+
+/** How a reply reads: "replies to Operator (immediate)". */
+export function replyText(r: Pick<ReplyRow, 'to' | 'immediate'>): string {
+  return `replies to ${replyAddressee(r)}`;
 }
 
 export interface InputRow {
@@ -538,7 +543,7 @@ function summarizeExpect(e: ExpectView): ExpectView {
 }
 
 function stepDetail(row: StimulusRow, step: StepBindingView | undefined): StepDetail {
-  const proves = row.replies.map((r) => `${r.text} → ${r.to}${r.immediate ? ' (immediate)' : ''}`);
+  const proves = row.replies.map((r) => `${r.text} → ${replyAddressee(r)}`);
   const expect = step?.expect;
   return {
     // The step caption is plain text: each value is said as one readable line,

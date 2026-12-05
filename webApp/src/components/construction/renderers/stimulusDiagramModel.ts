@@ -9,7 +9,7 @@
  *           structured value (a UIAction, a ReviewFeedback) as its own class
  *   MIDDLE  the target component's «interface», the invoked operation highlighted
  *   RIGHT   what must come back — the «result» (or the «error» it must fail
- *           with), then every expected output («signal») and state («state»),
+ *           with), then every reply («reply»),
  *           each followed by the «proof» that reads it back, joined by a dotted
  *           edge
  *
@@ -28,7 +28,12 @@ import {
   type ClassRow,
 } from '../codeDiagram/codeDiagramModel.ts';
 import { readValue, summarize, valueSummary } from '../primitives/valueTree.ts';
-import type { Expectation, Party, StimulusRow } from './scenarioPresentation';
+import {
+  replyAddressee,
+  type Expectation,
+  type Party,
+  type StimulusRow,
+} from './scenarioPresentation';
 
 export interface StimulusDiagram {
   left: ClassBoxSpec[];
@@ -136,7 +141,7 @@ function expectationBoxes(
     rows.push({
       key: 'to',
       name: 'replies to',
-      value: `${e.to}${e.immediate === true ? ' (immediate)' : ''}`,
+      value: replyAddressee({ to: e.to, immediate: e.immediate === true }),
     });
   }
   const p = e.proof;

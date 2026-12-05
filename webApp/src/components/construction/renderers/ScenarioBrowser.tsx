@@ -32,9 +32,10 @@ import { activeScenarioId } from './scenarioSelection.ts';
 import {
   expectText,
   presentScenario,
-  replyText,
+  replyAddressee,
   type Expectation,
   type Party,
+  type ReplyRow,
   type ScenarioContext,
   type ScenarioPresentation,
   type StimulusRow,
@@ -54,7 +55,7 @@ function Eyebrow({ t, children }: { t: Tokens; children: ReactNode }): ReactNode
 /** What each binding standing means, said once, on hover/focus of its chip. */
 const BINDING_TIP: Record<'bound' | 'partial' | 'unbound' | 'skipped', string> = {
   bound:
-    'Bound: every stimulus carries concrete inputs, an expected result and a proof for each expected state — the generated test can replay it.',
+    'Bound: every stimulus carries concrete inputs, an expected result and a proof for each reply — the generated test can replay it.',
   partial:
     'Partly bound: some stimuli still lack concrete inputs, an expectation or a proof. The testing gate fails until all are bound.',
   unbound:
@@ -319,7 +320,7 @@ function ExpectationList({
   t,
 }: {
   title: string;
-  items: (Expectation & { immediate?: boolean })[];
+  items: ReplyRow[];
   shape: 'signal' | 'other';
   t: Tokens;
 }): ReactNode {
@@ -359,7 +360,7 @@ function ExpectationList({
                 {e.text}
                 {e.to.length > 0 ? (
                   <Box component="span" sx={{ color: t.muted, fontWeight: 400 }}>
-                    {` → ${replyText({ to: e.to, immediate: e.immediate === true })}`}
+                    {` → ${replyAddressee(e)}`}
                   </Box>
                 ) : null}
               </Typography>
@@ -627,7 +628,7 @@ function StimulusCard({
             title="REPLIES · sent to an actor"
           />
           <ExpectationList
-            items={row.alsoProves}
+            items={row.alsoProves.map((e) => ({ ...e, immediate: false }))}
             shape="other"
             t={t}
             title="ALSO PROVES · probes the plan states for other nodes on this path"
@@ -774,7 +775,7 @@ function ScenarioHeaderCard({
  *             reply with the probe that proves it (or
  *             `unobservable`), and what the binding still owes
  *   path      the path on the use case's own activity diagram (every node, the
- *             path lit, guards on the taken edges, UML shapes, note connectors)
+ *             path lit, guards on the taken edges, UML shapes)
  *   chain     the use case's call chain along the path: the real callers in their
  *             committed layers, the stimulus edges marked; selecting a stimulus
  *             lands the step-through on it and rings its node on the path
@@ -929,7 +930,7 @@ export function ScenarioBrowser({
             >
               No binding yet: the test plan has not bound this scenario. Everything below is derived
               from the use case and the contracts; each stimulus is a target until it carries
-              concrete inputs, an expectation and a proof for every expected state.
+              concrete inputs, an expectation and a proof for every reply.
             </Typography>
           ) : null}
 

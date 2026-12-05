@@ -575,7 +575,7 @@ function ActivityShapeKey({ t }: { t: Tokens }): ReactNode {
       glyph: (
         <Box sx={{ width: 12, height: 10, bgcolor: t.awaitingBg, border: `1px solid ${t.line}` }} />
       ),
-      text: 'note — a remark on the step it points at',
+      text: 'note — a remark',
     },
   ];
   return (

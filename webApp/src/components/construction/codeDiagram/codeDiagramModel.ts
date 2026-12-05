@@ -9,7 +9,7 @@
  *   MIDDLE  the interface   — the component's «interface» class, the operation
  *                             under discussion highlighted
  *   RIGHT   what comes out  — «result» / «response», «error», and (for a
- *                             stimulus) the expected states, each followed by
+ *                             stimulus) the replies, each followed by
  *                             the «proof» that reads it back
  *
  * Edges run from each left class INTO the highlighted operation's row and OUT of
@@ -72,8 +72,8 @@ export function diagramFits(width: number): boolean {
 /**
  * What a class box IS in the diagram, which fixes its colour and its edge:
  * `caller` (who calls), `input` (what is passed in), `output` (what comes back,
- * an expected state or signal), `error` (a failure), `proof` (the read that
- * proves a state).
+ * a reply), `error` (a failure), `proof` (the read that
+ * proves a reply).
  */
 export type DiagramRole = 'caller' | 'input' | 'output' | 'error' | 'proof';
 
