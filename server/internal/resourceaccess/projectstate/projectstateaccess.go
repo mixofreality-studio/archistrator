@@ -5540,10 +5540,10 @@ func NewSystem(components []Component, relationships []Relationship, dynamicView
 // UML-general
 // UML-general, a UML time event (an elapsed-timer entry point)
 // UML-general, a UML accept-event action (a bus/queue-message entry point)
-// UML-general, a UML send-signal action: the paper's OUTPUT event; LinkedActorID names
-//   the receiving actor (deterministic component testing, spec §2.2)
-// UML-general, a UML 2.5 §15.4 ObjectNode: Label is the object, InState its expected
-//   observable state at that point on the path (deterministic component testing, §2.2)
+// UML-general, a UML send-signal action: a REPLY — the system tells the linked actor
+//   something here. LinkedActorID names the receiving actor; the label names the event,
+//   never its content (test-plan redesign §4.1: diagrams carry sequencing only, so there
+//   is no objectNode kind and no observed state on any node)
 
 // BookEnumerated reports whether a node kind is in the book's closed set (vs UML-general).
 // WARNING: the iota ordering is load-bearing — book-enumerated node kinds must be
@@ -5569,10 +5569,8 @@ func (k ActivityNodeKind) BookEnumerated() bool { return k <= NodeNote }
 // kind) or a value resolving to neither is CC-DECIDED-BY (methodcheck/designhealth,
 // not enforced by this write-path shape validator — see requireActivityNodes).
 //
-// InState / Anchor (deterministic component testing, spec §2.2): InState is the
-// expected observable state of a NodeObjectNode ("[paid]"), required on that kind and
-// meaningless on every other; Anchor is the id of the path node a NodeNote rides along
-// with (its text becomes a scenario hint), optional and legal only on notes.
+// A node carries sequencing only (test-plan redesign §4.1): no observed state and no
+// note anchor. The strict codec refuses inState and anchor as unknown fields.
 type ActivityNode struct {
 	ID    string           `json:"id"`
 	Kind  ActivityNodeKind `json:"kind"`
@@ -5582,9 +5580,20 @@ type ActivityNode struct {
 	LinkedActorID *string `json:"linkedActorId"`
 	// DecidedBy: see doc comment above.
 	DecidedBy *string `json:"decidedBy,omitempty"`
-	// InState / Anchor: see doc comment above.
-	InState string `json:"inState,omitempty"`
-	Anchor  string `json:"anchor,omitempty"`
+}
+
+// UnmarshalJSON strictly decodes a diagram node: a field the node does not declare is refused,
+// not dropped. A slot model decodes through plain json.Unmarshal, so without this the removed
+// inState and anchor (and any stale field) would vanish silently on read and the next write
+// would erase them — a tolerant decode the sequencing-only cut forbids (§4.2).
+func (n *ActivityNode) UnmarshalJSON(raw []byte) error {
+	type plain ActivityNode
+	var v plain
+	if err := decodeStrictJSON(raw, &v); err != nil {
+		return fmt.Errorf("activity node: %w", err)
+	}
+	*n = ActivityNode(v)
+	return nil
 }
 
 // EdgeKind is the closed set of activity-edge kinds. (projectStateAccess.md §3.4)
@@ -6378,7 +6387,7 @@ func upstreamMustRealize(k ActivityNodeKind) bool {
 	case NodeAction, NodeTimeEvent, NodeAcceptEvent:
 		return true
 	case NodeStart, NodeDecision, NodeMerge, NodeFork, NodeJoin, NodeEnd, NodeSwimLane, NodeNote,
-		NodeLoop, NodeSwitch, NodeGoto, NodeInterruptEdge, NodeSendSignal, NodeObjectNode:
+		NodeLoop, NodeSwitch, NodeGoto, NodeInterruptEdge, NodeSendSignal:
 		return false
 	}
 	return false
@@ -7765,25 +7774,8 @@ func requireActivityNodes(act map[string]json.RawMessage, ucLabel string) (hasEn
 		if e := requireOptionalStringField(obj, "decidedBy", label); e != nil {
 			return false, false, e
 		}
-		if e := requireIOKindShape(obj, nk, label); e != nil {
-			return false, false, e
-		}
 	}
 	return hasEntry, hasAction, nil
-}
-
-// requireIOKindShape is the write-path shape check for the two fields the deterministic
-// component testing wave added to ActivityNode (spec §2.2): an objectNode is an expected
-// observable state, so it MUST say which state (inState); a note's anchor is optional.
-// Both are plain strings on the wire; the codec already refused an unknown kind. Legality
-// beyond shape (anchor only on notes, naming a node on the path) is a methodcheck rule.
-func requireIOKindShape(obj map[string]json.RawMessage, nk ActivityNodeKind, label string) error {
-	if nk == NodeObjectNode {
-		if e := requireNonEmptyString(obj, "inState", label+" (objectNode)"); e != nil {
-			return e
-		}
-	}
-	return requireOptionalStringField(obj, "anchor", label)
 }
 
 // activityIncomingEdgeCounts returns, for each node ID targeted by an edge's "to", the
@@ -8629,7 +8621,6 @@ var activityNodeKindNames = map[ActivityNodeKind]string{
 	NodeTimeEvent:     "timeEvent",
 	NodeAcceptEvent:   "acceptEvent",
 	NodeSendSignal:    "sendSignal",
-	NodeObjectNode:    "objectNode",
 }
 var activityNodeKindByName = invert(activityNodeKindNames)
 
@@ -12771,7 +12762,10 @@ func scenarioInputOf(p *Project, draftCoreUseCases bool) (scenario.Input, error)
 // stimulus into the component, with its stimuli filtered to those. A call into a
 // component with several contract facets (projectStateAccess) lands on the facet that
 // declares its op (scenario.Contract.FacetOf), so a facet key projects the calls drawn
-// to its ops.
+// to its ops. A Client's projection keeps each actor stimulus's replies (what the actor is
+// told, sequencing only); any other component's has them zeroed — the projection
+// methodcheck's TP-* rules and testgen make (scenario.ForComponentAs with the contract's
+// Client flag), so the set a verb or view shows is the set the gate and the emitter read.
 func ComponentScenarios(p *Project, component string) ([]scenario.Scenario, error) {
 	if strings.TrimSpace(component) == "" {
 		return nil, errors.New("projectstate.ComponentScenarios: component must not be empty")
@@ -12784,7 +12778,13 @@ func ComponentScenarios(p *Project, component string) ([]scenario.Scenario, erro
 	if err != nil {
 		return nil, fmt.Errorf("projectstate.ComponentScenarios: %w", err)
 	}
-	return scenario.ForComponent(all, component), nil
+	client := false
+	for key, ct := range in.Contracts {
+		if scenario.Normalize(key) == scenario.Normalize(component) {
+			client = ct.Client
+		}
+	}
+	return scenario.ForComponentAs(all, component, client), nil
 }
 
 // =====================================================================================
@@ -12794,7 +12794,7 @@ func ComponentScenarios(p *Project, component string) ([]scenario.Scenario, erro
 // manager's critique has one question the rules cannot answer for it: does each path the customer's
 // raw use case promises reach a surface the actor uses, and end in an outcome the actor sees? The
 // view lays the derivation's answer out per use case and per path — the door (the Client the actor's
-// first stimulus enters through), the outcome nodes verbatim, and the derivation's own defect codes —
+// first stimulus enters through), the replies the actor is told, and the derivation's own defect codes —
 // so the PM judges the customer-facing half and the rules keep the structural half.
 // =====================================================================================
 
@@ -12845,9 +12845,9 @@ type PathCoverage struct {
 	// actor-originated stimulus reaches a contracted Client (the SCN-ACTOR-PATH-CLIENT case), or
 	// pending while the System is not recorded and the door cannot be judged yet.
 	Door CoverageDoor
-	// OutcomeNodes are the labels of the sendSignal and objectNode nodes on the path, verbatim (an
-	// objectNode reads "<object> <state>"): what the actor is told or sees.
-	OutcomeNodes []string
+	// Replies are the path's replies in path order, each "<reply label> → <actor>": the sendSignal's
+	// label verbatim and the actor it is addressed to. What the actor is told, never a state.
+	Replies []string
 	// Problems are the derivation's defect codes (SCN-*) against this path.
 	Problems []string
 }
@@ -13029,10 +13029,10 @@ func UseCaseCoverageFor(in scenario.Input, clients map[string]CoverageClient, re
 		}
 		uc := &out[len(out)-1]
 		pc := PathCoverage{
-			Scenario:     s.ID,
-			Guards:       make([]string, 0, len(s.Guards)),
-			OutcomeNodes: outcomeNodesOf(diagrams[s.UseCase], s.Path),
-			Problems:     append([]string{}, problems[s.ID]...),
+			Scenario: s.ID,
+			Guards:   make([]string, 0, len(s.Guards)),
+			Replies:  repliesOf(diagrams[s.UseCase], s.Path),
+			Problems: append([]string{}, problems[s.ID]...),
 		}
 		for _, g := range s.Guards {
 			pc.Guards = append(pc.Guards, g.Guard)
@@ -13065,8 +13065,11 @@ func coverageDoor(s scenario.Scenario, clientKeys map[string]string, clients map
 	return NoDoor{}
 }
 
-// outcomeNodesOf is the labels of the sendSignal and objectNode nodes along path, in path order.
-func outcomeNodesOf(d scenario.Diagram, path []string) []string {
+// repliesOf is the replies along path, in path order, each "<reply label> → <actor>". It reads every
+// sendSignal on the path, not only those the derivation attaches to an actor stimulus, so a reply that
+// answers no stimulus is still in front of the PM. The label is the diagram's own, verbatim; a reply with
+// no linked actor reads as its label alone (UC rules flag the missing addressee).
+func repliesOf(d scenario.Diagram, path []string) []string {
 	byID := map[string]scenario.Node{}
 	for _, n := range d.Nodes {
 		byID[n.ID] = n
@@ -13074,16 +13077,14 @@ func outcomeNodesOf(d scenario.Diagram, path []string) []string {
 	out := []string{}
 	for _, id := range path {
 		n := byID[id]
-		// The label is the diagram's own, verbatim; an objectNode is the object in the state the diagram
-		// spells (the state is what the actor sees), so a reader never has to open the diagram for it.
-		switch {
-		case n.Kind == "sendSignal":
-			out = append(out, n.Label)
-		case n.Kind == "objectNode" && n.InState != "":
-			out = append(out, n.Label+" "+n.InState)
-		case n.Kind == "objectNode":
-			out = append(out, n.Label)
+		if n.Kind != "sendSignal" {
+			continue
 		}
+		if n.LinkedActorID == "" {
+			out = append(out, n.Label)
+			continue
+		}
+		out = append(out, n.Label+" → "+n.LinkedActorID)
 	}
 	return out
 }
@@ -13107,7 +13108,7 @@ func doorCell(d CoverageDoor) string {
 }
 
 // RenderCoverageTable is the coverage as the markdown table the PM reads: one row per path. An empty
-// outcome cell reads NONE, because that absence is exactly what the PM is there to send back.
+// replies cell reads NONE, because that absence is exactly what the PM is there to send back.
 func RenderCoverageTable(cov []UseCaseCoverage) string {
 	cell := func(items []string, none string) string {
 		if len(items) == 0 {
@@ -13120,12 +13121,12 @@ func RenderCoverageTable(cov []UseCaseCoverage) string {
 		return strings.Join(esc, "; ")
 	}
 	var b strings.Builder
-	b.WriteString("| Use case | Path | Guards | Door | Outcomes the actor sees | Problems |\n")
+	b.WriteString("| Use case | Path | Guards | Door | Replies | Problems |\n")
 	b.WriteString("| --- | --- | --- | --- | --- | --- |\n")
 	for _, uc := range cov {
 		for _, p := range uc.Paths {
 			fmt.Fprintf(&b, "| %s | %s | %s | %s | %s | %s |\n", uc.UseCase, p.Scenario,
-				cell(p.Guards, "—"), doorCell(p.Door), cell(p.OutcomeNodes, "NONE"), cell(p.Problems, "—"))
+				cell(p.Guards, "—"), doorCell(p.Door), cell(p.Replies, "NONE"), cell(p.Problems, "—"))
 		}
 	}
 	return b.String()
@@ -13465,7 +13466,6 @@ func scenarioDiagramOf(uc UseCase) scenario.Diagram {
 		d.Nodes = append(d.Nodes, scenario.Node{
 			ID: n.ID, Kind: activityNodeKindNames[n.Kind], Label: n.Label, RoleName: n.RoleName,
 			LinkedActorID: derefString(n.LinkedActorID), DecidedBy: derefString(n.DecidedBy),
-			InState: n.InState, Anchor: n.Anchor,
 		})
 	}
 	for _, e := range uc.Activity.Edges {

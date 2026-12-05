@@ -444,6 +444,7 @@ var contractFieldDescriptions = map[reflect.Type]map[string]string{
 	},
 	reflect.TypeFor[mgr.PathCoverage](): {
 		"door":     "The way in: the Client the actor's first stimulus enters through and its surface, no Client at all (the finding the PM sends back), or not yet judged because the architecture is not recorded.",
+		"replies":  "The replies on the path, in path order, each as \"<reply label> → <actor>\": what the system tells which actor, as the diagram labels it.",
 		"scenario": "The derived scenario's id (<useCase>-P<n>), the id every test of the path binds.",
 	},
 	reflect.TypeFor[mgr.PendingDependency](): {
@@ -476,6 +477,11 @@ var contractFieldDescriptions = map[reflect.Type]map[string]string{
 		"open":         "True iff the project's one construction pump ({projectId}:nextActivity) has a RUNNING execution now. A pump cascading between activities reads as open (it continues as new under the same id). False when no pump has run for the project, or the last one closed (it drained quiet, was paused, or failed).",
 		"runStartedAt": "When the pump's CURRENT run started. A cascading pump starts a new run for every activity it dispatches, so this is the current run's start, not the cascade's. Omitted when the pump is not open.",
 	},
+	reflect.TypeFor[mgr.ReplyView](): {
+		"immediate": "No component call lies between the asking stimulus and this reply.",
+		"lane":      "The lane the sendSignal is drawn in.",
+		"to":        "The actor the reply is addressed to (the sendSignal's linked actor).",
+	},
 	reflect.TypeFor[mgr.ReturnsView](): {
 		"value": "The expected result value as JSON text.",
 	},
@@ -507,6 +513,9 @@ var contractFieldDescriptions = map[reflect.Type]map[string]string{
 	},
 	reflect.TypeFor[mgr.ScenarioInputView](): {
 		"via": "The alternative callers when an alt group's calls into the component collapse to this one stimulus (Amendment A4); empty when the stimulus has a single caller.",
+	},
+	reflect.TypeFor[mgr.ScenarioStimulusView](): {
+		"replies": "The sendSignal replies the path reaches after this stimulus and before the next actor-originated stimulus; empty on a call stimulus and on a non-Client projection.",
 	},
 	reflect.TypeFor[mgr.TaskAttempt](): {
 		"detail": "The attempt's own render-ready sentence, verbatim. Absent where the attempt recorded none.",

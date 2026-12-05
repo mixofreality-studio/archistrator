@@ -29,7 +29,7 @@ type inputCommitToAProjectOptionP1S1 struct {
 	Contracts      []string            `json:"contracts"`
 }
 
-// TestScenario_commit_to_a_project_option_P1 — Commit to a Project Option — [commit] · [no] (use case commit-to-a-project-option; path start → await-decision → present-sdp-review → review-options → decision → bind-option → apply-price → commit-option → sdp-review-committed → construction-work-items-opened → revoke-window → merge → end).
+// TestScenario_commit_to_a_project_option_P1 — Commit to a Project Option — [commit] · [no] (use case commit-to-a-project-option; path start → await-decision → present-sdp-review → review-options → decision → bind-option → apply-price → commit-option → revoke-window → merge → end).
 func TestScenario_commit_to_a_project_option_P1(t *testing.T) {
 	h := scenariohost.Start(t)
 	h.RunScenario(t, "reviewEngine", "commit-to-a-project-option-P1", func(t *testing.T) {
@@ -69,7 +69,7 @@ type inputCommitToAProjectOptionP2S1 struct {
 	Contracts      []string            `json:"contracts"`
 }
 
-// TestScenario_commit_to_a_project_option_P2 — Commit to a Project Option — [commit] · [yes] (use case commit-to-a-project-option; path start → await-decision → present-sdp-review → review-options → decision → bind-option → apply-price → commit-option → sdp-review-committed → construction-work-items-opened → revoke-window → revoke → sdp-review-revoked → merge → end).
+// TestScenario_commit_to_a_project_option_P2 — Commit to a Project Option — [commit] · [yes] (use case commit-to-a-project-option; path start → await-decision → present-sdp-review → review-options → decision → bind-option → apply-price → commit-option → revoke-window → revoke → merge → end).
 func TestScenario_commit_to_a_project_option_P2(t *testing.T) {
 	h := scenariohost.Start(t)
 	h.RunScenario(t, "reviewEngine", "commit-to-a-project-option-P2", func(t *testing.T) {
@@ -109,7 +109,7 @@ type inputCommitToAProjectOptionP3S1 struct {
 	Contracts      []string            `json:"contracts"`
 }
 
-// TestScenario_commit_to_a_project_option_P3 — Commit to a Project Option — [reject-all + feedback] (use case commit-to-a-project-option; path start → await-decision → present-sdp-review → review-options → decision → reject-all → sdp-review-rejected → merge → end).
+// TestScenario_commit_to_a_project_option_P3 — Commit to a Project Option — [reject-all + feedback] (use case commit-to-a-project-option; path start → await-decision → present-sdp-review → review-options → decision → reject-all → merge → end).
 func TestScenario_commit_to_a_project_option_P3(t *testing.T) {
 	h := scenariohost.Start(t)
 	h.RunScenario(t, "reviewEngine", "commit-to-a-project-option-P3", func(t *testing.T) {
@@ -157,7 +157,7 @@ type inputExecuteAProjectActivityP1S3 struct {
 	GoMod        string `json:"goMod"`
 }
 
-// TestScenario_execute_a_project_activity_P1 — Execute a Project Activity — dispatch · yes (use case execute-a-project-activity; path pump-fires → activity-eligible → activity-lifecycle-open → next-task → task-kind → dispatch-task → observe-validate → staged-artifact → attempt-episode → exit-met → merge-advance-outcome → merge-advance → record-exit → activity-exit-recorded → recompute-ev → earned-value-recomputed → note-binary-exit → end).
+// TestScenario_execute_a_project_activity_P1 — Execute a Project Activity — dispatch · yes (use case execute-a-project-activity; path pump-fires → activity-eligible → next-task → task-kind → dispatch-task → observe-validate → exit-met → merge-advance → record-exit → recompute-ev → note-binary-exit → end).
 func TestScenario_execute_a_project_activity_P1(t *testing.T) {
 	h := scenariohost.Start(t)
 	h.RunScenario(t, "reviewEngine", "execute-a-project-activity-P1", func(t *testing.T) {
@@ -271,7 +271,7 @@ type inputExecuteAProjectActivityP2S3 struct {
 	GoMod        string `json:"goMod"`
 }
 
-// TestScenario_execute_a_project_activity_P2 — Execute a Project Activity — dispatch · no · no: exhausted · yes (use case execute-a-project-activity; path pump-fires → activity-eligible → activity-lifecycle-open → next-task → task-kind → dispatch-task → observe-validate → staged-artifact → attempt-episode → exit-met → retry-remain → escalate-operator → operator-steers → operator-note-recorded → operator-intervened → merge-advance → record-exit → activity-exit-recorded → recompute-ev → earned-value-recomputed → note-binary-exit → end).
+// TestScenario_execute_a_project_activity_P2 — Execute a Project Activity — dispatch · no · no: exhausted · yes (use case execute-a-project-activity; path pump-fires → activity-eligible → next-task → task-kind → dispatch-task → observe-validate → exit-met → retry-remain → escalate-operator → operator-steers → operator-intervened → merge-advance → record-exit → recompute-ev → note-binary-exit → end).
 func TestScenario_execute_a_project_activity_P2(t *testing.T) {
 	h := scenariohost.Start(t)
 	h.RunScenario(t, "reviewEngine", "execute-a-project-activity-P2", func(t *testing.T) {
@@ -388,7 +388,7 @@ type inputExecuteAProjectActivityP3S2 struct {
 	Contracts      []string            `json:"contracts"`
 }
 
-// TestScenario_execute_a_project_activity_P3 — Execute a Project Activity — review · agents only · approve (use case execute-a-project-activity; path pump-fires → activity-eligible → activity-lifecycle-open → next-task → task-kind → propose-reviews → review-pr-open → requires-human → dispatch-reviewers-outcome → dispatch-reviewers → verdict → commit-artifact → artifact-committed → review-pr-merged → seal-project-phase → project-phase-advanced → merge-advance → record-exit → activity-exit-recorded → recompute-ev → earned-value-recomputed → note-binary-exit → end).
+// TestScenario_execute_a_project_activity_P3 — Execute a Project Activity — review · agents only · approve (use case execute-a-project-activity; path pump-fires → activity-eligible → next-task → task-kind → propose-reviews → requires-human → dispatch-reviewers → verdict → commit-artifact → seal-project-phase → merge-advance → record-exit → recompute-ev → note-binary-exit → end).
 func TestScenario_execute_a_project_activity_P3(t *testing.T) {
 	h := scenariohost.Start(t)
 	h.RunScenario(t, "reviewEngine", "execute-a-project-activity-P3", func(t *testing.T) {
@@ -459,7 +459,7 @@ type inputExecuteAProjectActivityP4S2 struct {
 	Contracts      []string            `json:"contracts"`
 }
 
-// TestScenario_execute_a_project_activity_P4 — Execute a Project Activity — review · human required · approve (use case execute-a-project-activity; path pump-fires → activity-eligible → activity-lifecycle-open → next-task → task-kind → propose-reviews → review-pr-open → requires-human → human-decision-asked → human-decision → verdict → commit-artifact → artifact-committed → review-pr-merged → seal-project-phase → project-phase-advanced → merge-advance → record-exit → activity-exit-recorded → recompute-ev → earned-value-recomputed → note-binary-exit → end).
+// TestScenario_execute_a_project_activity_P4 — Execute a Project Activity — review · human required · approve (use case execute-a-project-activity; path pump-fires → activity-eligible → next-task → task-kind → propose-reviews → requires-human → human-decision-asked → human-decision → verdict → commit-artifact → seal-project-phase → merge-advance → record-exit → recompute-ev → note-binary-exit → end).
 func TestScenario_execute_a_project_activity_P4(t *testing.T) {
 	h := scenariohost.Start(t)
 	h.RunScenario(t, "reviewEngine", "execute-a-project-activity-P4", func(t *testing.T) {
@@ -546,7 +546,7 @@ type inputExecuteAProjectActivityP5S6 struct {
 	GoMod        string `json:"goMod"`
 }
 
-// TestScenario_execute_a_project_activity_P5 — Execute a Project Activity — dispatch · no · yes: retry · yes (use case execute-a-project-activity; path pump-fires → activity-eligible → activity-lifecycle-open → next-task → task-kind → dispatch-task → observe-validate → staged-artifact → attempt-episode → exit-met → retry-remain → dispatch-task → observe-validate → staged-artifact → attempt-episode → exit-met → merge-advance-outcome → merge-advance → record-exit → activity-exit-recorded → recompute-ev → earned-value-recomputed → note-binary-exit → end).
+// TestScenario_execute_a_project_activity_P5 — Execute a Project Activity — dispatch · no · yes: retry · yes (use case execute-a-project-activity; path pump-fires → activity-eligible → next-task → task-kind → dispatch-task → observe-validate → exit-met → retry-remain → dispatch-task → observe-validate → exit-met → merge-advance → record-exit → recompute-ev → note-binary-exit → end).
 func TestScenario_execute_a_project_activity_P5(t *testing.T) {
 	h := scenariohost.Start(t)
 	h.RunScenario(t, "reviewEngine", "execute-a-project-activity-P5", func(t *testing.T) {
@@ -746,7 +746,7 @@ type inputExecuteAProjectActivityP6S3 struct {
 	GoMod        string `json:"goMod"`
 }
 
-// TestScenario_execute_a_project_activity_P6 — Execute a Project Activity — dispatch · no · no: exhausted · no · yes (use case execute-a-project-activity; path pump-fires → activity-eligible → activity-lifecycle-open → next-task → task-kind → dispatch-task → observe-validate → staged-artifact → attempt-episode → exit-met → retry-remain → escalate-operator → operator-steers → operator-note-recorded → operator-intervened → escalate-operator → operator-steers → operator-note-recorded → operator-intervened → merge-advance → record-exit → activity-exit-recorded → recompute-ev → earned-value-recomputed → note-binary-exit → end).
+// TestScenario_execute_a_project_activity_P6 — Execute a Project Activity — dispatch · no · no: exhausted · no · yes (use case execute-a-project-activity; path pump-fires → activity-eligible → next-task → task-kind → dispatch-task → observe-validate → exit-met → retry-remain → escalate-operator → operator-steers → operator-intervened → escalate-operator → operator-steers → operator-intervened → merge-advance → record-exit → recompute-ev → note-binary-exit → end).
 func TestScenario_execute_a_project_activity_P6(t *testing.T) {
 	h := scenariohost.Start(t)
 	h.RunScenario(t, "reviewEngine", "execute-a-project-activity-P6", func(t *testing.T) {
@@ -882,7 +882,7 @@ type inputExecuteAProjectActivityP7S5 struct {
 	GoMod        string `json:"goMod"`
 }
 
-// TestScenario_execute_a_project_activity_P7 — Execute a Project Activity — review · agents only · sendBack: reopens the judged task as revision n+1 · dispatch · yes (use case execute-a-project-activity; path pump-fires → activity-eligible → activity-lifecycle-open → next-task → task-kind → propose-reviews → review-pr-open → requires-human → dispatch-reviewers-outcome → dispatch-reviewers → verdict → next-task → task-kind → dispatch-task → observe-validate → staged-artifact → attempt-episode → exit-met → merge-advance-outcome → merge-advance → record-exit → activity-exit-recorded → recompute-ev → earned-value-recomputed → note-binary-exit → end).
+// TestScenario_execute_a_project_activity_P7 — Execute a Project Activity — review · agents only · sendBack: reopens the judged task as revision n+1 · dispatch · yes (use case execute-a-project-activity; path pump-fires → activity-eligible → next-task → task-kind → propose-reviews → requires-human → dispatch-reviewers → verdict → next-task → task-kind → dispatch-task → observe-validate → exit-met → merge-advance → record-exit → recompute-ev → note-binary-exit → end).
 func TestScenario_execute_a_project_activity_P7(t *testing.T) {
 	h := scenariohost.Start(t)
 	h.RunScenario(t, "reviewEngine", "execute-a-project-activity-P7", func(t *testing.T) {

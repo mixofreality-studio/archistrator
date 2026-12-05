@@ -96,7 +96,6 @@ const (
 	NodeTimeEvent     ActivityNodeKind = 13
 	NodeAcceptEvent   ActivityNodeKind = 14
 	NodeSendSignal    ActivityNodeKind = 15
-	NodeObjectNode    ActivityNodeKind = 16
 )
 
 type ActivityOutcome int

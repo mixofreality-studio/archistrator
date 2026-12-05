@@ -1475,27 +1475,11 @@
                     "linkedActorId": null
                   },
                   {
-                    "id": "list-all-active",
-                    "kind": "objectNode",
-                    "label": "Todo List",
-                    "roleName": "Team Member",
-                    "linkedActorId": null,
-                    "inState": "[all active]"
-                  },
-                  {
                     "id": "mark-all-completed",
                     "kind": "action",
                     "label": "Record every todo as completed on the list of record",
                     "roleName": "",
                     "linkedActorId": null
-                  },
-                  {
-                    "id": "list-all-completed",
-                    "kind": "objectNode",
-                    "label": "Todo List",
-                    "roleName": "Team Member",
-                    "linkedActorId": null,
-                    "inState": "[all completed]"
                   },
                   {
                     "id": "toggle-merge",
@@ -1559,24 +1543,12 @@
                   },
                   {
                     "from": "mark-all-active",
-                    "to": "list-all-active",
-                    "kind": "controlFlow",
-                    "guard": ""
-                  },
-                  {
-                    "from": "list-all-active",
                     "to": "toggle-merge",
                     "kind": "controlFlow",
                     "guard": ""
                   },
                   {
                     "from": "mark-all-completed",
-                    "to": "list-all-completed",
-                    "kind": "controlFlow",
-                    "guard": ""
-                  },
-                  {
-                    "from": "list-all-completed",
                     "to": "toggle-merge",
                     "kind": "controlFlow",
                     "guard": ""

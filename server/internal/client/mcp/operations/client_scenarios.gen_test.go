@@ -21,7 +21,7 @@ func TestScenario_enforce_customer_delinquency_on_operated_systems_P1(t *testing
 	})
 }
 
-// TestScenario_enforce_customer_delinquency_on_operated_systems_P2 — Enforce Customer Delinquency on Operated Systems — [yes] · [pause] (use case enforce-customer-delinquency-on-operated-systems; path delinquency-arrives → directive-named → read-customer-systems → action-kind → note-pause-gap → merge-action-outcome → merge-action → record-delinquency → system-delinquency-recorded → note-per-system → end).
+// TestScenario_enforce_customer_delinquency_on_operated_systems_P2 — Enforce Customer Delinquency on Operated Systems — [yes] · [pause] (use case enforce-customer-delinquency-on-operated-systems; path delinquency-arrives → directive-named → read-customer-systems → action-kind → note-pause-gap → merge-action → record-delinquency → note-per-system → end).
 func TestScenario_enforce_customer_delinquency_on_operated_systems_P2(t *testing.T) {
 	h := scenariohost.Start(t)
 	h.RunScenario(t, "mcpClientOperations", "enforce-customer-delinquency-on-operated-systems-P2", func(t *testing.T) {
@@ -29,7 +29,7 @@ func TestScenario_enforce_customer_delinquency_on_operated_systems_P2(t *testing
 	})
 }
 
-// TestScenario_enforce_customer_delinquency_on_operated_systems_P3 — Enforce Customer Delinquency on Operated Systems — [yes] · [withdraw] (use case enforce-customer-delinquency-on-operated-systems; path delinquency-arrives → directive-named → read-customer-systems → action-kind → remove-runtime → z-runtime-removed → merge-action → record-delinquency → system-delinquency-recorded → note-per-system → end).
+// TestScenario_enforce_customer_delinquency_on_operated_systems_P3 — Enforce Customer Delinquency on Operated Systems — [yes] · [withdraw] (use case enforce-customer-delinquency-on-operated-systems; path delinquency-arrives → directive-named → read-customer-systems → action-kind → remove-runtime → merge-action → record-delinquency → note-per-system → end).
 func TestScenario_enforce_customer_delinquency_on_operated_systems_P3(t *testing.T) {
 	h := scenariohost.Start(t)
 	h.RunScenario(t, "mcpClientOperations", "enforce-customer-delinquency-on-operated-systems-P3", func(t *testing.T) {
@@ -37,7 +37,7 @@ func TestScenario_enforce_customer_delinquency_on_operated_systems_P3(t *testing
 	})
 }
 
-// TestScenario_operate_a_delivered_system_P1 — Operate a Delivered System (use case operate-a-delivered-system; path start → publish-trigger → render-manifests-a → publish-a → desired-state-published-a → record-published-a → operated-system-recorded-a → publication-reason-note-a → end-a).
+// TestScenario_operate_a_delivered_system_P1 — Operate a Delivered System (use case operate-a-delivered-system; path start → publish-trigger → render-manifests-a → publish-a → record-published-a → publication-reason-note-a → end-a).
 func TestScenario_operate_a_delivered_system_P1(t *testing.T) {
 	h := scenariohost.Start(t)
 	h.RunScenario(t, "mcpClientOperations", "operate-a-delivered-system-P1", func(t *testing.T) {
@@ -45,7 +45,7 @@ func TestScenario_operate_a_delivered_system_P1(t *testing.T) {
 	})
 }
 
-// TestScenario_operate_a_delivered_system_P2 — Operate a Delivered System — [no] · [yes] (use case operate-a-delivered-system; path schedule-fires → read-app-set → pull-telemetry → state-transition → merge-b-outcome → merge-b → autoscale-decide → decision-nochange → operated-system-unchanged → merge-c → end-bc).
+// TestScenario_operate_a_delivered_system_P2 — Operate a Delivered System — [no] · [yes] (use case operate-a-delivered-system; path schedule-fires → read-app-set → pull-telemetry → state-transition → merge-b → autoscale-decide → decision-nochange → merge-c → end-bc).
 func TestScenario_operate_a_delivered_system_P2(t *testing.T) {
 	h := scenariohost.Start(t)
 	h.RunScenario(t, "mcpClientOperations", "operate-a-delivered-system-P2", func(t *testing.T) {
@@ -53,7 +53,7 @@ func TestScenario_operate_a_delivered_system_P2(t *testing.T) {
 	})
 }
 
-// TestScenario_operate_a_delivered_system_P3 — Operate a Delivered System — [no] · [no: scale/pause/resume] (use case operate-a-delivered-system; path schedule-fires → read-app-set → pull-telemetry → state-transition → merge-b-outcome → merge-b → autoscale-decide → decision-nochange → render-manifests-c → publish-c → desired-state-published-c → record-published-c → operated-system-recorded-c → autoscale-decision-note-c → merge-c → end-bc).
+// TestScenario_operate_a_delivered_system_P3 — Operate a Delivered System — [no] · [no: scale/pause/resume] (use case operate-a-delivered-system; path schedule-fires → read-app-set → pull-telemetry → state-transition → merge-b → autoscale-decide → decision-nochange → render-manifests-c → publish-c → record-published-c → autoscale-decision-note-c → merge-c → end-bc).
 func TestScenario_operate_a_delivered_system_P3(t *testing.T) {
 	h := scenariohost.Start(t)
 	h.RunScenario(t, "mcpClientOperations", "operate-a-delivered-system-P3", func(t *testing.T) {
@@ -61,7 +61,7 @@ func TestScenario_operate_a_delivered_system_P3(t *testing.T) {
 	})
 }
 
-// TestScenario_operate_a_delivered_system_P4 — Operate a Delivered System — [yes] · [yes] (use case operate-a-delivered-system; path schedule-fires → read-app-set → pull-telemetry → state-transition → record-status → operated-system-status-changed → compute-usage-recorded → intervention-outcome-note → merge-b → autoscale-decide → decision-nochange → operated-system-unchanged → merge-c → end-bc).
+// TestScenario_operate_a_delivered_system_P4 — Operate a Delivered System — [yes] · [yes] (use case operate-a-delivered-system; path schedule-fires → read-app-set → pull-telemetry → state-transition → record-status → intervention-outcome-note → merge-b → autoscale-decide → decision-nochange → merge-c → end-bc).
 func TestScenario_operate_a_delivered_system_P4(t *testing.T) {
 	h := scenariohost.Start(t)
 	h.RunScenario(t, "mcpClientOperations", "operate-a-delivered-system-P4", func(t *testing.T) {
@@ -69,7 +69,7 @@ func TestScenario_operate_a_delivered_system_P4(t *testing.T) {
 	})
 }
 
-// TestScenario_operate_a_delivered_system_P5 — Operate a Delivered System — [yes] · [no: scale/pause/resume] (use case operate-a-delivered-system; path schedule-fires → read-app-set → pull-telemetry → state-transition → record-status → operated-system-status-changed → compute-usage-recorded → intervention-outcome-note → merge-b → autoscale-decide → decision-nochange → render-manifests-c → publish-c → desired-state-published-c → record-published-c → operated-system-recorded-c → autoscale-decision-note-c → merge-c → end-bc).
+// TestScenario_operate_a_delivered_system_P5 — Operate a Delivered System — [yes] · [no: scale/pause/resume] (use case operate-a-delivered-system; path schedule-fires → read-app-set → pull-telemetry → state-transition → record-status → intervention-outcome-note → merge-b → autoscale-decide → decision-nochange → render-manifests-c → publish-c → record-published-c → autoscale-decision-note-c → merge-c → end-bc).
 func TestScenario_operate_a_delivered_system_P5(t *testing.T) {
 	h := scenariohost.Start(t)
 	h.RunScenario(t, "mcpClientOperations", "operate-a-delivered-system-P5", func(t *testing.T) {
@@ -77,7 +77,7 @@ func TestScenario_operate_a_delivered_system_P5(t *testing.T) {
 	})
 }
 
-// TestScenario_register_a_delivered_system_for_operation_P1 — Register a Delivered System for Operation (use case register-a-delivered-system-for-operation; path start → request-registration → seed-head-state → system-registered → note-register-once → confirm-registered → end).
+// TestScenario_register_a_delivered_system_for_operation_P1 — Register a Delivered System for Operation (use case register-a-delivered-system-for-operation; path start → request-registration → seed-head-state → note-register-once → confirm-registered → end).
 func TestScenario_register_a_delivered_system_for_operation_P1(t *testing.T) {
 	h := scenariohost.Start(t)
 	h.RunScenario(t, "mcpClientOperations", "register-a-delivered-system-for-operation-P1", func(t *testing.T) {
@@ -117,7 +117,7 @@ func TestScenario_view_operating_cost_projection_P2(t *testing.T) {
 	})
 }
 
-// TestScenario_withdraw_a_delivered_system_P1 — Withdraw a Delivered System — [yes] (use case withdraw-a-delivered-system; path start → request-withdraw → already-withdrawn → note-idempotent-withdraw → merge-out-outcome → merge-out → send-withdrawn → end).
+// TestScenario_withdraw_a_delivered_system_P1 — Withdraw a Delivered System — [yes] (use case withdraw-a-delivered-system; path start → request-withdraw → already-withdrawn → note-idempotent-withdraw → merge-out → send-withdrawn → end).
 func TestScenario_withdraw_a_delivered_system_P1(t *testing.T) {
 	h := scenariohost.Start(t)
 	h.RunScenario(t, "mcpClientOperations", "withdraw-a-delivered-system-P1", func(t *testing.T) {
@@ -125,7 +125,7 @@ func TestScenario_withdraw_a_delivered_system_P1(t *testing.T) {
 	})
 }
 
-// TestScenario_withdraw_a_delivered_system_P2 — Withdraw a Delivered System — [no: in flight] (use case withdraw-a-delivered-system; path start → request-withdraw → already-withdrawn → tear-down-runtime → record-final-usage → compute-usage-final → record-withdrawn → operated-system-withdrawn → merge-out → send-withdrawn → end).
+// TestScenario_withdraw_a_delivered_system_P2 — Withdraw a Delivered System — [no: in flight] (use case withdraw-a-delivered-system; path start → request-withdraw → already-withdrawn → tear-down-runtime → record-final-usage → record-withdrawn → merge-out → send-withdrawn → end).
 func TestScenario_withdraw_a_delivered_system_P2(t *testing.T) {
 	h := scenariohost.Start(t)
 	h.RunScenario(t, "mcpClientOperations", "withdraw-a-delivered-system-P2", func(t *testing.T) {

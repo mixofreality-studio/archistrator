@@ -11909,7 +11909,7 @@ func useCaseCoverageToContract(cov []projectstate.UseCaseCoverage) *UseCaseCover
 		for _, p := range uc.Paths {
 			out.Paths = append(out.Paths, PathCoverage{
 				Scenario: p.Scenario, Guards: nonNilStrings(p.Guards), Door: coverageDoorToContract(p.Door),
-				OutcomeNodes: nonNilStrings(p.OutcomeNodes), Problems: nonNilStrings(p.Problems),
+				Replies: nonNilStrings(p.Replies), Problems: nonNilStrings(p.Problems),
 			})
 		}
 		view.UseCases = append(view.UseCases, out)
@@ -15036,13 +15036,12 @@ func scenariosToContract(projected []scenario.Scenario, bindings map[string]proj
 	out := make([]ScenarioView, 0, len(projected))
 	for _, sc := range projected {
 		v := ScenarioView{
-			Id:            sc.ID,
-			UseCase:       sc.UseCase,
-			Title:         sc.Title,
-			Path:          nonNilStrings(sc.Path),
-			Guards:        guardsToContract(sc.Guards),
-			Preconditions: outcomeToContract(sc.Preconditions),
-			Stimuli:       make([]ScenarioStimulusView, 0, len(sc.Stimuli)),
+			Id:      sc.ID,
+			UseCase: sc.UseCase,
+			Title:   sc.Title,
+			Path:    nonNilStrings(sc.Path),
+			Guards:  guardsToContract(sc.Guards),
+			Stimuli: make([]ScenarioStimulusView, 0, len(sc.Stimuli)),
 		}
 		for _, st := range sc.Stimuli {
 			v.Stimuli = append(v.Stimuli, ScenarioStimulusView{
@@ -15053,7 +15052,7 @@ func scenariosToContract(projected []scenario.Scenario, bindings map[string]proj
 					Op: st.Input.Op, Call: st.Input.Call, Guard: st.Input.Guard,
 					Via: nonNilStrings(st.Input.Via),
 				},
-				Outcome: outcomeToContract(st.Outcome),
+				Replies: repliesToContract(st.Replies),
 			})
 		}
 		if b, ok := bindings[sc.ID]; ok {
@@ -15073,19 +15072,14 @@ func guardsToContract(gs []scenario.Guard) []ScenarioGuardView {
 	return out
 }
 
-func outcomeToContract(o scenario.Outcome) ScenarioOutcomeView {
-	v := ScenarioOutcomeView{
-		ExpectedOutputs: make([]ScenarioOutputView, 0, len(o.ExpectedOutputs)),
-		ExpectedStates:  make([]ScenarioStateView, 0, len(o.ExpectedStates)),
-		Hints:           nonNilStrings(o.Hints),
+// repliesToContract is a stimulus's replies on the wire: sequencing facts only (the sendSignal, the
+// actor it is addressed to, its lane, and whether it is immediate), never a payload.
+func repliesToContract(rs []scenario.Reply) []ReplyView {
+	out := make([]ReplyView, 0, len(rs))
+	for _, r := range rs {
+		out = append(out, ReplyView{Node: r.Node, To: r.To, Lane: r.Lane, Immediate: r.Immediate})
 	}
-	for _, out := range o.ExpectedOutputs {
-		v.ExpectedOutputs = append(v.ExpectedOutputs, ScenarioOutputView{Node: out.Node, Kind: out.Kind, To: out.To, Label: out.Label})
-	}
-	for _, st := range o.ExpectedStates {
-		v.ExpectedStates = append(v.ExpectedStates, ScenarioStateView{Node: st.Node, Object: st.Object, InState: st.InState})
-	}
-	return v
+	return out
 }
 
 func bindingToContract(b projectstate.ScenarioBinding) ScenarioBindingView {

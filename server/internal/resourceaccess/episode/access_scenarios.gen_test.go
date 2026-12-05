@@ -24,7 +24,7 @@ type inputExecuteAProjectActivityP1S1 struct {
 	Record    episode.EpisodeRecord `json:"record"`
 }
 
-// TestScenario_execute_a_project_activity_P1 — Execute a Project Activity — dispatch · yes (use case execute-a-project-activity; path pump-fires → activity-eligible → activity-lifecycle-open → next-task → task-kind → dispatch-task → observe-validate → staged-artifact → attempt-episode → exit-met → merge-advance-outcome → merge-advance → record-exit → activity-exit-recorded → recompute-ev → earned-value-recomputed → note-binary-exit → end).
+// TestScenario_execute_a_project_activity_P1 — Execute a Project Activity — dispatch · yes (use case execute-a-project-activity; path pump-fires → activity-eligible → next-task → task-kind → dispatch-task → observe-validate → exit-met → merge-advance → record-exit → recompute-ev → note-binary-exit → end).
 func TestScenario_execute_a_project_activity_P1(t *testing.T) {
 	h := scenariohost.Start(t)
 	h.RunScenario(t, "episodeAccess", "execute-a-project-activity-P1", func(t *testing.T) {
@@ -106,7 +106,7 @@ type inputExecuteAProjectActivityP2S1 struct {
 	Record    episode.EpisodeRecord `json:"record"`
 }
 
-// TestScenario_execute_a_project_activity_P2 — Execute a Project Activity — dispatch · no · no: exhausted · yes (use case execute-a-project-activity; path pump-fires → activity-eligible → activity-lifecycle-open → next-task → task-kind → dispatch-task → observe-validate → staged-artifact → attempt-episode → exit-met → retry-remain → escalate-operator → operator-steers → operator-note-recorded → operator-intervened → merge-advance → record-exit → activity-exit-recorded → recompute-ev → earned-value-recomputed → note-binary-exit → end).
+// TestScenario_execute_a_project_activity_P2 — Execute a Project Activity — dispatch · no · no: exhausted · yes (use case execute-a-project-activity; path pump-fires → activity-eligible → next-task → task-kind → dispatch-task → observe-validate → exit-met → retry-remain → escalate-operator → operator-steers → operator-intervened → merge-advance → record-exit → recompute-ev → note-binary-exit → end).
 func TestScenario_execute_a_project_activity_P2(t *testing.T) {
 	h := scenariohost.Start(t)
 	h.RunScenario(t, "episodeAccess", "execute-a-project-activity-P2", func(t *testing.T) {
@@ -166,7 +166,7 @@ type inputExecuteAProjectActivityP5S2 struct {
 	Record    episode.EpisodeRecord `json:"record"`
 }
 
-// TestScenario_execute_a_project_activity_P5 — Execute a Project Activity — dispatch · no · yes: retry · yes (use case execute-a-project-activity; path pump-fires → activity-eligible → activity-lifecycle-open → next-task → task-kind → dispatch-task → observe-validate → staged-artifact → attempt-episode → exit-met → retry-remain → dispatch-task → observe-validate → staged-artifact → attempt-episode → exit-met → merge-advance-outcome → merge-advance → record-exit → activity-exit-recorded → recompute-ev → earned-value-recomputed → note-binary-exit → end).
+// TestScenario_execute_a_project_activity_P5 — Execute a Project Activity — dispatch · no · yes: retry · yes (use case execute-a-project-activity; path pump-fires → activity-eligible → next-task → task-kind → dispatch-task → observe-validate → exit-met → retry-remain → dispatch-task → observe-validate → exit-met → merge-advance → record-exit → recompute-ev → note-binary-exit → end).
 func TestScenario_execute_a_project_activity_P5(t *testing.T) {
 	h := scenariohost.Start(t)
 	h.RunScenario(t, "episodeAccess", "execute-a-project-activity-P5", func(t *testing.T) {
@@ -273,7 +273,7 @@ type inputExecuteAProjectActivityP6S1 struct {
 	Record    episode.EpisodeRecord `json:"record"`
 }
 
-// TestScenario_execute_a_project_activity_P6 — Execute a Project Activity — dispatch · no · no: exhausted · no · yes (use case execute-a-project-activity; path pump-fires → activity-eligible → activity-lifecycle-open → next-task → task-kind → dispatch-task → observe-validate → staged-artifact → attempt-episode → exit-met → retry-remain → escalate-operator → operator-steers → operator-note-recorded → operator-intervened → escalate-operator → operator-steers → operator-note-recorded → operator-intervened → merge-advance → record-exit → activity-exit-recorded → recompute-ev → earned-value-recomputed → note-binary-exit → end).
+// TestScenario_execute_a_project_activity_P6 — Execute a Project Activity — dispatch · no · no: exhausted · no · yes (use case execute-a-project-activity; path pump-fires → activity-eligible → next-task → task-kind → dispatch-task → observe-validate → exit-met → retry-remain → escalate-operator → operator-steers → operator-intervened → escalate-operator → operator-steers → operator-intervened → merge-advance → record-exit → recompute-ev → note-binary-exit → end).
 func TestScenario_execute_a_project_activity_P6(t *testing.T) {
 	h := scenariohost.Start(t)
 	h.RunScenario(t, "episodeAccess", "execute-a-project-activity-P6", func(t *testing.T) {
@@ -335,7 +335,7 @@ type inputExecuteAProjectActivityP7S1 struct {
 	Record    episode.EpisodeRecord `json:"record"`
 }
 
-// TestScenario_execute_a_project_activity_P7 — Execute a Project Activity — review · agents only · sendBack: reopens the judged task as revision n+1 · dispatch · yes (use case execute-a-project-activity; path pump-fires → activity-eligible → activity-lifecycle-open → next-task → task-kind → propose-reviews → review-pr-open → requires-human → dispatch-reviewers-outcome → dispatch-reviewers → verdict → next-task → task-kind → dispatch-task → observe-validate → staged-artifact → attempt-episode → exit-met → merge-advance-outcome → merge-advance → record-exit → activity-exit-recorded → recompute-ev → earned-value-recomputed → note-binary-exit → end).
+// TestScenario_execute_a_project_activity_P7 — Execute a Project Activity — review · agents only · sendBack: reopens the judged task as revision n+1 · dispatch · yes (use case execute-a-project-activity; path pump-fires → activity-eligible → next-task → task-kind → propose-reviews → requires-human → dispatch-reviewers → verdict → next-task → task-kind → dispatch-task → observe-validate → exit-met → merge-advance → record-exit → recompute-ev → note-binary-exit → end).
 func TestScenario_execute_a_project_activity_P7(t *testing.T) {
 	h := scenariohost.Start(t)
 	h.RunScenario(t, "episodeAccess", "execute-a-project-activity-P7", func(t *testing.T) {
@@ -389,7 +389,7 @@ func TestScenario_execute_a_project_activity_P7(t *testing.T) {
 	})
 }
 
-// TestScenario_replan_under_scope_change_P2 — Replan Under Scope Change — [no: scope change] · [accept] (use case replan-under-scope-change; path start → raise-scope-trigger → snapshot → classify → reenter → amendment-session-open → rebuild-options → present → sdp-revision-staged → signal-sdp-revision-ready → mgmt → adopt → sdp-revision-adopted → committed-network-revised → merge-end → end).
+// TestScenario_replan_under_scope_change_P2 — Replan Under Scope Change — [no: scope change] · [accept] (use case replan-under-scope-change; path start → raise-scope-trigger → snapshot → classify → reenter → rebuild-options → present → signal-sdp-revision-ready → mgmt → adopt → merge-end → end).
 func TestScenario_replan_under_scope_change_P2(t *testing.T) {
 	h := scenariohost.Start(t)
 	h.RunScenario(t, "episodeAccess", "replan-under-scope-change-P2", func(t *testing.T) {
@@ -397,7 +397,7 @@ func TestScenario_replan_under_scope_change_P2(t *testing.T) {
 	})
 }
 
-// TestScenario_replan_under_scope_change_P3 — Replan Under Scope Change — [no: scope change] · [reject] (use case replan-under-scope-change; path start → raise-scope-trigger → snapshot → classify → reenter → amendment-session-open → rebuild-options → present → sdp-revision-staged → signal-sdp-revision-ready → mgmt → record-reject → sdp-revision-rejected → merge-end → end).
+// TestScenario_replan_under_scope_change_P3 — Replan Under Scope Change — [no: scope change] · [reject] (use case replan-under-scope-change; path start → raise-scope-trigger → snapshot → classify → reenter → rebuild-options → present → signal-sdp-revision-ready → mgmt → record-reject → merge-end → end).
 func TestScenario_replan_under_scope_change_P3(t *testing.T) {
 	h := scenariohost.Start(t)
 	h.RunScenario(t, "episodeAccess", "replan-under-scope-change-P3", func(t *testing.T) {
@@ -405,7 +405,7 @@ func TestScenario_replan_under_scope_change_P3(t *testing.T) {
 	})
 }
 
-// TestScenario_requeue_a_failed_construction_activity_P1 — Requeue a Failed Construction Activity (use case requeue-a-failed-construction-activity; path start → review-failure → read-attempts → read-failed-trace → show-failure-evidence → write-change → record-reopen → activity-reopened-state → failed-attempt-kept-state → requeue-note-pending-state → requeue-note-binding-hint → pump-fires → resume-activity → activity-resumed-state → requeue-note-delivered-state → resume-binding-hint → end).
+// TestScenario_requeue_a_failed_construction_activity_P1 — Requeue a Failed Construction Activity (use case requeue-a-failed-construction-activity; path start → review-failure → read-attempts → read-failed-trace → show-failure-evidence → write-change → record-reopen → requeue-note-binding-hint → pump-fires → resume-activity → resume-binding-hint → end).
 func TestScenario_requeue_a_failed_construction_activity_P1(t *testing.T) {
 	h := scenariohost.Start(t)
 	h.RunScenario(t, "episodeAccess", "requeue-a-failed-construction-activity-P1", func(t *testing.T) {

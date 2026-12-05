@@ -778,11 +778,11 @@ const (
 type OwnerScope string
 
 type PathCoverage struct {
-	Scenario     string       `json:"scenario"`
-	Guards       []string     `json:"guards"`
-	Door         CoverageDoor `json:"door"`
-	OutcomeNodes []string     `json:"outcomeNodes"`
-	Problems     []string     `json:"problems"`
+	Scenario string       `json:"scenario"`
+	Guards   []string     `json:"guards"`
+	Door     CoverageDoor `json:"door"`
+	Replies  []string     `json:"replies"`
+	Problems []string     `json:"problems"`
 }
 
 type PendingDependency struct {
@@ -953,6 +953,13 @@ type PumpStatus struct {
 	RunStartedAt *time.Time `json:"runStartedAt,omitempty"`
 }
 
+type ReplyView struct {
+	Node      string `json:"node"`
+	To        string `json:"to"`
+	Lane      string `json:"lane"`
+	Immediate bool   `json:"immediate"`
+}
+
 type ResearchInput struct {
 	Sources []ResearchSource `json:"sources"`
 }
@@ -1114,19 +1121,6 @@ type ScenarioInputView struct {
 	Via   []string `json:"via"`
 }
 
-type ScenarioOutcomeView struct {
-	ExpectedOutputs []ScenarioOutputView `json:"expectedOutputs"`
-	ExpectedStates  []ScenarioStateView  `json:"expectedStates"`
-	Hints           []string             `json:"hints"`
-}
-
-type ScenarioOutputView struct {
-	Node  string `json:"node"`
-	Kind  string `json:"kind"`
-	To    string `json:"to"`
-	Label string `json:"label"`
-}
-
 type ScenarioResultView struct {
 	Scenario   string `json:"scenario"`
 	Status     string `json:"status"`
@@ -1135,28 +1129,21 @@ type ScenarioResultView struct {
 	TraceRef   string `json:"traceRef"`
 }
 
-type ScenarioStateView struct {
-	Node    string `json:"node"`
-	Object  string `json:"object"`
-	InState string `json:"inState"`
-}
-
 type ScenarioStimulusView struct {
-	Seq     int64               `json:"seq"`
-	Node    string              `json:"node"`
-	Input   ScenarioInputView   `json:"input"`
-	Outcome ScenarioOutcomeView `json:"outcome"`
+	Seq     int64             `json:"seq"`
+	Node    string            `json:"node"`
+	Input   ScenarioInputView `json:"input"`
+	Replies []ReplyView       `json:"replies"`
 }
 
 type ScenarioView struct {
-	Id            string                 `json:"id"`
-	UseCase       string                 `json:"useCase"`
-	Title         string                 `json:"title"`
-	Path          []string               `json:"path"`
-	Guards        []ScenarioGuardView    `json:"guards"`
-	Preconditions ScenarioOutcomeView    `json:"preconditions"`
-	Stimuli       []ScenarioStimulusView `json:"stimuli"`
-	Binding       *ScenarioBindingView   `json:"binding,omitempty"`
+	Id      string                 `json:"id"`
+	UseCase string                 `json:"useCase"`
+	Title   string                 `json:"title"`
+	Path    []string               `json:"path"`
+	Guards  []ScenarioGuardView    `json:"guards"`
+	Stimuli []ScenarioStimulusView `json:"stimuli"`
+	Binding *ScenarioBindingView   `json:"binding,omitempty"`
 }
 
 type ServiceContract struct {

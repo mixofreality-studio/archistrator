@@ -34,7 +34,7 @@ type inputActivityExecutionAccessAddAUseCaseToAnInFlightProjectP1S1 struct {
 	IdempotencyKey          fwra.IdempotencyKey         `json:"idempotencyKey"`
 }
 
-// TestScenario_ActivityExecutionAccess_add_a_use_case_to_an_in_flight_project_P1 — Add a Use Case to an In-Flight Project — [variation] · [no] (use case add-a-use-case-to-an-in-flight-project; path start → capture-uc → core-check → merge-amend-outcome → merge-amend → reopen-slot → use-case-model-amendment-open → redraft-review → amended-use-case-draft-approved → commit-stale → use-case-model-recommitted → downstream-artifacts-stale → reconcile → stale-artifacts-reconciled → reconcile-ack-note → replan-check → merge-out → end).
+// TestScenario_ActivityExecutionAccess_add_a_use_case_to_an_in_flight_project_P1 — Add a Use Case to an In-Flight Project — [variation] · [no] (use case add-a-use-case-to-an-in-flight-project; path start → capture-uc → core-check → merge-amend → reopen-slot → redraft-review → commit-stale → reconcile → reconcile-ack-note → replan-check → merge-out → end).
 func TestScenario_ActivityExecutionAccess_add_a_use_case_to_an_in_flight_project_P1(t *testing.T) {
 	h := scenariohost.Start(t)
 	h.RunScenario(t, "activityExecutionAccess", "add-a-use-case-to-an-in-flight-project-P1", func(t *testing.T) {
@@ -128,7 +128,7 @@ func TestScenario_ActivityExecutionAccess_add_a_use_case_to_an_in_flight_project
 	})
 }
 
-// TestScenario_ActivityExecutionAccess_add_a_use_case_to_an_in_flight_project_P2 — Add a Use Case to an In-Flight Project — [variation] · [yes] (use case add-a-use-case-to-an-in-flight-project; path start → capture-uc → core-check → merge-amend-outcome → merge-amend → reopen-slot → use-case-model-amendment-open → redraft-review → amended-use-case-draft-approved → commit-stale → use-case-model-recommitted → downstream-artifacts-stale → reconcile → stale-artifacts-reconciled → reconcile-ack-note → replan-check → replan → replan-trigger-recorded → replan-async-note → merge-out → end).
+// TestScenario_ActivityExecutionAccess_add_a_use_case_to_an_in_flight_project_P2 — Add a Use Case to an In-Flight Project — [variation] · [yes] (use case add-a-use-case-to-an-in-flight-project; path start → capture-uc → core-check → merge-amend → reopen-slot → redraft-review → commit-stale → reconcile → reconcile-ack-note → replan-check → replan → replan-async-note → merge-out → end).
 func TestScenario_ActivityExecutionAccess_add_a_use_case_to_an_in_flight_project_P2(t *testing.T) {
 	h := scenariohost.Start(t)
 	h.RunScenario(t, "activityExecutionAccess", "add-a-use-case-to-an-in-flight-project-P2", func(t *testing.T) {
@@ -136,7 +136,7 @@ func TestScenario_ActivityExecutionAccess_add_a_use_case_to_an_in_flight_project
 	})
 }
 
-// TestScenario_ActivityExecutionAccess_add_a_use_case_to_an_in_flight_project_P3 — Add a Use Case to an In-Flight Project — [core: rare] · [no] (use case add-a-use-case-to-an-in-flight-project; path start → capture-uc → core-check → revalidate → design-health-findings-signal → merge-amend → reopen-slot → use-case-model-amendment-open → redraft-review → amended-use-case-draft-approved → commit-stale → use-case-model-recommitted → downstream-artifacts-stale → reconcile → stale-artifacts-reconciled → reconcile-ack-note → replan-check → merge-out → end).
+// TestScenario_ActivityExecutionAccess_add_a_use_case_to_an_in_flight_project_P3 — Add a Use Case to an In-Flight Project — [core: rare] · [no] (use case add-a-use-case-to-an-in-flight-project; path start → capture-uc → core-check → revalidate → design-health-findings-signal → merge-amend → reopen-slot → redraft-review → commit-stale → reconcile → reconcile-ack-note → replan-check → merge-out → end).
 func TestScenario_ActivityExecutionAccess_add_a_use_case_to_an_in_flight_project_P3(t *testing.T) {
 	h := scenariohost.Start(t)
 	h.RunScenario(t, "activityExecutionAccess", "add-a-use-case-to-an-in-flight-project-P3", func(t *testing.T) {
@@ -144,7 +144,7 @@ func TestScenario_ActivityExecutionAccess_add_a_use_case_to_an_in_flight_project
 	})
 }
 
-// TestScenario_ActivityExecutionAccess_add_a_use_case_to_an_in_flight_project_P4 — Add a Use Case to an In-Flight Project — [core: rare] · [yes] (use case add-a-use-case-to-an-in-flight-project; path start → capture-uc → core-check → revalidate → design-health-findings-signal → merge-amend → reopen-slot → use-case-model-amendment-open → redraft-review → amended-use-case-draft-approved → commit-stale → use-case-model-recommitted → downstream-artifacts-stale → reconcile → stale-artifacts-reconciled → reconcile-ack-note → replan-check → replan → replan-trigger-recorded → replan-async-note → merge-out → end).
+// TestScenario_ActivityExecutionAccess_add_a_use_case_to_an_in_flight_project_P4 — Add a Use Case to an In-Flight Project — [core: rare] · [yes] (use case add-a-use-case-to-an-in-flight-project; path start → capture-uc → core-check → revalidate → design-health-findings-signal → merge-amend → reopen-slot → redraft-review → commit-stale → reconcile → reconcile-ack-note → replan-check → replan → replan-async-note → merge-out → end).
 func TestScenario_ActivityExecutionAccess_add_a_use_case_to_an_in_flight_project_P4(t *testing.T) {
 	h := scenariohost.Start(t)
 	h.RunScenario(t, "activityExecutionAccess", "add-a-use-case-to-an-in-flight-project-P4", func(t *testing.T) {
@@ -152,7 +152,7 @@ func TestScenario_ActivityExecutionAccess_add_a_use_case_to_an_in_flight_project
 	})
 }
 
-// TestScenario_ActivityExecutionAccess_ask_a_clarifying_question_during_review_P1 — Ask a Clarifying Question During Review — [yes: session branch] · [yes] (use case ask-a-clarifying-question-during-review; path start → write-questions → artifact-state → append-session-branch → thread-open-on-session-branch → merge-recorded → dispatch-answer-job → answer-ran → record-answers → question-answered → merge-answered → approve-unblocked → note-open-tally-convention → warn-open-questions → end).
+// TestScenario_ActivityExecutionAccess_ask_a_clarifying_question_during_review_P1 — Ask a Clarifying Question During Review — [yes: session branch] · [yes] (use case ask-a-clarifying-question-during-review; path start → write-questions → artifact-state → append-session-branch → merge-recorded → dispatch-answer-job → answer-ran → record-answers → merge-answered → approve-unblocked → note-open-tally-convention → warn-open-questions → end).
 func TestScenario_ActivityExecutionAccess_ask_a_clarifying_question_during_review_P1(t *testing.T) {
 	h := scenariohost.Start(t)
 	h.RunScenario(t, "activityExecutionAccess", "ask-a-clarifying-question-during-review-P1", func(t *testing.T) {
@@ -173,7 +173,7 @@ type inputActivityExecutionAccessAskAClarifyingQuestionDuringReviewP2S1 struct {
 	IdempotencyKey          fwra.IdempotencyKey          `json:"idempotencyKey"`
 }
 
-// TestScenario_ActivityExecutionAccess_ask_a_clarifying_question_during_review_P2 — Ask a Clarifying Question During Review — [yes: session branch] · [no: dispatch miss] (use case ask-a-clarifying-question-during-review; path start → write-questions → artifact-state → append-session-branch → thread-open-on-session-branch → merge-recorded → dispatch-answer-job → answer-ran → remain-open → question-still-open → merge-answered → approve-unblocked → note-open-tally-convention → warn-open-questions → end).
+// TestScenario_ActivityExecutionAccess_ask_a_clarifying_question_during_review_P2 — Ask a Clarifying Question During Review — [yes: session branch] · [no: dispatch miss] (use case ask-a-clarifying-question-during-review; path start → write-questions → artifact-state → append-session-branch → merge-recorded → dispatch-answer-job → answer-ran → remain-open → merge-answered → approve-unblocked → note-open-tally-convention → warn-open-questions → end).
 func TestScenario_ActivityExecutionAccess_ask_a_clarifying_question_during_review_P2(t *testing.T) {
 	h := scenariohost.Start(t)
 	h.RunScenario(t, "activityExecutionAccess", "ask-a-clarifying-question-during-review-P2", func(t *testing.T) {
@@ -1433,7 +1433,7 @@ func TestScenario_ActivityExecutionAccess_ask_a_clarifying_question_during_revie
 	})
 }
 
-// TestScenario_ActivityExecutionAccess_ask_a_clarifying_question_during_review_P3 — Ask a Clarifying Question During Review — [no: committed] · [yes] (use case ask-a-clarifying-question-during-review; path start → write-questions → artifact-state → seed-main-thread → thread-seeded-on-main → merge-recorded → dispatch-answer-job → answer-ran → record-answers → question-answered → merge-answered → approve-unblocked → note-open-tally-convention → warn-open-questions → end).
+// TestScenario_ActivityExecutionAccess_ask_a_clarifying_question_during_review_P3 — Ask a Clarifying Question During Review — [no: committed] · [yes] (use case ask-a-clarifying-question-during-review; path start → write-questions → artifact-state → seed-main-thread → merge-recorded → dispatch-answer-job → answer-ran → record-answers → merge-answered → approve-unblocked → note-open-tally-convention → warn-open-questions → end).
 func TestScenario_ActivityExecutionAccess_ask_a_clarifying_question_during_review_P3(t *testing.T) {
 	h := scenariohost.Start(t)
 	h.RunScenario(t, "activityExecutionAccess", "ask-a-clarifying-question-during-review-P3", func(t *testing.T) {
@@ -1441,7 +1441,7 @@ func TestScenario_ActivityExecutionAccess_ask_a_clarifying_question_during_revie
 	})
 }
 
-// TestScenario_ActivityExecutionAccess_commit_to_a_project_option_P1 — Commit to a Project Option — [commit] · [no] (use case commit-to-a-project-option; path start → await-decision → present-sdp-review → review-options → decision → bind-option → apply-price → commit-option → sdp-review-committed → construction-work-items-opened → revoke-window → merge → end).
+// TestScenario_ActivityExecutionAccess_commit_to_a_project_option_P1 — Commit to a Project Option — [commit] · [no] (use case commit-to-a-project-option; path start → await-decision → present-sdp-review → review-options → decision → bind-option → apply-price → commit-option → revoke-window → merge → end).
 func TestScenario_ActivityExecutionAccess_commit_to_a_project_option_P1(t *testing.T) {
 	h := scenariohost.Start(t)
 	h.RunScenario(t, "activityExecutionAccess", "commit-to-a-project-option-P1", func(t *testing.T) {
@@ -1449,7 +1449,7 @@ func TestScenario_ActivityExecutionAccess_commit_to_a_project_option_P1(t *testi
 	})
 }
 
-// TestScenario_ActivityExecutionAccess_commit_to_a_project_option_P2 — Commit to a Project Option — [commit] · [yes] (use case commit-to-a-project-option; path start → await-decision → present-sdp-review → review-options → decision → bind-option → apply-price → commit-option → sdp-review-committed → construction-work-items-opened → revoke-window → revoke → sdp-review-revoked → merge → end).
+// TestScenario_ActivityExecutionAccess_commit_to_a_project_option_P2 — Commit to a Project Option — [commit] · [yes] (use case commit-to-a-project-option; path start → await-decision → present-sdp-review → review-options → decision → bind-option → apply-price → commit-option → revoke-window → revoke → merge → end).
 func TestScenario_ActivityExecutionAccess_commit_to_a_project_option_P2(t *testing.T) {
 	h := scenariohost.Start(t)
 	h.RunScenario(t, "activityExecutionAccess", "commit-to-a-project-option-P2", func(t *testing.T) {
@@ -1457,7 +1457,7 @@ func TestScenario_ActivityExecutionAccess_commit_to_a_project_option_P2(t *testi
 	})
 }
 
-// TestScenario_ActivityExecutionAccess_execute_a_project_activity_P1 — Execute a Project Activity — dispatch · yes (use case execute-a-project-activity; path pump-fires → activity-eligible → activity-lifecycle-open → next-task → task-kind → dispatch-task → observe-validate → staged-artifact → attempt-episode → exit-met → merge-advance-outcome → merge-advance → record-exit → activity-exit-recorded → recompute-ev → earned-value-recomputed → note-binary-exit → end).
+// TestScenario_ActivityExecutionAccess_execute_a_project_activity_P1 — Execute a Project Activity — dispatch · yes (use case execute-a-project-activity; path pump-fires → activity-eligible → next-task → task-kind → dispatch-task → observe-validate → exit-met → merge-advance → record-exit → recompute-ev → note-binary-exit → end).
 func TestScenario_ActivityExecutionAccess_execute_a_project_activity_P1(t *testing.T) {
 	h := scenariohost.Start(t)
 	h.RunScenario(t, "activityExecutionAccess", "execute-a-project-activity-P1", func(t *testing.T) {
@@ -1465,7 +1465,7 @@ func TestScenario_ActivityExecutionAccess_execute_a_project_activity_P1(t *testi
 	})
 }
 
-// TestScenario_ActivityExecutionAccess_execute_a_project_activity_P2 — Execute a Project Activity — dispatch · no · no: exhausted · yes (use case execute-a-project-activity; path pump-fires → activity-eligible → activity-lifecycle-open → next-task → task-kind → dispatch-task → observe-validate → staged-artifact → attempt-episode → exit-met → retry-remain → escalate-operator → operator-steers → operator-note-recorded → operator-intervened → merge-advance → record-exit → activity-exit-recorded → recompute-ev → earned-value-recomputed → note-binary-exit → end).
+// TestScenario_ActivityExecutionAccess_execute_a_project_activity_P2 — Execute a Project Activity — dispatch · no · no: exhausted · yes (use case execute-a-project-activity; path pump-fires → activity-eligible → next-task → task-kind → dispatch-task → observe-validate → exit-met → retry-remain → escalate-operator → operator-steers → operator-intervened → merge-advance → record-exit → recompute-ev → note-binary-exit → end).
 func TestScenario_ActivityExecutionAccess_execute_a_project_activity_P2(t *testing.T) {
 	h := scenariohost.Start(t)
 	h.RunScenario(t, "activityExecutionAccess", "execute-a-project-activity-P2", func(t *testing.T) {
@@ -1473,7 +1473,7 @@ func TestScenario_ActivityExecutionAccess_execute_a_project_activity_P2(t *testi
 	})
 }
 
-// TestScenario_ActivityExecutionAccess_execute_a_project_activity_P3 — Execute a Project Activity — review · agents only · approve (use case execute-a-project-activity; path pump-fires → activity-eligible → activity-lifecycle-open → next-task → task-kind → propose-reviews → review-pr-open → requires-human → dispatch-reviewers-outcome → dispatch-reviewers → verdict → commit-artifact → artifact-committed → review-pr-merged → seal-project-phase → project-phase-advanced → merge-advance → record-exit → activity-exit-recorded → recompute-ev → earned-value-recomputed → note-binary-exit → end).
+// TestScenario_ActivityExecutionAccess_execute_a_project_activity_P3 — Execute a Project Activity — review · agents only · approve (use case execute-a-project-activity; path pump-fires → activity-eligible → next-task → task-kind → propose-reviews → requires-human → dispatch-reviewers → verdict → commit-artifact → seal-project-phase → merge-advance → record-exit → recompute-ev → note-binary-exit → end).
 func TestScenario_ActivityExecutionAccess_execute_a_project_activity_P3(t *testing.T) {
 	h := scenariohost.Start(t)
 	h.RunScenario(t, "activityExecutionAccess", "execute-a-project-activity-P3", func(t *testing.T) {
@@ -1481,7 +1481,7 @@ func TestScenario_ActivityExecutionAccess_execute_a_project_activity_P3(t *testi
 	})
 }
 
-// TestScenario_ActivityExecutionAccess_execute_a_project_activity_P4 — Execute a Project Activity — review · human required · approve (use case execute-a-project-activity; path pump-fires → activity-eligible → activity-lifecycle-open → next-task → task-kind → propose-reviews → review-pr-open → requires-human → human-decision-asked → human-decision → verdict → commit-artifact → artifact-committed → review-pr-merged → seal-project-phase → project-phase-advanced → merge-advance → record-exit → activity-exit-recorded → recompute-ev → earned-value-recomputed → note-binary-exit → end).
+// TestScenario_ActivityExecutionAccess_execute_a_project_activity_P4 — Execute a Project Activity — review · human required · approve (use case execute-a-project-activity; path pump-fires → activity-eligible → next-task → task-kind → propose-reviews → requires-human → human-decision-asked → human-decision → verdict → commit-artifact → seal-project-phase → merge-advance → record-exit → recompute-ev → note-binary-exit → end).
 func TestScenario_ActivityExecutionAccess_execute_a_project_activity_P4(t *testing.T) {
 	h := scenariohost.Start(t)
 	h.RunScenario(t, "activityExecutionAccess", "execute-a-project-activity-P4", func(t *testing.T) {
@@ -1489,7 +1489,7 @@ func TestScenario_ActivityExecutionAccess_execute_a_project_activity_P4(t *testi
 	})
 }
 
-// TestScenario_ActivityExecutionAccess_execute_a_project_activity_P5 — Execute a Project Activity — dispatch · no · yes: retry · yes (use case execute-a-project-activity; path pump-fires → activity-eligible → activity-lifecycle-open → next-task → task-kind → dispatch-task → observe-validate → staged-artifact → attempt-episode → exit-met → retry-remain → dispatch-task → observe-validate → staged-artifact → attempt-episode → exit-met → merge-advance-outcome → merge-advance → record-exit → activity-exit-recorded → recompute-ev → earned-value-recomputed → note-binary-exit → end).
+// TestScenario_ActivityExecutionAccess_execute_a_project_activity_P5 — Execute a Project Activity — dispatch · no · yes: retry · yes (use case execute-a-project-activity; path pump-fires → activity-eligible → next-task → task-kind → dispatch-task → observe-validate → exit-met → retry-remain → dispatch-task → observe-validate → exit-met → merge-advance → record-exit → recompute-ev → note-binary-exit → end).
 func TestScenario_ActivityExecutionAccess_execute_a_project_activity_P5(t *testing.T) {
 	h := scenariohost.Start(t)
 	h.RunScenario(t, "activityExecutionAccess", "execute-a-project-activity-P5", func(t *testing.T) {
@@ -1497,7 +1497,7 @@ func TestScenario_ActivityExecutionAccess_execute_a_project_activity_P5(t *testi
 	})
 }
 
-// TestScenario_ActivityExecutionAccess_execute_a_project_activity_P6 — Execute a Project Activity — dispatch · no · no: exhausted · no · yes (use case execute-a-project-activity; path pump-fires → activity-eligible → activity-lifecycle-open → next-task → task-kind → dispatch-task → observe-validate → staged-artifact → attempt-episode → exit-met → retry-remain → escalate-operator → operator-steers → operator-note-recorded → operator-intervened → escalate-operator → operator-steers → operator-note-recorded → operator-intervened → merge-advance → record-exit → activity-exit-recorded → recompute-ev → earned-value-recomputed → note-binary-exit → end).
+// TestScenario_ActivityExecutionAccess_execute_a_project_activity_P6 — Execute a Project Activity — dispatch · no · no: exhausted · no · yes (use case execute-a-project-activity; path pump-fires → activity-eligible → next-task → task-kind → dispatch-task → observe-validate → exit-met → retry-remain → escalate-operator → operator-steers → operator-intervened → escalate-operator → operator-steers → operator-intervened → merge-advance → record-exit → recompute-ev → note-binary-exit → end).
 func TestScenario_ActivityExecutionAccess_execute_a_project_activity_P6(t *testing.T) {
 	h := scenariohost.Start(t)
 	h.RunScenario(t, "activityExecutionAccess", "execute-a-project-activity-P6", func(t *testing.T) {
@@ -1505,7 +1505,7 @@ func TestScenario_ActivityExecutionAccess_execute_a_project_activity_P6(t *testi
 	})
 }
 
-// TestScenario_ActivityExecutionAccess_execute_a_project_activity_P7 — Execute a Project Activity — review · agents only · sendBack: reopens the judged task as revision n+1 · dispatch · yes (use case execute-a-project-activity; path pump-fires → activity-eligible → activity-lifecycle-open → next-task → task-kind → propose-reviews → review-pr-open → requires-human → dispatch-reviewers-outcome → dispatch-reviewers → verdict → next-task → task-kind → dispatch-task → observe-validate → staged-artifact → attempt-episode → exit-met → merge-advance-outcome → merge-advance → record-exit → activity-exit-recorded → recompute-ev → earned-value-recomputed → note-binary-exit → end).
+// TestScenario_ActivityExecutionAccess_execute_a_project_activity_P7 — Execute a Project Activity — review · agents only · sendBack: reopens the judged task as revision n+1 · dispatch · yes (use case execute-a-project-activity; path pump-fires → activity-eligible → next-task → task-kind → propose-reviews → requires-human → dispatch-reviewers → verdict → next-task → task-kind → dispatch-task → observe-validate → exit-met → merge-advance → record-exit → recompute-ev → note-binary-exit → end).
 func TestScenario_ActivityExecutionAccess_execute_a_project_activity_P7(t *testing.T) {
 	h := scenariohost.Start(t)
 	h.RunScenario(t, "activityExecutionAccess", "execute-a-project-activity-P7", func(t *testing.T) {
@@ -1513,7 +1513,7 @@ func TestScenario_ActivityExecutionAccess_execute_a_project_activity_P7(t *testi
 	})
 }
 
-// TestScenario_ActivityExecutionAccess_replan_under_scope_change_P2 — Replan Under Scope Change — [no: scope change] · [accept] (use case replan-under-scope-change; path start → raise-scope-trigger → snapshot → classify → reenter → amendment-session-open → rebuild-options → present → sdp-revision-staged → signal-sdp-revision-ready → mgmt → adopt → sdp-revision-adopted → committed-network-revised → merge-end → end).
+// TestScenario_ActivityExecutionAccess_replan_under_scope_change_P2 — Replan Under Scope Change — [no: scope change] · [accept] (use case replan-under-scope-change; path start → raise-scope-trigger → snapshot → classify → reenter → rebuild-options → present → signal-sdp-revision-ready → mgmt → adopt → merge-end → end).
 func TestScenario_ActivityExecutionAccess_replan_under_scope_change_P2(t *testing.T) {
 	h := scenariohost.Start(t)
 	h.RunScenario(t, "activityExecutionAccess", "replan-under-scope-change-P2", func(t *testing.T) {
@@ -1521,7 +1521,7 @@ func TestScenario_ActivityExecutionAccess_replan_under_scope_change_P2(t *testin
 	})
 }
 
-// TestScenario_ActivityExecutionAccess_replan_under_scope_change_P3 — Replan Under Scope Change — [no: scope change] · [reject] (use case replan-under-scope-change; path start → raise-scope-trigger → snapshot → classify → reenter → amendment-session-open → rebuild-options → present → sdp-revision-staged → signal-sdp-revision-ready → mgmt → record-reject → sdp-revision-rejected → merge-end → end).
+// TestScenario_ActivityExecutionAccess_replan_under_scope_change_P3 — Replan Under Scope Change — [no: scope change] · [reject] (use case replan-under-scope-change; path start → raise-scope-trigger → snapshot → classify → reenter → rebuild-options → present → signal-sdp-revision-ready → mgmt → record-reject → merge-end → end).
 func TestScenario_ActivityExecutionAccess_replan_under_scope_change_P3(t *testing.T) {
 	h := scenariohost.Start(t)
 	h.RunScenario(t, "activityExecutionAccess", "replan-under-scope-change-P3", func(t *testing.T) {
@@ -1529,7 +1529,7 @@ func TestScenario_ActivityExecutionAccess_replan_under_scope_change_P3(t *testin
 	})
 }
 
-// TestScenario_ActivityExecutionAccess_requeue_a_failed_construction_activity_P1 — Requeue a Failed Construction Activity (use case requeue-a-failed-construction-activity; path start → review-failure → read-attempts → read-failed-trace → show-failure-evidence → write-change → record-reopen → activity-reopened-state → failed-attempt-kept-state → requeue-note-pending-state → requeue-note-binding-hint → pump-fires → resume-activity → activity-resumed-state → requeue-note-delivered-state → resume-binding-hint → end).
+// TestScenario_ActivityExecutionAccess_requeue_a_failed_construction_activity_P1 — Requeue a Failed Construction Activity (use case requeue-a-failed-construction-activity; path start → review-failure → read-attempts → read-failed-trace → show-failure-evidence → write-change → record-reopen → requeue-note-binding-hint → pump-fires → resume-activity → resume-binding-hint → end).
 func TestScenario_ActivityExecutionAccess_requeue_a_failed_construction_activity_P1(t *testing.T) {
 	h := scenariohost.Start(t)
 	h.RunScenario(t, "activityExecutionAccess", "requeue-a-failed-construction-activity-P1", func(t *testing.T) {
@@ -1537,7 +1537,7 @@ func TestScenario_ActivityExecutionAccess_requeue_a_failed_construction_activity
 	})
 }
 
-// TestScenario_ActivityExecutionAccess_resume_paused_construction_P1 — Resume Paused Construction — [no] · [yes] (use case resume-paused-construction; path start → see-paused → choose-resume → note-resume-run-state → halt-check → pause-settled → record-resume → run-state-running → pump-fires → continue → activity-started → end).
+// TestScenario_ActivityExecutionAccess_resume_paused_construction_P1 — Resume Paused Construction — [no] · [yes] (use case resume-paused-construction; path start → see-paused → choose-resume → note-resume-run-state → halt-check → pause-settled → record-resume → pump-fires → continue → end).
 func TestScenario_ActivityExecutionAccess_resume_paused_construction_P1(t *testing.T) {
 	h := scenariohost.Start(t)
 	h.RunScenario(t, "activityExecutionAccess", "resume-paused-construction-P1", func(t *testing.T) {
@@ -1545,7 +1545,7 @@ func TestScenario_ActivityExecutionAccess_resume_paused_construction_P1(t *testi
 	})
 }
 
-// TestScenario_ActivityExecutionAccess_resume_paused_construction_P3 — Resume Paused Construction — [yes] (use case resume-paused-construction; path start → see-paused → choose-resume → note-resume-run-state → halt-check → release-halt-outcome → release-halt → pump-fires → continue → activity-started → end).
+// TestScenario_ActivityExecutionAccess_resume_paused_construction_P3 — Resume Paused Construction — [yes] (use case resume-paused-construction; path start → see-paused → choose-resume → note-resume-run-state → halt-check → release-halt → pump-fires → continue → end).
 func TestScenario_ActivityExecutionAccess_resume_paused_construction_P3(t *testing.T) {
 	h := scenariohost.Start(t)
 	h.RunScenario(t, "activityExecutionAccess", "resume-paused-construction-P3", func(t *testing.T) {
@@ -1553,7 +1553,7 @@ func TestScenario_ActivityExecutionAccess_resume_paused_construction_P3(t *testi
 	})
 }
 
-// TestScenario_ActivityExecutionAccess_send_back_change_requests_for_a_redraft_P1 — Send Back Change Requests for a Redraft — [yes] (use case send-back-change-requests-for-a-redraft; path start → anchor-comments → note-comment-anchor → send-back → obj-draft-sent-back → retain-thread → obj-thread-open → redraft → respond-per-comment → obj-thread-answered → restage → obj-draft-restaged → signal-present-amended-draft → re-review → resolved → close-comments → obj-thread-resolved → end).
+// TestScenario_ActivityExecutionAccess_send_back_change_requests_for_a_redraft_P1 — Send Back Change Requests for a Redraft — [yes] (use case send-back-change-requests-for-a-redraft; path start → anchor-comments → note-comment-anchor → send-back → retain-thread → redraft → respond-per-comment → restage → signal-present-amended-draft → re-review → resolved → close-comments → end).
 func TestScenario_ActivityExecutionAccess_send_back_change_requests_for_a_redraft_P1(t *testing.T) {
 	h := scenariohost.Start(t)
 	h.RunScenario(t, "activityExecutionAccess", "send-back-change-requests-for-a-redraft-P1", func(t *testing.T) {
@@ -1561,7 +1561,7 @@ func TestScenario_ActivityExecutionAccess_send_back_change_requests_for_a_redraf
 	})
 }
 
-// TestScenario_ActivityExecutionAccess_send_back_change_requests_for_a_redraft_P2 — Send Back Change Requests for a Redraft — [no: iterate] · [yes] (use case send-back-change-requests-for-a-redraft; path start → anchor-comments → note-comment-anchor → send-back → obj-draft-sent-back → retain-thread → obj-thread-open → redraft → respond-per-comment → obj-thread-answered → restage → obj-draft-restaged → signal-present-amended-draft → re-review → resolved → anchor-comments → note-comment-anchor → send-back → obj-draft-sent-back → retain-thread → obj-thread-open → redraft → respond-per-comment → obj-thread-answered → restage → obj-draft-restaged → signal-present-amended-draft → re-review → resolved → close-comments → obj-thread-resolved → end).
+// TestScenario_ActivityExecutionAccess_send_back_change_requests_for_a_redraft_P2 — Send Back Change Requests for a Redraft — [no: iterate] · [yes] (use case send-back-change-requests-for-a-redraft; path start → anchor-comments → note-comment-anchor → send-back → retain-thread → redraft → respond-per-comment → restage → signal-present-amended-draft → re-review → resolved → anchor-comments → note-comment-anchor → send-back → retain-thread → redraft → respond-per-comment → restage → signal-present-amended-draft → re-review → resolved → close-comments → end).
 func TestScenario_ActivityExecutionAccess_send_back_change_requests_for_a_redraft_P2(t *testing.T) {
 	h := scenariohost.Start(t)
 	h.RunScenario(t, "activityExecutionAccess", "send-back-change-requests-for-a-redraft-P2", func(t *testing.T) {
@@ -1569,7 +1569,7 @@ func TestScenario_ActivityExecutionAccess_send_back_change_requests_for_a_redraf
 	})
 }
 
-// TestScenario_DesignSessionAccess_add_a_use_case_to_an_in_flight_project_P1 — Add a Use Case to an In-Flight Project — [variation] · [no] (use case add-a-use-case-to-an-in-flight-project; path start → capture-uc → core-check → merge-amend-outcome → merge-amend → reopen-slot → use-case-model-amendment-open → redraft-review → amended-use-case-draft-approved → commit-stale → use-case-model-recommitted → downstream-artifacts-stale → reconcile → stale-artifacts-reconciled → reconcile-ack-note → replan-check → merge-out → end).
+// TestScenario_DesignSessionAccess_add_a_use_case_to_an_in_flight_project_P1 — Add a Use Case to an In-Flight Project — [variation] · [no] (use case add-a-use-case-to-an-in-flight-project; path start → capture-uc → core-check → merge-amend → reopen-slot → redraft-review → commit-stale → reconcile → reconcile-ack-note → replan-check → merge-out → end).
 func TestScenario_DesignSessionAccess_add_a_use_case_to_an_in_flight_project_P1(t *testing.T) {
 	h := scenariohost.Start(t)
 	h.RunScenario(t, "designSessionAccess", "add-a-use-case-to-an-in-flight-project-P1", func(t *testing.T) {
@@ -1577,7 +1577,7 @@ func TestScenario_DesignSessionAccess_add_a_use_case_to_an_in_flight_project_P1(
 	})
 }
 
-// TestScenario_DesignSessionAccess_add_a_use_case_to_an_in_flight_project_P2 — Add a Use Case to an In-Flight Project — [variation] · [yes] (use case add-a-use-case-to-an-in-flight-project; path start → capture-uc → core-check → merge-amend-outcome → merge-amend → reopen-slot → use-case-model-amendment-open → redraft-review → amended-use-case-draft-approved → commit-stale → use-case-model-recommitted → downstream-artifacts-stale → reconcile → stale-artifacts-reconciled → reconcile-ack-note → replan-check → replan → replan-trigger-recorded → replan-async-note → merge-out → end).
+// TestScenario_DesignSessionAccess_add_a_use_case_to_an_in_flight_project_P2 — Add a Use Case to an In-Flight Project — [variation] · [yes] (use case add-a-use-case-to-an-in-flight-project; path start → capture-uc → core-check → merge-amend → reopen-slot → redraft-review → commit-stale → reconcile → reconcile-ack-note → replan-check → replan → replan-async-note → merge-out → end).
 func TestScenario_DesignSessionAccess_add_a_use_case_to_an_in_flight_project_P2(t *testing.T) {
 	h := scenariohost.Start(t)
 	h.RunScenario(t, "designSessionAccess", "add-a-use-case-to-an-in-flight-project-P2", func(t *testing.T) {
@@ -1585,7 +1585,7 @@ func TestScenario_DesignSessionAccess_add_a_use_case_to_an_in_flight_project_P2(
 	})
 }
 
-// TestScenario_DesignSessionAccess_add_a_use_case_to_an_in_flight_project_P3 — Add a Use Case to an In-Flight Project — [core: rare] · [no] (use case add-a-use-case-to-an-in-flight-project; path start → capture-uc → core-check → revalidate → design-health-findings-signal → merge-amend → reopen-slot → use-case-model-amendment-open → redraft-review → amended-use-case-draft-approved → commit-stale → use-case-model-recommitted → downstream-artifacts-stale → reconcile → stale-artifacts-reconciled → reconcile-ack-note → replan-check → merge-out → end).
+// TestScenario_DesignSessionAccess_add_a_use_case_to_an_in_flight_project_P3 — Add a Use Case to an In-Flight Project — [core: rare] · [no] (use case add-a-use-case-to-an-in-flight-project; path start → capture-uc → core-check → revalidate → design-health-findings-signal → merge-amend → reopen-slot → redraft-review → commit-stale → reconcile → reconcile-ack-note → replan-check → merge-out → end).
 func TestScenario_DesignSessionAccess_add_a_use_case_to_an_in_flight_project_P3(t *testing.T) {
 	h := scenariohost.Start(t)
 	h.RunScenario(t, "designSessionAccess", "add-a-use-case-to-an-in-flight-project-P3", func(t *testing.T) {
@@ -1593,7 +1593,7 @@ func TestScenario_DesignSessionAccess_add_a_use_case_to_an_in_flight_project_P3(
 	})
 }
 
-// TestScenario_DesignSessionAccess_add_a_use_case_to_an_in_flight_project_P4 — Add a Use Case to an In-Flight Project — [core: rare] · [yes] (use case add-a-use-case-to-an-in-flight-project; path start → capture-uc → core-check → revalidate → design-health-findings-signal → merge-amend → reopen-slot → use-case-model-amendment-open → redraft-review → amended-use-case-draft-approved → commit-stale → use-case-model-recommitted → downstream-artifacts-stale → reconcile → stale-artifacts-reconciled → reconcile-ack-note → replan-check → replan → replan-trigger-recorded → replan-async-note → merge-out → end).
+// TestScenario_DesignSessionAccess_add_a_use_case_to_an_in_flight_project_P4 — Add a Use Case to an In-Flight Project — [core: rare] · [yes] (use case add-a-use-case-to-an-in-flight-project; path start → capture-uc → core-check → revalidate → design-health-findings-signal → merge-amend → reopen-slot → redraft-review → commit-stale → reconcile → reconcile-ack-note → replan-check → replan → replan-async-note → merge-out → end).
 func TestScenario_DesignSessionAccess_add_a_use_case_to_an_in_flight_project_P4(t *testing.T) {
 	h := scenariohost.Start(t)
 	h.RunScenario(t, "designSessionAccess", "add-a-use-case-to-an-in-flight-project-P4", func(t *testing.T) {
@@ -1601,7 +1601,7 @@ func TestScenario_DesignSessionAccess_add_a_use_case_to_an_in_flight_project_P4(
 	})
 }
 
-// TestScenario_DesignSessionAccess_ask_a_clarifying_question_during_review_P3 — Ask a Clarifying Question During Review — [no: committed] · [yes] (use case ask-a-clarifying-question-during-review; path start → write-questions → artifact-state → seed-main-thread → thread-seeded-on-main → merge-recorded → dispatch-answer-job → answer-ran → record-answers → question-answered → merge-answered → approve-unblocked → note-open-tally-convention → warn-open-questions → end).
+// TestScenario_DesignSessionAccess_ask_a_clarifying_question_during_review_P3 — Ask a Clarifying Question During Review — [no: committed] · [yes] (use case ask-a-clarifying-question-during-review; path start → write-questions → artifact-state → seed-main-thread → merge-recorded → dispatch-answer-job → answer-ran → record-answers → merge-answered → approve-unblocked → note-open-tally-convention → warn-open-questions → end).
 func TestScenario_DesignSessionAccess_ask_a_clarifying_question_during_review_P3(t *testing.T) {
 	h := scenariohost.Start(t)
 	h.RunScenario(t, "designSessionAccess", "ask-a-clarifying-question-during-review-P3", func(t *testing.T) {
@@ -1609,7 +1609,7 @@ func TestScenario_DesignSessionAccess_ask_a_clarifying_question_during_review_P3
 	})
 }
 
-// TestScenario_DesignSessionAccess_ask_a_clarifying_question_during_review_P4 — Ask a Clarifying Question During Review — [no: committed] · [no: dispatch miss] (use case ask-a-clarifying-question-during-review; path start → write-questions → artifact-state → seed-main-thread → thread-seeded-on-main → merge-recorded → dispatch-answer-job → answer-ran → remain-open → question-still-open → merge-answered → approve-unblocked → note-open-tally-convention → warn-open-questions → end).
+// TestScenario_DesignSessionAccess_ask_a_clarifying_question_during_review_P4 — Ask a Clarifying Question During Review — [no: committed] · [no: dispatch miss] (use case ask-a-clarifying-question-during-review; path start → write-questions → artifact-state → seed-main-thread → merge-recorded → dispatch-answer-job → answer-ran → remain-open → merge-answered → approve-unblocked → note-open-tally-convention → warn-open-questions → end).
 func TestScenario_DesignSessionAccess_ask_a_clarifying_question_during_review_P4(t *testing.T) {
 	h := scenariohost.Start(t)
 	h.RunScenario(t, "designSessionAccess", "ask-a-clarifying-question-during-review-P4", func(t *testing.T) {
@@ -1617,7 +1617,7 @@ func TestScenario_DesignSessionAccess_ask_a_clarifying_question_during_review_P4
 	})
 }
 
-// TestScenario_DesignSessionAccess_commit_to_a_project_option_P1 — Commit to a Project Option — [commit] · [no] (use case commit-to-a-project-option; path start → await-decision → present-sdp-review → review-options → decision → bind-option → apply-price → commit-option → sdp-review-committed → construction-work-items-opened → revoke-window → merge → end).
+// TestScenario_DesignSessionAccess_commit_to_a_project_option_P1 — Commit to a Project Option — [commit] · [no] (use case commit-to-a-project-option; path start → await-decision → present-sdp-review → review-options → decision → bind-option → apply-price → commit-option → revoke-window → merge → end).
 func TestScenario_DesignSessionAccess_commit_to_a_project_option_P1(t *testing.T) {
 	h := scenariohost.Start(t)
 	h.RunScenario(t, "designSessionAccess", "commit-to-a-project-option-P1", func(t *testing.T) {
@@ -1625,7 +1625,7 @@ func TestScenario_DesignSessionAccess_commit_to_a_project_option_P1(t *testing.T
 	})
 }
 
-// TestScenario_DesignSessionAccess_commit_to_a_project_option_P2 — Commit to a Project Option — [commit] · [yes] (use case commit-to-a-project-option; path start → await-decision → present-sdp-review → review-options → decision → bind-option → apply-price → commit-option → sdp-review-committed → construction-work-items-opened → revoke-window → revoke → sdp-review-revoked → merge → end).
+// TestScenario_DesignSessionAccess_commit_to_a_project_option_P2 — Commit to a Project Option — [commit] · [yes] (use case commit-to-a-project-option; path start → await-decision → present-sdp-review → review-options → decision → bind-option → apply-price → commit-option → revoke-window → revoke → merge → end).
 func TestScenario_DesignSessionAccess_commit_to_a_project_option_P2(t *testing.T) {
 	h := scenariohost.Start(t)
 	h.RunScenario(t, "designSessionAccess", "commit-to-a-project-option-P2", func(t *testing.T) {
@@ -1633,7 +1633,7 @@ func TestScenario_DesignSessionAccess_commit_to_a_project_option_P2(t *testing.T
 	})
 }
 
-// TestScenario_DesignSessionAccess_execute_a_project_activity_P1 — Execute a Project Activity — dispatch · yes (use case execute-a-project-activity; path pump-fires → activity-eligible → activity-lifecycle-open → next-task → task-kind → dispatch-task → observe-validate → staged-artifact → attempt-episode → exit-met → merge-advance-outcome → merge-advance → record-exit → activity-exit-recorded → recompute-ev → earned-value-recomputed → note-binary-exit → end).
+// TestScenario_DesignSessionAccess_execute_a_project_activity_P1 — Execute a Project Activity — dispatch · yes (use case execute-a-project-activity; path pump-fires → activity-eligible → next-task → task-kind → dispatch-task → observe-validate → exit-met → merge-advance → record-exit → recompute-ev → note-binary-exit → end).
 func TestScenario_DesignSessionAccess_execute_a_project_activity_P1(t *testing.T) {
 	h := scenariohost.Start(t)
 	h.RunScenario(t, "designSessionAccess", "execute-a-project-activity-P1", func(t *testing.T) {
@@ -1641,7 +1641,7 @@ func TestScenario_DesignSessionAccess_execute_a_project_activity_P1(t *testing.T
 	})
 }
 
-// TestScenario_DesignSessionAccess_execute_a_project_activity_P2 — Execute a Project Activity — dispatch · no · no: exhausted · yes (use case execute-a-project-activity; path pump-fires → activity-eligible → activity-lifecycle-open → next-task → task-kind → dispatch-task → observe-validate → staged-artifact → attempt-episode → exit-met → retry-remain → escalate-operator → operator-steers → operator-note-recorded → operator-intervened → merge-advance → record-exit → activity-exit-recorded → recompute-ev → earned-value-recomputed → note-binary-exit → end).
+// TestScenario_DesignSessionAccess_execute_a_project_activity_P2 — Execute a Project Activity — dispatch · no · no: exhausted · yes (use case execute-a-project-activity; path pump-fires → activity-eligible → next-task → task-kind → dispatch-task → observe-validate → exit-met → retry-remain → escalate-operator → operator-steers → operator-intervened → merge-advance → record-exit → recompute-ev → note-binary-exit → end).
 func TestScenario_DesignSessionAccess_execute_a_project_activity_P2(t *testing.T) {
 	h := scenariohost.Start(t)
 	h.RunScenario(t, "designSessionAccess", "execute-a-project-activity-P2", func(t *testing.T) {
@@ -1649,7 +1649,7 @@ func TestScenario_DesignSessionAccess_execute_a_project_activity_P2(t *testing.T
 	})
 }
 
-// TestScenario_DesignSessionAccess_execute_a_project_activity_P3 — Execute a Project Activity — review · agents only · approve (use case execute-a-project-activity; path pump-fires → activity-eligible → activity-lifecycle-open → next-task → task-kind → propose-reviews → review-pr-open → requires-human → dispatch-reviewers-outcome → dispatch-reviewers → verdict → commit-artifact → artifact-committed → review-pr-merged → seal-project-phase → project-phase-advanced → merge-advance → record-exit → activity-exit-recorded → recompute-ev → earned-value-recomputed → note-binary-exit → end).
+// TestScenario_DesignSessionAccess_execute_a_project_activity_P3 — Execute a Project Activity — review · agents only · approve (use case execute-a-project-activity; path pump-fires → activity-eligible → next-task → task-kind → propose-reviews → requires-human → dispatch-reviewers → verdict → commit-artifact → seal-project-phase → merge-advance → record-exit → recompute-ev → note-binary-exit → end).
 func TestScenario_DesignSessionAccess_execute_a_project_activity_P3(t *testing.T) {
 	h := scenariohost.Start(t)
 	h.RunScenario(t, "designSessionAccess", "execute-a-project-activity-P3", func(t *testing.T) {
@@ -1657,7 +1657,7 @@ func TestScenario_DesignSessionAccess_execute_a_project_activity_P3(t *testing.T
 	})
 }
 
-// TestScenario_DesignSessionAccess_execute_a_project_activity_P4 — Execute a Project Activity — review · human required · approve (use case execute-a-project-activity; path pump-fires → activity-eligible → activity-lifecycle-open → next-task → task-kind → propose-reviews → review-pr-open → requires-human → human-decision-asked → human-decision → verdict → commit-artifact → artifact-committed → review-pr-merged → seal-project-phase → project-phase-advanced → merge-advance → record-exit → activity-exit-recorded → recompute-ev → earned-value-recomputed → note-binary-exit → end).
+// TestScenario_DesignSessionAccess_execute_a_project_activity_P4 — Execute a Project Activity — review · human required · approve (use case execute-a-project-activity; path pump-fires → activity-eligible → next-task → task-kind → propose-reviews → requires-human → human-decision-asked → human-decision → verdict → commit-artifact → seal-project-phase → merge-advance → record-exit → recompute-ev → note-binary-exit → end).
 func TestScenario_DesignSessionAccess_execute_a_project_activity_P4(t *testing.T) {
 	h := scenariohost.Start(t)
 	h.RunScenario(t, "designSessionAccess", "execute-a-project-activity-P4", func(t *testing.T) {
@@ -1665,7 +1665,7 @@ func TestScenario_DesignSessionAccess_execute_a_project_activity_P4(t *testing.T
 	})
 }
 
-// TestScenario_DesignSessionAccess_execute_a_project_activity_P5 — Execute a Project Activity — dispatch · no · yes: retry · yes (use case execute-a-project-activity; path pump-fires → activity-eligible → activity-lifecycle-open → next-task → task-kind → dispatch-task → observe-validate → staged-artifact → attempt-episode → exit-met → retry-remain → dispatch-task → observe-validate → staged-artifact → attempt-episode → exit-met → merge-advance-outcome → merge-advance → record-exit → activity-exit-recorded → recompute-ev → earned-value-recomputed → note-binary-exit → end).
+// TestScenario_DesignSessionAccess_execute_a_project_activity_P5 — Execute a Project Activity — dispatch · no · yes: retry · yes (use case execute-a-project-activity; path pump-fires → activity-eligible → next-task → task-kind → dispatch-task → observe-validate → exit-met → retry-remain → dispatch-task → observe-validate → exit-met → merge-advance → record-exit → recompute-ev → note-binary-exit → end).
 func TestScenario_DesignSessionAccess_execute_a_project_activity_P5(t *testing.T) {
 	h := scenariohost.Start(t)
 	h.RunScenario(t, "designSessionAccess", "execute-a-project-activity-P5", func(t *testing.T) {
@@ -1673,7 +1673,7 @@ func TestScenario_DesignSessionAccess_execute_a_project_activity_P5(t *testing.T
 	})
 }
 
-// TestScenario_DesignSessionAccess_execute_a_project_activity_P6 — Execute a Project Activity — dispatch · no · no: exhausted · no · yes (use case execute-a-project-activity; path pump-fires → activity-eligible → activity-lifecycle-open → next-task → task-kind → dispatch-task → observe-validate → staged-artifact → attempt-episode → exit-met → retry-remain → escalate-operator → operator-steers → operator-note-recorded → operator-intervened → escalate-operator → operator-steers → operator-note-recorded → operator-intervened → merge-advance → record-exit → activity-exit-recorded → recompute-ev → earned-value-recomputed → note-binary-exit → end).
+// TestScenario_DesignSessionAccess_execute_a_project_activity_P6 — Execute a Project Activity — dispatch · no · no: exhausted · no · yes (use case execute-a-project-activity; path pump-fires → activity-eligible → next-task → task-kind → dispatch-task → observe-validate → exit-met → retry-remain → escalate-operator → operator-steers → operator-intervened → escalate-operator → operator-steers → operator-intervened → merge-advance → record-exit → recompute-ev → note-binary-exit → end).
 func TestScenario_DesignSessionAccess_execute_a_project_activity_P6(t *testing.T) {
 	h := scenariohost.Start(t)
 	h.RunScenario(t, "designSessionAccess", "execute-a-project-activity-P6", func(t *testing.T) {
@@ -1681,7 +1681,7 @@ func TestScenario_DesignSessionAccess_execute_a_project_activity_P6(t *testing.T
 	})
 }
 
-// TestScenario_DesignSessionAccess_execute_a_project_activity_P7 — Execute a Project Activity — review · agents only · sendBack: reopens the judged task as revision n+1 · dispatch · yes (use case execute-a-project-activity; path pump-fires → activity-eligible → activity-lifecycle-open → next-task → task-kind → propose-reviews → review-pr-open → requires-human → dispatch-reviewers-outcome → dispatch-reviewers → verdict → next-task → task-kind → dispatch-task → observe-validate → staged-artifact → attempt-episode → exit-met → merge-advance-outcome → merge-advance → record-exit → activity-exit-recorded → recompute-ev → earned-value-recomputed → note-binary-exit → end).
+// TestScenario_DesignSessionAccess_execute_a_project_activity_P7 — Execute a Project Activity — review · agents only · sendBack: reopens the judged task as revision n+1 · dispatch · yes (use case execute-a-project-activity; path pump-fires → activity-eligible → next-task → task-kind → propose-reviews → requires-human → dispatch-reviewers → verdict → next-task → task-kind → dispatch-task → observe-validate → exit-met → merge-advance → record-exit → recompute-ev → note-binary-exit → end).
 func TestScenario_DesignSessionAccess_execute_a_project_activity_P7(t *testing.T) {
 	h := scenariohost.Start(t)
 	h.RunScenario(t, "designSessionAccess", "execute-a-project-activity-P7", func(t *testing.T) {
@@ -1689,7 +1689,7 @@ func TestScenario_DesignSessionAccess_execute_a_project_activity_P7(t *testing.T
 	})
 }
 
-// TestScenario_DesignSessionAccess_manage_projects_P1 — Manage Projects — [no: self-operated] (use case manage-projects; path start → prepare-repo → authenticate-owner → authorize-create → submit-create → adopt-repo → obj-project-repo-adopted → note-name-as-identity → create-head-state → obj-project-head-state-created → operating-model → merge-model-outcome → merge-model → catalog-open → set-review-policy → obj-review-policy-set → capture-research → obj-research-input-captured → tell-owner-project-ready → end).
+// TestScenario_DesignSessionAccess_manage_projects_P1 — Manage Projects — [no: self-operated] (use case manage-projects; path start → prepare-repo → authenticate-owner → authorize-create → submit-create → adopt-repo → note-name-as-identity → create-head-state → operating-model → merge-model → catalog-open → set-review-policy → capture-research → tell-owner-project-ready → end).
 func TestScenario_DesignSessionAccess_manage_projects_P1(t *testing.T) {
 	h := scenariohost.Start(t)
 	h.RunScenario(t, "designSessionAccess", "manage-projects-P1", func(t *testing.T) {
@@ -1697,7 +1697,7 @@ func TestScenario_DesignSessionAccess_manage_projects_P1(t *testing.T) {
 	})
 }
 
-// TestScenario_DesignSessionAccess_manage_projects_P2 — Manage Projects — [yes] (use case manage-projects; path start → prepare-repo → authenticate-owner → authorize-create → submit-create → adopt-repo → obj-project-repo-adopted → note-name-as-identity → create-head-state → obj-project-head-state-created → operating-model → record-operated → obj-operating-model-operated → note-operating-model-values → merge-model → catalog-open → set-review-policy → obj-review-policy-set → capture-research → obj-research-input-captured → tell-owner-project-ready → end).
+// TestScenario_DesignSessionAccess_manage_projects_P2 — Manage Projects — [yes] (use case manage-projects; path start → prepare-repo → authenticate-owner → authorize-create → submit-create → adopt-repo → note-name-as-identity → create-head-state → operating-model → record-operated → note-operating-model-values → merge-model → catalog-open → set-review-policy → capture-research → tell-owner-project-ready → end).
 func TestScenario_DesignSessionAccess_manage_projects_P2(t *testing.T) {
 	h := scenariohost.Start(t)
 	h.RunScenario(t, "designSessionAccess", "manage-projects-P2", func(t *testing.T) {
@@ -1705,7 +1705,7 @@ func TestScenario_DesignSessionAccess_manage_projects_P2(t *testing.T) {
 	})
 }
 
-// TestScenario_DesignSessionAccess_replan_under_scope_change_P2 — Replan Under Scope Change — [no: scope change] · [accept] (use case replan-under-scope-change; path start → raise-scope-trigger → snapshot → classify → reenter → amendment-session-open → rebuild-options → present → sdp-revision-staged → signal-sdp-revision-ready → mgmt → adopt → sdp-revision-adopted → committed-network-revised → merge-end → end).
+// TestScenario_DesignSessionAccess_replan_under_scope_change_P2 — Replan Under Scope Change — [no: scope change] · [accept] (use case replan-under-scope-change; path start → raise-scope-trigger → snapshot → classify → reenter → rebuild-options → present → signal-sdp-revision-ready → mgmt → adopt → merge-end → end).
 func TestScenario_DesignSessionAccess_replan_under_scope_change_P2(t *testing.T) {
 	h := scenariohost.Start(t)
 	h.RunScenario(t, "designSessionAccess", "replan-under-scope-change-P2", func(t *testing.T) {
@@ -1713,7 +1713,7 @@ func TestScenario_DesignSessionAccess_replan_under_scope_change_P2(t *testing.T)
 	})
 }
 
-// TestScenario_GitActivityStatusAccess_execute_a_project_activity_P1 — Execute a Project Activity — dispatch · yes (use case execute-a-project-activity; path pump-fires → activity-eligible → activity-lifecycle-open → next-task → task-kind → dispatch-task → observe-validate → staged-artifact → attempt-episode → exit-met → merge-advance-outcome → merge-advance → record-exit → activity-exit-recorded → recompute-ev → earned-value-recomputed → note-binary-exit → end).
+// TestScenario_GitActivityStatusAccess_execute_a_project_activity_P1 — Execute a Project Activity — dispatch · yes (use case execute-a-project-activity; path pump-fires → activity-eligible → next-task → task-kind → dispatch-task → observe-validate → exit-met → merge-advance → record-exit → recompute-ev → note-binary-exit → end).
 func TestScenario_GitActivityStatusAccess_execute_a_project_activity_P1(t *testing.T) {
 	h := scenariohost.Start(t)
 	h.RunScenario(t, "gitActivityStatusAccess", "execute-a-project-activity-P1", func(t *testing.T) {
@@ -1721,7 +1721,7 @@ func TestScenario_GitActivityStatusAccess_execute_a_project_activity_P1(t *testi
 	})
 }
 
-// TestScenario_GitActivityStatusAccess_execute_a_project_activity_P2 — Execute a Project Activity — dispatch · no · no: exhausted · yes (use case execute-a-project-activity; path pump-fires → activity-eligible → activity-lifecycle-open → next-task → task-kind → dispatch-task → observe-validate → staged-artifact → attempt-episode → exit-met → retry-remain → escalate-operator → operator-steers → operator-note-recorded → operator-intervened → merge-advance → record-exit → activity-exit-recorded → recompute-ev → earned-value-recomputed → note-binary-exit → end).
+// TestScenario_GitActivityStatusAccess_execute_a_project_activity_P2 — Execute a Project Activity — dispatch · no · no: exhausted · yes (use case execute-a-project-activity; path pump-fires → activity-eligible → next-task → task-kind → dispatch-task → observe-validate → exit-met → retry-remain → escalate-operator → operator-steers → operator-intervened → merge-advance → record-exit → recompute-ev → note-binary-exit → end).
 func TestScenario_GitActivityStatusAccess_execute_a_project_activity_P2(t *testing.T) {
 	h := scenariohost.Start(t)
 	h.RunScenario(t, "gitActivityStatusAccess", "execute-a-project-activity-P2", func(t *testing.T) {
@@ -1729,7 +1729,7 @@ func TestScenario_GitActivityStatusAccess_execute_a_project_activity_P2(t *testi
 	})
 }
 
-// TestScenario_GitActivityStatusAccess_execute_a_project_activity_P3 — Execute a Project Activity — review · agents only · approve (use case execute-a-project-activity; path pump-fires → activity-eligible → activity-lifecycle-open → next-task → task-kind → propose-reviews → review-pr-open → requires-human → dispatch-reviewers-outcome → dispatch-reviewers → verdict → commit-artifact → artifact-committed → review-pr-merged → seal-project-phase → project-phase-advanced → merge-advance → record-exit → activity-exit-recorded → recompute-ev → earned-value-recomputed → note-binary-exit → end).
+// TestScenario_GitActivityStatusAccess_execute_a_project_activity_P3 — Execute a Project Activity — review · agents only · approve (use case execute-a-project-activity; path pump-fires → activity-eligible → next-task → task-kind → propose-reviews → requires-human → dispatch-reviewers → verdict → commit-artifact → seal-project-phase → merge-advance → record-exit → recompute-ev → note-binary-exit → end).
 func TestScenario_GitActivityStatusAccess_execute_a_project_activity_P3(t *testing.T) {
 	h := scenariohost.Start(t)
 	h.RunScenario(t, "gitActivityStatusAccess", "execute-a-project-activity-P3", func(t *testing.T) {
@@ -1737,7 +1737,7 @@ func TestScenario_GitActivityStatusAccess_execute_a_project_activity_P3(t *testi
 	})
 }
 
-// TestScenario_GitActivityStatusAccess_execute_a_project_activity_P4 — Execute a Project Activity — review · human required · approve (use case execute-a-project-activity; path pump-fires → activity-eligible → activity-lifecycle-open → next-task → task-kind → propose-reviews → review-pr-open → requires-human → human-decision-asked → human-decision → verdict → commit-artifact → artifact-committed → review-pr-merged → seal-project-phase → project-phase-advanced → merge-advance → record-exit → activity-exit-recorded → recompute-ev → earned-value-recomputed → note-binary-exit → end).
+// TestScenario_GitActivityStatusAccess_execute_a_project_activity_P4 — Execute a Project Activity — review · human required · approve (use case execute-a-project-activity; path pump-fires → activity-eligible → next-task → task-kind → propose-reviews → requires-human → human-decision-asked → human-decision → verdict → commit-artifact → seal-project-phase → merge-advance → record-exit → recompute-ev → note-binary-exit → end).
 func TestScenario_GitActivityStatusAccess_execute_a_project_activity_P4(t *testing.T) {
 	h := scenariohost.Start(t)
 	h.RunScenario(t, "gitActivityStatusAccess", "execute-a-project-activity-P4", func(t *testing.T) {
@@ -1745,7 +1745,7 @@ func TestScenario_GitActivityStatusAccess_execute_a_project_activity_P4(t *testi
 	})
 }
 
-// TestScenario_GitActivityStatusAccess_execute_a_project_activity_P5 — Execute a Project Activity — dispatch · no · yes: retry · yes (use case execute-a-project-activity; path pump-fires → activity-eligible → activity-lifecycle-open → next-task → task-kind → dispatch-task → observe-validate → staged-artifact → attempt-episode → exit-met → retry-remain → dispatch-task → observe-validate → staged-artifact → attempt-episode → exit-met → merge-advance-outcome → merge-advance → record-exit → activity-exit-recorded → recompute-ev → earned-value-recomputed → note-binary-exit → end).
+// TestScenario_GitActivityStatusAccess_execute_a_project_activity_P5 — Execute a Project Activity — dispatch · no · yes: retry · yes (use case execute-a-project-activity; path pump-fires → activity-eligible → next-task → task-kind → dispatch-task → observe-validate → exit-met → retry-remain → dispatch-task → observe-validate → exit-met → merge-advance → record-exit → recompute-ev → note-binary-exit → end).
 func TestScenario_GitActivityStatusAccess_execute_a_project_activity_P5(t *testing.T) {
 	h := scenariohost.Start(t)
 	h.RunScenario(t, "gitActivityStatusAccess", "execute-a-project-activity-P5", func(t *testing.T) {
@@ -1753,7 +1753,7 @@ func TestScenario_GitActivityStatusAccess_execute_a_project_activity_P5(t *testi
 	})
 }
 
-// TestScenario_GitActivityStatusAccess_execute_a_project_activity_P6 — Execute a Project Activity — dispatch · no · no: exhausted · no · yes (use case execute-a-project-activity; path pump-fires → activity-eligible → activity-lifecycle-open → next-task → task-kind → dispatch-task → observe-validate → staged-artifact → attempt-episode → exit-met → retry-remain → escalate-operator → operator-steers → operator-note-recorded → operator-intervened → escalate-operator → operator-steers → operator-note-recorded → operator-intervened → merge-advance → record-exit → activity-exit-recorded → recompute-ev → earned-value-recomputed → note-binary-exit → end).
+// TestScenario_GitActivityStatusAccess_execute_a_project_activity_P6 — Execute a Project Activity — dispatch · no · no: exhausted · no · yes (use case execute-a-project-activity; path pump-fires → activity-eligible → next-task → task-kind → dispatch-task → observe-validate → exit-met → retry-remain → escalate-operator → operator-steers → operator-intervened → escalate-operator → operator-steers → operator-intervened → merge-advance → record-exit → recompute-ev → note-binary-exit → end).
 func TestScenario_GitActivityStatusAccess_execute_a_project_activity_P6(t *testing.T) {
 	h := scenariohost.Start(t)
 	h.RunScenario(t, "gitActivityStatusAccess", "execute-a-project-activity-P6", func(t *testing.T) {
@@ -1761,7 +1761,7 @@ func TestScenario_GitActivityStatusAccess_execute_a_project_activity_P6(t *testi
 	})
 }
 
-// TestScenario_GitActivityStatusAccess_execute_a_project_activity_P7 — Execute a Project Activity — review · agents only · sendBack: reopens the judged task as revision n+1 · dispatch · yes (use case execute-a-project-activity; path pump-fires → activity-eligible → activity-lifecycle-open → next-task → task-kind → propose-reviews → review-pr-open → requires-human → dispatch-reviewers-outcome → dispatch-reviewers → verdict → next-task → task-kind → dispatch-task → observe-validate → staged-artifact → attempt-episode → exit-met → merge-advance-outcome → merge-advance → record-exit → activity-exit-recorded → recompute-ev → earned-value-recomputed → note-binary-exit → end).
+// TestScenario_GitActivityStatusAccess_execute_a_project_activity_P7 — Execute a Project Activity — review · agents only · sendBack: reopens the judged task as revision n+1 · dispatch · yes (use case execute-a-project-activity; path pump-fires → activity-eligible → next-task → task-kind → propose-reviews → requires-human → dispatch-reviewers → verdict → next-task → task-kind → dispatch-task → observe-validate → exit-met → merge-advance → record-exit → recompute-ev → note-binary-exit → end).
 func TestScenario_GitActivityStatusAccess_execute_a_project_activity_P7(t *testing.T) {
 	h := scenariohost.Start(t)
 	h.RunScenario(t, "gitActivityStatusAccess", "execute-a-project-activity-P7", func(t *testing.T) {
@@ -1769,7 +1769,7 @@ func TestScenario_GitActivityStatusAccess_execute_a_project_activity_P7(t *testi
 	})
 }
 
-// TestScenario_ProjectStateAccess_add_a_use_case_to_an_in_flight_project_P1 — Add a Use Case to an In-Flight Project — [variation] · [no] (use case add-a-use-case-to-an-in-flight-project; path start → capture-uc → core-check → merge-amend-outcome → merge-amend → reopen-slot → use-case-model-amendment-open → redraft-review → amended-use-case-draft-approved → commit-stale → use-case-model-recommitted → downstream-artifacts-stale → reconcile → stale-artifacts-reconciled → reconcile-ack-note → replan-check → merge-out → end).
+// TestScenario_ProjectStateAccess_add_a_use_case_to_an_in_flight_project_P1 — Add a Use Case to an In-Flight Project — [variation] · [no] (use case add-a-use-case-to-an-in-flight-project; path start → capture-uc → core-check → merge-amend → reopen-slot → redraft-review → commit-stale → reconcile → reconcile-ack-note → replan-check → merge-out → end).
 func TestScenario_ProjectStateAccess_add_a_use_case_to_an_in_flight_project_P1(t *testing.T) {
 	h := scenariohost.Start(t)
 	h.RunScenario(t, "projectStateAccess", "add-a-use-case-to-an-in-flight-project-P1", func(t *testing.T) {
@@ -1777,7 +1777,7 @@ func TestScenario_ProjectStateAccess_add_a_use_case_to_an_in_flight_project_P1(t
 	})
 }
 
-// TestScenario_ProjectStateAccess_add_a_use_case_to_an_in_flight_project_P2 — Add a Use Case to an In-Flight Project — [variation] · [yes] (use case add-a-use-case-to-an-in-flight-project; path start → capture-uc → core-check → merge-amend-outcome → merge-amend → reopen-slot → use-case-model-amendment-open → redraft-review → amended-use-case-draft-approved → commit-stale → use-case-model-recommitted → downstream-artifacts-stale → reconcile → stale-artifacts-reconciled → reconcile-ack-note → replan-check → replan → replan-trigger-recorded → replan-async-note → merge-out → end).
+// TestScenario_ProjectStateAccess_add_a_use_case_to_an_in_flight_project_P2 — Add a Use Case to an In-Flight Project — [variation] · [yes] (use case add-a-use-case-to-an-in-flight-project; path start → capture-uc → core-check → merge-amend → reopen-slot → redraft-review → commit-stale → reconcile → reconcile-ack-note → replan-check → replan → replan-async-note → merge-out → end).
 func TestScenario_ProjectStateAccess_add_a_use_case_to_an_in_flight_project_P2(t *testing.T) {
 	h := scenariohost.Start(t)
 	h.RunScenario(t, "projectStateAccess", "add-a-use-case-to-an-in-flight-project-P2", func(t *testing.T) {
@@ -1785,7 +1785,7 @@ func TestScenario_ProjectStateAccess_add_a_use_case_to_an_in_flight_project_P2(t
 	})
 }
 
-// TestScenario_ProjectStateAccess_add_a_use_case_to_an_in_flight_project_P3 — Add a Use Case to an In-Flight Project — [core: rare] · [no] (use case add-a-use-case-to-an-in-flight-project; path start → capture-uc → core-check → revalidate → design-health-findings-signal → merge-amend → reopen-slot → use-case-model-amendment-open → redraft-review → amended-use-case-draft-approved → commit-stale → use-case-model-recommitted → downstream-artifacts-stale → reconcile → stale-artifacts-reconciled → reconcile-ack-note → replan-check → merge-out → end).
+// TestScenario_ProjectStateAccess_add_a_use_case_to_an_in_flight_project_P3 — Add a Use Case to an In-Flight Project — [core: rare] · [no] (use case add-a-use-case-to-an-in-flight-project; path start → capture-uc → core-check → revalidate → design-health-findings-signal → merge-amend → reopen-slot → redraft-review → commit-stale → reconcile → reconcile-ack-note → replan-check → merge-out → end).
 func TestScenario_ProjectStateAccess_add_a_use_case_to_an_in_flight_project_P3(t *testing.T) {
 	h := scenariohost.Start(t)
 	h.RunScenario(t, "projectStateAccess", "add-a-use-case-to-an-in-flight-project-P3", func(t *testing.T) {
@@ -1793,7 +1793,7 @@ func TestScenario_ProjectStateAccess_add_a_use_case_to_an_in_flight_project_P3(t
 	})
 }
 
-// TestScenario_ProjectStateAccess_add_a_use_case_to_an_in_flight_project_P4 — Add a Use Case to an In-Flight Project — [core: rare] · [yes] (use case add-a-use-case-to-an-in-flight-project; path start → capture-uc → core-check → revalidate → design-health-findings-signal → merge-amend → reopen-slot → use-case-model-amendment-open → redraft-review → amended-use-case-draft-approved → commit-stale → use-case-model-recommitted → downstream-artifacts-stale → reconcile → stale-artifacts-reconciled → reconcile-ack-note → replan-check → replan → replan-trigger-recorded → replan-async-note → merge-out → end).
+// TestScenario_ProjectStateAccess_add_a_use_case_to_an_in_flight_project_P4 — Add a Use Case to an In-Flight Project — [core: rare] · [yes] (use case add-a-use-case-to-an-in-flight-project; path start → capture-uc → core-check → revalidate → design-health-findings-signal → merge-amend → reopen-slot → redraft-review → commit-stale → reconcile → reconcile-ack-note → replan-check → replan → replan-async-note → merge-out → end).
 func TestScenario_ProjectStateAccess_add_a_use_case_to_an_in_flight_project_P4(t *testing.T) {
 	h := scenariohost.Start(t)
 	h.RunScenario(t, "projectStateAccess", "add-a-use-case-to-an-in-flight-project-P4", func(t *testing.T) {
@@ -1801,7 +1801,7 @@ func TestScenario_ProjectStateAccess_add_a_use_case_to_an_in_flight_project_P4(t
 	})
 }
 
-// TestScenario_ProjectStateAccess_ask_a_clarifying_question_during_review_P1 — Ask a Clarifying Question During Review — [yes: session branch] · [yes] (use case ask-a-clarifying-question-during-review; path start → write-questions → artifact-state → append-session-branch → thread-open-on-session-branch → merge-recorded → dispatch-answer-job → answer-ran → record-answers → question-answered → merge-answered → approve-unblocked → note-open-tally-convention → warn-open-questions → end).
+// TestScenario_ProjectStateAccess_ask_a_clarifying_question_during_review_P1 — Ask a Clarifying Question During Review — [yes: session branch] · [yes] (use case ask-a-clarifying-question-during-review; path start → write-questions → artifact-state → append-session-branch → merge-recorded → dispatch-answer-job → answer-ran → record-answers → merge-answered → approve-unblocked → note-open-tally-convention → warn-open-questions → end).
 func TestScenario_ProjectStateAccess_ask_a_clarifying_question_during_review_P1(t *testing.T) {
 	h := scenariohost.Start(t)
 	h.RunScenario(t, "projectStateAccess", "ask-a-clarifying-question-during-review-P1", func(t *testing.T) {
@@ -1809,7 +1809,7 @@ func TestScenario_ProjectStateAccess_ask_a_clarifying_question_during_review_P1(
 	})
 }
 
-// TestScenario_ProjectStateAccess_ask_a_clarifying_question_during_review_P2 — Ask a Clarifying Question During Review — [yes: session branch] · [no: dispatch miss] (use case ask-a-clarifying-question-during-review; path start → write-questions → artifact-state → append-session-branch → thread-open-on-session-branch → merge-recorded → dispatch-answer-job → answer-ran → remain-open → question-still-open → merge-answered → approve-unblocked → note-open-tally-convention → warn-open-questions → end).
+// TestScenario_ProjectStateAccess_ask_a_clarifying_question_during_review_P2 — Ask a Clarifying Question During Review — [yes: session branch] · [no: dispatch miss] (use case ask-a-clarifying-question-during-review; path start → write-questions → artifact-state → append-session-branch → merge-recorded → dispatch-answer-job → answer-ran → remain-open → merge-answered → approve-unblocked → note-open-tally-convention → warn-open-questions → end).
 func TestScenario_ProjectStateAccess_ask_a_clarifying_question_during_review_P2(t *testing.T) {
 	h := scenariohost.Start(t)
 	h.RunScenario(t, "projectStateAccess", "ask-a-clarifying-question-during-review-P2", func(t *testing.T) {
@@ -1817,7 +1817,7 @@ func TestScenario_ProjectStateAccess_ask_a_clarifying_question_during_review_P2(
 	})
 }
 
-// TestScenario_ProjectStateAccess_ask_a_clarifying_question_during_review_P3 — Ask a Clarifying Question During Review — [no: committed] · [yes] (use case ask-a-clarifying-question-during-review; path start → write-questions → artifact-state → seed-main-thread → thread-seeded-on-main → merge-recorded → dispatch-answer-job → answer-ran → record-answers → question-answered → merge-answered → approve-unblocked → note-open-tally-convention → warn-open-questions → end).
+// TestScenario_ProjectStateAccess_ask_a_clarifying_question_during_review_P3 — Ask a Clarifying Question During Review — [no: committed] · [yes] (use case ask-a-clarifying-question-during-review; path start → write-questions → artifact-state → seed-main-thread → merge-recorded → dispatch-answer-job → answer-ran → record-answers → merge-answered → approve-unblocked → note-open-tally-convention → warn-open-questions → end).
 func TestScenario_ProjectStateAccess_ask_a_clarifying_question_during_review_P3(t *testing.T) {
 	h := scenariohost.Start(t)
 	h.RunScenario(t, "projectStateAccess", "ask-a-clarifying-question-during-review-P3", func(t *testing.T) {
@@ -1825,7 +1825,7 @@ func TestScenario_ProjectStateAccess_ask_a_clarifying_question_during_review_P3(
 	})
 }
 
-// TestScenario_ProjectStateAccess_ask_a_clarifying_question_during_review_P4 — Ask a Clarifying Question During Review — [no: committed] · [no: dispatch miss] (use case ask-a-clarifying-question-during-review; path start → write-questions → artifact-state → seed-main-thread → thread-seeded-on-main → merge-recorded → dispatch-answer-job → answer-ran → remain-open → question-still-open → merge-answered → approve-unblocked → note-open-tally-convention → warn-open-questions → end).
+// TestScenario_ProjectStateAccess_ask_a_clarifying_question_during_review_P4 — Ask a Clarifying Question During Review — [no: committed] · [no: dispatch miss] (use case ask-a-clarifying-question-during-review; path start → write-questions → artifact-state → seed-main-thread → merge-recorded → dispatch-answer-job → answer-ran → remain-open → merge-answered → approve-unblocked → note-open-tally-convention → warn-open-questions → end).
 func TestScenario_ProjectStateAccess_ask_a_clarifying_question_during_review_P4(t *testing.T) {
 	h := scenariohost.Start(t)
 	h.RunScenario(t, "projectStateAccess", "ask-a-clarifying-question-during-review-P4", func(t *testing.T) {
@@ -1833,7 +1833,7 @@ func TestScenario_ProjectStateAccess_ask_a_clarifying_question_during_review_P4(
 	})
 }
 
-// TestScenario_ProjectStateAccess_commit_to_a_project_option_P1 — Commit to a Project Option — [commit] · [no] (use case commit-to-a-project-option; path start → await-decision → present-sdp-review → review-options → decision → bind-option → apply-price → commit-option → sdp-review-committed → construction-work-items-opened → revoke-window → merge → end).
+// TestScenario_ProjectStateAccess_commit_to_a_project_option_P1 — Commit to a Project Option — [commit] · [no] (use case commit-to-a-project-option; path start → await-decision → present-sdp-review → review-options → decision → bind-option → apply-price → commit-option → revoke-window → merge → end).
 func TestScenario_ProjectStateAccess_commit_to_a_project_option_P1(t *testing.T) {
 	h := scenariohost.Start(t)
 	h.RunScenario(t, "projectStateAccess", "commit-to-a-project-option-P1", func(t *testing.T) {
@@ -1841,7 +1841,7 @@ func TestScenario_ProjectStateAccess_commit_to_a_project_option_P1(t *testing.T)
 	})
 }
 
-// TestScenario_ProjectStateAccess_commit_to_a_project_option_P2 — Commit to a Project Option — [commit] · [yes] (use case commit-to-a-project-option; path start → await-decision → present-sdp-review → review-options → decision → bind-option → apply-price → commit-option → sdp-review-committed → construction-work-items-opened → revoke-window → revoke → sdp-review-revoked → merge → end).
+// TestScenario_ProjectStateAccess_commit_to_a_project_option_P2 — Commit to a Project Option — [commit] · [yes] (use case commit-to-a-project-option; path start → await-decision → present-sdp-review → review-options → decision → bind-option → apply-price → commit-option → revoke-window → revoke → merge → end).
 func TestScenario_ProjectStateAccess_commit_to_a_project_option_P2(t *testing.T) {
 	h := scenariohost.Start(t)
 	h.RunScenario(t, "projectStateAccess", "commit-to-a-project-option-P2", func(t *testing.T) {
@@ -1849,7 +1849,7 @@ func TestScenario_ProjectStateAccess_commit_to_a_project_option_P2(t *testing.T)
 	})
 }
 
-// TestScenario_ProjectStateAccess_commit_to_a_project_option_P3 — Commit to a Project Option — [reject-all + feedback] (use case commit-to-a-project-option; path start → await-decision → present-sdp-review → review-options → decision → reject-all → sdp-review-rejected → merge → end).
+// TestScenario_ProjectStateAccess_commit_to_a_project_option_P3 — Commit to a Project Option — [reject-all + feedback] (use case commit-to-a-project-option; path start → await-decision → present-sdp-review → review-options → decision → reject-all → merge → end).
 func TestScenario_ProjectStateAccess_commit_to_a_project_option_P3(t *testing.T) {
 	h := scenariohost.Start(t)
 	h.RunScenario(t, "projectStateAccess", "commit-to-a-project-option-P3", func(t *testing.T) {
@@ -1873,7 +1873,7 @@ func TestScenario_ProjectStateAccess_download_generated_source_code_P2(t *testin
 	})
 }
 
-// TestScenario_ProjectStateAccess_execute_a_project_activity_P1 — Execute a Project Activity — dispatch · yes (use case execute-a-project-activity; path pump-fires → activity-eligible → activity-lifecycle-open → next-task → task-kind → dispatch-task → observe-validate → staged-artifact → attempt-episode → exit-met → merge-advance-outcome → merge-advance → record-exit → activity-exit-recorded → recompute-ev → earned-value-recomputed → note-binary-exit → end).
+// TestScenario_ProjectStateAccess_execute_a_project_activity_P1 — Execute a Project Activity — dispatch · yes (use case execute-a-project-activity; path pump-fires → activity-eligible → next-task → task-kind → dispatch-task → observe-validate → exit-met → merge-advance → record-exit → recompute-ev → note-binary-exit → end).
 func TestScenario_ProjectStateAccess_execute_a_project_activity_P1(t *testing.T) {
 	h := scenariohost.Start(t)
 	h.RunScenario(t, "projectStateAccess", "execute-a-project-activity-P1", func(t *testing.T) {
@@ -1881,7 +1881,7 @@ func TestScenario_ProjectStateAccess_execute_a_project_activity_P1(t *testing.T)
 	})
 }
 
-// TestScenario_ProjectStateAccess_execute_a_project_activity_P2 — Execute a Project Activity — dispatch · no · no: exhausted · yes (use case execute-a-project-activity; path pump-fires → activity-eligible → activity-lifecycle-open → next-task → task-kind → dispatch-task → observe-validate → staged-artifact → attempt-episode → exit-met → retry-remain → escalate-operator → operator-steers → operator-note-recorded → operator-intervened → merge-advance → record-exit → activity-exit-recorded → recompute-ev → earned-value-recomputed → note-binary-exit → end).
+// TestScenario_ProjectStateAccess_execute_a_project_activity_P2 — Execute a Project Activity — dispatch · no · no: exhausted · yes (use case execute-a-project-activity; path pump-fires → activity-eligible → next-task → task-kind → dispatch-task → observe-validate → exit-met → retry-remain → escalate-operator → operator-steers → operator-intervened → merge-advance → record-exit → recompute-ev → note-binary-exit → end).
 func TestScenario_ProjectStateAccess_execute_a_project_activity_P2(t *testing.T) {
 	h := scenariohost.Start(t)
 	h.RunScenario(t, "projectStateAccess", "execute-a-project-activity-P2", func(t *testing.T) {
@@ -1889,7 +1889,7 @@ func TestScenario_ProjectStateAccess_execute_a_project_activity_P2(t *testing.T)
 	})
 }
 
-// TestScenario_ProjectStateAccess_execute_a_project_activity_P3 — Execute a Project Activity — review · agents only · approve (use case execute-a-project-activity; path pump-fires → activity-eligible → activity-lifecycle-open → next-task → task-kind → propose-reviews → review-pr-open → requires-human → dispatch-reviewers-outcome → dispatch-reviewers → verdict → commit-artifact → artifact-committed → review-pr-merged → seal-project-phase → project-phase-advanced → merge-advance → record-exit → activity-exit-recorded → recompute-ev → earned-value-recomputed → note-binary-exit → end).
+// TestScenario_ProjectStateAccess_execute_a_project_activity_P3 — Execute a Project Activity — review · agents only · approve (use case execute-a-project-activity; path pump-fires → activity-eligible → next-task → task-kind → propose-reviews → requires-human → dispatch-reviewers → verdict → commit-artifact → seal-project-phase → merge-advance → record-exit → recompute-ev → note-binary-exit → end).
 func TestScenario_ProjectStateAccess_execute_a_project_activity_P3(t *testing.T) {
 	h := scenariohost.Start(t)
 	h.RunScenario(t, "projectStateAccess", "execute-a-project-activity-P3", func(t *testing.T) {
@@ -1897,7 +1897,7 @@ func TestScenario_ProjectStateAccess_execute_a_project_activity_P3(t *testing.T)
 	})
 }
 
-// TestScenario_ProjectStateAccess_execute_a_project_activity_P4 — Execute a Project Activity — review · human required · approve (use case execute-a-project-activity; path pump-fires → activity-eligible → activity-lifecycle-open → next-task → task-kind → propose-reviews → review-pr-open → requires-human → human-decision-asked → human-decision → verdict → commit-artifact → artifact-committed → review-pr-merged → seal-project-phase → project-phase-advanced → merge-advance → record-exit → activity-exit-recorded → recompute-ev → earned-value-recomputed → note-binary-exit → end).
+// TestScenario_ProjectStateAccess_execute_a_project_activity_P4 — Execute a Project Activity — review · human required · approve (use case execute-a-project-activity; path pump-fires → activity-eligible → next-task → task-kind → propose-reviews → requires-human → human-decision-asked → human-decision → verdict → commit-artifact → seal-project-phase → merge-advance → record-exit → recompute-ev → note-binary-exit → end).
 func TestScenario_ProjectStateAccess_execute_a_project_activity_P4(t *testing.T) {
 	h := scenariohost.Start(t)
 	h.RunScenario(t, "projectStateAccess", "execute-a-project-activity-P4", func(t *testing.T) {
@@ -1905,7 +1905,7 @@ func TestScenario_ProjectStateAccess_execute_a_project_activity_P4(t *testing.T)
 	})
 }
 
-// TestScenario_ProjectStateAccess_execute_a_project_activity_P5 — Execute a Project Activity — dispatch · no · yes: retry · yes (use case execute-a-project-activity; path pump-fires → activity-eligible → activity-lifecycle-open → next-task → task-kind → dispatch-task → observe-validate → staged-artifact → attempt-episode → exit-met → retry-remain → dispatch-task → observe-validate → staged-artifact → attempt-episode → exit-met → merge-advance-outcome → merge-advance → record-exit → activity-exit-recorded → recompute-ev → earned-value-recomputed → note-binary-exit → end).
+// TestScenario_ProjectStateAccess_execute_a_project_activity_P5 — Execute a Project Activity — dispatch · no · yes: retry · yes (use case execute-a-project-activity; path pump-fires → activity-eligible → next-task → task-kind → dispatch-task → observe-validate → exit-met → retry-remain → dispatch-task → observe-validate → exit-met → merge-advance → record-exit → recompute-ev → note-binary-exit → end).
 func TestScenario_ProjectStateAccess_execute_a_project_activity_P5(t *testing.T) {
 	h := scenariohost.Start(t)
 	h.RunScenario(t, "projectStateAccess", "execute-a-project-activity-P5", func(t *testing.T) {
@@ -1913,7 +1913,7 @@ func TestScenario_ProjectStateAccess_execute_a_project_activity_P5(t *testing.T)
 	})
 }
 
-// TestScenario_ProjectStateAccess_execute_a_project_activity_P6 — Execute a Project Activity — dispatch · no · no: exhausted · no · yes (use case execute-a-project-activity; path pump-fires → activity-eligible → activity-lifecycle-open → next-task → task-kind → dispatch-task → observe-validate → staged-artifact → attempt-episode → exit-met → retry-remain → escalate-operator → operator-steers → operator-note-recorded → operator-intervened → escalate-operator → operator-steers → operator-note-recorded → operator-intervened → merge-advance → record-exit → activity-exit-recorded → recompute-ev → earned-value-recomputed → note-binary-exit → end).
+// TestScenario_ProjectStateAccess_execute_a_project_activity_P6 — Execute a Project Activity — dispatch · no · no: exhausted · no · yes (use case execute-a-project-activity; path pump-fires → activity-eligible → next-task → task-kind → dispatch-task → observe-validate → exit-met → retry-remain → escalate-operator → operator-steers → operator-intervened → escalate-operator → operator-steers → operator-intervened → merge-advance → record-exit → recompute-ev → note-binary-exit → end).
 func TestScenario_ProjectStateAccess_execute_a_project_activity_P6(t *testing.T) {
 	h := scenariohost.Start(t)
 	h.RunScenario(t, "projectStateAccess", "execute-a-project-activity-P6", func(t *testing.T) {
@@ -1921,7 +1921,7 @@ func TestScenario_ProjectStateAccess_execute_a_project_activity_P6(t *testing.T)
 	})
 }
 
-// TestScenario_ProjectStateAccess_execute_a_project_activity_P7 — Execute a Project Activity — review · agents only · sendBack: reopens the judged task as revision n+1 · dispatch · yes (use case execute-a-project-activity; path pump-fires → activity-eligible → activity-lifecycle-open → next-task → task-kind → propose-reviews → review-pr-open → requires-human → dispatch-reviewers-outcome → dispatch-reviewers → verdict → next-task → task-kind → dispatch-task → observe-validate → staged-artifact → attempt-episode → exit-met → merge-advance-outcome → merge-advance → record-exit → activity-exit-recorded → recompute-ev → earned-value-recomputed → note-binary-exit → end).
+// TestScenario_ProjectStateAccess_execute_a_project_activity_P7 — Execute a Project Activity — review · agents only · sendBack: reopens the judged task as revision n+1 · dispatch · yes (use case execute-a-project-activity; path pump-fires → activity-eligible → next-task → task-kind → propose-reviews → requires-human → dispatch-reviewers → verdict → next-task → task-kind → dispatch-task → observe-validate → exit-met → merge-advance → record-exit → recompute-ev → note-binary-exit → end).
 func TestScenario_ProjectStateAccess_execute_a_project_activity_P7(t *testing.T) {
 	h := scenariohost.Start(t)
 	h.RunScenario(t, "projectStateAccess", "execute-a-project-activity-P7", func(t *testing.T) {
@@ -1961,7 +1961,7 @@ type inputProjectStateAccessManageProjectsP1S5 struct {
 	Research        projectstate.ResearchInput `json:"research"`
 }
 
-// TestScenario_ProjectStateAccess_manage_projects_P1 — Manage Projects — [no: self-operated] (use case manage-projects; path start → prepare-repo → authenticate-owner → authorize-create → submit-create → adopt-repo → obj-project-repo-adopted → note-name-as-identity → create-head-state → obj-project-head-state-created → operating-model → merge-model-outcome → merge-model → catalog-open → set-review-policy → obj-review-policy-set → capture-research → obj-research-input-captured → tell-owner-project-ready → end).
+// TestScenario_ProjectStateAccess_manage_projects_P1 — Manage Projects — [no: self-operated] (use case manage-projects; path start → prepare-repo → authenticate-owner → authorize-create → submit-create → adopt-repo → note-name-as-identity → create-head-state → operating-model → merge-model → catalog-open → set-review-policy → capture-research → tell-owner-project-ready → end).
 func TestScenario_ProjectStateAccess_manage_projects_P1(t *testing.T) {
 	h := scenariohost.Start(t)
 	h.RunScenario(t, "projectStateAccess", "manage-projects-P1", func(t *testing.T) {
@@ -2062,7 +2062,7 @@ func TestScenario_ProjectStateAccess_manage_projects_P1(t *testing.T) {
 	})
 }
 
-// TestScenario_ProjectStateAccess_manage_projects_P2 — Manage Projects — [yes] (use case manage-projects; path start → prepare-repo → authenticate-owner → authorize-create → submit-create → adopt-repo → obj-project-repo-adopted → note-name-as-identity → create-head-state → obj-project-head-state-created → operating-model → record-operated → obj-operating-model-operated → note-operating-model-values → merge-model → catalog-open → set-review-policy → obj-review-policy-set → capture-research → obj-research-input-captured → tell-owner-project-ready → end).
+// TestScenario_ProjectStateAccess_manage_projects_P2 — Manage Projects — [yes] (use case manage-projects; path start → prepare-repo → authenticate-owner → authorize-create → submit-create → adopt-repo → note-name-as-identity → create-head-state → operating-model → record-operated → note-operating-model-values → merge-model → catalog-open → set-review-policy → capture-research → tell-owner-project-ready → end).
 func TestScenario_ProjectStateAccess_manage_projects_P2(t *testing.T) {
 	h := scenariohost.Start(t)
 	h.RunScenario(t, "projectStateAccess", "manage-projects-P2", func(t *testing.T) {
@@ -2070,7 +2070,7 @@ func TestScenario_ProjectStateAccess_manage_projects_P2(t *testing.T) {
 	})
 }
 
-// TestScenario_ProjectStateAccess_onboard_a_new_customer_P2 — Onboard a New Customer — [no] · [yes] (use case onboard-a-new-customer; path start → resolve-app → registered → validate-instrument → obj-instrument-validated → note-validate-idempotency → read-commitment → project-committed → register-customer → obj-customer-registered → merge-reg → create-connected → bind-gateway → obj-gateway-bound → register-schedule → obj-schedule-registered → note-schedule-id → end).
+// TestScenario_ProjectStateAccess_onboard_a_new_customer_P2 — Onboard a New Customer — [no] · [yes] (use case onboard-a-new-customer; path start → resolve-app → registered → validate-instrument → note-validate-idempotency → read-commitment → project-committed → register-customer → merge-reg → create-connected → bind-gateway → register-schedule → note-schedule-id → end).
 func TestScenario_ProjectStateAccess_onboard_a_new_customer_P2(t *testing.T) {
 	h := scenariohost.Start(t)
 	h.RunScenario(t, "projectStateAccess", "onboard-a-new-customer-P2", func(t *testing.T) {
@@ -2078,7 +2078,7 @@ func TestScenario_ProjectStateAccess_onboard_a_new_customer_P2(t *testing.T) {
 	})
 }
 
-// TestScenario_ProjectStateAccess_onboard_a_new_customer_P3 — Onboard a New Customer — [no] · [no: no committed option] (use case onboard-a-new-customer; path start → resolve-app → registered → validate-instrument → obj-instrument-validated → note-validate-idempotency → read-commitment → project-committed → send-registration-refused → end).
+// TestScenario_ProjectStateAccess_onboard_a_new_customer_P3 — Onboard a New Customer — [no] · [no: no committed option] (use case onboard-a-new-customer; path start → resolve-app → registered → validate-instrument → note-validate-idempotency → read-commitment → project-committed → send-registration-refused → end).
 func TestScenario_ProjectStateAccess_onboard_a_new_customer_P3(t *testing.T) {
 	h := scenariohost.Start(t)
 	h.RunScenario(t, "projectStateAccess", "onboard-a-new-customer-P3", func(t *testing.T) {
@@ -2086,7 +2086,7 @@ func TestScenario_ProjectStateAccess_onboard_a_new_customer_P3(t *testing.T) {
 	})
 }
 
-// TestScenario_ProjectStateAccess_operate_a_delivered_system_P1 — Operate a Delivered System (use case operate-a-delivered-system; path start → publish-trigger → render-manifests-a → publish-a → desired-state-published-a → record-published-a → operated-system-recorded-a → publication-reason-note-a → end-a).
+// TestScenario_ProjectStateAccess_operate_a_delivered_system_P1 — Operate a Delivered System (use case operate-a-delivered-system; path start → publish-trigger → render-manifests-a → publish-a → record-published-a → publication-reason-note-a → end-a).
 func TestScenario_ProjectStateAccess_operate_a_delivered_system_P1(t *testing.T) {
 	h := scenariohost.Start(t)
 	h.RunScenario(t, "projectStateAccess", "operate-a-delivered-system-P1", func(t *testing.T) {
@@ -2094,7 +2094,7 @@ func TestScenario_ProjectStateAccess_operate_a_delivered_system_P1(t *testing.T)
 	})
 }
 
-// TestScenario_ProjectStateAccess_operate_a_delivered_system_P3 — Operate a Delivered System — [no] · [no: scale/pause/resume] (use case operate-a-delivered-system; path schedule-fires → read-app-set → pull-telemetry → state-transition → merge-b-outcome → merge-b → autoscale-decide → decision-nochange → render-manifests-c → publish-c → desired-state-published-c → record-published-c → operated-system-recorded-c → autoscale-decision-note-c → merge-c → end-bc).
+// TestScenario_ProjectStateAccess_operate_a_delivered_system_P3 — Operate a Delivered System — [no] · [no: scale/pause/resume] (use case operate-a-delivered-system; path schedule-fires → read-app-set → pull-telemetry → state-transition → merge-b → autoscale-decide → decision-nochange → render-manifests-c → publish-c → record-published-c → autoscale-decision-note-c → merge-c → end-bc).
 func TestScenario_ProjectStateAccess_operate_a_delivered_system_P3(t *testing.T) {
 	h := scenariohost.Start(t)
 	h.RunScenario(t, "projectStateAccess", "operate-a-delivered-system-P3", func(t *testing.T) {
@@ -2102,7 +2102,7 @@ func TestScenario_ProjectStateAccess_operate_a_delivered_system_P3(t *testing.T)
 	})
 }
 
-// TestScenario_ProjectStateAccess_operate_a_delivered_system_P5 — Operate a Delivered System — [yes] · [no: scale/pause/resume] (use case operate-a-delivered-system; path schedule-fires → read-app-set → pull-telemetry → state-transition → record-status → operated-system-status-changed → compute-usage-recorded → intervention-outcome-note → merge-b → autoscale-decide → decision-nochange → render-manifests-c → publish-c → desired-state-published-c → record-published-c → operated-system-recorded-c → autoscale-decision-note-c → merge-c → end-bc).
+// TestScenario_ProjectStateAccess_operate_a_delivered_system_P5 — Operate a Delivered System — [yes] · [no: scale/pause/resume] (use case operate-a-delivered-system; path schedule-fires → read-app-set → pull-telemetry → state-transition → record-status → intervention-outcome-note → merge-b → autoscale-decide → decision-nochange → render-manifests-c → publish-c → record-published-c → autoscale-decision-note-c → merge-c → end-bc).
 func TestScenario_ProjectStateAccess_operate_a_delivered_system_P5(t *testing.T) {
 	h := scenariohost.Start(t)
 	h.RunScenario(t, "projectStateAccess", "operate-a-delivered-system-P5", func(t *testing.T) {
@@ -2110,7 +2110,7 @@ func TestScenario_ProjectStateAccess_operate_a_delivered_system_P5(t *testing.T)
 	})
 }
 
-// TestScenario_ProjectStateAccess_pause_construction_P1 — Pause Construction (use case pause-construction; path start → choose-pause → note-pause-run-state → decide-pause-plan → note-plan-cancels → record-paused → run-state-paused → stop-pump → tell-operator-paused → end).
+// TestScenario_ProjectStateAccess_pause_construction_P1 — Pause Construction (use case pause-construction; path start → choose-pause → note-pause-run-state → decide-pause-plan → note-plan-cancels → record-paused → stop-pump → tell-operator-paused → end).
 func TestScenario_ProjectStateAccess_pause_construction_P1(t *testing.T) {
 	h := scenariohost.Start(t)
 	h.RunScenario(t, "projectStateAccess", "pause-construction-P1", func(t *testing.T) {
@@ -2118,7 +2118,7 @@ func TestScenario_ProjectStateAccess_pause_construction_P1(t *testing.T) {
 	})
 }
 
-// TestScenario_ProjectStateAccess_replan_under_scope_change_P1 — Replan Under Scope Change — [yes] (use case replan-under-scope-change; path start → raise-scope-trigger → snapshot → classify → back-to-design → system-amendment-open → notify-returned-to-design → end).
+// TestScenario_ProjectStateAccess_replan_under_scope_change_P1 — Replan Under Scope Change — [yes] (use case replan-under-scope-change; path start → raise-scope-trigger → snapshot → classify → back-to-design → notify-returned-to-design → end).
 func TestScenario_ProjectStateAccess_replan_under_scope_change_P1(t *testing.T) {
 	h := scenariohost.Start(t)
 	h.RunScenario(t, "projectStateAccess", "replan-under-scope-change-P1", func(t *testing.T) {
@@ -2126,7 +2126,7 @@ func TestScenario_ProjectStateAccess_replan_under_scope_change_P1(t *testing.T) 
 	})
 }
 
-// TestScenario_ProjectStateAccess_replan_under_scope_change_P2 — Replan Under Scope Change — [no: scope change] · [accept] (use case replan-under-scope-change; path start → raise-scope-trigger → snapshot → classify → reenter → amendment-session-open → rebuild-options → present → sdp-revision-staged → signal-sdp-revision-ready → mgmt → adopt → sdp-revision-adopted → committed-network-revised → merge-end → end).
+// TestScenario_ProjectStateAccess_replan_under_scope_change_P2 — Replan Under Scope Change — [no: scope change] · [accept] (use case replan-under-scope-change; path start → raise-scope-trigger → snapshot → classify → reenter → rebuild-options → present → signal-sdp-revision-ready → mgmt → adopt → merge-end → end).
 func TestScenario_ProjectStateAccess_replan_under_scope_change_P2(t *testing.T) {
 	h := scenariohost.Start(t)
 	h.RunScenario(t, "projectStateAccess", "replan-under-scope-change-P2", func(t *testing.T) {
@@ -2134,7 +2134,7 @@ func TestScenario_ProjectStateAccess_replan_under_scope_change_P2(t *testing.T) 
 	})
 }
 
-// TestScenario_ProjectStateAccess_replan_under_scope_change_P3 — Replan Under Scope Change — [no: scope change] · [reject] (use case replan-under-scope-change; path start → raise-scope-trigger → snapshot → classify → reenter → amendment-session-open → rebuild-options → present → sdp-revision-staged → signal-sdp-revision-ready → mgmt → record-reject → sdp-revision-rejected → merge-end → end).
+// TestScenario_ProjectStateAccess_replan_under_scope_change_P3 — Replan Under Scope Change — [no: scope change] · [reject] (use case replan-under-scope-change; path start → raise-scope-trigger → snapshot → classify → reenter → rebuild-options → present → signal-sdp-revision-ready → mgmt → record-reject → merge-end → end).
 func TestScenario_ProjectStateAccess_replan_under_scope_change_P3(t *testing.T) {
 	h := scenariohost.Start(t)
 	h.RunScenario(t, "projectStateAccess", "replan-under-scope-change-P3", func(t *testing.T) {
@@ -2142,7 +2142,7 @@ func TestScenario_ProjectStateAccess_replan_under_scope_change_P3(t *testing.T) 
 	})
 }
 
-// TestScenario_ProjectStateAccess_requeue_a_failed_construction_activity_P1 — Requeue a Failed Construction Activity (use case requeue-a-failed-construction-activity; path start → review-failure → read-attempts → read-failed-trace → show-failure-evidence → write-change → record-reopen → activity-reopened-state → failed-attempt-kept-state → requeue-note-pending-state → requeue-note-binding-hint → pump-fires → resume-activity → activity-resumed-state → requeue-note-delivered-state → resume-binding-hint → end).
+// TestScenario_ProjectStateAccess_requeue_a_failed_construction_activity_P1 — Requeue a Failed Construction Activity (use case requeue-a-failed-construction-activity; path start → review-failure → read-attempts → read-failed-trace → show-failure-evidence → write-change → record-reopen → requeue-note-binding-hint → pump-fires → resume-activity → resume-binding-hint → end).
 func TestScenario_ProjectStateAccess_requeue_a_failed_construction_activity_P1(t *testing.T) {
 	h := scenariohost.Start(t)
 	h.RunScenario(t, "projectStateAccess", "requeue-a-failed-construction-activity-P1", func(t *testing.T) {
@@ -2150,7 +2150,7 @@ func TestScenario_ProjectStateAccess_requeue_a_failed_construction_activity_P1(t
 	})
 }
 
-// TestScenario_ProjectStateAccess_resume_paused_construction_P1 — Resume Paused Construction — [no] · [yes] (use case resume-paused-construction; path start → see-paused → choose-resume → note-resume-run-state → halt-check → pause-settled → record-resume → run-state-running → pump-fires → continue → activity-started → end).
+// TestScenario_ProjectStateAccess_resume_paused_construction_P1 — Resume Paused Construction — [no] · [yes] (use case resume-paused-construction; path start → see-paused → choose-resume → note-resume-run-state → halt-check → pause-settled → record-resume → pump-fires → continue → end).
 func TestScenario_ProjectStateAccess_resume_paused_construction_P1(t *testing.T) {
 	h := scenariohost.Start(t)
 	h.RunScenario(t, "projectStateAccess", "resume-paused-construction-P1", func(t *testing.T) {
@@ -2158,7 +2158,7 @@ func TestScenario_ProjectStateAccess_resume_paused_construction_P1(t *testing.T)
 	})
 }
 
-// TestScenario_ProjectStateAccess_resume_paused_construction_P2 — Resume Paused Construction — [no] · [no] (use case resume-paused-construction; path start → see-paused → choose-resume → note-resume-run-state → halt-check → pause-settled → retry-later → run-state-still-paused → end).
+// TestScenario_ProjectStateAccess_resume_paused_construction_P2 — Resume Paused Construction — [no] · [no] (use case resume-paused-construction; path start → see-paused → choose-resume → note-resume-run-state → halt-check → pause-settled → retry-later → end).
 func TestScenario_ProjectStateAccess_resume_paused_construction_P2(t *testing.T) {
 	h := scenariohost.Start(t)
 	h.RunScenario(t, "projectStateAccess", "resume-paused-construction-P2", func(t *testing.T) {
@@ -2166,7 +2166,7 @@ func TestScenario_ProjectStateAccess_resume_paused_construction_P2(t *testing.T)
 	})
 }
 
-// TestScenario_ProjectStateAccess_resume_paused_construction_P3 — Resume Paused Construction — [yes] (use case resume-paused-construction; path start → see-paused → choose-resume → note-resume-run-state → halt-check → release-halt-outcome → release-halt → pump-fires → continue → activity-started → end).
+// TestScenario_ProjectStateAccess_resume_paused_construction_P3 — Resume Paused Construction — [yes] (use case resume-paused-construction; path start → see-paused → choose-resume → note-resume-run-state → halt-check → release-halt → pump-fires → continue → end).
 func TestScenario_ProjectStateAccess_resume_paused_construction_P3(t *testing.T) {
 	h := scenariohost.Start(t)
 	h.RunScenario(t, "projectStateAccess", "resume-paused-construction-P3", func(t *testing.T) {
@@ -2174,7 +2174,7 @@ func TestScenario_ProjectStateAccess_resume_paused_construction_P3(t *testing.T)
 	})
 }
 
-// TestScenario_ProjectStateAccess_track_weekly_project_progress_P1 — Track Weekly Project Progress — [no] · [yes] (use case track-weekly-project-progress; path start → week-elapses → read-exits → compute-ev → note-binary-exits → enough-points → no-trend → tracking-point-no-trend → merge-trend → record-point → progress-record-appended → off-track → corrective → replan-trigger-pending → merge-out → show-weekly-progress → end).
+// TestScenario_ProjectStateAccess_track_weekly_project_progress_P1 — Track Weekly Project Progress — [no] · [yes] (use case track-weekly-project-progress; path start → week-elapses → read-exits → compute-ev → note-binary-exits → enough-points → no-trend → merge-trend → record-point → off-track → corrective → merge-out → show-weekly-progress → end).
 func TestScenario_ProjectStateAccess_track_weekly_project_progress_P1(t *testing.T) {
 	h := scenariohost.Start(t)
 	h.RunScenario(t, "projectStateAccess", "track-weekly-project-progress-P1", func(t *testing.T) {
@@ -2182,7 +2182,7 @@ func TestScenario_ProjectStateAccess_track_weekly_project_progress_P1(t *testing
 	})
 }
 
-// TestScenario_ProjectStateAccess_track_weekly_project_progress_P2 — Track Weekly Project Progress — [no] · [no] (use case track-weekly-project-progress; path start → week-elapses → read-exits → compute-ev → note-binary-exits → enough-points → no-trend → tracking-point-no-trend → merge-trend → record-point → progress-record-appended → off-track → merge-out-outcome → merge-out → show-weekly-progress → end).
+// TestScenario_ProjectStateAccess_track_weekly_project_progress_P2 — Track Weekly Project Progress — [no] · [no] (use case track-weekly-project-progress; path start → week-elapses → read-exits → compute-ev → note-binary-exits → enough-points → no-trend → merge-trend → record-point → off-track → merge-out → show-weekly-progress → end).
 func TestScenario_ProjectStateAccess_track_weekly_project_progress_P2(t *testing.T) {
 	h := scenariohost.Start(t)
 	h.RunScenario(t, "projectStateAccess", "track-weekly-project-progress-P2", func(t *testing.T) {
@@ -2190,7 +2190,7 @@ func TestScenario_ProjectStateAccess_track_weekly_project_progress_P2(t *testing
 	})
 }
 
-// TestScenario_ProjectStateAccess_track_weekly_project_progress_P3 — Track Weekly Project Progress — [yes] · [yes] (use case track-weekly-project-progress; path start → week-elapses → read-exits → compute-ev → note-binary-exits → enough-points → project-eac → merge-trend-outcome → merge-trend → record-point → progress-record-appended → off-track → corrective → replan-trigger-pending → merge-out → show-weekly-progress → end).
+// TestScenario_ProjectStateAccess_track_weekly_project_progress_P3 — Track Weekly Project Progress — [yes] · [yes] (use case track-weekly-project-progress; path start → week-elapses → read-exits → compute-ev → note-binary-exits → enough-points → project-eac → merge-trend → record-point → off-track → corrective → merge-out → show-weekly-progress → end).
 func TestScenario_ProjectStateAccess_track_weekly_project_progress_P3(t *testing.T) {
 	h := scenariohost.Start(t)
 	h.RunScenario(t, "projectStateAccess", "track-weekly-project-progress-P3", func(t *testing.T) {
@@ -2198,7 +2198,7 @@ func TestScenario_ProjectStateAccess_track_weekly_project_progress_P3(t *testing
 	})
 }
 
-// TestScenario_ProjectStateAccess_track_weekly_project_progress_P4 — Track Weekly Project Progress — [yes] · [no] (use case track-weekly-project-progress; path start → week-elapses → read-exits → compute-ev → note-binary-exits → enough-points → project-eac → merge-trend-outcome → merge-trend → record-point → progress-record-appended → off-track → merge-out-outcome → merge-out → show-weekly-progress → end).
+// TestScenario_ProjectStateAccess_track_weekly_project_progress_P4 — Track Weekly Project Progress — [yes] · [no] (use case track-weekly-project-progress; path start → week-elapses → read-exits → compute-ev → note-binary-exits → enough-points → project-eac → merge-trend → record-point → off-track → merge-out → show-weekly-progress → end).
 func TestScenario_ProjectStateAccess_track_weekly_project_progress_P4(t *testing.T) {
 	h := scenariohost.Start(t)
 	h.RunScenario(t, "projectStateAccess", "track-weekly-project-progress-P4", func(t *testing.T) {
@@ -2214,7 +2214,7 @@ func TestScenario_ProjectStateAccess_view_live_deployment_health_P1(t *testing.T
 	})
 }
 
-// TestScenario_ProjectStateAccess_view_the_project_state_log_P1 — View the Project State Log — [yes] (use case view-the-project-state-log; path start → open-history → read-commits → note-commit-naming → read-ledger → show-state-log → inspect → diff-slot → note-diff-basis → show-slot-diff → merge-out → project-state-unchanged → end).
+// TestScenario_ProjectStateAccess_view_the_project_state_log_P1 — View the Project State Log — [yes] (use case view-the-project-state-log; path start → open-history → read-commits → note-commit-naming → read-ledger → show-state-log → inspect → diff-slot → note-diff-basis → show-slot-diff → merge-out → end).
 func TestScenario_ProjectStateAccess_view_the_project_state_log_P1(t *testing.T) {
 	h := scenariohost.Start(t)
 	h.RunScenario(t, "projectStateAccess", "view-the-project-state-log-P1", func(t *testing.T) {
@@ -2232,7 +2232,7 @@ type inputProjectStateAccessViewTheProjectStateLogP2S2 struct {
 	ProjectID projectstate.ProjectID `json:"projectID"`
 }
 
-// TestScenario_ProjectStateAccess_view_the_project_state_log_P2 — View the Project State Log — [no] (use case view-the-project-state-log; path start → open-history → read-commits → note-commit-naming → read-ledger → show-state-log → inspect → merge-out-outcome → merge-out → project-state-unchanged → end).
+// TestScenario_ProjectStateAccess_view_the_project_state_log_P2 — View the Project State Log — [no] (use case view-the-project-state-log; path start → open-history → read-commits → note-commit-naming → read-ledger → show-state-log → inspect → merge-out → end).
 func TestScenario_ProjectStateAccess_view_the_project_state_log_P2(t *testing.T) {
 	h := scenariohost.Start(t)
 	h.RunScenario(t, "projectStateAccess", "view-the-project-state-log-P2", func(t *testing.T) {

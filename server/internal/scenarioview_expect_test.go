@@ -3,9 +3,14 @@ package internal_test
 import (
 	"encoding/json"
 	"reflect"
+	"slices"
+	"sort"
 	"testing"
 
+	"github.com/mixofreality-studio/archistrator-platform/framework-go/scenario"
+
 	"github.com/mixofreality-studio/archistrator/server/internal/manager/delivery"
+	"github.com/mixofreality-studio/archistrator/server/internal/resourceaccess/projectstate"
 )
 
 // A bound step's expectation reaches the wire as the {"kind","model"} envelope the contract declares
@@ -43,5 +48,55 @@ func TestScenarioViewExpectEnvelope(t *testing.T) {
 	}
 	if !reflect.DeepEqual(back, step) {
 		t.Fatalf("round trip\n got %+v\nwant %+v", back, step)
+	}
+}
+
+// The scenarios view carries each stimulus's replies as the projection derives them — sequencing facts
+// (node, addressee, lane, immediate), no payload — and never a nil list on the wire.
+func TestScenarioViewCarriesReplies(t *testing.T) {
+	proj := *ownProject(t)
+	keys := make([]string, 0, len(proj.ServiceContracts))
+	for k := range proj.ServiceContracts {
+		keys = append(keys, k)
+	}
+	sort.Strings(keys)
+	var key string
+	var projected []scenario.Scenario
+	for _, k := range keys {
+		sc, err := projectstate.ComponentScenarios(&proj, k)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if slices.ContainsFunc(sc, func(s scenario.Scenario) bool {
+			return slices.ContainsFunc(s.Stimuli, func(st scenario.Stimulus) bool { return len(st.Replies) > 0 })
+		}) {
+			key, projected = k, sc
+			break
+		}
+	}
+	if key == "" {
+		t.Fatal("no component of the own project is projected a stimulus with a reply")
+	}
+	pid := "archistrator"
+	v, err := viewManager(proj, nil).QueryProjectView(viewCtx(), delivery.ProjectViewQuery{Kind: delivery.ProjectViewScenarios, ProjectID: &pid, ComponentID: &key})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(v.Scenarios) != len(projected) {
+		t.Fatalf("%s: view has %d scenarios, the projection %d", key, len(v.Scenarios), len(projected))
+	}
+	for i, sv := range v.Scenarios {
+		for j, st := range sv.Stimuli {
+			if st.Replies == nil {
+				t.Fatalf("%s stimulus %d: a nil replies list reaches the wire", sv.Id, j)
+			}
+			want := make([]delivery.ReplyView, 0)
+			for _, r := range projected[i].Stimuli[j].Replies {
+				want = append(want, delivery.ReplyView{Node: r.Node, To: r.To, Lane: r.Lane, Immediate: r.Immediate})
+			}
+			if !reflect.DeepEqual(st.Replies, want) {
+				t.Fatalf("%s stimulus %d replies\n got %+v\nwant %+v", sv.Id, j, st.Replies, want)
+			}
+		}
 	}
 }

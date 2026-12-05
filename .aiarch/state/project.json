@@ -1620,8 +1620,7 @@
                     "kind": "note",
                     "label": "Guard binding: [commit] = submitReviewDecision {decision: commit, optionId} where optionId must name one of the presented options; [reject-all + feedback] = {decision: rejectAll} with non-empty feedback. Same payload on web and MCP surfaces (R4).",
                     "roleName": "",
-                    "linkedActorId": null,
-                    "anchor": "decision"
+                    "linkedActorId": null
                   },
                   {
                     "id": "bind-option",
@@ -1645,22 +1644,6 @@
                     "linkedActorId": null
                   },
                   {
-                    "id": "sdp-review-committed",
-                    "kind": "objectNode",
-                    "label": "SDP Review (chosen option + build-cost ceiling)",
-                    "roleName": "",
-                    "linkedActorId": null,
-                    "inState": "[committed]"
-                  },
-                  {
-                    "id": "construction-work-items-opened",
-                    "kind": "objectNode",
-                    "label": "Construction Work Items",
-                    "roleName": "",
-                    "linkedActorId": null,
-                    "inState": "[opened]"
-                  },
-                  {
                     "id": "revoke-window",
                     "kind": "decision",
                     "label": "Revoke within grace window?",
@@ -1673,8 +1656,7 @@
                     "kind": "note",
                     "label": "Guard binding: [yes] = submitReviewDecision {decision: withdraw} sent while the commitment is still inside its grace window; the binding must arrange a commitment within the window (no wall-clock wait). [no] = no withdraw arrives; the state stays [committed].",
                     "roleName": "",
-                    "linkedActorId": null,
-                    "anchor": "revoke-window"
+                    "linkedActorId": null
                   },
                   {
                     "id": "revoke",
@@ -1684,27 +1666,11 @@
                     "linkedActorId": null
                   },
                   {
-                    "id": "sdp-review-revoked",
-                    "kind": "objectNode",
-                    "label": "SDP Review",
-                    "roleName": "",
-                    "linkedActorId": null,
-                    "inState": "[revoked]"
-                  },
-                  {
                     "id": "reject-all",
                     "kind": "action",
                     "label": "Reject all options with feedback; return to project design",
                     "roleName": "",
                     "linkedActorId": null
-                  },
-                  {
-                    "id": "sdp-review-rejected",
-                    "kind": "objectNode",
-                    "label": "SDP Review (feedback attached)",
-                    "roleName": "",
-                    "linkedActorId": null,
-                    "inState": "[rejectAll]"
                   },
                   {
                     "id": "merge",
@@ -1760,18 +1726,6 @@
                   },
                   {
                     "from": "commit-option",
-                    "to": "sdp-review-committed",
-                    "kind": "controlFlow",
-                    "guard": ""
-                  },
-                  {
-                    "from": "sdp-review-committed",
-                    "to": "construction-work-items-opened",
-                    "kind": "controlFlow",
-                    "guard": ""
-                  },
-                  {
-                    "from": "construction-work-items-opened",
                     "to": "revoke-window",
                     "kind": "controlFlow",
                     "guard": ""
@@ -1790,12 +1744,6 @@
                   },
                   {
                     "from": "revoke",
-                    "to": "sdp-review-revoked",
-                    "kind": "controlFlow",
-                    "guard": ""
-                  },
-                  {
-                    "from": "sdp-review-revoked",
                     "to": "merge",
                     "kind": "controlFlow",
                     "guard": ""
@@ -1808,12 +1756,6 @@
                   },
                   {
                     "from": "reject-all",
-                    "to": "sdp-review-rejected",
-                    "kind": "controlFlow",
-                    "guard": ""
-                  },
-                  {
-                    "from": "sdp-review-rejected",
                     "to": "merge",
                     "kind": "controlFlow",
                     "guard": ""
@@ -1898,14 +1840,6 @@
                     "linkedActorId": null
                   },
                   {
-                    "id": "desired-state-published-a",
-                    "kind": "objectNode",
-                    "label": "Desired Runtime State",
-                    "roleName": "",
-                    "linkedActorId": null,
-                    "inState": "[published]"
-                  },
-                  {
                     "id": "argo-reconcile",
                     "kind": "note",
                     "label": "Infrastructure converges to desired state",
@@ -1920,20 +1854,11 @@
                     "linkedActorId": null
                   },
                   {
-                    "id": "operated-system-recorded-a",
-                    "kind": "objectNode",
-                    "label": "Operated System",
-                    "roleName": "",
-                    "linkedActorId": null,
-                    "inState": "[publication recorded]"
-                  },
-                  {
                     "id": "publication-reason-note-a",
                     "kind": "note",
                     "label": "reason ∈ {operator, deployAfterConstruction, delinquency}; replays are deduplicated on version + applied mutation, so a re-run of the same trigger leaves one publication",
                     "roleName": "",
-                    "linkedActorId": null,
-                    "anchor": "record-published-a"
+                    "linkedActorId": null
                   },
                   {
                     "id": "end-a",
@@ -1978,28 +1903,11 @@
                     "linkedActorId": null
                   },
                   {
-                    "id": "operated-system-status-changed",
-                    "kind": "objectNode",
-                    "label": "Operated System",
-                    "roleName": "",
-                    "linkedActorId": null,
-                    "inState": "[status changed]"
-                  },
-                  {
-                    "id": "compute-usage-recorded",
-                    "kind": "objectNode",
-                    "label": "Compute Usage",
-                    "roleName": "",
-                    "linkedActorId": null,
-                    "inState": "[recorded]"
-                  },
-                  {
                     "id": "intervention-outcome-note",
                     "kind": "note",
                     "label": "Intervention decision ∈ {Retry, Escalate}; status is written only on a transition. Escalate has no realized output to the Operator yet (see rationale)",
                     "roleName": "",
-                    "linkedActorId": null,
-                    "anchor": "record-status"
+                    "linkedActorId": null
                   },
                   {
                     "id": "merge-b",
@@ -2038,14 +1946,6 @@
                     "linkedActorId": null
                   },
                   {
-                    "id": "desired-state-published-c",
-                    "kind": "objectNode",
-                    "label": "Desired Runtime State",
-                    "roleName": "",
-                    "linkedActorId": null,
-                    "inState": "[revised and published]"
-                  },
-                  {
                     "id": "record-published-c",
                     "kind": "action",
                     "label": "Record the publication (automatic scaling)",
@@ -2053,28 +1953,11 @@
                     "linkedActorId": null
                   },
                   {
-                    "id": "operated-system-recorded-c",
-                    "kind": "objectNode",
-                    "label": "Operated System",
-                    "roleName": "",
-                    "linkedActorId": null,
-                    "inState": "[autoscale publication recorded]"
-                  },
-                  {
                     "id": "autoscale-decision-note-c",
                     "kind": "note",
                     "label": "reason = autoscale; decision ∈ {ScaleUp, ScaleDown, Pause, Resume} (NoChange takes the [yes] branch and records nothing)",
                     "roleName": "",
-                    "linkedActorId": null,
-                    "anchor": "record-published-c"
-                  },
-                  {
-                    "id": "operated-system-unchanged",
-                    "kind": "objectNode",
-                    "label": "Operated System",
-                    "roleName": "Operator",
-                    "linkedActorId": null,
-                    "inState": "[unchanged: healthy, capacity right]"
+                    "linkedActorId": null
                   },
                   {
                     "id": "merge-c",
@@ -2089,14 +1972,6 @@
                     "label": "",
                     "roleName": "",
                     "linkedActorId": null
-                  },
-                  {
-                    "id": "merge-b-outcome",
-                    "kind": "objectNode",
-                    "label": "Operated System",
-                    "roleName": "",
-                    "linkedActorId": null,
-                    "inState": "[status unchanged since last check]"
                   }
                 ],
                 "edges": [
@@ -2114,12 +1989,6 @@
                   },
                   {
                     "from": "record-published-a",
-                    "to": "operated-system-recorded-a",
-                    "kind": "controlFlow",
-                    "guard": ""
-                  },
-                  {
-                    "from": "operated-system-recorded-a",
                     "to": "publication-reason-note-a",
                     "kind": "controlFlow",
                     "guard": ""
@@ -2156,30 +2025,12 @@
                   },
                   {
                     "from": "state-transition",
-                    "to": "merge-b-outcome",
+                    "to": "merge-b",
                     "kind": "guardedFlow",
                     "guard": "[no]"
                   },
                   {
-                    "from": "merge-b-outcome",
-                    "to": "merge-b",
-                    "kind": "controlFlow",
-                    "guard": ""
-                  },
-                  {
                     "from": "record-status",
-                    "to": "operated-system-status-changed",
-                    "kind": "controlFlow",
-                    "guard": ""
-                  },
-                  {
-                    "from": "operated-system-status-changed",
-                    "to": "compute-usage-recorded",
-                    "kind": "controlFlow",
-                    "guard": ""
-                  },
-                  {
-                    "from": "compute-usage-recorded",
                     "to": "intervention-outcome-note",
                     "kind": "controlFlow",
                     "guard": ""
@@ -2204,15 +2055,9 @@
                   },
                   {
                     "from": "decision-nochange",
-                    "to": "operated-system-unchanged",
+                    "to": "merge-c",
                     "kind": "guardedFlow",
                     "guard": "[yes]"
-                  },
-                  {
-                    "from": "operated-system-unchanged",
-                    "to": "merge-c",
-                    "kind": "controlFlow",
-                    "guard": ""
                   },
                   {
                     "from": "decision-nochange",
@@ -2228,24 +2073,12 @@
                   },
                   {
                     "from": "publish-c",
-                    "to": "desired-state-published-c",
-                    "kind": "controlFlow",
-                    "guard": ""
-                  },
-                  {
-                    "from": "desired-state-published-c",
                     "to": "record-published-c",
                     "kind": "controlFlow",
                     "guard": ""
                   },
                   {
                     "from": "record-published-c",
-                    "to": "operated-system-recorded-c",
-                    "kind": "controlFlow",
-                    "guard": ""
-                  },
-                  {
-                    "from": "operated-system-recorded-c",
                     "to": "autoscale-decision-note-c",
                     "kind": "controlFlow",
                     "guard": ""
@@ -2270,12 +2103,6 @@
                   },
                   {
                     "from": "publish-a",
-                    "to": "desired-state-published-a",
-                    "kind": "controlFlow",
-                    "guard": ""
-                  },
-                  {
-                    "from": "desired-state-published-a",
                     "to": "record-published-a",
                     "kind": "controlFlow",
                     "guard": ""
@@ -2340,8 +2167,7 @@
                     "kind": "note",
                     "label": "Charge idempotency key is settle:{customerId}:{cycleId}:{attempt}. The close makes attempt 1 and never retries it (B18): a declined charge is retried only by the delinquency sweep (retry-a-declined-service-invoice), after the customer replaces their payment instrument, under the next attempt's key. A replay of one attempt reuses its key, so the binding asserts at most one charge per (customer, cycle, attempt)",
                     "roleName": "",
-                    "linkedActorId": null,
-                    "anchor": "charge-user"
+                    "linkedActorId": null
                   },
                   {
                     "id": "customer-charged",
@@ -2366,43 +2192,11 @@
                     "linkedActorId": null
                   },
                   {
-                    "id": "invoice-paid",
-                    "kind": "objectNode",
-                    "label": "Service invoice",
-                    "roleName": "",
-                    "linkedActorId": null,
-                    "inState": "[paid]"
-                  },
-                  {
-                    "id": "period-closed-paid",
-                    "kind": "objectNode",
-                    "label": "Billing period",
-                    "roleName": "",
-                    "linkedActorId": null,
-                    "inState": "[closed]"
-                  },
-                  {
                     "id": "record-unpaid",
                     "kind": "action",
                     "label": "Record the declined charge; close the period with the shortfall left for the delinquency sweep",
                     "roleName": "",
                     "linkedActorId": null
-                  },
-                  {
-                    "id": "invoice-unpaid",
-                    "kind": "objectNode",
-                    "label": "Service invoice",
-                    "roleName": "",
-                    "linkedActorId": null,
-                    "inState": "[unpaid: declined, awaiting the delinquency sweep]"
-                  },
-                  {
-                    "id": "period-closed-unpaid",
-                    "kind": "objectNode",
-                    "label": "Billing period",
-                    "roleName": "",
-                    "linkedActorId": null,
-                    "inState": "[closed]"
                   },
                   {
                     "id": "merge",
@@ -2446,18 +2240,6 @@
                   },
                   {
                     "from": "record-close",
-                    "to": "invoice-paid",
-                    "kind": "controlFlow",
-                    "guard": ""
-                  },
-                  {
-                    "from": "invoice-paid",
-                    "to": "period-closed-paid",
-                    "kind": "controlFlow",
-                    "guard": ""
-                  },
-                  {
-                    "from": "period-closed-paid",
                     "to": "merge",
                     "kind": "controlFlow",
                     "guard": ""
@@ -2470,18 +2252,6 @@
                   },
                   {
                     "from": "record-unpaid",
-                    "to": "invoice-unpaid",
-                    "kind": "controlFlow",
-                    "guard": ""
-                  },
-                  {
-                    "from": "invoice-unpaid",
-                    "to": "period-closed-unpaid",
-                    "kind": "controlFlow",
-                    "guard": ""
-                  },
-                  {
-                    "from": "period-closed-unpaid",
                     "to": "merge",
                     "kind": "controlFlow",
                     "guard": ""
@@ -2569,20 +2339,11 @@
                     "linkedActorId": null
                   },
                   {
-                    "id": "obj-project-repo-adopted",
-                    "kind": "objectNode",
-                    "label": "Project repo",
-                    "roleName": "",
-                    "linkedActorId": null,
-                    "inState": "[adopted, managed design workflow seated]"
-                  },
-                  {
                     "id": "note-name-as-identity",
                     "kind": "note",
                     "label": "Name-as-identity: projectId is the adopted repo's name (owner/name), so the binding derives the expected project id from the repo it prepared, not from a generated id.",
                     "roleName": "",
-                    "linkedActorId": null,
-                    "anchor": "adopt-repo"
+                    "linkedActorId": null
                   },
                   {
                     "id": "create-head-state",
@@ -2590,14 +2351,6 @@
                     "label": "Create the project head state",
                     "roleName": "",
                     "linkedActorId": null
-                  },
-                  {
-                    "id": "obj-project-head-state-created",
-                    "kind": "objectNode",
-                    "label": "Project head state",
-                    "roleName": "",
-                    "linkedActorId": null,
-                    "inState": "[created]"
                   },
                   {
                     "id": "operating-model",
@@ -2615,20 +2368,11 @@
                     "linkedActorId": null
                   },
                   {
-                    "id": "obj-operating-model-operated",
-                    "kind": "objectNode",
-                    "label": "Operating model",
-                    "roleName": "",
-                    "linkedActorId": null,
-                    "inState": "[archistratorOperated: platform palette only]"
-                  },
-                  {
                     "id": "note-operating-model-values",
                     "kind": "note",
                     "label": "operatingModel is the enum archistratorOperated | selfOperated. Only the [yes] branch writes the constraint (setOperatingModel); on [no: self-operated] the expected state is that no platform-palette constraint is recorded.",
                     "roleName": "",
-                    "linkedActorId": null,
-                    "anchor": "operating-model"
+                    "linkedActorId": null
                   },
                   {
                     "id": "merge-model",
@@ -2652,27 +2396,11 @@
                     "linkedActorId": null
                   },
                   {
-                    "id": "obj-review-policy-set",
-                    "kind": "objectNode",
-                    "label": "Review policy",
-                    "roleName": "",
-                    "linkedActorId": null,
-                    "inState": "[set: preset or explicit per-gate policy]"
-                  },
-                  {
                     "id": "capture-research",
                     "kind": "action",
                     "label": "Capture the research input once system design begins",
                     "roleName": "",
                     "linkedActorId": null
-                  },
-                  {
-                    "id": "obj-research-input-captured",
-                    "kind": "objectNode",
-                    "label": "Research input",
-                    "roleName": "",
-                    "linkedActorId": null,
-                    "inState": "[captured in project head state]"
                   },
                   {
                     "id": "tell-owner-project-ready",
@@ -2687,14 +2415,6 @@
                     "label": "",
                     "roleName": "",
                     "linkedActorId": null
-                  },
-                  {
-                    "id": "merge-model-outcome",
-                    "kind": "objectNode",
-                    "label": "Operating model",
-                    "roleName": "",
-                    "linkedActorId": null,
-                    "inState": "[self-operated: full palette]"
                   }
                 ],
                 "edges": [
@@ -2730,12 +2450,6 @@
                   },
                   {
                     "from": "adopt-repo",
-                    "to": "obj-project-repo-adopted",
-                    "kind": "controlFlow",
-                    "guard": ""
-                  },
-                  {
-                    "from": "obj-project-repo-adopted",
                     "to": "note-name-as-identity",
                     "kind": "controlFlow",
                     "guard": ""
@@ -2748,12 +2462,6 @@
                   },
                   {
                     "from": "create-head-state",
-                    "to": "obj-project-head-state-created",
-                    "kind": "controlFlow",
-                    "guard": ""
-                  },
-                  {
-                    "from": "obj-project-head-state-created",
                     "to": "operating-model",
                     "kind": "controlFlow",
                     "guard": ""
@@ -2766,12 +2474,6 @@
                   },
                   {
                     "from": "record-operated",
-                    "to": "obj-operating-model-operated",
-                    "kind": "controlFlow",
-                    "guard": ""
-                  },
-                  {
-                    "from": "obj-operating-model-operated",
                     "to": "note-operating-model-values",
                     "kind": "controlFlow",
                     "guard": ""
@@ -2784,15 +2486,9 @@
                   },
                   {
                     "from": "operating-model",
-                    "to": "merge-model-outcome",
+                    "to": "merge-model",
                     "kind": "guardedFlow",
                     "guard": "[no: self-operated]"
-                  },
-                  {
-                    "from": "merge-model-outcome",
-                    "to": "merge-model",
-                    "kind": "controlFlow",
-                    "guard": ""
                   },
                   {
                     "from": "merge-model",
@@ -2808,24 +2504,12 @@
                   },
                   {
                     "from": "set-review-policy",
-                    "to": "obj-review-policy-set",
-                    "kind": "controlFlow",
-                    "guard": ""
-                  },
-                  {
-                    "from": "obj-review-policy-set",
                     "to": "capture-research",
                     "kind": "controlFlow",
                     "guard": ""
                   },
                   {
                     "from": "capture-research",
-                    "to": "obj-research-input-captured",
-                    "kind": "controlFlow",
-                    "guard": ""
-                  },
-                  {
-                    "from": "obj-research-input-captured",
                     "to": "tell-owner-project-ready",
                     "kind": "controlFlow",
                     "guard": ""
@@ -2876,8 +2560,7 @@
                     "kind": "note",
                     "label": "Retry budget and tolerance are read from the cycle's recorded retry history; arrange the history count (and shortfall age) in state to steer intervention-engine to each branch. A re-charge lands only after the customer replaced the payment instrument: arrange the instrument update after the declining close for [yes]",
                     "roleName": "",
-                    "linkedActorId": null,
-                    "anchor": "consult-policy"
+                    "linkedActorId": null
                   },
                   {
                     "id": "retry-budget",
@@ -2899,8 +2582,7 @@
                     "kind": "note",
                     "label": "Each sweep makes at most one charge attempt per declined cycle, and each attempt carries its number in the settlement idempotency key settle:{customerId}:{cycleId}:{attempt}: the gateway replays a key's recorded outcome, a decline included, so a retry under the same key could never succeed. A replay of one attempt reuses that attempt's key, so the binding asserts at most one charge per (customer, cycle, attempt).",
                     "roleName": "",
-                    "linkedActorId": null,
-                    "anchor": "recharge"
+                    "linkedActorId": null
                   },
                   {
                     "id": "charge-ok",
@@ -2918,14 +2600,6 @@
                     "linkedActorId": null
                   },
                   {
-                    "id": "cycle-settled",
-                    "kind": "objectNode",
-                    "label": "SettlementCycle",
-                    "roleName": "",
-                    "linkedActorId": null,
-                    "inState": "[settled]"
-                  },
-                  {
                     "id": "tolerance",
                     "kind": "decision",
                     "label": "Shortfall within tolerance sweeps?",
@@ -2941,27 +2615,11 @@
                     "linkedActorId": null
                   },
                   {
-                    "id": "cycle-awaiting-sweep",
-                    "kind": "objectNode",
-                    "label": "SettlementCycle",
-                    "roleName": "",
-                    "linkedActorId": null,
-                    "inState": "[declined, shortfall awaiting next sweep]"
-                  },
-                  {
                     "id": "escalate-delinquent",
                     "kind": "action",
                     "label": "Flag the customer delinquent; escalate to a human; queue the delinquency pause to operations",
                     "roleName": "",
                     "linkedActorId": null
-                  },
-                  {
-                    "id": "customer-delinquent",
-                    "kind": "objectNode",
-                    "label": "Customer",
-                    "roleName": "",
-                    "linkedActorId": null,
-                    "inState": "[delinquent]"
                   },
                   {
                     "id": "signal-delinquency-escalation",
@@ -2983,22 +2641,6 @@
                     "label": "",
                     "roleName": "",
                     "linkedActorId": null
-                  },
-                  {
-                    "id": "z-retry-declined-recorded",
-                    "kind": "objectNode",
-                    "label": "SettlementCycle",
-                    "roleName": "",
-                    "linkedActorId": null,
-                    "inState": "[retry attempt declined, recorded in the retry history]"
-                  },
-                  {
-                    "id": "delay-sweep-outcome",
-                    "kind": "objectNode",
-                    "label": "SettlementCycle",
-                    "roleName": "",
-                    "linkedActorId": null,
-                    "inState": "[retry budget exhausted, within tolerance: sweep delayed]"
                   }
                 ],
                 "edges": [
@@ -3046,24 +2688,12 @@
                   },
                   {
                     "from": "charge-ok",
-                    "to": "z-retry-declined-recorded",
+                    "to": "delay-sweep",
                     "kind": "guardedFlow",
                     "guard": "[no: declined again]"
                   },
                   {
-                    "from": "z-retry-declined-recorded",
-                    "to": "delay-sweep",
-                    "kind": "controlFlow",
-                    "guard": ""
-                  },
-                  {
                     "from": "record-settled",
-                    "to": "cycle-settled",
-                    "kind": "controlFlow",
-                    "guard": ""
-                  },
-                  {
-                    "from": "cycle-settled",
                     "to": "merge-out",
                     "kind": "controlFlow",
                     "guard": ""
@@ -3076,15 +2706,9 @@
                   },
                   {
                     "from": "tolerance",
-                    "to": "delay-sweep-outcome",
+                    "to": "delay-sweep",
                     "kind": "guardedFlow",
                     "guard": "[yes: delay]"
-                  },
-                  {
-                    "from": "delay-sweep-outcome",
-                    "to": "delay-sweep",
-                    "kind": "controlFlow",
-                    "guard": ""
                   },
                   {
                     "from": "tolerance",
@@ -3094,24 +2718,12 @@
                   },
                   {
                     "from": "delay-sweep",
-                    "to": "cycle-awaiting-sweep",
-                    "kind": "controlFlow",
-                    "guard": ""
-                  },
-                  {
-                    "from": "cycle-awaiting-sweep",
                     "to": "merge-out",
                     "kind": "controlFlow",
                     "guard": ""
                   },
                   {
                     "from": "escalate-delinquent",
-                    "to": "customer-delinquent",
-                    "kind": "controlFlow",
-                    "guard": ""
-                  },
-                  {
-                    "from": "customer-delinquent",
                     "to": "signal-delinquency-escalation",
                     "kind": "controlFlow",
                     "guard": ""
@@ -3178,20 +2790,11 @@
                     "linkedActorId": null
                   },
                   {
-                    "id": "obj-instrument-validated",
-                    "kind": "objectNode",
-                    "label": "Payment instrument",
-                    "roleName": "",
-                    "linkedActorId": null,
-                    "inState": "[validated]"
-                  },
-                  {
                     "id": "note-validate-idempotency",
                     "kind": "note",
                     "label": "Authorization amount is zero (minor units). Idempotency key is validate:{customerId}, so a replayed registration must not authorize twice.",
                     "roleName": "",
-                    "linkedActorId": null,
-                    "anchor": "validate-instrument"
+                    "linkedActorId": null
                   },
                   {
                     "id": "read-commitment",
@@ -3222,14 +2825,6 @@
                     "linkedActorId": null
                   },
                   {
-                    "id": "obj-customer-registered",
-                    "kind": "objectNode",
-                    "label": "Customer billing record",
-                    "roleName": "",
-                    "linkedActorId": null,
-                    "inState": "[registered]"
-                  },
-                  {
                     "id": "merge-reg",
                     "kind": "merge",
                     "label": "",
@@ -3251,14 +2846,6 @@
                     "linkedActorId": null
                   },
                   {
-                    "id": "obj-gateway-bound",
-                    "kind": "objectNode",
-                    "label": "Customer billing record",
-                    "roleName": "",
-                    "linkedActorId": null,
-                    "inState": "[gatewayBound]"
-                  },
-                  {
                     "id": "register-schedule",
                     "kind": "action",
                     "label": "Register the recurring settlement-cycle schedule",
@@ -3266,20 +2853,11 @@
                     "linkedActorId": null
                   },
                   {
-                    "id": "obj-schedule-registered",
-                    "kind": "objectNode",
-                    "label": "Settlement-cycle schedule",
-                    "roleName": "",
-                    "linkedActorId": null,
-                    "inState": "[registered]"
-                  },
-                  {
                     "id": "note-schedule-id",
                     "kind": "note",
                     "label": "Schedule id is closeBillingCycle:\u003ccustomerId\u003e. Registering again with the same id is a no-op, not a second schedule.",
                     "roleName": "",
-                    "linkedActorId": null,
-                    "anchor": "register-schedule"
+                    "linkedActorId": null
                   },
                   {
                     "id": "end",
@@ -3287,14 +2865,6 @@
                     "label": "",
                     "roleName": "",
                     "linkedActorId": null
-                  },
-                  {
-                    "id": "merge-reg-outcome",
-                    "kind": "objectNode",
-                    "label": "Customer billing record",
-                    "roleName": "",
-                    "linkedActorId": null,
-                    "inState": "[already registered: reused]"
                   }
                 ],
                 "edges": [
@@ -3318,12 +2888,6 @@
                   },
                   {
                     "from": "validate-instrument",
-                    "to": "obj-instrument-validated",
-                    "kind": "controlFlow",
-                    "guard": ""
-                  },
-                  {
-                    "from": "obj-instrument-validated",
                     "to": "note-validate-idempotency",
                     "kind": "controlFlow",
                     "guard": ""
@@ -3360,27 +2924,15 @@
                   },
                   {
                     "from": "register-customer",
-                    "to": "obj-customer-registered",
-                    "kind": "controlFlow",
-                    "guard": ""
-                  },
-                  {
-                    "from": "obj-customer-registered",
                     "to": "merge-reg",
                     "kind": "controlFlow",
                     "guard": ""
                   },
                   {
                     "from": "registered",
-                    "to": "merge-reg-outcome",
+                    "to": "merge-reg",
                     "kind": "guardedFlow",
                     "guard": "[yes]"
-                  },
-                  {
-                    "from": "merge-reg-outcome",
-                    "to": "merge-reg",
-                    "kind": "controlFlow",
-                    "guard": ""
                   },
                   {
                     "from": "merge-reg",
@@ -3396,24 +2948,12 @@
                   },
                   {
                     "from": "bind-gateway",
-                    "to": "obj-gateway-bound",
-                    "kind": "controlFlow",
-                    "guard": ""
-                  },
-                  {
-                    "from": "obj-gateway-bound",
                     "to": "register-schedule",
                     "kind": "controlFlow",
                     "guard": ""
                   },
                   {
                     "from": "register-schedule",
-                    "to": "obj-schedule-registered",
-                    "kind": "controlFlow",
-                    "guard": ""
-                  },
-                  {
-                    "from": "obj-schedule-registered",
                     "to": "note-schedule-id",
                     "kind": "controlFlow",
                     "guard": ""
@@ -3496,27 +3036,11 @@
                     "linkedActorId": null
                   },
                   {
-                    "id": "use-case-model-amendment-open",
-                    "kind": "objectNode",
-                    "label": "Use-case model",
-                    "roleName": "",
-                    "linkedActorId": null,
-                    "inState": "[amendment session open]"
-                  },
-                  {
                     "id": "redraft-review",
                     "kind": "action",
                     "label": "Redraft with the new use case; architect reviews and approves",
                     "roleName": "",
                     "linkedActorId": null
-                  },
-                  {
-                    "id": "amended-use-case-draft-approved",
-                    "kind": "objectNode",
-                    "label": "Amended use-case draft",
-                    "roleName": "",
-                    "linkedActorId": null,
-                    "inState": "[staged and approved]"
                   },
                   {
                     "id": "commit-stale",
@@ -3526,22 +3050,6 @@
                     "linkedActorId": null
                   },
                   {
-                    "id": "use-case-model-recommitted",
-                    "kind": "objectNode",
-                    "label": "Use-case model",
-                    "roleName": "",
-                    "linkedActorId": null,
-                    "inState": "[committed, revision bumped]"
-                  },
-                  {
-                    "id": "downstream-artifacts-stale",
-                    "kind": "objectNode",
-                    "label": "Downstream committed artifacts",
-                    "roleName": "",
-                    "linkedActorId": null,
-                    "inState": "[stale]"
-                  },
-                  {
                     "id": "reconcile",
                     "kind": "action",
                     "label": "Reconcile each stale artifact: amend it, or acknowledge 'reviewed - unaffected'",
@@ -3549,20 +3057,11 @@
                     "linkedActorId": null
                   },
                   {
-                    "id": "stale-artifacts-reconciled",
-                    "kind": "objectNode",
-                    "label": "Stale downstream artifacts",
-                    "roleName": "",
-                    "linkedActorId": null,
-                    "inState": "[amended or acknowledged unaffected]"
-                  },
-                  {
                     "id": "reconcile-ack-note",
                     "kind": "note",
                     "label": "The acknowledgement is acknowledgeStaleBasis with the literal 'reviewed — unaffected' (em dash, as in the dynamic view). The diagram label uses a hyphen; bind to the em dash. The acknowledgement is audited, so it is observable state.",
                     "roleName": "",
-                    "linkedActorId": null,
-                    "anchor": "reconcile"
+                    "linkedActorId": null
                   },
                   {
                     "id": "replan-check",
@@ -3580,20 +3079,11 @@
                     "linkedActorId": null
                   },
                   {
-                    "id": "replan-trigger-recorded",
-                    "kind": "objectNode",
-                    "label": "Scope-change replan trigger",
-                    "roleName": "",
-                    "linkedActorId": null,
-                    "inState": "[recorded]"
-                  },
-                  {
                     "id": "replan-async-note",
                     "kind": "note",
                     "label": "Replan is a separate, architect-initiated use case. This path only records the trigger; the architect rebuilds the options and recommends the SDP review later through Replan Under Scope Change (var-replan-scope-change), so do not expect rebuilt options or an SDP-review signal on this path.",
                     "roleName": "",
-                    "linkedActorId": null,
-                    "anchor": "replan"
+                    "linkedActorId": null
                   },
                   {
                     "id": "merge-out",
@@ -3608,14 +3098,6 @@
                     "label": "",
                     "roleName": "",
                     "linkedActorId": null
-                  },
-                  {
-                    "id": "merge-amend-outcome",
-                    "kind": "objectNode",
-                    "label": "Decomposition",
-                    "roleName": "",
-                    "linkedActorId": null,
-                    "inState": "[unchanged: a variation needs no re-validation]"
                   }
                 ],
                 "edges": [
@@ -3651,15 +3133,9 @@
                   },
                   {
                     "from": "core-check",
-                    "to": "merge-amend-outcome",
+                    "to": "merge-amend",
                     "kind": "guardedFlow",
                     "guard": "[variation]"
-                  },
-                  {
-                    "from": "merge-amend-outcome",
-                    "to": "merge-amend",
-                    "kind": "controlFlow",
-                    "guard": ""
                   },
                   {
                     "from": "merge-amend",
@@ -3669,54 +3145,24 @@
                   },
                   {
                     "from": "reopen-slot",
-                    "to": "use-case-model-amendment-open",
-                    "kind": "controlFlow",
-                    "guard": ""
-                  },
-                  {
-                    "from": "use-case-model-amendment-open",
                     "to": "redraft-review",
                     "kind": "controlFlow",
                     "guard": ""
                   },
                   {
                     "from": "redraft-review",
-                    "to": "amended-use-case-draft-approved",
-                    "kind": "controlFlow",
-                    "guard": ""
-                  },
-                  {
-                    "from": "amended-use-case-draft-approved",
                     "to": "commit-stale",
                     "kind": "controlFlow",
                     "guard": ""
                   },
                   {
                     "from": "commit-stale",
-                    "to": "use-case-model-recommitted",
-                    "kind": "controlFlow",
-                    "guard": ""
-                  },
-                  {
-                    "from": "use-case-model-recommitted",
-                    "to": "downstream-artifacts-stale",
-                    "kind": "controlFlow",
-                    "guard": ""
-                  },
-                  {
-                    "from": "downstream-artifacts-stale",
                     "to": "reconcile",
                     "kind": "controlFlow",
                     "guard": ""
                   },
                   {
                     "from": "reconcile",
-                    "to": "stale-artifacts-reconciled",
-                    "kind": "controlFlow",
-                    "guard": ""
-                  },
-                  {
-                    "from": "stale-artifacts-reconciled",
                     "to": "reconcile-ack-note",
                     "kind": "controlFlow",
                     "guard": ""
@@ -3735,12 +3181,6 @@
                   },
                   {
                     "from": "replan",
-                    "to": "replan-trigger-recorded",
-                    "kind": "controlFlow",
-                    "guard": ""
-                  },
-                  {
-                    "from": "replan-trigger-recorded",
                     "to": "replan-async-note",
                     "kind": "controlFlow",
                     "guard": ""
@@ -3821,14 +3261,6 @@
                     "linkedActorId": null
                   },
                   {
-                    "id": "system-amendment-open",
-                    "kind": "objectNode",
-                    "label": "System design amendment session",
-                    "roleName": "",
-                    "linkedActorId": null,
-                    "inState": "[open at the System]"
-                  },
-                  {
                     "id": "notify-returned-to-design",
                     "kind": "sendSignal",
                     "label": "Notify the architect: not a scope change, returned to system design",
@@ -3843,14 +3275,6 @@
                     "linkedActorId": null
                   },
                   {
-                    "id": "amendment-session-open",
-                    "kind": "objectNode",
-                    "label": "Phase-2 amendment session",
-                    "roleName": "",
-                    "linkedActorId": null,
-                    "inState": "[open at affected step]"
-                  },
-                  {
                     "id": "rebuild-options",
                     "kind": "action",
                     "label": "Rebuild the options - normal, decompressed, subcritical, compressed - with risk",
@@ -3863,14 +3287,6 @@
                     "label": "Present the new SDP revision with deltas to management",
                     "roleName": "",
                     "linkedActorId": null
-                  },
-                  {
-                    "id": "sdp-revision-staged",
-                    "kind": "objectNode",
-                    "label": "SDP review revision",
-                    "roleName": "",
-                    "linkedActorId": null,
-                    "inState": "[staged for decision]"
                   },
                   {
                     "id": "signal-sdp-revision-ready",
@@ -3892,8 +3308,7 @@
                     "kind": "note",
                     "label": "Guard-to-wire mapping for binding: [accept] = submitReviewDecision{decision: approve}; [reject] = {decision: reject}.",
                     "roleName": "",
-                    "linkedActorId": null,
-                    "anchor": "mgmt"
+                    "linkedActorId": null
                   },
                   {
                     "id": "adopt",
@@ -3903,35 +3318,11 @@
                     "linkedActorId": null
                   },
                   {
-                    "id": "sdp-revision-adopted",
-                    "kind": "objectNode",
-                    "label": "SDP review revision",
-                    "roleName": "",
-                    "linkedActorId": null,
-                    "inState": "[adopted]"
-                  },
-                  {
-                    "id": "committed-network-revised",
-                    "kind": "objectNode",
-                    "label": "Committed network",
-                    "roleName": "",
-                    "linkedActorId": null,
-                    "inState": "[revised option committed; planned earned-value curve reset]"
-                  },
-                  {
                     "id": "record-reject",
                     "kind": "action",
                     "label": "Record the rejection; keep the current commitment",
                     "roleName": "",
                     "linkedActorId": null
-                  },
-                  {
-                    "id": "sdp-revision-rejected",
-                    "kind": "objectNode",
-                    "label": "SDP review revision",
-                    "roleName": "",
-                    "linkedActorId": null,
-                    "inState": "[rejected; current commitment stands]"
                   },
                   {
                     "id": "merge-end",
@@ -3975,12 +3366,6 @@
                   },
                   {
                     "from": "back-to-design",
-                    "to": "system-amendment-open",
-                    "kind": "controlFlow",
-                    "guard": ""
-                  },
-                  {
-                    "from": "system-amendment-open",
                     "to": "notify-returned-to-design",
                     "kind": "controlFlow",
                     "guard": ""
@@ -3999,12 +3384,6 @@
                   },
                   {
                     "from": "reenter",
-                    "to": "amendment-session-open",
-                    "kind": "controlFlow",
-                    "guard": ""
-                  },
-                  {
-                    "from": "amendment-session-open",
                     "to": "rebuild-options",
                     "kind": "controlFlow",
                     "guard": ""
@@ -4017,12 +3396,6 @@
                   },
                   {
                     "from": "present",
-                    "to": "sdp-revision-staged",
-                    "kind": "controlFlow",
-                    "guard": ""
-                  },
-                  {
-                    "from": "sdp-revision-staged",
                     "to": "signal-sdp-revision-ready",
                     "kind": "controlFlow",
                     "guard": ""
@@ -4047,30 +3420,12 @@
                   },
                   {
                     "from": "adopt",
-                    "to": "sdp-revision-adopted",
-                    "kind": "controlFlow",
-                    "guard": ""
-                  },
-                  {
-                    "from": "sdp-revision-adopted",
-                    "to": "committed-network-revised",
-                    "kind": "controlFlow",
-                    "guard": ""
-                  },
-                  {
-                    "from": "committed-network-revised",
                     "to": "merge-end",
                     "kind": "controlFlow",
                     "guard": ""
                   },
                   {
                     "from": "record-reject",
-                    "to": "sdp-revision-rejected",
-                    "kind": "controlFlow",
-                    "guard": ""
-                  },
-                  {
-                    "from": "sdp-revision-rejected",
                     "to": "merge-end",
                     "kind": "controlFlow",
                     "guard": ""
@@ -4135,8 +3490,7 @@
                     "kind": "note",
                     "label": "Earned value counts binary exits only: an activity earns its planned value when it completes, with no partial credit for in-progress work.",
                     "roleName": "",
-                    "linkedActorId": null,
-                    "anchor": "compute-ev"
+                    "linkedActorId": null
                   },
                   {
                     "id": "enough-points",
@@ -4151,8 +3505,7 @@
                     "kind": "note",
                     "label": "The trend threshold is a count of recorded points: 4 or more projects EAC and trend, 3 or fewer records the point without one.",
                     "roleName": "",
-                    "linkedActorId": null,
-                    "anchor": "enough-points"
+                    "linkedActorId": null
                   },
                   {
                     "id": "project-eac",
@@ -4169,14 +3522,6 @@
                     "linkedActorId": null
                   },
                   {
-                    "id": "tracking-point-no-trend",
-                    "kind": "objectNode",
-                    "label": "Tracking point",
-                    "roleName": "",
-                    "linkedActorId": null,
-                    "inState": "[recorded without trend]"
-                  },
-                  {
                     "id": "merge-trend",
                     "kind": "merge",
                     "label": "",
@@ -4189,14 +3534,6 @@
                     "label": "Append the tracking point to the durable progress record",
                     "roleName": "",
                     "linkedActorId": null
-                  },
-                  {
-                    "id": "progress-record-appended",
-                    "kind": "objectNode",
-                    "label": "Progress record",
-                    "roleName": "",
-                    "linkedActorId": null,
-                    "inState": "[point appended]"
                   },
                   {
                     "id": "off-track",
@@ -4212,14 +3549,6 @@
                     "label": "Trigger corrective action or a scope-change replan",
                     "roleName": "",
                     "linkedActorId": null
-                  },
-                  {
-                    "id": "replan-trigger-pending",
-                    "kind": "objectNode",
-                    "label": "Replan trigger",
-                    "roleName": "",
-                    "linkedActorId": null,
-                    "inState": "[pending]"
                   },
                   {
                     "id": "merge-out",
@@ -4241,22 +3570,6 @@
                     "label": "",
                     "roleName": "",
                     "linkedActorId": null
-                  },
-                  {
-                    "id": "merge-out-outcome",
-                    "kind": "objectNode",
-                    "label": "Tracking point",
-                    "roleName": "",
-                    "linkedActorId": null,
-                    "inState": "[variance within threshold: no corrective action]"
-                  },
-                  {
-                    "id": "merge-trend-outcome",
-                    "kind": "objectNode",
-                    "label": "Tracking point",
-                    "roleName": "",
-                    "linkedActorId": null,
-                    "inState": "[recorded with estimate-at-completion and trend]"
                   }
                 ],
                 "edges": [
@@ -4298,12 +3611,6 @@
                   },
                   {
                     "from": "project-eac",
-                    "to": "merge-trend-outcome",
-                    "kind": "controlFlow",
-                    "guard": ""
-                  },
-                  {
-                    "from": "merge-trend-outcome",
                     "to": "merge-trend",
                     "kind": "controlFlow",
                     "guard": ""
@@ -4316,12 +3623,6 @@
                   },
                   {
                     "from": "no-trend",
-                    "to": "tracking-point-no-trend",
-                    "kind": "controlFlow",
-                    "guard": ""
-                  },
-                  {
-                    "from": "tracking-point-no-trend",
                     "to": "merge-trend",
                     "kind": "controlFlow",
                     "guard": ""
@@ -4334,12 +3635,6 @@
                   },
                   {
                     "from": "record-point",
-                    "to": "progress-record-appended",
-                    "kind": "controlFlow",
-                    "guard": ""
-                  },
-                  {
-                    "from": "progress-record-appended",
                     "to": "off-track",
                     "kind": "controlFlow",
                     "guard": ""
@@ -4352,27 +3647,15 @@
                   },
                   {
                     "from": "corrective",
-                    "to": "replan-trigger-pending",
-                    "kind": "controlFlow",
-                    "guard": ""
-                  },
-                  {
-                    "from": "replan-trigger-pending",
                     "to": "merge-out",
                     "kind": "controlFlow",
                     "guard": ""
                   },
                   {
                     "from": "off-track",
-                    "to": "merge-out-outcome",
+                    "to": "merge-out",
                     "kind": "guardedFlow",
                     "guard": "[no]"
-                  },
-                  {
-                    "from": "merge-out-outcome",
-                    "to": "merge-out",
-                    "kind": "controlFlow",
-                    "guard": ""
                   },
                   {
                     "from": "merge-out",
@@ -4433,8 +3716,7 @@
                     "kind": "note",
                     "label": "Value convention: one commit per mutation, and the commit message names its operation. The binding matches log entries to seeded mutations by operation name and commit order.",
                     "roleName": "",
-                    "linkedActorId": null,
-                    "anchor": "read-commits"
+                    "linkedActorId": null
                   },
                   {
                     "id": "read-ledger",
@@ -4470,8 +3752,7 @@
                     "kind": "note",
                     "label": "Value convention: the diff is typed state at the chosen commit against its first parent, keyed by slot. A root commit diffs against empty state.",
                     "roleName": "",
-                    "linkedActorId": null,
-                    "anchor": "diff-slot"
+                    "linkedActorId": null
                   },
                   {
                     "id": "show-slot-diff",
@@ -4488,27 +3769,11 @@
                     "linkedActorId": null
                   },
                   {
-                    "id": "project-state-unchanged",
-                    "kind": "objectNode",
-                    "label": "Project state",
-                    "roleName": "",
-                    "linkedActorId": null,
-                    "inState": "[unchanged: no new commit, ledger unchanged]"
-                  },
-                  {
                     "id": "end",
                     "kind": "end",
                     "label": "",
                     "roleName": "",
                     "linkedActorId": null
-                  },
-                  {
-                    "id": "merge-out-outcome",
-                    "kind": "objectNode",
-                    "label": "Project state log",
-                    "roleName": "",
-                    "linkedActorId": null,
-                    "inState": "[presented, no change drilled into]"
                   }
                 ],
                 "edges": [
@@ -4574,24 +3839,12 @@
                   },
                   {
                     "from": "inspect",
-                    "to": "merge-out-outcome",
+                    "to": "merge-out",
                     "kind": "guardedFlow",
                     "guard": "[no]"
                   },
                   {
-                    "from": "merge-out-outcome",
-                    "to": "merge-out",
-                    "kind": "controlFlow",
-                    "guard": ""
-                  },
-                  {
                     "from": "merge-out",
-                    "to": "project-state-unchanged",
-                    "kind": "controlFlow",
-                    "guard": ""
-                  },
-                  {
-                    "from": "project-state-unchanged",
                     "to": "end",
                     "kind": "controlFlow",
                     "guard": ""
@@ -4650,8 +3903,7 @@
                     "kind": "note",
                     "label": "Binding convention: the returned location is the adopted repo's provider ref (owner/name) on branch main; the ledger lists only activities whose pull requests are merged. Seed state with at least one merged activity so the output is non-empty",
                     "roleName": "",
-                    "linkedActorId": null,
-                    "anchor": "show-repo-location"
+                    "linkedActorId": null
                   },
                   {
                     "id": "fetch-how",
@@ -4977,8 +4229,7 @@
                     "kind": "note",
                     "label": "'Live review' means the artifact is staged on an open session branch; a committed artifact (on main only) takes the [no: committed] branch",
                     "roleName": "",
-                    "linkedActorId": null,
-                    "anchor": "artifact-state"
+                    "linkedActorId": null
                   },
                   {
                     "id": "append-session-branch",
@@ -4988,27 +4239,11 @@
                     "linkedActorId": null
                   },
                   {
-                    "id": "thread-open-on-session-branch",
-                    "kind": "objectNode",
-                    "label": "ReviewThread",
-                    "roleName": "",
-                    "linkedActorId": null,
-                    "inState": "[question entries open on session branch]"
-                  },
-                  {
                     "id": "seed-main-thread",
                     "kind": "action",
                     "label": "Seed a question-only thread on main; no amendment session opens",
                     "roleName": "",
                     "linkedActorId": null
-                  },
-                  {
-                    "id": "thread-seeded-on-main",
-                    "kind": "objectNode",
-                    "label": "ReviewThread",
-                    "roleName": "",
-                    "linkedActorId": null,
-                    "inState": "[question-only thread on main; no amendment session]"
                   },
                   {
                     "id": "merge-recorded",
@@ -5039,27 +4274,11 @@
                     "linkedActorId": null
                   },
                   {
-                    "id": "question-answered",
-                    "kind": "objectNode",
-                    "label": "ReviewQuestion",
-                    "roleName": "",
-                    "linkedActorId": null,
-                    "inState": "[answered]"
-                  },
-                  {
                     "id": "remain-open",
                     "kind": "action",
                     "label": "Questions stay recorded, unanswered; the addressee can be re-prompted",
                     "roleName": "",
                     "linkedActorId": null
-                  },
-                  {
-                    "id": "question-still-open",
-                    "kind": "objectNode",
-                    "label": "ReviewQuestion",
-                    "roleName": "",
-                    "linkedActorId": null,
-                    "inState": "[open, re-promptable]"
                   },
                   {
                     "id": "merge-answered",
@@ -5080,8 +4299,7 @@
                     "kind": "note",
                     "label": "Open-question tally counts question entries whose status is not 'answered'; a non-zero tally warns but the approve gate stays enabled",
                     "roleName": "",
-                    "linkedActorId": null,
-                    "anchor": "approve-unblocked"
+                    "linkedActorId": null
                   },
                   {
                     "id": "warn-open-questions",
@@ -5125,24 +4343,12 @@
                   },
                   {
                     "from": "append-session-branch",
-                    "to": "thread-open-on-session-branch",
-                    "kind": "controlFlow",
-                    "guard": ""
-                  },
-                  {
-                    "from": "thread-open-on-session-branch",
                     "to": "merge-recorded",
                     "kind": "controlFlow",
                     "guard": ""
                   },
                   {
                     "from": "seed-main-thread",
-                    "to": "thread-seeded-on-main",
-                    "kind": "controlFlow",
-                    "guard": ""
-                  },
-                  {
-                    "from": "thread-seeded-on-main",
                     "to": "merge-recorded",
                     "kind": "controlFlow",
                     "guard": ""
@@ -5173,24 +4379,12 @@
                   },
                   {
                     "from": "record-answers",
-                    "to": "question-answered",
-                    "kind": "controlFlow",
-                    "guard": ""
-                  },
-                  {
-                    "from": "question-answered",
                     "to": "merge-answered",
                     "kind": "controlFlow",
                     "guard": ""
                   },
                   {
                     "from": "remain-open",
-                    "to": "question-still-open",
-                    "kind": "controlFlow",
-                    "guard": ""
-                  },
-                  {
-                    "from": "question-still-open",
                     "to": "merge-answered",
                     "kind": "controlFlow",
                     "guard": ""
@@ -5259,8 +4453,7 @@
                     "kind": "note",
                     "label": "Each change request is anchored by a jsonPath into the staged artifact plus the quoted anchorText. A per-comment response binds to its request through replyTo = the request's commentId, not through position in the thread.",
                     "roleName": "",
-                    "linkedActorId": null,
-                    "anchor": "anchor-comments"
+                    "linkedActorId": null
                   },
                   {
                     "id": "send-back",
@@ -5270,27 +4463,11 @@
                     "linkedActorId": null
                   },
                   {
-                    "id": "obj-draft-sent-back",
-                    "kind": "objectNode",
-                    "label": "Staged draft",
-                    "roleName": "",
-                    "linkedActorId": null,
-                    "inState": "[rejected: open change requests gate approve]"
-                  },
-                  {
                     "id": "retain-thread",
                     "kind": "action",
                     "label": "Comments persist in the durable review thread on the session branch",
                     "roleName": "",
                     "linkedActorId": null
-                  },
-                  {
-                    "id": "obj-thread-open",
-                    "kind": "objectNode",
-                    "label": "Review thread",
-                    "roleName": "",
-                    "linkedActorId": null,
-                    "inState": "[change requests open, retained on session branch]"
                   },
                   {
                     "id": "redraft",
@@ -5307,27 +4484,11 @@
                     "linkedActorId": null
                   },
                   {
-                    "id": "obj-thread-answered",
-                    "kind": "objectNode",
-                    "label": "Review thread",
-                    "roleName": "",
-                    "linkedActorId": null,
-                    "inState": "[every change request has a response]"
-                  },
-                  {
                     "id": "restage",
                     "kind": "action",
                     "label": "Amended draft re-staged for review",
                     "roleName": "",
                     "linkedActorId": null
-                  },
-                  {
-                    "id": "obj-draft-restaged",
-                    "kind": "objectNode",
-                    "label": "Amended draft",
-                    "roleName": "",
-                    "linkedActorId": null,
-                    "inState": "[staged for review]"
                   },
                   {
                     "id": "signal-present-amended-draft",
@@ -5359,14 +4520,6 @@
                     "linkedActorId": null
                   },
                   {
-                    "id": "obj-thread-resolved",
-                    "kind": "objectNode",
-                    "label": "Change requests",
-                    "roleName": "",
-                    "linkedActorId": null,
-                    "inState": "[resolved: approve unblocked]"
-                  },
-                  {
                     "id": "end",
                     "kind": "end",
                     "label": "",
@@ -5395,24 +4548,12 @@
                   },
                   {
                     "from": "send-back",
-                    "to": "obj-draft-sent-back",
-                    "kind": "controlFlow",
-                    "guard": ""
-                  },
-                  {
-                    "from": "obj-draft-sent-back",
                     "to": "retain-thread",
                     "kind": "controlFlow",
                     "guard": ""
                   },
                   {
                     "from": "retain-thread",
-                    "to": "obj-thread-open",
-                    "kind": "controlFlow",
-                    "guard": ""
-                  },
-                  {
-                    "from": "obj-thread-open",
                     "to": "redraft",
                     "kind": "controlFlow",
                     "guard": ""
@@ -5425,24 +4566,12 @@
                   },
                   {
                     "from": "respond-per-comment",
-                    "to": "obj-thread-answered",
-                    "kind": "controlFlow",
-                    "guard": ""
-                  },
-                  {
-                    "from": "obj-thread-answered",
                     "to": "restage",
                     "kind": "controlFlow",
                     "guard": ""
                   },
                   {
                     "from": "restage",
-                    "to": "obj-draft-restaged",
-                    "kind": "controlFlow",
-                    "guard": ""
-                  },
-                  {
-                    "from": "obj-draft-restaged",
                     "to": "signal-present-amended-draft",
                     "kind": "controlFlow",
                     "guard": ""
@@ -5473,12 +4602,6 @@
                   },
                   {
                     "from": "close-comments",
-                    "to": "obj-thread-resolved",
-                    "kind": "controlFlow",
-                    "guard": ""
-                  },
-                  {
-                    "from": "obj-thread-resolved",
                     "to": "end",
                     "kind": "controlFlow",
                     "guard": ""
@@ -5530,8 +4653,7 @@
                     "kind": "note",
                     "label": "Resume is setProjectRunState(projectId, running, reason): the run-state value is the literal 'running' and reason must be non-empty (Go-side non-emptiness guard); MCP and web surfaces bind to the same Manager entry.",
                     "roleName": "",
-                    "linkedActorId": null,
-                    "anchor": "choose-resume"
+                    "linkedActorId": null
                   },
                   {
                     "id": "halt-check",
@@ -5545,8 +4667,7 @@
                     "kind": "note",
                     "label": "'Halted' is read from the construction pump itself (its haltState query), never from the project store: the failure that halted it may be one the store refused to record. The [yes] branch needs the binding to arrange a pump halted on an activity whose first write the store refused, so this decision is internal and the step is a Hook candidate.",
                     "roleName": "",
-                    "linkedActorId": null,
-                    "anchor": "halt-check"
+                    "linkedActorId": null
                   },
                   {
                     "id": "release-halt",
@@ -5567,8 +4688,7 @@
                     "kind": "note",
                     "label": "'Fully applied' is read from readProject (phase + operatorPaused); the [no] branch needs the binding to arrange a pause still in flight, so this decision is internal and the step is a Hook candidate.",
                     "roleName": "",
-                    "linkedActorId": null,
-                    "anchor": "pause-settled"
+                    "linkedActorId": null
                   },
                   {
                     "id": "record-resume",
@@ -5576,14 +4696,6 @@
                     "label": "Record that construction is resumed; the pause is cleared",
                     "roleName": "",
                     "linkedActorId": null
-                  },
-                  {
-                    "id": "run-state-running",
-                    "kind": "objectNode",
-                    "label": "Project run state",
-                    "roleName": "",
-                    "linkedActorId": null,
-                    "inState": "[running]"
                   },
                   {
                     "id": "pump-fires",
@@ -5600,14 +4712,6 @@
                     "linkedActorId": null
                   },
                   {
-                    "id": "activity-started",
-                    "kind": "objectNode",
-                    "label": "Project activity",
-                    "roleName": "",
-                    "linkedActorId": null,
-                    "inState": "[started]"
-                  },
-                  {
                     "id": "retry-later",
                     "kind": "sendSignal",
                     "label": "Tell the operator the pause is still being applied; the resume can be retried",
@@ -5615,27 +4719,11 @@
                     "linkedActorId": "operator"
                   },
                   {
-                    "id": "run-state-still-paused",
-                    "kind": "objectNode",
-                    "label": "Project run state",
-                    "roleName": "",
-                    "linkedActorId": null,
-                    "inState": "[paused]"
-                  },
-                  {
                     "id": "end",
                     "kind": "end",
                     "label": "",
                     "roleName": "",
                     "linkedActorId": null
-                  },
-                  {
-                    "id": "release-halt-outcome",
-                    "kind": "objectNode",
-                    "label": "Project run state",
-                    "roleName": "",
-                    "linkedActorId": null,
-                    "inState": "[halt released: failed activities re-armed]"
                   }
                 ],
                 "edges": [
@@ -5671,15 +4759,9 @@
                   },
                   {
                     "from": "halt-check",
-                    "to": "release-halt-outcome",
+                    "to": "release-halt",
                     "kind": "guardedFlow",
                     "guard": "[yes]"
-                  },
-                  {
-                    "from": "release-halt-outcome",
-                    "to": "release-halt",
-                    "kind": "controlFlow",
-                    "guard": ""
                   },
                   {
                     "from": "release-halt",
@@ -5701,12 +4783,6 @@
                   },
                   {
                     "from": "record-resume",
-                    "to": "run-state-running",
-                    "kind": "controlFlow",
-                    "guard": ""
-                  },
-                  {
-                    "from": "run-state-running",
                     "to": "pump-fires",
                     "kind": "controlFlow",
                     "guard": ""
@@ -5719,24 +4795,12 @@
                   },
                   {
                     "from": "continue",
-                    "to": "activity-started",
-                    "kind": "controlFlow",
-                    "guard": ""
-                  },
-                  {
-                    "from": "activity-started",
                     "to": "end",
                     "kind": "controlFlow",
                     "guard": ""
                   },
                   {
                     "from": "retry-later",
-                    "to": "run-state-still-paused",
-                    "kind": "controlFlow",
-                    "guard": ""
-                  },
-                  {
-                    "from": "run-state-still-paused",
                     "to": "end",
                     "kind": "controlFlow",
                     "guard": ""
@@ -5812,36 +4876,11 @@
                     "linkedActorId": null
                   },
                   {
-                    "id": "activity-reopened-state",
-                    "kind": "objectNode",
-                    "label": "Construction Activity",
-                    "roleName": "",
-                    "linkedActorId": null,
-                    "inState": "[reopened]"
-                  },
-                  {
-                    "id": "failed-attempt-kept-state",
-                    "kind": "objectNode",
-                    "label": "Failed Attempt",
-                    "roleName": "",
-                    "linkedActorId": null,
-                    "inState": "[on record]"
-                  },
-                  {
-                    "id": "requeue-note-pending-state",
-                    "kind": "objectNode",
-                    "label": "Operator Note",
-                    "roleName": "",
-                    "linkedActorId": null,
-                    "inState": "[pending delivery]"
-                  },
-                  {
                     "id": "requeue-note-binding-hint",
                     "kind": "note",
                     "label": "The requeue note is recorded with kind=requeue (wire name \"requeue\", not \"retry\") under gate \"reopen\". Its noteId is keyed to the terminal exit stamp it re-opens, so re-submitting the same re-queue is idempotent. The precondition accepts terminal rows only (failed, done, completedNotLanded); a live row is refused with FailedPrecondition. The failed attempt's outcome is never rewritten: the attempts[] count and the last outcome stay unchanged after the re-queue.",
                     "roleName": "",
-                    "linkedActorId": null,
-                    "anchor": "record-reopen"
+                    "linkedActorId": null
                   },
                   {
                     "id": "pump-fires",
@@ -5858,28 +4897,11 @@
                     "linkedActorId": null
                   },
                   {
-                    "id": "activity-resumed-state",
-                    "kind": "objectNode",
-                    "label": "Construction Activity",
-                    "roleName": "",
-                    "linkedActorId": null,
-                    "inState": "[in progress at first incomplete phase]"
-                  },
-                  {
-                    "id": "requeue-note-delivered-state",
-                    "kind": "objectNode",
-                    "label": "Operator Note",
-                    "roleName": "",
-                    "linkedActorId": null,
-                    "inState": "[delivered]"
-                  },
-                  {
                     "id": "resume-binding-hint",
                     "kind": "note",
                     "label": "Resume point = the first lifecycle phase without a passed attempt, not phase 0. Phases that already passed keep their attempts and are not re-dispatched. 'Delivered' means the note's deliveredToAttemptId equals the new attempt's attemptId.",
                     "roleName": "",
-                    "linkedActorId": null,
-                    "anchor": "resume-activity"
+                    "linkedActorId": null
                   },
                   {
                     "id": "end",
@@ -5928,24 +4950,6 @@
                   },
                   {
                     "from": "record-reopen",
-                    "to": "activity-reopened-state",
-                    "kind": "controlFlow",
-                    "guard": ""
-                  },
-                  {
-                    "from": "activity-reopened-state",
-                    "to": "failed-attempt-kept-state",
-                    "kind": "controlFlow",
-                    "guard": ""
-                  },
-                  {
-                    "from": "failed-attempt-kept-state",
-                    "to": "requeue-note-pending-state",
-                    "kind": "controlFlow",
-                    "guard": ""
-                  },
-                  {
-                    "from": "requeue-note-pending-state",
                     "to": "requeue-note-binding-hint",
                     "kind": "controlFlow",
                     "guard": ""
@@ -5964,18 +4968,6 @@
                   },
                   {
                     "from": "resume-activity",
-                    "to": "activity-resumed-state",
-                    "kind": "controlFlow",
-                    "guard": ""
-                  },
-                  {
-                    "from": "activity-resumed-state",
-                    "to": "requeue-note-delivered-state",
-                    "kind": "controlFlow",
-                    "guard": ""
-                  },
-                  {
-                    "from": "requeue-note-delivered-state",
                     "to": "resume-binding-hint",
                     "kind": "controlFlow",
                     "guard": ""
@@ -6034,14 +5026,6 @@
                     "linkedActorId": null
                   },
                   {
-                    "id": "activity-lifecycle-open",
-                    "kind": "objectNode",
-                    "label": "ActivityExecution",
-                    "roleName": "",
-                    "linkedActorId": null,
-                    "inState": "[lifecycle open, revision 1]"
-                  },
-                  {
                     "id": "next-task",
                     "kind": "action",
                     "label": "Take the next ready task of the activity's lifecycle DAG",
@@ -6068,22 +5052,6 @@
                     "label": "Read the result back and validate it against the task's exit criterion",
                     "roleName": "",
                     "linkedActorId": null
-                  },
-                  {
-                    "id": "staged-artifact",
-                    "kind": "objectNode",
-                    "label": "Task artifact",
-                    "roleName": "",
-                    "linkedActorId": null,
-                    "inState": "[staged on activity branch]"
-                  },
-                  {
-                    "id": "attempt-episode",
-                    "kind": "objectNode",
-                    "label": "Agentic episode",
-                    "roleName": "",
-                    "linkedActorId": null,
-                    "inState": "[appended to episode ledger]"
                   },
                   {
                     "id": "exit-met",
@@ -6115,14 +5083,6 @@
                     "linkedActorId": "operator"
                   },
                   {
-                    "id": "operator-note-recorded",
-                    "kind": "objectNode",
-                    "label": "Operator note",
-                    "roleName": "",
-                    "linkedActorId": null,
-                    "inState": "[recorded on activity]"
-                  },
-                  {
                     "id": "operator-intervened",
                     "kind": "decision",
                     "label": "Operator intervened?",
@@ -6136,14 +5096,6 @@
                     "label": "Determine the reviewer set and whether a human must decide",
                     "roleName": "",
                     "linkedActorId": null
-                  },
-                  {
-                    "id": "review-pr-open",
-                    "kind": "objectNode",
-                    "label": "Pull request",
-                    "roleName": "",
-                    "linkedActorId": null,
-                    "inState": "[open: activity branch -\u003e main]"
                   },
                   {
                     "id": "requires-human",
@@ -6186,8 +5138,7 @@
                     "kind": "note",
                     "label": "sendBack reopens the judged task as revision n+1 on the same activity branch; the revision counter is the bound value, the prior staged artifact is not committed.",
                     "roleName": "",
-                    "linkedActorId": null,
-                    "anchor": "verdict"
+                    "linkedActorId": null
                   },
                   {
                     "id": "commit-artifact",
@@ -6197,35 +5148,11 @@
                     "linkedActorId": null
                   },
                   {
-                    "id": "artifact-committed",
-                    "kind": "objectNode",
-                    "label": "Task artifact",
-                    "roleName": "",
-                    "linkedActorId": null,
-                    "inState": "[committed]"
-                  },
-                  {
-                    "id": "review-pr-merged",
-                    "kind": "objectNode",
-                    "label": "Pull request",
-                    "roleName": "",
-                    "linkedActorId": null,
-                    "inState": "[approved, merged]"
-                  },
-                  {
                     "id": "seal-project-phase",
                     "kind": "action",
                     "label": "Seal the project phase when this commit completed its required artifacts (system design -\u003e project design once the fifth Phase-1 kind lands; the projectDesign M0 gate -\u003e construction)",
                     "roleName": "",
                     "linkedActorId": null
-                  },
-                  {
-                    "id": "project-phase-advanced",
-                    "kind": "objectNode",
-                    "label": "Project",
-                    "roleName": "",
-                    "linkedActorId": null,
-                    "inState": "[phase advanced]"
                   },
                   {
                     "id": "merge-advance",
@@ -6242,14 +5169,6 @@
                     "linkedActorId": null
                   },
                   {
-                    "id": "activity-exit-recorded",
-                    "kind": "objectNode",
-                    "label": "Activity",
-                    "roleName": "",
-                    "linkedActorId": null,
-                    "inState": "[exited: LifecyclePhase earned]"
-                  },
-                  {
                     "id": "recompute-ev",
                     "kind": "action",
                     "label": "Recompute earned value and the projection from the recorded exits",
@@ -6257,20 +5176,11 @@
                     "linkedActorId": null
                   },
                   {
-                    "id": "earned-value-recomputed",
-                    "kind": "objectNode",
-                    "label": "Earned-value projection",
-                    "roleName": "",
-                    "linkedActorId": null,
-                    "inState": "[recomputed]"
-                  },
-                  {
                     "id": "note-binary-exit",
                     "kind": "note",
                     "label": "Exit is binary (done / not done); no percent-complete value is ever recorded. Earned value counts only exited activities against the committed network.",
                     "roleName": "",
-                    "linkedActorId": null,
-                    "anchor": "record-exit"
+                    "linkedActorId": null
                   },
                   {
                     "id": "end",
@@ -6278,22 +5188,6 @@
                     "label": "",
                     "roleName": "",
                     "linkedActorId": null
-                  },
-                  {
-                    "id": "merge-advance-outcome",
-                    "kind": "objectNode",
-                    "label": "Task attempt",
-                    "roleName": "",
-                    "linkedActorId": null,
-                    "inState": "[exit criterion met]"
-                  },
-                  {
-                    "id": "dispatch-reviewers-outcome",
-                    "kind": "objectNode",
-                    "label": "Review",
-                    "roleName": "",
-                    "linkedActorId": null,
-                    "inState": "[agent reviewers dispatched, no human decision required]"
                   }
                 ],
                 "edges": [
@@ -6311,12 +5205,6 @@
                   },
                   {
                     "from": "activity-eligible",
-                    "to": "activity-lifecycle-open",
-                    "kind": "controlFlow",
-                    "guard": ""
-                  },
-                  {
-                    "from": "activity-lifecycle-open",
                     "to": "next-task",
                     "kind": "controlFlow",
                     "guard": ""
@@ -6347,33 +5235,15 @@
                   },
                   {
                     "from": "observe-validate",
-                    "to": "staged-artifact",
-                    "kind": "controlFlow",
-                    "guard": ""
-                  },
-                  {
-                    "from": "staged-artifact",
-                    "to": "attempt-episode",
-                    "kind": "controlFlow",
-                    "guard": ""
-                  },
-                  {
-                    "from": "attempt-episode",
                     "to": "exit-met",
                     "kind": "controlFlow",
                     "guard": ""
                   },
                   {
                     "from": "exit-met",
-                    "to": "merge-advance-outcome",
+                    "to": "merge-advance",
                     "kind": "guardedFlow",
                     "guard": "yes"
-                  },
-                  {
-                    "from": "merge-advance-outcome",
-                    "to": "merge-advance",
-                    "kind": "controlFlow",
-                    "guard": ""
                   },
                   {
                     "from": "exit-met",
@@ -6401,12 +5271,6 @@
                   },
                   {
                     "from": "operator-steers",
-                    "to": "operator-note-recorded",
-                    "kind": "controlFlow",
-                    "guard": ""
-                  },
-                  {
-                    "from": "operator-note-recorded",
                     "to": "operator-intervened",
                     "kind": "controlFlow",
                     "guard": ""
@@ -6425,27 +5289,15 @@
                   },
                   {
                     "from": "propose-reviews",
-                    "to": "review-pr-open",
-                    "kind": "controlFlow",
-                    "guard": ""
-                  },
-                  {
-                    "from": "review-pr-open",
                     "to": "requires-human",
                     "kind": "controlFlow",
                     "guard": ""
                   },
                   {
                     "from": "requires-human",
-                    "to": "dispatch-reviewers-outcome",
+                    "to": "dispatch-reviewers",
                     "kind": "guardedFlow",
                     "guard": "agents only"
-                  },
-                  {
-                    "from": "dispatch-reviewers-outcome",
-                    "to": "dispatch-reviewers",
-                    "kind": "controlFlow",
-                    "guard": ""
                   },
                   {
                     "from": "requires-human",
@@ -6485,30 +5337,12 @@
                   },
                   {
                     "from": "commit-artifact",
-                    "to": "artifact-committed",
-                    "kind": "controlFlow",
-                    "guard": ""
-                  },
-                  {
-                    "from": "artifact-committed",
-                    "to": "review-pr-merged",
-                    "kind": "controlFlow",
-                    "guard": ""
-                  },
-                  {
-                    "from": "review-pr-merged",
                     "to": "seal-project-phase",
                     "kind": "controlFlow",
                     "guard": ""
                   },
                   {
                     "from": "seal-project-phase",
-                    "to": "project-phase-advanced",
-                    "kind": "controlFlow",
-                    "guard": ""
-                  },
-                  {
-                    "from": "project-phase-advanced",
                     "to": "merge-advance",
                     "kind": "controlFlow",
                     "guard": ""
@@ -6521,24 +5355,12 @@
                   },
                   {
                     "from": "record-exit",
-                    "to": "activity-exit-recorded",
-                    "kind": "controlFlow",
-                    "guard": ""
-                  },
-                  {
-                    "from": "activity-exit-recorded",
                     "to": "recompute-ev",
                     "kind": "controlFlow",
                     "guard": ""
                   },
                   {
                     "from": "recompute-ev",
-                    "to": "earned-value-recomputed",
-                    "kind": "controlFlow",
-                    "guard": ""
-                  },
-                  {
-                    "from": "earned-value-recomputed",
                     "to": "note-binary-exit",
                     "kind": "controlFlow",
                     "guard": ""
@@ -6590,8 +5412,7 @@
                     "kind": "note",
                     "label": "Pause is setProjectRunState(projectId, paused, reason): the same Manager entry as resume, with the literal 'paused'; reason must be non-empty (Go-side guard). The request is accepted at once and applied asynchronously, which is why Resume asks whether the pause is fully applied. MCP and web surfaces bind to the same Manager entry.",
                     "roleName": "",
-                    "linkedActorId": null,
-                    "anchor": "choose-pause"
+                    "linkedActorId": null
                   },
                   {
                     "id": "decide-pause-plan",
@@ -6605,8 +5426,7 @@
                     "kind": "note",
                     "label": "A pause cancels nothing in flight: the plan says whether to record the pause and who is told, and the activity already running finishes. Bind by asserting that no agentic job is dispatched or cancelled and that the pause is recorded.",
                     "roleName": "",
-                    "linkedActorId": null,
-                    "anchor": "decide-pause-plan"
+                    "linkedActorId": null
                   },
                   {
                     "id": "record-paused",
@@ -6614,14 +5434,6 @@
                     "label": "Record that construction is paused, with the reason",
                     "roleName": "",
                     "linkedActorId": null
-                  },
-                  {
-                    "id": "run-state-paused",
-                    "kind": "objectNode",
-                    "label": "Project run state",
-                    "roleName": "",
-                    "linkedActorId": null,
-                    "inState": "[paused]"
                   },
                   {
                     "id": "stop-pump",
@@ -6678,12 +5490,6 @@
                   },
                   {
                     "from": "record-paused",
-                    "to": "run-state-paused",
-                    "kind": "controlFlow",
-                    "guard": ""
-                  },
-                  {
-                    "from": "run-state-paused",
                     "to": "stop-pump",
                     "kind": "controlFlow",
                     "guard": ""
@@ -6753,8 +5559,7 @@
                     "kind": "note",
                     "label": "Withdrawing an unknown or already-withdrawn system succeeds as a no-op. The desired post-condition, no running runtime, already holds.",
                     "roleName": "",
-                    "linkedActorId": null,
-                    "anchor": "already-withdrawn"
+                    "linkedActorId": null
                   },
                   {
                     "id": "tear-down-runtime",
@@ -6771,27 +5576,11 @@
                     "linkedActorId": null
                   },
                   {
-                    "id": "compute-usage-final",
-                    "kind": "objectNode",
-                    "label": "Compute Usage",
-                    "roleName": "",
-                    "linkedActorId": null,
-                    "inState": "[final recorded]"
-                  },
-                  {
                     "id": "record-withdrawn",
                     "kind": "action",
                     "label": "Record the system as withdrawn",
                     "roleName": "",
                     "linkedActorId": null
-                  },
-                  {
-                    "id": "operated-system-withdrawn",
-                    "kind": "objectNode",
-                    "label": "Operated System",
-                    "roleName": "",
-                    "linkedActorId": null,
-                    "inState": "[withdrawn]"
                   },
                   {
                     "id": "merge-out",
@@ -6813,14 +5602,6 @@
                     "label": "",
                     "roleName": "",
                     "linkedActorId": null
-                  },
-                  {
-                    "id": "merge-out-outcome",
-                    "kind": "objectNode",
-                    "label": "Operated System",
-                    "roleName": "",
-                    "linkedActorId": null,
-                    "inState": "[already withdrawn: unchanged]"
                   }
                 ],
                 "edges": [
@@ -6844,12 +5625,6 @@
                   },
                   {
                     "from": "note-idempotent-withdraw",
-                    "to": "merge-out-outcome",
-                    "kind": "controlFlow",
-                    "guard": ""
-                  },
-                  {
-                    "from": "merge-out-outcome",
                     "to": "merge-out",
                     "kind": "controlFlow",
                     "guard": ""
@@ -6868,24 +5643,12 @@
                   },
                   {
                     "from": "record-final-usage",
-                    "to": "compute-usage-final",
-                    "kind": "controlFlow",
-                    "guard": ""
-                  },
-                  {
-                    "from": "compute-usage-final",
                     "to": "record-withdrawn",
                     "kind": "controlFlow",
                     "guard": ""
                   },
                   {
                     "from": "record-withdrawn",
-                    "to": "operated-system-withdrawn",
-                    "kind": "controlFlow",
-                    "guard": ""
-                  },
-                  {
-                    "from": "operated-system-withdrawn",
                     "to": "merge-out",
                     "kind": "controlFlow",
                     "guard": ""
@@ -6978,8 +5741,7 @@
                     "kind": "note",
                     "label": "Nodes on the diagram that the system does not deploy (the architect's laptop, their browser, another app's namespace) read neutral, never unhealthy. Arrange the runtime stub to return only the deployed model keys.",
                     "roleName": "",
-                    "linkedActorId": null,
-                    "anchor": "read-live-health"
+                    "linkedActorId": null
                   },
                   {
                     "id": "send-deployment-health",
@@ -7100,20 +5862,11 @@
                     "linkedActorId": null
                   },
                   {
-                    "id": "system-registered",
-                    "kind": "objectNode",
-                    "label": "Operated System",
-                    "roleName": "",
-                    "linkedActorId": null,
-                    "inState": "[registered, version 1]"
-                  },
-                  {
                     "id": "note-register-once",
                     "kind": "note",
                     "label": "Registration happens once. A replay under the same idempotency key returns the version already recorded. A second registration under a different key is a terminal Conflict, not a retry. Bind the scenario by asserting a single row at version 1.",
                     "roleName": "",
-                    "linkedActorId": null,
-                    "anchor": "seed-head-state"
+                    "linkedActorId": null
                   },
                   {
                     "id": "confirm-registered",
@@ -7145,12 +5898,6 @@
                   },
                   {
                     "from": "seed-head-state",
-                    "to": "system-registered",
-                    "kind": "controlFlow",
-                    "guard": ""
-                  },
-                  {
-                    "from": "system-registered",
                     "to": "note-register-once",
                     "kind": "controlFlow",
                     "guard": ""
@@ -7217,8 +5964,7 @@
                     "kind": "note",
                     "label": "A directive that names no action (or cannot be decoded) is refused as a non-retryable error. Withdraw is irreversible, so nothing is assumed by default; expect no runtime change and no head-state write.",
                     "roleName": "",
-                    "linkedActorId": null,
-                    "anchor": "directive-named"
+                    "linkedActorId": null
                   },
                   {
                     "id": "z-directive-refused-told",
@@ -7260,8 +6006,7 @@
                     "kind": "note",
                     "label": "Pause does not yet publish a runtime scale-to-zero (replica-override follow-up). It is recorded at head-state level only, so expect no runtime call on this arm.",
                     "roleName": "",
-                    "linkedActorId": null,
-                    "anchor": "action-kind"
+                    "linkedActorId": null
                   },
                   {
                     "id": "merge-action",
@@ -7278,20 +6023,11 @@
                     "linkedActorId": null
                   },
                   {
-                    "id": "system-delinquency-recorded",
-                    "kind": "objectNode",
-                    "label": "Operated System",
-                    "roleName": "",
-                    "linkedActorId": null,
-                    "inState": "[delinquency paused or withdrawn]"
-                  },
-                  {
                     "id": "note-per-system",
                     "kind": "note",
                     "label": "Applied to every in-flight system of the customer. Each write is guarded on version (Conflict loop) and deduplicated on its idempotency key, so a redelivered directive records once per system.",
                     "roleName": "",
-                    "linkedActorId": null,
-                    "anchor": "record-delinquency"
+                    "linkedActorId": null
                   },
                   {
                     "id": "end",
@@ -7299,22 +6035,6 @@
                     "label": "",
                     "roleName": "",
                     "linkedActorId": null
-                  },
-                  {
-                    "id": "z-runtime-removed",
-                    "kind": "objectNode",
-                    "label": "Operated System",
-                    "roleName": "",
-                    "linkedActorId": null,
-                    "inState": "[withdrawn: runtime removed]"
-                  },
-                  {
-                    "id": "merge-action-outcome",
-                    "kind": "objectNode",
-                    "label": "Operated System",
-                    "roleName": "",
-                    "linkedActorId": null,
-                    "inState": "[paused: runtime left running]"
                   }
                 ],
                 "edges": [
@@ -7368,24 +6088,12 @@
                   },
                   {
                     "from": "remove-runtime",
-                    "to": "z-runtime-removed",
-                    "kind": "controlFlow",
-                    "guard": ""
-                  },
-                  {
-                    "from": "z-runtime-removed",
                     "to": "merge-action",
                     "kind": "controlFlow",
                     "guard": ""
                   },
                   {
                     "from": "note-pause-gap",
-                    "to": "merge-action-outcome",
-                    "kind": "controlFlow",
-                    "guard": ""
-                  },
-                  {
-                    "from": "merge-action-outcome",
                     "to": "merge-action",
                     "kind": "controlFlow",
                     "guard": ""
@@ -7398,12 +6106,6 @@
                   },
                   {
                     "from": "record-delinquency",
-                    "to": "system-delinquency-recorded",
-                    "kind": "controlFlow",
-                    "guard": ""
-                  },
-                  {
-                    "from": "system-delinquency-recorded",
                     "to": "note-per-system",
                     "kind": "controlFlow",
                     "guard": ""
@@ -24010,7 +22712,7 @@
         },
         "PathCoverage": {
           "type": "object",
-          "description": "One derived path of a use case as the product manager reads it at the core-use-cases critique: the guards taken, the door the actor's first stimulus enters through, the sendSignal and objectNode labels the actor is shown (verbatim), and the derivation's own defect codes (SCN-*). Derived on read; nothing of it is stored.",
+          "description": "One derived path of a use case as the product manager reads it at the core-use-cases critique: the guards taken, the door the actor's first stimulus enters through, the replies the actor is told (the sendSignal labels, verbatim, each with its actor), and the derivation's own defect codes (SCN-*). Derived on read; nothing of it is stored.",
           "properties": {
             "scenario": {
               "type": "string",
@@ -24029,11 +22731,12 @@
               "$ref": "#/$defs/CoverageDoor",
               "description": "The way in: the Client the actor's first stimulus enters through and its surface, no Client at all (the finding the PM sends back), or not yet judged because the architecture is not recorded."
             },
-            "outcomeNodes": {
+            "replies": {
               "type": [
                 "null",
                 "array"
               ],
+              "description": "The replies on the path, in path order, each as \"\u003creply label\u003e → \u003cactor\u003e\": what the system tells which actor, as the diagram labels it.",
               "items": {
                 "type": "string"
               }
@@ -24052,7 +22755,7 @@
             "scenario",
             "guards",
             "door",
-            "outcomeNodes",
+            "replies",
             "problems"
           ],
           "additionalProperties": false
@@ -24705,6 +23408,34 @@
           ],
           "additionalProperties": false
         },
+        "ReplyView": {
+          "type": "object",
+          "description": "A reply on the path: the system tells actor `to` something at sendSignal `node`. Sequencing only; what it tells is the test engineer's to state.",
+          "properties": {
+            "node": {
+              "type": "string"
+            },
+            "to": {
+              "type": "string",
+              "description": "The actor the reply is addressed to (the sendSignal's linked actor)."
+            },
+            "lane": {
+              "type": "string",
+              "description": "The lane the sendSignal is drawn in."
+            },
+            "immediate": {
+              "type": "boolean",
+              "description": "No component call lies between the asking stimulus and this reply."
+            }
+          },
+          "required": [
+            "node",
+            "to",
+            "lane",
+            "immediate"
+          ],
+          "additionalProperties": false
+        },
         "ResearchInput": {
           "type": "object",
           "properties": {
@@ -25293,68 +24024,6 @@
           ],
           "additionalProperties": false
         },
-        "ScenarioOutcomeView": {
-          "type": "object",
-          "properties": {
-            "expectedOutputs": {
-              "type": [
-                "null",
-                "array"
-              ],
-              "items": {
-                "$ref": "#/$defs/ScenarioOutputView"
-              }
-            },
-            "expectedStates": {
-              "type": [
-                "null",
-                "array"
-              ],
-              "items": {
-                "$ref": "#/$defs/ScenarioStateView"
-              }
-            },
-            "hints": {
-              "type": [
-                "null",
-                "array"
-              ],
-              "items": {
-                "type": "string"
-              }
-            }
-          },
-          "required": [
-            "expectedOutputs",
-            "expectedStates",
-            "hints"
-          ],
-          "additionalProperties": false
-        },
-        "ScenarioOutputView": {
-          "type": "object",
-          "properties": {
-            "node": {
-              "type": "string"
-            },
-            "kind": {
-              "type": "string"
-            },
-            "to": {
-              "type": "string"
-            },
-            "label": {
-              "type": "string"
-            }
-          },
-          "required": [
-            "node",
-            "kind",
-            "to",
-            "label"
-          ],
-          "additionalProperties": false
-        },
         "ScenarioResultView": {
           "type": "object",
           "properties": {
@@ -25383,26 +24052,6 @@
           ],
           "additionalProperties": false
         },
-        "ScenarioStateView": {
-          "type": "object",
-          "properties": {
-            "node": {
-              "type": "string"
-            },
-            "object": {
-              "type": "string"
-            },
-            "inState": {
-              "type": "string"
-            }
-          },
-          "required": [
-            "node",
-            "object",
-            "inState"
-          ],
-          "additionalProperties": false
-        },
         "ScenarioStimulusView": {
           "type": "object",
           "properties": {
@@ -25415,21 +24064,28 @@
             "input": {
               "$ref": "#/$defs/ScenarioInputView"
             },
-            "outcome": {
-              "$ref": "#/$defs/ScenarioOutcomeView"
+            "replies": {
+              "type": [
+                "null",
+                "array"
+              ],
+              "description": "The sendSignal replies the path reaches after this stimulus and before the next actor-originated stimulus; empty on a call stimulus and on a non-Client projection.",
+              "items": {
+                "$ref": "#/$defs/ReplyView"
+              }
             }
           },
           "required": [
             "seq",
             "node",
             "input",
-            "outcome"
+            "replies"
           ],
           "additionalProperties": false
         },
         "ScenarioView": {
           "type": "object",
-          "description": "One deterministic scenario projected onto a component (framework-go/scenario.ForComponent): the stimuli into it, what is observed after each, and the committed binding for it when the test plan has one.",
+          "description": "One deterministic scenario projected onto a component (framework-go/scenario.ForComponent): the stimuli into it, the replies each actor stimulus is answered with, and the committed binding for it when the test plan has one.",
           "properties": {
             "id": {
               "type": "string"
@@ -25458,9 +24114,6 @@
                 "$ref": "#/$defs/ScenarioGuardView"
               }
             },
-            "preconditions": {
-              "$ref": "#/$defs/ScenarioOutcomeView"
-            },
             "stimuli": {
               "type": [
                 "null",
@@ -25483,7 +24136,6 @@
             "title",
             "path",
             "guards",
-            "preconditions",
             "stimuli"
           ],
           "additionalProperties": false
@@ -31213,7 +29865,7 @@
         },
         "PathCoverage": {
           "type": "object",
-          "description": "One derived path of a use case as the product manager reads it at the core-use-cases critique: the guards taken, the door the actor's first stimulus enters through, the sendSignal and objectNode labels the actor is shown (verbatim), and the derivation's own defect codes (SCN-*). Derived on read; nothing of it is stored.",
+          "description": "One derived path of a use case as the product manager reads it at the core-use-cases critique: the guards taken, the door the actor's first stimulus enters through, the replies the actor is told (the sendSignal labels, verbatim, each with its actor), and the derivation's own defect codes (SCN-*). Derived on read; nothing of it is stored.",
           "properties": {
             "scenario": {
               "type": "string",
@@ -31232,11 +29884,12 @@
               "$ref": "#/$defs/CoverageDoor",
               "description": "The way in: the Client the actor's first stimulus enters through and its surface, no Client at all (the finding the PM sends back), or not yet judged because the architecture is not recorded."
             },
-            "outcomeNodes": {
+            "replies": {
               "type": [
                 "null",
                 "array"
               ],
+              "description": "The replies on the path, in path order, each as \"\u003creply label\u003e → \u003cactor\u003e\": what the system tells which actor, as the diagram labels it.",
               "items": {
                 "type": "string"
               }
@@ -31255,7 +29908,7 @@
             "scenario",
             "guards",
             "door",
-            "outcomeNodes",
+            "replies",
             "problems"
           ],
           "additionalProperties": false
@@ -31872,6 +30525,34 @@
           ],
           "additionalProperties": false
         },
+        "ReplyView": {
+          "type": "object",
+          "description": "A reply on the path: the system tells actor `to` something at sendSignal `node`. Sequencing only; what it tells is the test engineer's to state.",
+          "properties": {
+            "node": {
+              "type": "string"
+            },
+            "to": {
+              "type": "string",
+              "description": "The actor the reply is addressed to (the sendSignal's linked actor)."
+            },
+            "lane": {
+              "type": "string",
+              "description": "The lane the sendSignal is drawn in."
+            },
+            "immediate": {
+              "type": "boolean",
+              "description": "No component call lies between the asking stimulus and this reply."
+            }
+          },
+          "required": [
+            "node",
+            "to",
+            "lane",
+            "immediate"
+          ],
+          "additionalProperties": false
+        },
         "ResearchInput": {
           "type": "object",
           "properties": {
@@ -32446,68 +31127,6 @@
           ],
           "additionalProperties": false
         },
-        "ScenarioOutcomeView": {
-          "type": "object",
-          "properties": {
-            "expectedOutputs": {
-              "type": [
-                "null",
-                "array"
-              ],
-              "items": {
-                "$ref": "#/$defs/ScenarioOutputView"
-              }
-            },
-            "expectedStates": {
-              "type": [
-                "null",
-                "array"
-              ],
-              "items": {
-                "$ref": "#/$defs/ScenarioStateView"
-              }
-            },
-            "hints": {
-              "type": [
-                "null",
-                "array"
-              ],
-              "items": {
-                "type": "string"
-              }
-            }
-          },
-          "required": [
-            "expectedOutputs",
-            "expectedStates",
-            "hints"
-          ],
-          "additionalProperties": false
-        },
-        "ScenarioOutputView": {
-          "type": "object",
-          "properties": {
-            "node": {
-              "type": "string"
-            },
-            "kind": {
-              "type": "string"
-            },
-            "to": {
-              "type": "string"
-            },
-            "label": {
-              "type": "string"
-            }
-          },
-          "required": [
-            "node",
-            "kind",
-            "to",
-            "label"
-          ],
-          "additionalProperties": false
-        },
         "ScenarioResultView": {
           "type": "object",
           "properties": {
@@ -32536,26 +31155,6 @@
           ],
           "additionalProperties": false
         },
-        "ScenarioStateView": {
-          "type": "object",
-          "properties": {
-            "node": {
-              "type": "string"
-            },
-            "object": {
-              "type": "string"
-            },
-            "inState": {
-              "type": "string"
-            }
-          },
-          "required": [
-            "node",
-            "object",
-            "inState"
-          ],
-          "additionalProperties": false
-        },
         "ScenarioStimulusView": {
           "type": "object",
           "properties": {
@@ -32568,21 +31167,28 @@
             "input": {
               "$ref": "#/$defs/ScenarioInputView"
             },
-            "outcome": {
-              "$ref": "#/$defs/ScenarioOutcomeView"
+            "replies": {
+              "type": [
+                "null",
+                "array"
+              ],
+              "description": "The sendSignal replies the path reaches after this stimulus and before the next actor-originated stimulus; empty on a call stimulus and on a non-Client projection.",
+              "items": {
+                "$ref": "#/$defs/ReplyView"
+              }
             }
           },
           "required": [
             "seq",
             "node",
             "input",
-            "outcome"
+            "replies"
           ],
           "additionalProperties": false
         },
         "ScenarioView": {
           "type": "object",
-          "description": "One deterministic scenario projected onto a component (framework-go/scenario.ForComponent): the stimuli into it, what is observed after each, and the committed binding for it when the test plan has one.",
+          "description": "One deterministic scenario projected onto a component (framework-go/scenario.ForComponent): the stimuli into it, the replies each actor stimulus is answered with, and the committed binding for it when the test plan has one.",
           "properties": {
             "id": {
               "type": "string"
@@ -32611,9 +31217,6 @@
                 "$ref": "#/$defs/ScenarioGuardView"
               }
             },
-            "preconditions": {
-              "$ref": "#/$defs/ScenarioOutcomeView"
-            },
             "stimuli": {
               "type": [
                 "null",
@@ -32636,7 +31239,6 @@
             "title",
             "path",
             "guards",
-            "preconditions",
             "stimuli"
           ],
           "additionalProperties": false
@@ -37343,8 +35945,7 @@
             12,
             13,
             14,
-            15,
-            16
+            15
           ],
           "x-enum-varnames": [
             "NodeStart",
@@ -37362,8 +35963,7 @@
             "NodeInterruptEdge",
             "NodeTimeEvent",
             "NodeAcceptEvent",
-            "NodeSendSignal",
-            "NodeObjectNode"
+            "NodeSendSignal"
           ],
           "x-go-base": "int"
         },

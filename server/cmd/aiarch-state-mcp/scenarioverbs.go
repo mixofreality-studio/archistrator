@@ -21,7 +21,9 @@ type listComponentScenariosInput struct {
 
 // listComponentScenarios derives the project's scenarios from the checked-out
 // project.json and returns, as canonical JSON, those with at least one stimulus into
-// component — each with only the stimuli addressed to it. An empty projection is
+// component — each with only the stimuli addressed to it, and on a Client's projection
+// each actor stimulus with its replies (sendSignal node, addressee, lane, immediate:
+// sequencing only, no payload). An empty projection is
 // returned as an empty JSON array, not an error: a component no use case drives has
 // nothing to bind.
 func (s *Session) listComponentScenarios(component string) (string, error) {
@@ -78,8 +80,8 @@ func reasonOf(r scenario.ResidualReason) acceptanceReason {
 }
 
 // getUseCaseCoverage is the PM's coverage read (FPC Task 2.14): for the core use cases the critique is
-// judging, one table row per derived path — the door the actor enters through, the outcome nodes the
-// actor is shown (verbatim) and the derivation's defect codes. It is derived on read from the DRAFT
+// judging, one table row per derived path — the door the actor enters through, the replies the actor
+// is told (each sendSignal label verbatim, with its addressee) and the derivation's defect codes. It is derived on read from the DRAFT
 // slot (the critique judges a draft that is not committed yet) over the committed System, through the
 // same projectstate derivation the delivery Manager's useCaseCoverage view serves the webApp, so the PM
 // and the reviewer read one table. Nothing is stored.

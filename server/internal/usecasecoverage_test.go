@@ -95,10 +95,10 @@ func TestCoverageView_ListsDoorAndOutcomesPerPath(t *testing.T) {
 	uc := got[0]
 
 	// The abandon path: an actor's decision, no stimulus into any Client, so no door and the
-	// derivation's own defect code on the row. Its outcome list is empty, and the table says so.
+	// derivation's own defect code on the row. Its replies list is empty, and the table says so.
 	abandoned := pathWithGuards(t, uc, "[abandoned]")
-	if _, none := abandoned.Door.(projectstate.NoDoor); !none || len(abandoned.OutcomeNodes) != 0 {
-		t.Errorf("abandoned path %+v must have no door and no outcome", abandoned)
+	if _, none := abandoned.Door.(projectstate.NoDoor); !none || len(abandoned.Replies) != 0 {
+		t.Errorf("abandoned path %+v must have no door and no reply", abandoned)
 	}
 	// The actor's decision at n2 is also an input no contracted component receives, so the
 	// derivation reports both defects of the path, in node then code order.
@@ -112,8 +112,8 @@ func TestCoverageView_ListsDoorAndOutcomesPerPath(t *testing.T) {
 	if want := (projectstate.Door{Client: "todo-web-app", Surface: "web"}); accepted.Door != want {
 		t.Errorf("accepted path door %+v, want %+v", accepted.Door, want)
 	}
-	if !slices.Equal(accepted.OutcomeNodes, []string{"Todo shows the new wording"}) {
-		t.Errorf("accepted path outcomes %v", accepted.OutcomeNodes)
+	if !slices.Equal(accepted.Replies, []string{"Todo shows the new wording"}) {
+		t.Errorf("accepted path replies %v", accepted.Replies)
 	}
 	// The accepted path reaches the Client, but the actor's decision at n2 has no step of its own
 	// (CC-DECIDED-BY-ACTOR-STEP): the derivation still reports it, so the PM sees it on the row.
@@ -122,9 +122,9 @@ func TestCoverageView_ListsDoorAndOutcomesPerPath(t *testing.T) {
 	}
 
 	// The refused path reaches the same door and ends in nothing the actor sees: the table must
-	// show an empty outcome column, which is what the PM sends back.
+	// show an empty replies column, which is what the PM sends back.
 	refused := pathWithGuards(t, uc, "[else]", "[else]")
-	if want := (projectstate.Door{Client: "todo-web-app", Surface: "web"}); refused.Door != want || len(refused.OutcomeNodes) != 0 {
+	if want := (projectstate.Door{Client: "todo-web-app", Surface: "web"}); refused.Door != want || len(refused.Replies) != 0 {
 		t.Errorf("refused path %+v", refused)
 	}
 }
@@ -182,7 +182,7 @@ func assertCoverageRow(t *testing.T, useCase string, p delivery.PathCoverage, sc
 	if !slices.Equal(p.Problems, want) {
 		t.Errorf("%s problems %v, want the report's %v", p.Scenario, p.Problems, want)
 	}
-	if p.Guards == nil || p.OutcomeNodes == nil || p.Problems == nil {
+	if p.Guards == nil || p.Replies == nil || p.Problems == nil {
 		t.Errorf("%s: a nil list reaches the wire: %+v", p.Scenario, p)
 	}
 }

@@ -18,7 +18,7 @@ import (
 	"github.com/mixofreality-studio/archistrator/server/internal/scenariocompose"
 )
 
-// TestScenario_bill_the_user_for_usage_P1 — Bill the User for Usage — [yes] (use case bill-the-user-for-usage; path period-elapses → read-hosting-usage → price-invoice → charge-user → note-charge-idempotency → charge-succeeded → record-close → invoice-paid → period-closed-paid → merge → end).
+// TestScenario_bill_the_user_for_usage_P1 — Bill the User for Usage — [yes] (use case bill-the-user-for-usage; path period-elapses → read-hosting-usage → price-invoice → charge-user → note-charge-idempotency → charge-succeeded → record-close → merge → end).
 func TestScenario_bill_the_user_for_usage_P1(t *testing.T) {
 	h := scenariohost.Start(t)
 	h.RunScenario(t, "usageAccess", "bill-the-user-for-usage-P1", func(t *testing.T) {
@@ -26,7 +26,7 @@ func TestScenario_bill_the_user_for_usage_P1(t *testing.T) {
 	})
 }
 
-// TestScenario_bill_the_user_for_usage_P2 — Bill the User for Usage — [no] (use case bill-the-user-for-usage; path period-elapses → read-hosting-usage → price-invoice → charge-user → note-charge-idempotency → charge-succeeded → record-unpaid → invoice-unpaid → period-closed-unpaid → merge → end).
+// TestScenario_bill_the_user_for_usage_P2 — Bill the User for Usage — [no] (use case bill-the-user-for-usage; path period-elapses → read-hosting-usage → price-invoice → charge-user → note-charge-idempotency → charge-succeeded → record-unpaid → merge → end).
 func TestScenario_bill_the_user_for_usage_P2(t *testing.T) {
 	h := scenariohost.Start(t)
 	h.RunScenario(t, "usageAccess", "bill-the-user-for-usage-P2", func(t *testing.T) {
@@ -39,7 +39,7 @@ type inputOperateADeliveredSystemP4S1 struct {
 	Events []usage.UsageEvent `json:"events"`
 }
 
-// TestScenario_operate_a_delivered_system_P4 — Operate a Delivered System — [yes] · [yes] (use case operate-a-delivered-system; path schedule-fires → read-app-set → pull-telemetry → state-transition → record-status → operated-system-status-changed → compute-usage-recorded → intervention-outcome-note → merge-b → autoscale-decide → decision-nochange → operated-system-unchanged → merge-c → end-bc).
+// TestScenario_operate_a_delivered_system_P4 — Operate a Delivered System — [yes] · [yes] (use case operate-a-delivered-system; path schedule-fires → read-app-set → pull-telemetry → state-transition → record-status → intervention-outcome-note → merge-b → autoscale-decide → decision-nochange → merge-c → end-bc).
 func TestScenario_operate_a_delivered_system_P4(t *testing.T) {
 	h := scenariohost.Start(t)
 	h.RunScenario(t, "usageAccess", "operate-a-delivered-system-P4", func(t *testing.T) {
@@ -97,7 +97,7 @@ type inputOperateADeliveredSystemP5S1 struct {
 	Events []usage.UsageEvent `json:"events"`
 }
 
-// TestScenario_operate_a_delivered_system_P5 — Operate a Delivered System — [yes] · [no: scale/pause/resume] (use case operate-a-delivered-system; path schedule-fires → read-app-set → pull-telemetry → state-transition → record-status → operated-system-status-changed → compute-usage-recorded → intervention-outcome-note → merge-b → autoscale-decide → decision-nochange → render-manifests-c → publish-c → desired-state-published-c → record-published-c → operated-system-recorded-c → autoscale-decision-note-c → merge-c → end-bc).
+// TestScenario_operate_a_delivered_system_P5 — Operate a Delivered System — [yes] · [no: scale/pause/resume] (use case operate-a-delivered-system; path schedule-fires → read-app-set → pull-telemetry → state-transition → record-status → intervention-outcome-note → merge-b → autoscale-decide → decision-nochange → render-manifests-c → publish-c → record-published-c → autoscale-decision-note-c → merge-c → end-bc).
 func TestScenario_operate_a_delivered_system_P5(t *testing.T) {
 	h := scenariohost.Start(t)
 	h.RunScenario(t, "usageAccess", "operate-a-delivered-system-P5", func(t *testing.T) {
@@ -179,7 +179,7 @@ type inputWithdrawADeliveredSystemP2S1 struct {
 	Events []usage.UsageEvent `json:"events"`
 }
 
-// TestScenario_withdraw_a_delivered_system_P2 — Withdraw a Delivered System — [no: in flight] (use case withdraw-a-delivered-system; path start → request-withdraw → already-withdrawn → tear-down-runtime → record-final-usage → compute-usage-final → record-withdrawn → operated-system-withdrawn → merge-out → send-withdrawn → end).
+// TestScenario_withdraw_a_delivered_system_P2 — Withdraw a Delivered System — [no: in flight] (use case withdraw-a-delivered-system; path start → request-withdraw → already-withdrawn → tear-down-runtime → record-final-usage → record-withdrawn → merge-out → send-withdrawn → end).
 func TestScenario_withdraw_a_delivered_system_P2(t *testing.T) {
 	h := scenariohost.Start(t)
 	h.RunScenario(t, "usageAccess", "withdraw-a-delivered-system-P2", func(t *testing.T) {

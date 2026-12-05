@@ -9,7 +9,7 @@ import (
 
 // TestCritiquePrompt_RendersCoverageTable pins the PM's coverage read (FPC Task 2.14): the
 // getUseCaseCoverage verb renders, per use case, one table row per derived path with its door
-// (the Client the actor's first stimulus enters through), the outcome nodes the actor is shown,
+// (the Client the actor's first stimulus enters through), the replies the actor is told,
 // and the derivation's defect codes. It reads the DRAFT core use cases the critique is judging,
 // not only the committed slot, and is available to the critique job.
 func TestCritiquePrompt_RendersCoverageTable(t *testing.T) {
@@ -22,7 +22,7 @@ func TestCritiquePrompt_RendersCoverageTable(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Logf("coverage table:\n%s", out)
-	for _, col := range []string{"| Use case |", "| Path |", "| Guards |", "| Door |", "| Outcomes the actor sees |", "| Problems |"} {
+	for _, col := range []string{"| Use case |", "| Path |", "| Guards |", "| Door |", "| Replies |", "| Problems |"} {
 		if !strings.Contains(out, col) {
 			t.Errorf("coverage table has no %q column:\n%s", col, out)
 		}

@@ -9,7 +9,7 @@ import (
 	"github.com/mixofreality-studio/archistrator-platform/framework-go-scenariohost"
 )
 
-// TestScenario_onboard_a_new_customer_P1 — Onboard a New Customer — [yes] (use case onboard-a-new-customer; path start → resolve-app → registered → merge-reg-outcome → merge-reg → create-connected → bind-gateway → obj-gateway-bound → register-schedule → obj-schedule-registered → note-schedule-id → end).
+// TestScenario_onboard_a_new_customer_P1 — Onboard a New Customer — [yes] (use case onboard-a-new-customer; path start → resolve-app → registered → merge-reg → create-connected → bind-gateway → register-schedule → note-schedule-id → end).
 func TestScenario_onboard_a_new_customer_P1(t *testing.T) {
 	h := scenariohost.Start(t)
 	h.RunScenario(t, "messageBus", "onboard-a-new-customer-P1", func(t *testing.T) {
@@ -17,7 +17,7 @@ func TestScenario_onboard_a_new_customer_P1(t *testing.T) {
 	})
 }
 
-// TestScenario_onboard_a_new_customer_P2 — Onboard a New Customer — [no] · [yes] (use case onboard-a-new-customer; path start → resolve-app → registered → validate-instrument → obj-instrument-validated → note-validate-idempotency → read-commitment → project-committed → register-customer → obj-customer-registered → merge-reg → create-connected → bind-gateway → obj-gateway-bound → register-schedule → obj-schedule-registered → note-schedule-id → end).
+// TestScenario_onboard_a_new_customer_P2 — Onboard a New Customer — [no] · [yes] (use case onboard-a-new-customer; path start → resolve-app → registered → validate-instrument → note-validate-idempotency → read-commitment → project-committed → register-customer → merge-reg → create-connected → bind-gateway → register-schedule → note-schedule-id → end).
 func TestScenario_onboard_a_new_customer_P2(t *testing.T) {
 	h := scenariohost.Start(t)
 	h.RunScenario(t, "messageBus", "onboard-a-new-customer-P2", func(t *testing.T) {
@@ -25,7 +25,7 @@ func TestScenario_onboard_a_new_customer_P2(t *testing.T) {
 	})
 }
 
-// TestScenario_pause_construction_P1 — Pause Construction (use case pause-construction; path start → choose-pause → note-pause-run-state → decide-pause-plan → note-plan-cancels → record-paused → run-state-paused → stop-pump → tell-operator-paused → end).
+// TestScenario_pause_construction_P1 — Pause Construction (use case pause-construction; path start → choose-pause → note-pause-run-state → decide-pause-plan → note-plan-cancels → record-paused → stop-pump → tell-operator-paused → end).
 func TestScenario_pause_construction_P1(t *testing.T) {
 	h := scenariohost.Start(t)
 	h.RunScenario(t, "messageBus", "pause-construction-P1", func(t *testing.T) {
@@ -33,7 +33,7 @@ func TestScenario_pause_construction_P1(t *testing.T) {
 	})
 }
 
-// TestScenario_resume_paused_construction_P3 — Resume Paused Construction — [yes] (use case resume-paused-construction; path start → see-paused → choose-resume → note-resume-run-state → halt-check → release-halt-outcome → release-halt → pump-fires → continue → activity-started → end).
+// TestScenario_resume_paused_construction_P3 — Resume Paused Construction — [yes] (use case resume-paused-construction; path start → see-paused → choose-resume → note-resume-run-state → halt-check → release-halt → pump-fires → continue → end).
 func TestScenario_resume_paused_construction_P3(t *testing.T) {
 	h := scenariohost.Start(t)
 	h.RunScenario(t, "messageBus", "resume-paused-construction-P3", func(t *testing.T) {

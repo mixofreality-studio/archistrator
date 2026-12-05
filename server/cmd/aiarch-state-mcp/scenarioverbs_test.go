@@ -3,8 +3,10 @@ package main
 import (
 	"encoding/json"
 	"os"
+	"strings"
 	"testing"
 
+	"github.com/mixofreality-studio/archistrator-platform/framework-go/methodcheck"
 	"github.com/mixofreality-studio/archistrator-platform/framework-go/scenario"
 	"github.com/mixofreality-studio/archistrator/server/internal/resourceaccess/projectstate"
 )
@@ -102,5 +104,89 @@ func TestListComponentScenariosIsEmptyWhenCoreUseCasesAreNotCommitted(t *testing
 	}
 	if len(got) != 0 {
 		t.Fatalf("slot 4 rejected: methodcheck derives nothing, the verb returned %d scenarios", len(got))
+	}
+}
+
+// TestListComponentScenariosPrintsClientReplies: a Client's projection carries the replies its actor
+// stimuli are answered with (the projection testgen and the TP-* rules make); a Manager's carries none.
+func TestListComponentScenariosPrintsClientReplies(t *testing.T) {
+	s := newSessionFromFixture(t, "../../../.aiarch/state/project.json")
+	p, _, err := s.readProject()
+	if err != nil {
+		t.Fatal(err)
+	}
+	replies := func(component string) int {
+		out, err := s.listComponentScenarios(component)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var got []scenario.Scenario
+		if err := json.Unmarshal([]byte(out), &got); err != nil {
+			t.Fatal(err)
+		}
+		n := 0
+		for _, sc := range got {
+			for _, st := range sc.Stimuli {
+				n += len(st.Replies)
+			}
+		}
+		return n
+	}
+	clientReplies := 0
+	for key, sc := range p.ServiceContracts {
+		if strings.EqualFold(sc.Layer, "client") {
+			clientReplies += replies(key)
+		}
+	}
+	if clientReplies == 0 {
+		t.Fatal("no Client projection of the own project prints a reply")
+	}
+	if n := replies("deliveryManager"); n != 0 {
+		t.Fatalf("a Manager's projection prints %d replies; only a Client's test observes what an actor is told", n)
+	}
+}
+
+// TestUseCaseCoverage_RepliesColumn pins the coverage table after the diagram cut (test-plan redesign
+// SPEC §4.2/§4.3): a diagram carries sequencing only, so the column the PM reads is the path's
+// replies — what the system tells which actor, as the diagram labels it — and never an object in a
+// state. A cell reads "<reply label> → <actor>" with no state suffix.
+func TestUseCaseCoverage_RepliesColumn(t *testing.T) {
+	node := func(id, kind, label, lane, actor string) scenario.Node {
+		return scenario.Node{ID: id, Kind: kind, Label: label, RoleName: lane, LinkedActorID: actor}
+	}
+	in := scenario.Input{
+		Actors: map[string]bool{"customer": true},
+		Diagrams: []scenario.Diagram{{
+			UseCaseID: "assign-a-courier", Title: "Assign a courier",
+			Nodes: []scenario.Node{
+				node("n1", "start", "Customer wants a delivery", "Customer", "customer"),
+				node("n2", "action", "Ask for a courier", "Customer", "customer"),
+				node("n3", "sendSignal", "tell the customer the assignment", "Customer", "customer"),
+				node("n4", "end", "", "Customer", ""),
+			},
+			Edges: []scenario.Edge{{From: "n1", To: "n2"}, {From: "n2", To: "n3"}, {From: "n3", To: "n4"}},
+		}},
+		Views: []scenario.View{{UseCaseID: "assign-a-courier", Steps: []scenario.Step{{NodeID: "n2", Calls: []scenario.Call{
+			{From: "customer", To: "courier-app", Mode: "sync", Label: "AskForCourier()"},
+			{From: "courier-app", To: "dispatch-manager", Mode: "sync", Label: "assignCourier()"},
+		}}}}},
+		Contracts: map[string]scenario.Contract{
+			"courier-app":      {Component: "courier-app", Client: true, Ops: []scenario.Op{{Name: "AskForCourier"}}},
+			"dispatch-manager": {Component: "dispatch-manager", Ops: []scenario.Op{{Name: "assignCourier"}}},
+		},
+	}
+	clients := map[string]projectstate.CoverageClient{"courierapp": {ID: "courier-app", Surface: "web"}}
+	cov, err := projectstate.UseCaseCoverageFor(in, clients, func(methodcheck.Prerequisite) bool { return true })
+	if err != nil {
+		t.Fatal(err)
+	}
+	out := projectstate.RenderCoverageTable(cov)
+	t.Logf("coverage table:\n%s", out)
+	header := strings.SplitN(out, "\n", 2)[0]
+	if want := "| Use case | Path | Guards | Door | Replies | Problems |"; header != want {
+		t.Fatalf("header %q, want %q", header, want)
+	}
+	if !strings.Contains(out, "| tell the customer the assignment → customer |") {
+		t.Fatalf("no reply cell \"tell the customer the assignment → customer\" (label → actor, no state suffix):\n%s", out)
 	}
 }

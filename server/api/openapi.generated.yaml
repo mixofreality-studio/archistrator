@@ -1615,7 +1615,7 @@ components:
             type: string
         DeliveryPathCoverage:
             additionalProperties: false
-            description: 'One derived path of a use case as the product manager reads it at the core-use-cases critique: the guards taken, the door the actor''s first stimulus enters through, the sendSignal and objectNode labels the actor is shown (verbatim), and the derivation''s own defect codes (SCN-*). Derived on read; nothing of it is stored.'
+            description: 'One derived path of a use case as the product manager reads it at the core-use-cases critique: the guards taken, the door the actor''s first stimulus enters through, the replies the actor is told (the sendSignal labels, verbatim, each with its actor), and the derivation''s own defect codes (SCN-*). Derived on read; nothing of it is stored.'
             properties:
                 door:
                     $ref: '#/components/schemas/DeliveryCoverageDoor'
@@ -1626,13 +1626,14 @@ components:
                     type:
                         - "null"
                         - array
-                outcomeNodes:
+                problems:
                     items:
                         type: string
                     type:
                         - "null"
                         - array
-                problems:
+                replies:
+                    description: 'The replies on the path, in path order, each as "<reply label> → <actor>": what the system tells which actor, as the diagram labels it.'
                     items:
                         type: string
                     type:
@@ -1645,7 +1646,7 @@ components:
                 - scenario
                 - guards
                 - door
-                - outcomeNodes
+                - replies
                 - problems
             type: object
         DeliveryPendingDependency:
@@ -2123,6 +2124,27 @@ components:
             required:
                 - open
             type: object
+        DeliveryReplyView:
+            additionalProperties: false
+            description: 'A reply on the path: the system tells actor `to` something at sendSignal `node`. Sequencing only; what it tells is the test engineer''s to state.'
+            properties:
+                immediate:
+                    description: No component call lies between the asking stimulus and this reply.
+                    type: boolean
+                lane:
+                    description: The lane the sendSignal is drawn in.
+                    type: string
+                node:
+                    type: string
+                to:
+                    description: The actor the reply is addressed to (the sendSignal's linked actor).
+                    type: string
+            required:
+                - node
+                - to
+                - lane
+                - immediate
+            type: object
         DeliveryResearchInput:
             additionalProperties: false
             properties:
@@ -2547,49 +2569,6 @@ components:
                 - guard
                 - via
             type: object
-        DeliveryScenarioOutcomeView:
-            additionalProperties: false
-            properties:
-                expectedOutputs:
-                    items:
-                        $ref: '#/components/schemas/DeliveryScenarioOutputView'
-                    type:
-                        - "null"
-                        - array
-                expectedStates:
-                    items:
-                        $ref: '#/components/schemas/DeliveryScenarioStateView'
-                    type:
-                        - "null"
-                        - array
-                hints:
-                    items:
-                        type: string
-                    type:
-                        - "null"
-                        - array
-            required:
-                - expectedOutputs
-                - expectedStates
-                - hints
-            type: object
-        DeliveryScenarioOutputView:
-            additionalProperties: false
-            properties:
-                kind:
-                    type: string
-                label:
-                    type: string
-                node:
-                    type: string
-                to:
-                    type: string
-            required:
-                - node
-                - kind
-                - to
-                - label
-            type: object
         DeliveryScenarioResultView:
             additionalProperties: false
             properties:
@@ -2610,20 +2589,6 @@ components:
                 - videoRef
                 - traceRef
             type: object
-        DeliveryScenarioStateView:
-            additionalProperties: false
-            properties:
-                inState:
-                    type: string
-                node:
-                    type: string
-                object:
-                    type: string
-            required:
-                - node
-                - object
-                - inState
-            type: object
         DeliveryScenarioStimulusView:
             additionalProperties: false
             properties:
@@ -2631,19 +2596,24 @@ components:
                     $ref: '#/components/schemas/DeliveryScenarioInputView'
                 node:
                     type: string
-                outcome:
-                    $ref: '#/components/schemas/DeliveryScenarioOutcomeView'
+                replies:
+                    description: The sendSignal replies the path reaches after this stimulus and before the next actor-originated stimulus; empty on a call stimulus and on a non-Client projection.
+                    items:
+                        $ref: '#/components/schemas/DeliveryReplyView'
+                    type:
+                        - "null"
+                        - array
                 seq:
                     type: integer
             required:
                 - seq
                 - node
                 - input
-                - outcome
+                - replies
             type: object
         DeliveryScenarioView:
             additionalProperties: false
-            description: 'One deterministic scenario projected onto a component (framework-go/scenario.ForComponent): the stimuli into it, what is observed after each, and the committed binding for it when the test plan has one.'
+            description: 'One deterministic scenario projected onto a component (framework-go/scenario.ForComponent): the stimuli into it, the replies each actor stimulus is answered with, and the committed binding for it when the test plan has one.'
             properties:
                 binding:
                     $ref: '#/components/schemas/DeliveryScenarioBindingView'
@@ -2663,8 +2633,6 @@ components:
                     type:
                         - "null"
                         - array
-                preconditions:
-                    $ref: '#/components/schemas/DeliveryScenarioOutcomeView'
                 stimuli:
                     items:
                         $ref: '#/components/schemas/DeliveryScenarioStimulusView'
@@ -2681,7 +2649,6 @@ components:
                 - title
                 - path
                 - guards
-                - preconditions
                 - stimuli
             type: object
         DeliveryServiceContract:
