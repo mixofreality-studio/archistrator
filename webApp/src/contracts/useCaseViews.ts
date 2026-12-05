@@ -33,15 +33,11 @@ export interface ActivityNodeView {
    */
   decidedBy?: string;
   /**
-   * An `objectNode`'s state, e.g. `[paid]` — the expected state a deterministic
-   * scenario proves (spec §2.2). Undefined for every other kind.
+   * A `sendSignal`'s addressee: the role of the actor the reply is sent to (its
+   * id when the actor is not on the use case). Undefined for every other kind
+   * and for a reply with no linked actor. A reply is a payload-free event.
    */
-  inState?: string;
-  /**
-   * A `note`'s anchor — the node it annotates (spec §2.2); drawn as UML's dashed
-   * note connector. Undefined for an unanchored note and every other kind.
-   */
-  anchor?: string;
+  replyTo?: string;
 }
 
 export interface ActivityEdgeView {
@@ -83,6 +79,7 @@ export function toUseCaseView(decision: UseCaseDecision): UseCaseView {
   const rawNodes = activity?.nodes ?? [];
   const rawEdges = activity?.edges ?? [];
 
+  const actorRole = new Map((uc.actors ?? []).map((a) => [a.id, a.role]));
   const nodes = rawNodes.map(
     (n): ActivityNodeView => ({
       id: n.id,
@@ -90,8 +87,9 @@ export function toUseCaseView(decision: UseCaseDecision): UseCaseView {
       label: n.label,
       lane: n.roleName.length > 0 ? n.roleName : 'Machine',
       ...(n.decidedBy != null && n.decidedBy.length > 0 ? { decidedBy: n.decidedBy } : {}),
-      ...(n.inState !== undefined && n.inState.length > 0 ? { inState: n.inState } : {}),
-      ...(n.anchor !== undefined && n.anchor.length > 0 ? { anchor: n.anchor } : {}),
+      ...(n.kind === 'sendSignal' && n.linkedActorId != null && n.linkedActorId.length > 0
+        ? { replyTo: actorRole.get(n.linkedActorId) ?? n.linkedActorId }
+        : {}),
     })
   );
   const edges = rawEdges.map(

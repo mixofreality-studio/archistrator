@@ -21,9 +21,6 @@ export const NODE_DIMS: Record<ActivityNodeKind, { w: number; h: number }> = {
   swimLane: { w: 200, h: 60 },
   timeEvent: { w: 56, h: 64 },
   acceptEvent: { w: 200, h: 60 },
-  // The two IOAD kinds (deterministic component testing, spec §2.2): a signal
-  // sent out is the accept-event flag mirrored; an object node is a card with
-  // its `[state]` beneath the label.
+  // A reply sent out is the accept-event flag mirrored.
   sendSignal: { w: 200, h: 60 },
-  objectNode: { w: 200, h: 60 },
 };

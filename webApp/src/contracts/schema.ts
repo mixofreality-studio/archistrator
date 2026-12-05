@@ -917,13 +917,14 @@ export interface components {
     /** @enum {integer} */
     DeliveryOverrideKind: 0 | 1 | 2 | 3 | 4;
     DeliveryOwnerScope: string;
-    /** @description One derived path of a use case as the product manager reads it at the core-use-cases critique: the guards taken, the door the actor's first stimulus enters through, the sendSignal and objectNode labels the actor is shown (verbatim), and the derivation's own defect codes (SCN-*). Derived on read; nothing of it is stored. */
+    /** @description One derived path of a use case as the product manager reads it at the core-use-cases critique: the guards taken, the door the actor's first stimulus enters through, the replies the actor is told (the sendSignal labels, verbatim, each with its actor), and the derivation's own defect codes (SCN-*). Derived on read; nothing of it is stored. */
     DeliveryPathCoverage: {
       /** @description The way in: the Client the actor's first stimulus enters through and its surface, no Client at all (the finding the PM sends back), or not yet judged because the architecture is not recorded. */
       door: components['schemas']['DeliveryCoverageDoor'];
       guards: null | string[];
-      outcomeNodes: null | string[];
       problems: null | string[];
+      /** @description The replies on the path, in path order, each as "<reply label> → <actor>": what the system tells which actor, as the diagram labels it. */
+      replies: null | string[];
       /** @description The derived scenario's id (<useCase>-P<n>), the id every test of the path binds. */
       scenario: string;
     };
@@ -1093,6 +1094,16 @@ export interface components {
        */
       runStartedAt?: string;
     };
+    /** @description A reply on the path: the system tells actor `to` something at sendSignal `node`. Sequencing only; what it tells is the test engineer's to state. */
+    DeliveryReplyView: {
+      /** @description No component call lies between the asking stimulus and this reply. */
+      immediate: boolean;
+      /** @description The lane the sendSignal is drawn in. */
+      lane: string;
+      node: string;
+      /** @description The actor the reply is addressed to (the sendSignal's linked actor). */
+      to: string;
+    };
     DeliveryResearchInput: {
       sources: null | components['schemas']['DeliveryResearchSource'][];
     };
@@ -1245,17 +1256,6 @@ export interface components {
       /** @description The alternative callers when an alt group's calls into the component collapse to this one stimulus (Amendment A4); empty when the stimulus has a single caller. */
       via: null | string[];
     };
-    DeliveryScenarioOutcomeView: {
-      expectedOutputs: null | components['schemas']['DeliveryScenarioOutputView'][];
-      expectedStates: null | components['schemas']['DeliveryScenarioStateView'][];
-      hints: null | string[];
-    };
-    DeliveryScenarioOutputView: {
-      kind: string;
-      label: string;
-      node: string;
-      to: string;
-    };
     DeliveryScenarioResultView: {
       durationMs: number;
       scenario: string;
@@ -1263,24 +1263,19 @@ export interface components {
       traceRef: string;
       videoRef: string;
     };
-    DeliveryScenarioStateView: {
-      inState: string;
-      node: string;
-      object: string;
-    };
     DeliveryScenarioStimulusView: {
       input: components['schemas']['DeliveryScenarioInputView'];
       node: string;
-      outcome: components['schemas']['DeliveryScenarioOutcomeView'];
+      /** @description The sendSignal replies the path reaches after this stimulus and before the next actor-originated stimulus; empty on a call stimulus and on a non-Client projection. */
+      replies: null | components['schemas']['DeliveryReplyView'][];
       seq: number;
     };
-    /** @description One deterministic scenario projected onto a component (framework-go/scenario.ForComponent): the stimuli into it, what is observed after each, and the committed binding for it when the test plan has one. */
+    /** @description One deterministic scenario projected onto a component (framework-go/scenario.ForComponent): the stimuli into it, the replies each actor stimulus is answered with, and the committed binding for it when the test plan has one. */
     DeliveryScenarioView: {
       binding?: components['schemas']['DeliveryScenarioBindingView'];
       guards: null | components['schemas']['DeliveryScenarioGuardView'][];
       id: string;
       path: null | string[];
-      preconditions: components['schemas']['DeliveryScenarioOutcomeView'];
       stimuli: null | components['schemas']['DeliveryScenarioStimulusView'][];
       title: string;
       useCase: string;
@@ -1542,10 +1537,8 @@ export interface components {
       activities: null | components['schemas']['ModelActivityItem'][];
     };
     ModelActivityNode: {
-      anchor?: string;
       decidedBy?: null | string;
       id: string;
-      inState?: string;
       /** @enum {string} */
       kind:
         | 'start'
@@ -1563,8 +1556,7 @@ export interface components {
         | 'interruptEdge'
         | 'timeEvent'
         | 'acceptEvent'
-        | 'sendSignal'
-        | 'objectNode';
+        | 'sendSignal';
       label: string;
       linkedActorId: null | string;
       roleName: string;

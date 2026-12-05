@@ -1104,44 +1104,33 @@ export interface ScenarioInputView {
   via: string[];
 }
 
-export interface ScenarioOutputView {
+/** A reply on the path: the system tells actor `to` something at sendSignal `node`. */
+export interface ScenarioReplyView {
   node: string;
-  kind: string;
   to: string;
-  label: string;
-}
-
-export interface ScenarioStateView {
-  node: string;
-  object: string;
-  inState: string;
-}
-
-/** What is observed after a stimulus (or holds before the first). */
-export interface ScenarioOutcomeView {
-  expectedOutputs: ScenarioOutputView[];
-  expectedStates: ScenarioStateView[];
-  hints: string[];
+  lane: string;
+  /** No component call lies between the asking stimulus and this reply. */
+  immediate: boolean;
 }
 
 export interface ScenarioStimulusView {
   seq: number;
   node: string;
   input: ScenarioInputView;
-  outcome: ScenarioOutcomeView;
+  replies: ScenarioReplyView[];
 }
 
 /**
  * One derived path of a use case as the product manager reads it at the core-use-cases
  * critique (FPC Task 2.14): the guards taken, the Client the actor's first stimulus enters
- * through and its surface (the door), the sendSignal / objectNode labels the actor is shown
+ * through and its surface (the door), the sendSignal labels the actor is shown
  * (verbatim), and the derivation's own defect codes (SCN-*). Derived on read; never stored.
  */
 export interface PathCoverageView {
   scenario: string;
   guards: string[];
   door: CoverageDoorView;
-  outcomeNodes: string[];
+  replies: string[];
   problems: string[];
 }
 
@@ -1177,7 +1166,6 @@ export interface ScenarioView {
   title: string;
   path: string[];
   guards: ScenarioGuardView[];
-  preconditions: ScenarioOutcomeView;
   stimuli: ScenarioStimulusView[];
   binding?: ScenarioBindingView;
 }

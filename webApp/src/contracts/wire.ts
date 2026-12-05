@@ -106,7 +106,6 @@ import type { PendingDependencyReason, PendingResumeRow } from './types';
 import type {
   ProbeView,
   ScenarioBindingView,
-  ScenarioOutcomeView,
   ScenarioResultView,
   ScenarioView,
   StepBindingView,
@@ -802,7 +801,7 @@ export function mapUseCaseCoverage(w: Schemas['DeliveryUseCaseCoverageView']): U
         scenario: p.scenario,
         guards: arr(p.guards),
         door: mapCoverageDoor(p.door),
-        outcomeNodes: arr(p.outcomeNodes),
+        replies: arr(p.replies),
         problems: arr(p.problems),
       })),
     })),
@@ -870,23 +869,6 @@ export function mapScenarioBinding(w: Schemas['DeliveryScenarioBindingView']): S
   };
 }
 
-function mapScenarioOutcome(w: Schemas['DeliveryScenarioOutcomeView']): ScenarioOutcomeView {
-  return {
-    expectedOutputs: arr(w.expectedOutputs).map((o) => ({
-      node: o.node,
-      kind: o.kind,
-      to: o.to,
-      label: o.label,
-    })),
-    expectedStates: arr(w.expectedStates).map((st) => ({
-      node: st.node,
-      object: st.object,
-      inState: st.inState,
-    })),
-    hints: arr(w.hints),
-  };
-}
-
 export function mapScenarioView(w: Schemas['DeliveryScenarioView']): ScenarioView {
   return {
     id: w.id,
@@ -894,7 +876,6 @@ export function mapScenarioView(w: Schemas['DeliveryScenarioView']): ScenarioVie
     title: w.title,
     path: arr(w.path),
     guards: arr(w.guards).map((g) => ({ at: g.at, guard: g.guard })),
-    preconditions: mapScenarioOutcome(w.preconditions),
     stimuli: arr(w.stimuli).map((st) => ({
       seq: st.seq,
       node: st.node,
@@ -907,7 +888,12 @@ export function mapScenarioView(w: Schemas['DeliveryScenarioView']): ScenarioVie
         guard: st.input.guard,
         via: arr(st.input.via),
       },
-      outcome: mapScenarioOutcome(st.outcome),
+      replies: arr(st.replies).map((r) => ({
+        node: r.node,
+        to: r.to,
+        lane: r.lane,
+        immediate: r.immediate,
+      })),
     })),
     ...(w.binding !== undefined ? { binding: mapScenarioBinding(w.binding) } : {}),
   };

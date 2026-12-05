@@ -30,7 +30,7 @@ export function listLabel(items: readonly string[], none: string): string {
 }
 
 /**
- * A path is a finding when it has no door, no outcome, or a derivation defect. A door not yet
+ * A path is a finding when it has no door, no reply, or a derivation defect. A door not yet
  * judged is not a finding: the architecture that would judge it is what is pending.
  */
 export function pathIsFinding(p: PathCoverageView): boolean {
@@ -47,8 +47,11 @@ export function pathIsFinding(p: PathCoverageView): boolean {
     default:
       return assertNever(d);
   }
-  return doorMissing || p.outcomeNodes.length === 0 || p.problems.length > 0;
+  return doorMissing || p.replies.length === 0 || p.problems.length > 0;
 }
+
+/** The coverage table's column headings, in order. */
+export const COVERAGE_COLUMNS = ['Path', 'Guards', 'Door', 'Replies', 'Problems'] as const;
 
 /**
  * Said beside the table rather than left to be found by being refused: the PM's send-back is a

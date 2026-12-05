@@ -17,8 +17,8 @@
  *            notes anchored to them), for ActivityFlow's highlight
  *   stimuli  one row per stimulus: caller → component.op (and the `via`
  *            alternatives, A4), the contract's params with the bound values, the
- *            expectation, each expected output/state with the probe that proves
- *            it (or `unobservable`), hints, and the binding fields still owed
+ *            expectation, each reply to an actor with the probe that proves
+ *            it (or `unobservable`), and the binding fields still owed
  *   chain    the use case's own dynamic view restricted to the path, in path
  *            order: real participants in their real layers (the committed system
  *            model), the stimulus edges marked for status, detail and landing
@@ -92,7 +92,7 @@ export interface ScenarioHeader {
 
 export type StimulusKind = 'actor input' | 'component call' | 'time event' | 'decision';
 
-/** How an expected output or state is (or is not yet) proven. */
+/** How a reply is (or is not yet) proven. */
 export type Proof =
   | { kind: 'probe'; text: string; probe: ProbeView }
   | { kind: 'unobservable' }
@@ -102,12 +102,23 @@ export type Proof =
   | { kind: 'unbound' };
 
 export interface Expectation {
-  /** The node id the expectation sits on (an objectNode / sendSignal / note). */
+  /** The node id the expectation sits on (a sendSignal reply or a probed node). */
   node: string;
   text: string;
-  /** For an output: the receiving actor's name ('' when none). */
+  /** For a reply: the addressed actor's name ('' when none). */
   to: string;
   proof: Proof;
+}
+
+/** A reply: a payload-free event the system addresses to an actor at a sendSignal node. */
+export interface ReplyRow extends Expectation {
+  /** No component call lies between the asking stimulus and this reply. */
+  immediate: boolean;
+}
+
+/** How a reply reads: who it is addressed to, and that it is immediate. */
+export function replyText(r: { to: string; immediate: boolean }): string {
+  return `replies to ${r.to}${r.immediate ? ' (immediate)' : ''}`;
 }
 
 export interface InputRow {
@@ -157,11 +168,10 @@ export interface StimulusRow {
   /** The op's result type off the contract signature ('' when unknown / void). */
   resultType: string;
   expect: ExpectRow;
-  outputs: Expectation[];
-  states: Expectation[];
-  /** Probes / unobservables the binding states for nodes the projection attached elsewhere. */
+  /** The replies the path sends to an actor after this stimulus. */
+  replies: ReplyRow[];
+  /** Probes the binding states for nodes that are not this stimulus' replies. */
   alsoProves: Expectation[];
-  hints: string[];
   hook: boolean;
   bound: boolean;
   skipped: boolean;
@@ -378,10 +388,9 @@ function proofFor(node: string, step: StepBindingView | undefined): Proof {
   return { kind: 'missing' };
 }
 
-/** What a diagram node says must be observable, as one line. */
+/** What a diagram node says, as one line. */
 function nodeExpectationText(n: ActivityNode | undefined, id: string): string {
   if (n === undefined) return id;
-  if (n.kind === 'objectNode') return `${n.label} ${n.inState ?? ''}`.trim();
   return n.label.length > 0 ? n.label : id;
 }
 
@@ -427,19 +436,14 @@ function stimulusRow(
 
   const expect: ExpectRow = step === undefined ? { kind: 'missing' } : step.expect;
 
-  const outputs: Expectation[] = st.outcome.expectedOutputs.map((o) => ({
-    node: o.node,
-    text: o.label.length > 0 ? o.label : nodeExpectationText(nodes.get(o.node), o.node),
-    to: o.to.length > 0 ? resolveParty(ctx, uc, o.to).name : '',
-    proof: proofFor(o.node, step),
+  const replies: ReplyRow[] = st.replies.map((r) => ({
+    node: r.node,
+    text: nodeExpectationText(nodes.get(r.node), r.node),
+    to: r.to.length > 0 ? resolveParty(ctx, uc, r.to).name : '',
+    immediate: r.immediate,
+    proof: proofFor(r.node, step),
   }));
-  const states: Expectation[] = st.outcome.expectedStates.map((x) => ({
-    node: x.node,
-    text: `${x.object} ${x.inState}`.trim(),
-    to: '',
-    proof: proofFor(x.node, step),
-  }));
-  const covered = new Set([...outputs, ...states].map((e) => e.node));
+  const covered = new Set(replies.map((e) => e.node));
   const alsoProves: Expectation[] = [];
   for (const p of step?.probes ?? []) {
     if (covered.has(p.for)) continue;
@@ -470,13 +474,13 @@ function stimulusRow(
       if (op.length === 0) missing.push('operation');
       for (const i of inputs) missing.push(`input ${i.name}`);
       missing.push('expected result or error');
-      for (const e of [...outputs, ...states]) missing.push(`proof for “${e.text}”`);
+      for (const e of replies) missing.push(`proof for “${e.text}”`);
     } else {
       if (op.length === 0) missing.push('operation');
       for (const i of inputs) if (i.value === undefined) missing.push(`input ${i.name}`);
       if (expect.kind === 'succeeds' && (sig?.result ?? '').length > 0)
         missing.push('expected result');
-      for (const e of [...outputs, ...states]) {
+      for (const e of replies) {
         if (e.proof.kind === 'missing') missing.push(`proof for “${e.text}”`);
       }
     }
@@ -495,10 +499,8 @@ function stimulusRow(
     inputs,
     resultType: sig?.result ?? '',
     expect,
-    outputs,
-    states,
+    replies,
     alsoProves,
-    hints: st.outcome.hints,
     hook: step?.hook ?? false,
     bound,
     skipped,
@@ -536,11 +538,7 @@ function summarizeExpect(e: ExpectView): ExpectView {
 }
 
 function stepDetail(row: StimulusRow, step: StepBindingView | undefined): StepDetail {
-  const proves = [
-    ...row.outputs.map((o) => `output ${o.text}${o.to.length > 0 ? ` → ${o.to}` : ''}`),
-    ...row.states.map((x) => x.text),
-    ...row.hints,
-  ];
+  const proves = row.replies.map((r) => `${r.text} → ${r.to}${r.immediate ? ' (immediate)' : ''}`);
   const expect = step?.expect;
   return {
     // The step caption is plain text: each value is said as one readable line,
@@ -749,12 +747,6 @@ export function presentScenario(
   const visitedEdges = new Set<string>();
   for (let i = 1; i < s.path.length; i++)
     visitedEdges.add(`${s.path[i - 1] ?? ''}-${s.path[i] ?? ''}`);
-  for (const n of diagram?.nodes ?? []) {
-    if (n.kind === 'note' && n.anchor !== undefined && visitedNodes.has(n.anchor)) {
-      visitedNodes.add(n.id);
-      visitedEdges.add(`${n.id}-${n.anchor}`);
-    }
-  }
 
   const rows = s.stimuli.map((st) => stimulusRow(s, st, ctx, uc, nodes));
   const focal = resolveParty(ctx, uc, component);

@@ -64,3 +64,11 @@ test('expectText says each Expect kind the way a reader does', () => {
   assert.equal(presentation.expectText({ kind: 'fails', code: '' }), 'fails with any error');
   assert.equal(presentation.expectText({ kind: 'succeeds' }), 'succeeds');
 });
+
+test('a reply says who it is addressed to, and that it is immediate', () => {
+  assert.equal(
+    presentation.replyText({ to: 'Shopper', immediate: true }),
+    'replies to Shopper (immediate)'
+  );
+  assert.equal(presentation.replyText({ to: 'Shopper', immediate: false }), 'replies to Shopper');
+});

@@ -49,21 +49,21 @@ const wireView = {
           scenario: 'reword-a-todo-P1',
           guards: ['[abandoned]'],
           door: { kind: 'none', model: {} },
-          outcomeNodes: null,
+          replies: null,
           problems: ['SCN-ACTOR-PATH-CLIENT', 'SCN-UNADDRESSED'],
         },
         {
           scenario: 'reword-a-todo-P2',
           guards: null,
           door: { kind: 'client', model: { client: 'todo-web-app', surface: 'web' } },
-          outcomeNodes: ['Todo shows the new wording'],
+          replies: ['Todo shows the new wording'],
           problems: null,
         },
         {
           scenario: 'reword-a-todo-P3',
           guards: null,
           door: { kind: 'pendingArchitecture', model: {} },
-          outcomeNodes: ['Todo shows the new wording'],
+          replies: ['Todo shows the new wording'],
           problems: null,
         },
       ],
@@ -74,7 +74,7 @@ const wireView = {
 test('mapUseCaseCoverage: every list is never-null', () => {
   const v = wire.mapUseCaseCoverage(wireView);
   const [p1, p2] = v.useCases[0].paths;
-  assert.deepEqual(p1.outcomeNodes, []);
+  assert.deepEqual(p1.replies, []);
   assert.deepEqual(p2.guards, []);
   assert.deepEqual(p2.problems, []);
   assert.deepEqual(wire.mapUseCaseCoverage({ useCases: null }).useCases, []);
@@ -91,7 +91,7 @@ test('door and list labels say NONE where the absence is the finding', () => {
   );
   // Not NONE: the architecture is not recorded, so the door has not been judged.
   assert.equal(logic.doorLabel(p3), 'not yet judged (architecture pending)');
-  assert.equal(logic.listLabel(p1.outcomeNodes, 'NONE'), 'NONE');
+  assert.equal(logic.listLabel(p1.replies, 'NONE'), 'NONE');
   assert.equal(logic.listLabel(['a', 'b'], 'NONE'), 'a; b');
 });
 
@@ -99,7 +99,7 @@ test('pathIsFinding: no door, no outcome, or a defect', () => {
   const [p1, p2] = wire.mapUseCaseCoverage(wireView).useCases[0].paths;
   assert.equal(logic.pathIsFinding(p1), true);
   assert.equal(logic.pathIsFinding(p2), false);
-  assert.equal(logic.pathIsFinding({ ...p2, outcomeNodes: [] }), true);
+  assert.equal(logic.pathIsFinding({ ...p2, replies: [] }), true);
   assert.equal(logic.pathIsFinding({ ...p2, problems: ['SCN-UNADDRESSED'] }), true);
   assert.equal(logic.pathIsFinding({ ...p2, door: { kind: 'none' } }), true);
 });
@@ -109,7 +109,7 @@ test('a door not yet judged is not a finding: the architecture is what is pendin
   assert.deepEqual(p3.door, { kind: 'pendingArchitecture' });
   assert.equal(logic.pathIsFinding(p3), false);
   // The outcome and the defect codes are still the PM's to judge.
-  assert.equal(logic.pathIsFinding({ ...p3, outcomeNodes: [] }), true);
+  assert.equal(logic.pathIsFinding({ ...p3, replies: [] }), true);
 });
 
 test('mapUseCaseCoverage refuses a door kind it does not know rather than guessing', () => {
@@ -122,4 +122,9 @@ test('the override note says the floor and the reason', () => {
   assert.match(logic.COVERAGE_OVERRIDE_NOTE, /every review preset/);
   assert.match(logic.COVERAGE_OVERRIDE_NOTE, /override/);
   assert.match(logic.COVERAGE_OVERRIDE_NOTE, /reason/);
+});
+
+test('the coverage table names its reply column "Replies"', () => {
+  assert.equal(logic.COVERAGE_COLUMNS[3], 'Replies');
+  assert.equal(logic.COVERAGE_COLUMNS.includes('Outcomes the actor sees'), false);
 });

@@ -119,7 +119,7 @@ function build(
         label: n.label,
         lane: n.lane,
         kind: n.kind,
-        ...(n.inState !== undefined ? { inState: n.inState } : {}),
+        ...(n.replyTo !== undefined ? { replyTo: n.replyTo } : {}),
         color: colors[n.lane] ?? t.muted,
         source: `${uc.name} · activity diagram`,
         jsonPath: activityNodeAnchor(useCaseIndex, n.id),
@@ -175,38 +175,7 @@ function build(
     };
   });
 
-  // UML note attachment: a dashed, arrowless connector from an anchored note to
-  // the node it annotates (spec §2.2 `note.anchor` — the hint rides that node).
-  const ids = new Set(uc.nodes.map((n) => n.id));
-  const noteLinks: Edge[] = uc.nodes
-    .filter((n) => n.kind === 'note' && n.anchor !== undefined && ids.has(n.anchor))
-    .map((n) => {
-      const anchor = n.anchor ?? '';
-      const id = `${n.id}-${anchor}`;
-      const onPath = hl?.visitedEdges.has(id) ?? false;
-      const dim = hl !== undefined && !onPath;
-      const s = nodeCenter(layout, n.id, 'note');
-      const tgt = nodeCenter(layout, anchor, kindOf.get(anchor) ?? 'action');
-      const { sourceHandle, targetHandle } = edgeHandles(s, tgt, false);
-      return {
-        id,
-        source: n.id,
-        target: anchor,
-        sourceHandle,
-        targetHandle,
-        type: 'activity',
-        data: { label: '', dim, onPath },
-        zIndex: 2,
-        style: {
-          stroke: onPath ? t.accent : t.muted,
-          strokeWidth: 1.25,
-          strokeDasharray: '3 3',
-          opacity: dim ? 0.2 : 1,
-        },
-      };
-    });
-
-  return { nodes: [...laneNodes, ...activityNodes], edges: [...edges, ...noteLinks] };
+  return { nodes: [...laneNodes, ...activityNodes], edges };
 }
 
 /**

@@ -32,6 +32,7 @@ import { activeScenarioId } from './scenarioSelection.ts';
 import {
   expectText,
   presentScenario,
+  replyText,
   type Expectation,
   type Party,
   type ScenarioContext,
@@ -223,7 +224,7 @@ function Field({
 }
 
 /**
- * How one expected output/state is proven. A probe is a READ the generated test
+ * How one reply is proven. A probe is a READ the generated test
  * makes after the stimulus — which component, which operation, with what, and
  * the answer it must get — laid out as labelled fields, never as a call string.
  */
@@ -310,7 +311,7 @@ function ProofBlock({ e, t }: { e: Expectation; t: Tokens }): ReactNode {
   }
 }
 
-/** The outputs / states / also-proves a stimulus carries, each with its proof. */
+/** The replies / also-proves a stimulus carries, each with its proof. */
 function ExpectationList({
   title,
   items,
@@ -318,8 +319,8 @@ function ExpectationList({
   t,
 }: {
   title: string;
-  items: Expectation[];
-  shape: 'signal' | 'object' | 'other';
+  items: (Expectation & { immediate?: boolean })[];
+  shape: 'signal' | 'other';
   t: Tokens;
 }): ReactNode {
   if (items.length === 0) return null;
@@ -358,7 +359,7 @@ function ExpectationList({
                 {e.text}
                 {e.to.length > 0 ? (
                   <Box component="span" sx={{ color: t.muted, fontWeight: 400 }}>
-                    {` → sent to ${e.to}`}
+                    {` → ${replyText({ to: e.to, immediate: e.immediate === true })}`}
                   </Box>
                 ) : null}
               </Typography>
@@ -620,39 +621,19 @@ function StimulusCard({
           </Box>
 
           <ExpectationList
-            items={row.outputs}
+            items={row.replies}
             shape="signal"
             t={t}
-            title="EXPECTED OUTPUTS · signals sent to an actor"
-          />
-          <ExpectationList
-            items={row.states}
-            shape="object"
-            t={t}
-            title="EXPECTED STATES · what must be true afterwards"
+            title="REPLIES · sent to an actor"
           />
           <ExpectationList
             items={row.alsoProves}
             shape="other"
             t={t}
-            title="ALSO PROVES · states the diagram attaches to other stimuli on this path"
+            title="ALSO PROVES · probes the plan states for other nodes on this path"
           />
         </>
       )}
-
-      {row.hints.length > 0 ? (
-        <Box>
-          <Eyebrow t={t}>NOTES ON THE DIAGRAM</Eyebrow>
-          {row.hints.map((h) => (
-            <Typography
-              key={h}
-              sx={{ fontFamily: t.body, fontSize: 12.5, color: t.ink, lineHeight: 1.45 }}
-            >
-              {h}
-            </Typography>
-          ))}
-        </Box>
-      ) : null}
 
       {/* The diagram marks every owed value in its own row; the text form lists them. */}
       {!diagram && row.missing.length > 0 ? (
@@ -790,8 +771,8 @@ function ScenarioHeaderCard({
  *   stimuli   one row per stimulus into this component (CommentableList, anchored
  *             `…bindings[scenario=<id>].steps[seq=<n>]`): the real caller → op,
  *             the contract's params with the bound values, the expectation, each
- *             expected output / state with the probe that proves it (or
- *             `unobservable`), hints, and what the binding still owes
+ *             reply with the probe that proves it (or
+ *             `unobservable`), and what the binding still owes
  *   path      the path on the use case's own activity diagram (every node, the
  *             path lit, guards on the taken edges, UML shapes, note connectors)
  *   chain     the use case's call chain along the path: the real callers in their
@@ -932,21 +913,6 @@ export function ScenarioBrowser({
             items={[active]}
             renderItem={(s) => <ScenarioHeaderCard p={p} s={s} statusChip={statusChip} t={t} />}
           />
-
-          {active.preconditions.hints.length > 0 ||
-          active.preconditions.expectedStates.length > 0 ? (
-            <Box sx={{ borderLeft: `3px solid ${t.line}`, pl: 1.25, py: 0.25 }}>
-              <Eyebrow t={t}>GIVEN · true before the first stimulus</Eyebrow>
-              <Typography
-                sx={{ fontFamily: t.body, fontSize: 12.5, color: t.ink, lineHeight: 1.5 }}
-              >
-                {[
-                  ...active.preconditions.expectedStates.map((x) => `${x.object} ${x.inState}`),
-                  ...active.preconditions.hints,
-                ].join(' · ')}
-              </Typography>
-            </Box>
-          ) : null}
 
           {active.binding?.skip !== undefined ? (
             <Typography sx={{ fontFamily: t.body, fontSize: 12, color: t.ink }}>

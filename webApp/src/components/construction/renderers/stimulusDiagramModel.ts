@@ -125,14 +125,20 @@ function proofAnswers(ex: ExpectView): ClassRow[] {
   }
 }
 
-/** An expected output or state, and — right below it — the proof that reads it. */
+/** A reply (or other probed node), and — right below it — the proof that reads it. */
 function expectationBoxes(
-  e: Expectation,
-  kind: 'signal' | 'state' | 'elsewhere',
+  e: Expectation & { immediate?: boolean },
+  kind: 'signal' | 'elsewhere',
   id: string
 ): ClassBoxSpec[] {
   const rows: ClassRow[] = [];
-  if (e.to.length > 0) rows.push({ key: 'to', name: 'sent to', value: e.to });
+  if (e.to.length > 0) {
+    rows.push({
+      key: 'to',
+      name: 'replies to',
+      value: `${e.to}${e.immediate === true ? ' (immediate)' : ''}`,
+    });
+  }
   const p = e.proof;
   if (p.kind === 'unobservable') {
     rows.push({
@@ -146,10 +152,8 @@ function expectationBoxes(
   }
   const stereotype =
     kind === 'signal'
-      ? '«signal» sent to an actor'
-      : kind === 'state'
-        ? '«state» true afterwards'
-        : '«state» proved here, shown elsewhere on the path';
+      ? '«reply» sent to an actor'
+      : '«probe» proved here, shown elsewhere on the path';
   const box: ClassBoxSpec = {
     id,
     role: 'output',
@@ -312,8 +316,7 @@ export function stimulusDiagram(row: StimulusRow): StimulusDiagram {
     default:
       assertNever(e);
   }
-  row.outputs.forEach((e, i) => right.push(...expectationBoxes(e, 'signal', `out-${String(i)}`)));
-  row.states.forEach((e, i) => right.push(...expectationBoxes(e, 'state', `state-${String(i)}`)));
+  row.replies.forEach((e, i) => right.push(...expectationBoxes(e, 'signal', `out-${String(i)}`)));
   row.alsoProves.forEach((e, i) =>
     right.push(...expectationBoxes(e, 'elsewhere', `also-${String(i)}`))
   );

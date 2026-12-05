@@ -2,8 +2,8 @@
  * A React-Flow node for the activity diagrams. Renders a real UML shape per kind:
  * start = filled dot, end = ringed final node, action/loop/goto/interruptEdge/
  * acceptEvent = rounded card (acceptEvent notched into a flag), sendSignal =
- * the flag pointing OUT (convex right edge), objectNode = a square card with
- * its `[state]` under the label, decision/switch = diamond, merge = smaller
+ * the flag pointing OUT (convex right edge) with "→ <actor>" under the label,
+ * decision/switch = diamond, merge = smaller
  * diamond, fork/join = synchronization bar, note = sticky note, timeEvent =
  * hourglass. Lane-colored. Selecting a node reveals
  * a toolbar that arms an activity-node comment anchor
@@ -16,6 +16,7 @@ import Button from '@mui/material/Button';
 import Typography from '@mui/material/Typography';
 import ChatBubbleOutlineIcon from '@mui/icons-material/ChatBubbleOutline';
 import type { ActivityNodeKind } from '../../contracts/types';
+import { assertNever } from '../../contracts/exhaustive';
 import { useTokens } from '../../utilities/theme/ThemeContext';
 import type { Tokens } from '../../utilities/theme/themes';
 import { useComments } from '../comments/CommentContext';
@@ -26,8 +27,8 @@ export interface ActivityNodeData {
   label: string;
   lane: string;
   kind: ActivityNodeKind;
-  /** An objectNode's `[state]` (spec §2.2); absent for every other kind. */
-  inState?: string;
+  /** A sendSignal's addressee (the actor role it replies to); absent for every other kind. */
+  replyTo?: string;
   color: string;
   source: string;
   jsonPath: string;
@@ -263,44 +264,15 @@ function Pentagon(
           <Typography sx={{ fontFamily: t.body, fontWeight: 600, fontSize: 13, lineHeight: 1.25 }}>
             {d.label}
           </Typography>
+          {d.replyTo !== undefined && d.replyTo.length > 0 ? (
+            <Typography sx={{ fontFamily: t.mono, fontSize: 10.5, color: t.ink }}>
+              {`→ ${d.replyTo}`}
+            </Typography>
+          ) : null}
           <Typography sx={{ fontFamily: t.mono, fontSize: 9.5, color: t.muted }}>
             {d.lane}
           </Typography>
         </Box>
-      </Box>
-    </Box>
-  );
-}
-
-/** An object node: a SQUARE-cornered card (UML's object rectangle) with its
- *  `[state]` beneath the label — the expected state a scenario proves. */
-function ObjectCard(t: Tokens, d: ActivityNodeData, selected: boolean): ReactNode {
-  return (
-    <Box
-      sx={{
-        width: NODE_DIMS.objectNode.w,
-        minHeight: NODE_DIMS.objectNode.h,
-        px: 1.75,
-        py: 1.1,
-        display: 'flex',
-        alignItems: 'center',
-        bgcolor: t.paper,
-        color: t.ink,
-        border: `1.5px solid ${selected ? t.accent : d.color}`,
-        borderRadius: 0,
-        boxShadow: selected ? `0 0 0 2px ${t.accent}` : 'none',
-      }}
-    >
-      <Box sx={{ minWidth: 0 }}>
-        <Typography sx={{ fontFamily: t.body, fontWeight: 600, fontSize: 13, lineHeight: 1.25 }}>
-          {d.label}
-        </Typography>
-        {d.inState !== undefined && d.inState.length > 0 ? (
-          <Typography sx={{ fontFamily: t.mono, fontSize: 10.5, color: t.ink }}>
-            {d.inState}
-          </Typography>
-        ) : null}
-        <Typography sx={{ fontFamily: t.mono, fontSize: 9.5, color: t.muted }}>{d.lane}</Typography>
       </Box>
     </Box>
   );
@@ -391,17 +363,15 @@ export function ActivityNode({ data, selected }: NodeProps): ReactNode {
     case 'sendSignal':
       shape = Pentagon(t, d, isSelected, 'send');
       break;
-    case 'objectNode':
-      shape = ObjectCard(t, d, isSelected);
-      break;
     case 'action':
     case 'loop':
     case 'goto':
     case 'interruptEdge':
     case 'swimLane':
-    default:
       shape = Card(t, d, isSelected);
       break;
+    default:
+      return assertNever(d.kind);
   }
 
   return (

@@ -24,6 +24,7 @@ import Typography from '@mui/material/Typography';
 import type { AsyncArtifactData } from '../construction/artifactRenderers';
 import type { UseCaseCoverageView } from '../../contracts/types';
 import {
+  COVERAGE_COLUMNS,
   COVERAGE_OVERRIDE_NOTE,
   doorLabel,
   listLabel,
@@ -31,8 +32,6 @@ import {
 } from './useCaseCoverageLogic.ts';
 import { useTokens } from '../../utilities/theme/ThemeContext';
 import { UI_IDENTIFIERS } from '../../utilities/constants/UIIdentifiers';
-
-const COVERAGE_COLUMNS = ['Path', 'Guards', 'Door', 'Outcomes the actor sees', 'Problems'] as const;
 
 export function UseCaseCoveragePanel({
   coverage,
@@ -110,7 +109,7 @@ export function UseCaseCoveragePanel({
                     {doorLabel(p)}
                   </Box>
                   <Box component="td" sx={{ p: 0.5 }}>
-                    {listLabel(p.outcomeNodes, 'NONE')}
+                    {listLabel(p.replies, 'NONE')}
                   </Box>
                   <Box component="td" sx={{ p: 0.5 }}>
                     {listLabel(p.problems, '—')}
