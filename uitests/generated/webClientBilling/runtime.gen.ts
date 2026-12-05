@@ -73,12 +73,15 @@ export async function installLatency(page: Page, ms: number): Promise<void> {
   });
 }
 
-/** What a call is expected to answer: a result (JSON text) or an error. */
-export type Expectation = {
-  readonly result?: string;
-  readonly errorExpected: boolean;
-  readonly errorCode?: string;
-};
+/**
+ * What a call is expected to answer: the methodcheck Expect sum. returns: a result holding value (an
+ * object or array as a subset, anything else equal); fails: an error, carrying code when one is named;
+ * succeeds: no error, the result ignored.
+ */
+export type Expectation =
+  | { readonly kind: 'returns'; readonly value: unknown }
+  | { readonly kind: 'fails'; readonly code?: string }
+  | { readonly kind: 'succeeds' };
 
 /** One operation of a generated Manager route, with its arguments and expectation. */
 export type ContractCall = {
@@ -214,39 +217,38 @@ const wireCodes: Readonly<Record<string, string>> = {
   Infrastructure: 'infrastructure',
 };
 
-function expectedValue(result: string): unknown {
-  try {
-    return JSON.parse(result);
-  } catch {
-    return result;
-  }
-}
-
 async function callContract(testInfo: TestInfo, call: ContractCall, label: string): Promise<void> {
   const { url, init } = requestFor(baseURL(testInfo), call);
   const res = await fetch(url, init);
   const text = await res.text();
   const where = label + ' ' + call.verb + ' ' + call.path;
-  if (call.expect.errorExpected) {
-    expect(res.status, where + ' must be refused: ' + text).toBeGreaterThanOrEqual(400);
-    const code = call.expect.errorCode;
-    if (code) {
-      const wire = wireCodes[code];
-      expect(text.includes(code) || (wire !== undefined && text.includes(wire)), where + ' must answer ' + code + ': ' + text).toBe(true);
+  const want = call.expect;
+  switch (want.kind) {
+    case 'fails': {
+      expect(res.status, where + ' must be refused: ' + text).toBeGreaterThanOrEqual(400);
+      const code = want.code;
+      if (code) {
+        const wire = wireCodes[code];
+        expect(text.includes(code) || (wire !== undefined && text.includes(wire)), where + ' must answer ' + code + ': ' + text).toBe(true);
+      }
+      return;
     }
-    return;
+    case 'succeeds':
+      expect(res.status, where + ' failed: ' + text).toBeLessThan(400);
+      return;
+    case 'returns': {
+      expect(res.status, where + ' failed: ' + text).toBeLessThan(400);
+      const actual: unknown = text === '' ? null : JSON.parse(text);
+      matchResult(where, actual, want.value);
+      return;
+    }
+    default:
+      return assertNever(want);
   }
-  expect(res.status, where + ' failed: ' + text).toBeLessThan(400);
-  if (call.expect.result === undefined || call.expect.result === '') {
-    return;
-  }
-  const actual: unknown = text === '' ? null : JSON.parse(text);
-  matchResult(where, actual, call.expect.result);
 }
 
 /** Asserts the answer holds what the expectation names: an object or array as a subset, anything else equal. */
-function matchResult(where: string, actual: unknown, result: string): void {
-  const want = expectedValue(result);
+function matchResult(where: string, actual: unknown, want: unknown): void {
   if (typeof want === 'object' && want !== null) {
     expect(actual, where).toMatchObject(want as Record<string, unknown> | unknown[]);
   } else {
@@ -342,9 +344,10 @@ export async function mcpCall(testInfo: TestInfo, call: ToolCall): Promise<unkno
   const text = (result?.content ?? []).map((c) => c.text ?? '').join('\n');
   const failed = reply?.error !== undefined || result?.isError === true;
   const failure = reply?.error?.message ?? text;
-  if (call.expect.errorExpected) {
+  const want = call.expect;
+  if (want.kind === 'fails') {
     expect(failed, where + ' must be refused: ' + text).toBe(true);
-    const code = call.expect.errorCode;
+    const code = want.code;
     if (code) {
       const wire = wireCodes[code];
       expect(failure.includes(code) || (wire !== undefined && failure.includes(wire)), where + ' must answer ' + code + ': ' + failure).toBe(true);
@@ -353,8 +356,14 @@ export async function mcpCall(testInfo: TestInfo, call: ToolCall): Promise<unkno
   }
   expect(failed, where + ' failed: ' + failure).toBe(false);
   const actual: unknown = result?.structuredContent ?? text;
-  if (call.expect.result !== undefined && call.expect.result !== '') {
-    matchResult(where, actual, call.expect.result);
+  switch (want.kind) {
+    case 'returns':
+      matchResult(where, actual, want.value);
+      break;
+    case 'succeeds':
+      break;
+    default:
+      return assertNever(want);
   }
   return actual;
 }

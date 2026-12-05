@@ -63,7 +63,7 @@ func TestScenario_operate_a_delivered_system_P4(t *testing.T) {
                             }}`, &in)
 			return subject.ReadRange(pc.ResourceAccessContext(t, "1.1"), in.Query)
 		}
-		pre1_1 := held("operate-a-delivered-system-P4 probe 1.1 before", 1, run1_1, `{"result":"[{\"CustomerID\":\"3b0e6c1a-7d2f-4e5b-9a10-0000000c0004\",\"OperatedAppID\":\"6f1c2b9e-0a11-4c00-8000-0000000000a1\",\"CycleID\":\"2026-10\",\"RuntimeEventID\":\"rt-ops-p4-tick-0001\",\"Units\":{\"Amount\":0.25,\"Unit\":\"vCPU-hour\"}}]","errorExpected":false}`)
+		pre1_1 := held("operate-a-delivered-system-P4 probe 1.1 before", 1, run1_1, `{"kind":"returns","model":{"value":[{"CustomerID":"3b0e6c1a-7d2f-4e5b-9a10-0000000c0004","OperatedAppID":"6f1c2b9e-0a11-4c00-8000-0000000000a1","CycleID":"2026-10","RuntimeEventID":"rt-ops-p4-tick-0001","Units":{"Amount":0.25,"Unit":"vCPU-hour"}}]}}`)
 		var in1 inputOperateADeliveredSystemP4S1
 		mustUnmarshal(t, `{"events":[
                           {
@@ -84,9 +84,9 @@ func TestScenario_operate_a_delivered_system_P4(t *testing.T) {
                           }
                         ]}`, &in1)
 		out1, err1 = subject.RecordComputeUsage(h.ResourceAccessContext(t, "1"), in1.Events)
-		expect(t, "operate-a-delivered-system-P4", 1, out1, err1, `{"errorExpected":false}`)
+		expect(t, "operate-a-delivered-system-P4", 1, out1, err1, `{"kind":"succeeds","model":{}}`)
 		pout1_1, perr1_1 = run1_1()
-		expectProbe(t, "operate-a-delivered-system-P4 probe 1.1", 1, pout1_1, perr1_1, `{"result":"[{\"CustomerID\":\"3b0e6c1a-7d2f-4e5b-9a10-0000000c0004\",\"OperatedAppID\":\"6f1c2b9e-0a11-4c00-8000-0000000000a1\",\"CycleID\":\"2026-10\",\"RuntimeEventID\":\"rt-ops-p4-tick-0001\",\"Units\":{\"Amount\":0.25,\"Unit\":\"vCPU-hour\"}}]","errorExpected":false}`)
+		expectProbe(t, "operate-a-delivered-system-P4 probe 1.1", 1, pout1_1, perr1_1, `{"kind":"returns","model":{"value":[{"CustomerID":"3b0e6c1a-7d2f-4e5b-9a10-0000000c0004","OperatedAppID":"6f1c2b9e-0a11-4c00-8000-0000000000a1","CycleID":"2026-10","RuntimeEventID":"rt-ops-p4-tick-0001","Units":{"Amount":0.25,"Unit":"vCPU-hour"}}]}}`)
 		differential(t, "operate-a-delivered-system-P4", 1, pre1_1)
 	})
 }
@@ -120,7 +120,7 @@ func TestScenario_operate_a_delivered_system_P5(t *testing.T) {
                             }}`, &in)
 			return subject.ReadRange(pc.ResourceAccessContext(t, "1.1"), in.Query)
 		}
-		pre1_1 := held("operate-a-delivered-system-P5 probe 1.1 before", 1, run1_1, `{"result":"[{\"CustomerID\":\"3b0e6c1a-7d2f-4e5b-9a10-0000000c0005\",\"OperatedAppID\":\"6f1c2b9e-0a11-4c00-8000-0000000000a1\",\"CycleID\":\"2026-10\",\"RuntimeEventID\":\"rt-ops-p5-tick-0001\",\"Units\":{\"Amount\":0.25,\"Unit\":\"vCPU-hour\"}},{\"CustomerID\":\"3b0e6c1a-7d2f-4e5b-9a10-0000000c0005\",\"OperatedAppID\":\"6f1c2b9e-0a11-4c00-8000-0000000000a1\",\"CycleID\":\"2026-10\",\"RuntimeEventID\":\"rt-ops-p5-tick-0002\",\"Units\":{\"Amount\":1.0,\"Unit\":\"vCPU-hour\"}}]","errorExpected":false}`)
+		pre1_1 := held("operate-a-delivered-system-P5 probe 1.1 before", 1, run1_1, `{"kind":"returns","model":{"value":[{"CustomerID":"3b0e6c1a-7d2f-4e5b-9a10-0000000c0005","OperatedAppID":"6f1c2b9e-0a11-4c00-8000-0000000000a1","CycleID":"2026-10","RuntimeEventID":"rt-ops-p5-tick-0001","Units":{"Amount":0.25,"Unit":"vCPU-hour"}},{"CustomerID":"3b0e6c1a-7d2f-4e5b-9a10-0000000c0005","OperatedAppID":"6f1c2b9e-0a11-4c00-8000-0000000000a1","CycleID":"2026-10","RuntimeEventID":"rt-ops-p5-tick-0002","Units":{"Amount":1.0,"Unit":"vCPU-hour"}}]}}`)
 		var in1 inputOperateADeliveredSystemP5S1
 		mustUnmarshal(t, `{"events":[
                           {
@@ -157,9 +157,9 @@ func TestScenario_operate_a_delivered_system_P5(t *testing.T) {
                           }
                         ]}`, &in1)
 		out1, err1 = subject.RecordComputeUsage(h.ResourceAccessContext(t, "1"), in1.Events)
-		expect(t, "operate-a-delivered-system-P5", 1, out1, err1, `{"errorExpected":false}`)
+		expect(t, "operate-a-delivered-system-P5", 1, out1, err1, `{"kind":"succeeds","model":{}}`)
 		pout1_1, perr1_1 = run1_1()
-		expectProbe(t, "operate-a-delivered-system-P5 probe 1.1", 1, pout1_1, perr1_1, `{"result":"[{\"CustomerID\":\"3b0e6c1a-7d2f-4e5b-9a10-0000000c0005\",\"OperatedAppID\":\"6f1c2b9e-0a11-4c00-8000-0000000000a1\",\"CycleID\":\"2026-10\",\"RuntimeEventID\":\"rt-ops-p5-tick-0001\",\"Units\":{\"Amount\":0.25,\"Unit\":\"vCPU-hour\"}},{\"CustomerID\":\"3b0e6c1a-7d2f-4e5b-9a10-0000000c0005\",\"OperatedAppID\":\"6f1c2b9e-0a11-4c00-8000-0000000000a1\",\"CycleID\":\"2026-10\",\"RuntimeEventID\":\"rt-ops-p5-tick-0002\",\"Units\":{\"Amount\":1.0,\"Unit\":\"vCPU-hour\"}}]","errorExpected":false}`)
+		expectProbe(t, "operate-a-delivered-system-P5 probe 1.1", 1, pout1_1, perr1_1, `{"kind":"returns","model":{"value":[{"CustomerID":"3b0e6c1a-7d2f-4e5b-9a10-0000000c0005","OperatedAppID":"6f1c2b9e-0a11-4c00-8000-0000000000a1","CycleID":"2026-10","RuntimeEventID":"rt-ops-p5-tick-0001","Units":{"Amount":0.25,"Unit":"vCPU-hour"}},{"CustomerID":"3b0e6c1a-7d2f-4e5b-9a10-0000000c0005","OperatedAppID":"6f1c2b9e-0a11-4c00-8000-0000000000a1","CycleID":"2026-10","RuntimeEventID":"rt-ops-p5-tick-0002","Units":{"Amount":1.0,"Unit":"vCPU-hour"}}]}}`)
 		differential(t, "operate-a-delivered-system-P5", 1, pre1_1)
 	})
 }
@@ -216,8 +216,8 @@ func TestScenario_withdraw_a_delivered_system_P2(t *testing.T) {
                             }}`, &in)
 			return subject.ReadRange(pc.ResourceAccessContext(t, "1.2"), in.Query)
 		}
-		pre1_1 := held("withdraw-a-delivered-system-P2 probe 1.1 before", 1, run1_1, `{"result":"[{\"CustomerID\":\"3b0e6c1a-7d2f-4e5b-9a10-0000000c0007\",\"OperatedAppID\":\"6f1c2b9e-0a11-4c00-8000-0000000000a1\",\"CycleID\":\"2026-10\",\"RuntimeEventID\":\"rt-withdraw-p2-final-0001\",\"Units\":{\"Amount\":2.75,\"Unit\":\"vCPU-hour\"}}]","errorExpected":false}`)
-		pre1_2 := held("withdraw-a-delivered-system-P2 probe 1.2 before", 1, run1_2, `{"result":"[{\"CustomerID\":\"3b0e6c1a-7d2f-4e5b-9a10-0000000c0007\",\"OperatedAppID\":\"6f1c2b9e-0a11-4c00-8000-0000000000a1\",\"CycleID\":\"2026-10\",\"RuntimeEventID\":\"rt-withdraw-p2-final-0001\",\"Units\":{\"Amount\":2.75,\"Unit\":\"vCPU-hour\"}}]","errorExpected":false}`)
+		pre1_1 := held("withdraw-a-delivered-system-P2 probe 1.1 before", 1, run1_1, `{"kind":"returns","model":{"value":[{"CustomerID":"3b0e6c1a-7d2f-4e5b-9a10-0000000c0007","OperatedAppID":"6f1c2b9e-0a11-4c00-8000-0000000000a1","CycleID":"2026-10","RuntimeEventID":"rt-withdraw-p2-final-0001","Units":{"Amount":2.75,"Unit":"vCPU-hour"}}]}}`)
+		pre1_2 := held("withdraw-a-delivered-system-P2 probe 1.2 before", 1, run1_2, `{"kind":"returns","model":{"value":[{"CustomerID":"3b0e6c1a-7d2f-4e5b-9a10-0000000c0007","OperatedAppID":"6f1c2b9e-0a11-4c00-8000-0000000000a1","CycleID":"2026-10","RuntimeEventID":"rt-withdraw-p2-final-0001","Units":{"Amount":2.75,"Unit":"vCPU-hour"}}]}}`)
 		var in1 inputWithdrawADeliveredSystemP2S1
 		mustUnmarshal(t, `{"events":[
                           {
@@ -238,11 +238,11 @@ func TestScenario_withdraw_a_delivered_system_P2(t *testing.T) {
                           }
                         ]}`, &in1)
 		out1, err1 = subject.RecordComputeUsage(h.ResourceAccessContext(t, "1"), in1.Events)
-		expect(t, "withdraw-a-delivered-system-P2", 1, out1, err1, `{"errorExpected":false}`)
+		expect(t, "withdraw-a-delivered-system-P2", 1, out1, err1, `{"kind":"succeeds","model":{}}`)
 		pout1_1, perr1_1 = run1_1()
-		expectProbe(t, "withdraw-a-delivered-system-P2 probe 1.1", 1, pout1_1, perr1_1, `{"result":"[{\"CustomerID\":\"3b0e6c1a-7d2f-4e5b-9a10-0000000c0007\",\"OperatedAppID\":\"6f1c2b9e-0a11-4c00-8000-0000000000a1\",\"CycleID\":\"2026-10\",\"RuntimeEventID\":\"rt-withdraw-p2-final-0001\",\"Units\":{\"Amount\":2.75,\"Unit\":\"vCPU-hour\"}}]","errorExpected":false}`)
+		expectProbe(t, "withdraw-a-delivered-system-P2 probe 1.1", 1, pout1_1, perr1_1, `{"kind":"returns","model":{"value":[{"CustomerID":"3b0e6c1a-7d2f-4e5b-9a10-0000000c0007","OperatedAppID":"6f1c2b9e-0a11-4c00-8000-0000000000a1","CycleID":"2026-10","RuntimeEventID":"rt-withdraw-p2-final-0001","Units":{"Amount":2.75,"Unit":"vCPU-hour"}}]}}`)
 		pout1_2, perr1_2 = run1_2()
-		expectProbe(t, "withdraw-a-delivered-system-P2 probe 1.2", 1, pout1_2, perr1_2, `{"result":"[{\"CustomerID\":\"3b0e6c1a-7d2f-4e5b-9a10-0000000c0007\",\"OperatedAppID\":\"6f1c2b9e-0a11-4c00-8000-0000000000a1\",\"CycleID\":\"2026-10\",\"RuntimeEventID\":\"rt-withdraw-p2-final-0001\",\"Units\":{\"Amount\":2.75,\"Unit\":\"vCPU-hour\"}}]","errorExpected":false}`)
+		expectProbe(t, "withdraw-a-delivered-system-P2 probe 1.2", 1, pout1_2, perr1_2, `{"kind":"returns","model":{"value":[{"CustomerID":"3b0e6c1a-7d2f-4e5b-9a10-0000000c0007","OperatedAppID":"6f1c2b9e-0a11-4c00-8000-0000000000a1","CycleID":"2026-10","RuntimeEventID":"rt-withdraw-p2-final-0001","Units":{"Amount":2.75,"Unit":"vCPU-hour"}}]}}`)
 		differential(t, "withdraw-a-delivered-system-P2", 1, pre1_1, pre1_2)
 	})
 }
@@ -254,42 +254,61 @@ func mustUnmarshal(t *testing.T, raw string, into any) {
 	}
 }
 
-// check judges one outcome against its expectation: an expected error must
-// arrive (carrying the expected code, when one is named); an unexpected error
-// fails; a named result must be a JSON subset of the marshalled outcome. It
-// returns "" when the expectation holds, the failure otherwise.
-func check(scenario string, seq int, out any, err error, expectJSON string) string {
-	var want struct {
-		Result        string `json:"result"`
-		ErrorExpected bool   `json:"errorExpected"`
-		ErrorCode     string `json:"errorCode"`
+// check judges one outcome against its Expect envelope: returns needs no error and a result that is a
+// JSON subset of the marshalled outcome; fails needs an error (carrying the code, when one is named);
+// succeeds needs no error and ignores the result. It returns "" when the expectation holds, the failure
+// otherwise.
+func check(scenario string, seq int, out any, err error, spec string) string {
+	var env struct {
+		Kind  string          `json:"kind"`
+		Model json.RawMessage `json:"model"`
 	}
-	if e := json.Unmarshal([]byte(expectJSON), &want); e != nil {
-		return fmt.Sprintf("testgen: decode %s: %v", expectJSON, e)
+	if e := json.Unmarshal([]byte(spec), &env); e != nil {
+		return fmt.Sprintf("testgen: decode %s: %v", spec, e)
 	}
-	if want.ErrorExpected {
-		if err == nil {
-			return fmt.Sprintf("%s step %d: expected error %q, got nil", scenario, seq, want.ErrorCode)
+	switch env.Kind {
+	case "returns":
+		var want struct {
+			Value json.RawMessage `json:"value"`
 		}
-		if want.ErrorCode != "" && !errorHasCode(err, want.ErrorCode) {
-			return fmt.Sprintf("%s step %d: expected error code %q, got %v", scenario, seq, want.ErrorCode, err)
+		if e := json.Unmarshal(env.Model, &want); e != nil {
+			return fmt.Sprintf("testgen: decode %s: %v", spec, e)
+		}
+		if err != nil {
+			return fmt.Sprintf("%s step %d: unexpected error: %v", scenario, seq, err)
+		}
+		if !resultMatches(string(want.Value), out) {
+			got, _ := json.Marshal(out)
+			return fmt.Sprintf("%s step %d: result %s is not a subset of %s", scenario, seq, want.Value, got)
+		}
+		return ""
+	case "fails":
+		var want struct {
+			Code string `json:"code"`
+		}
+		if e := json.Unmarshal(env.Model, &want); e != nil {
+			return fmt.Sprintf("testgen: decode %s: %v", spec, e)
+		}
+		if err == nil {
+			return fmt.Sprintf("%s step %d: expected error %q, got nil", scenario, seq, want.Code)
+		}
+		if want.Code != "" && !errorHasCode(err, want.Code) {
+			return fmt.Sprintf("%s step %d: expected error code %q, got %v", scenario, seq, want.Code, err)
+		}
+		return ""
+	case "succeeds":
+		if err != nil {
+			return fmt.Sprintf("%s step %d: unexpected error: %v", scenario, seq, err)
 		}
 		return ""
 	}
-	if err != nil {
-		return fmt.Sprintf("%s step %d: unexpected error: %v", scenario, seq, err)
-	}
-	if want.Result != "" && !resultMatches(want.Result, out) {
-		got, _ := json.Marshal(out)
-		return fmt.Sprintf("%s step %d: result %s is not a subset of %s", scenario, seq, want.Result, got)
-	}
-	return ""
+	return fmt.Sprintf("%s step %d: no expectation (kind %q)", scenario, seq, env.Kind)
 }
 
 // expect fails the test unless the outcome meets its expectation.
-func expect(t *testing.T, scenario string, seq int, out any, err error, expectJSON string) {
+func expect(t *testing.T, scenario string, seq int, out any, err error, spec string) {
 	t.Helper()
-	if msg := check(scenario, seq, out, err, expectJSON); msg != "" {
+	if msg := check(scenario, seq, out, err, spec); msg != "" {
 		t.Fatal(msg)
 	}
 }
@@ -302,23 +321,23 @@ func probeTimedOut(err error) bool {
 
 // expectProbe is expect for a probe's read: a read that timed out fails the step with that, instead
 // of being judged against the expectation (an expected error would otherwise accept the timeout).
-func expectProbe(t *testing.T, scenario string, seq int, out any, err error, expectJSON string) {
+func expectProbe(t *testing.T, scenario string, seq int, out any, err error, spec string) {
 	t.Helper()
 	if probeTimedOut(err) {
 		t.Fatalf("%s step %d: probe timed out: %v", scenario, seq, err)
 	}
-	expect(t, scenario, seq, out, err, expectJSON)
+	expect(t, scenario, seq, out, err, spec)
 }
 
-// held reports whether the outcome of run already meets expectJSON: the pre-state
+// held reports whether the outcome of run already meets spec: the pre-state
 // reading of the differential. A read that timed out held nothing: it does not count as the
 // expectation already being true.
-func held(scenario string, seq int, run func() (any, error), expectJSON string) bool {
+func held(scenario string, seq int, run func() (any, error), spec string) bool {
 	out, err := run()
 	if probeTimedOut(err) {
 		return false
 	}
-	return check(scenario, seq, out, err, expectJSON) == ""
+	return check(scenario, seq, out, err, spec) == ""
 }
 
 // differential fails a step whose every probe expectation held before the step

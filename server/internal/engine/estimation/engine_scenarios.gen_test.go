@@ -110,7 +110,7 @@ func TestScenario_commit_to_a_project_option_P1(t *testing.T) {
                           "criticalSpeedup": 1
                         }}`, &in1)
 		out1, err1 = subject.EstimateForOption(h.EngineContext(t), in1.Option)
-		expect(t, "commit-to-a-project-option-P1", 1, out1, err1, `{"result":"{\"DurationDays\":28,\"DirectCost\":{\"minorUnits\":1680000,\"currency\":\"USD\"},\"IndirectCost\":{\"minorUnits\":280000,\"currency\":\"USD\"},\"BuildCost\":{\"minorUnits\":1960000,\"currency\":\"USD\"}}","errorExpected":false}`)
+		expect(t, "commit-to-a-project-option-P1", 1, out1, err1, `{"kind":"returns","model":{"value":{"DurationDays":28,"DirectCost":{"minorUnits":1680000,"currency":"USD"},"IndirectCost":{"minorUnits":280000,"currency":"USD"},"BuildCost":{"minorUnits":1960000,"currency":"USD"}}}}`)
 	})
 }
 
@@ -206,7 +206,7 @@ func TestScenario_commit_to_a_project_option_P2(t *testing.T) {
                           "criticalSpeedup": 1
                         }}`, &in1)
 		out1, err1 = subject.EstimateForOption(h.EngineContext(t), in1.Option)
-		expect(t, "commit-to-a-project-option-P2", 1, out1, err1, `{"result":"{\"DurationDays\":28,\"DirectCost\":{\"minorUnits\":1680000,\"currency\":\"USD\"},\"IndirectCost\":{\"minorUnits\":280000,\"currency\":\"USD\"},\"BuildCost\":{\"minorUnits\":1960000,\"currency\":\"USD\"}}","errorExpected":false}`)
+		expect(t, "commit-to-a-project-option-P2", 1, out1, err1, `{"kind":"returns","model":{"value":{"DurationDays":28,"DirectCost":{"minorUnits":1680000,"currency":"USD"},"IndirectCost":{"minorUnits":280000,"currency":"USD"},"BuildCost":{"minorUnits":1960000,"currency":"USD"}}}}`)
 	})
 }
 
@@ -293,7 +293,7 @@ func TestScenario_manage_projects_P1(t *testing.T) {
                           "relationships": []
                         },"deltas":{}}`, &in1)
 		out1, err1 = subject.DerivePlan(h.EngineContext(t), in1.System, in1.Deltas)
-		expect(t, "manage-projects-P1", 1, out1, err1, `{"result":"{\"activities\":[{\"name\":\"requirements\",\"effortDays\":5,\"workerClass\":\"system-architect\",\"coding\":false,\"riskBucket\":2,\"derived\":true},{\"name\":\"architecture\",\"effortDays\":5,\"workerClass\":\"system-architect\",\"coding\":false,\"riskBucket\":2,\"derived\":true},{\"name\":\"projectDesign\",\"effortDays\":5,\"workerClass\":\"system-architect\",\"coding\":false,\"riskBucket\":2,\"derived\":true}],\"milestones\":[{\"id\":\"M0\",\"dependsOn\":[\"projectDesign\"]}]}","errorExpected":false}`)
+		expect(t, "manage-projects-P1", 1, out1, err1, `{"kind":"returns","model":{"value":{"activities":[{"name":"requirements","effortDays":5,"workerClass":"system-architect","coding":false,"riskBucket":2,"derived":true},{"name":"architecture","effortDays":5,"workerClass":"system-architect","coding":false,"riskBucket":2,"derived":true},{"name":"projectDesign","effortDays":5,"workerClass":"system-architect","coding":false,"riskBucket":2,"derived":true}],"milestones":[{"id":"M0","dependsOn":["projectDesign"]}]}}}`)
 		// step 2: ComputeNetwork (node create-head-state; guards operating-model=[no: self-operated])
 		var out2 any
 		var err2 error
@@ -339,7 +339,7 @@ func TestScenario_manage_projects_P1(t *testing.T) {
                           ]
                         }}`, &in2)
 		out2, err2 = subject.ComputeNetwork(h.EngineContext(t), in2.Activities, in2.Network)
-		expect(t, "manage-projects-P1", 2, out2, err2, `{"result":"{\"Nodes\":{\"requirements\":{\"EarliestStart\":0,\"EarliestFinish\":5,\"LatestStart\":0,\"LatestFinish\":5,\"TotalFloat\":0,\"FreeFloat\":0,\"OnCriticalPath\":true},\"architecture\":{\"EarliestStart\":5,\"EarliestFinish\":10,\"LatestStart\":5,\"LatestFinish\":10,\"TotalFloat\":0,\"FreeFloat\":0,\"OnCriticalPath\":true},\"projectDesign\":{\"EarliestStart\":10,\"EarliestFinish\":15,\"LatestStart\":10,\"LatestFinish\":15,\"TotalFloat\":0,\"FreeFloat\":0,\"OnCriticalPath\":true}},\"Milestones\":[{\"ID\":\"M0\",\"OnCriticalPath\":true,\"EventTime\":15}],\"Summary\":{\"TotalDurationDays\":15,\"CriticalPathDays\":15,\"MaxFloat\":0}}","errorExpected":false}`)
+		expect(t, "manage-projects-P1", 2, out2, err2, `{"kind":"returns","model":{"value":{"Nodes":{"requirements":{"EarliestStart":0,"EarliestFinish":5,"LatestStart":0,"LatestFinish":5,"TotalFloat":0,"FreeFloat":0,"OnCriticalPath":true},"architecture":{"EarliestStart":5,"EarliestFinish":10,"LatestStart":5,"LatestFinish":10,"TotalFloat":0,"FreeFloat":0,"OnCriticalPath":true},"projectDesign":{"EarliestStart":10,"EarliestFinish":15,"LatestStart":10,"LatestFinish":15,"TotalFloat":0,"FreeFloat":0,"OnCriticalPath":true}},"Milestones":[{"ID":"M0","OnCriticalPath":true,"EventTime":15}],"Summary":{"TotalDurationDays":15,"CriticalPathDays":15,"MaxFloat":0}}}}`)
 	})
 }
 
@@ -370,7 +370,7 @@ func TestScenario_manage_projects_P2(t *testing.T) {
                           "relationships": []
                         },"deltas":{}}`, &in1)
 		out1, err1 = subject.DerivePlan(h.EngineContext(t), in1.System, in1.Deltas)
-		expect(t, "manage-projects-P2", 1, out1, err1, `{"result":"{\"activities\":[{\"name\":\"requirements\",\"effortDays\":5,\"workerClass\":\"system-architect\",\"coding\":false,\"riskBucket\":2,\"derived\":true},{\"name\":\"architecture\",\"effortDays\":5,\"workerClass\":\"system-architect\",\"coding\":false,\"riskBucket\":2,\"derived\":true},{\"name\":\"projectDesign\",\"effortDays\":5,\"workerClass\":\"system-architect\",\"coding\":false,\"riskBucket\":2,\"derived\":true}],\"milestones\":[{\"id\":\"M0\",\"dependsOn\":[\"projectDesign\"]}]}","errorExpected":false}`)
+		expect(t, "manage-projects-P2", 1, out1, err1, `{"kind":"returns","model":{"value":{"activities":[{"name":"requirements","effortDays":5,"workerClass":"system-architect","coding":false,"riskBucket":2,"derived":true},{"name":"architecture","effortDays":5,"workerClass":"system-architect","coding":false,"riskBucket":2,"derived":true},{"name":"projectDesign","effortDays":5,"workerClass":"system-architect","coding":false,"riskBucket":2,"derived":true}],"milestones":[{"id":"M0","dependsOn":["projectDesign"]}]}}}`)
 		// step 2: ComputeNetwork (node create-head-state; guards operating-model=[yes])
 		var out2 any
 		var err2 error
@@ -416,7 +416,7 @@ func TestScenario_manage_projects_P2(t *testing.T) {
                           ]
                         }}`, &in2)
 		out2, err2 = subject.ComputeNetwork(h.EngineContext(t), in2.Activities, in2.Network)
-		expect(t, "manage-projects-P2", 2, out2, err2, `{"result":"{\"Nodes\":{\"requirements\":{\"EarliestStart\":0,\"EarliestFinish\":5,\"LatestStart\":0,\"LatestFinish\":5,\"TotalFloat\":0,\"FreeFloat\":0,\"OnCriticalPath\":true},\"architecture\":{\"EarliestStart\":5,\"EarliestFinish\":10,\"LatestStart\":5,\"LatestFinish\":10,\"TotalFloat\":0,\"FreeFloat\":0,\"OnCriticalPath\":true},\"projectDesign\":{\"EarliestStart\":10,\"EarliestFinish\":15,\"LatestStart\":10,\"LatestFinish\":15,\"TotalFloat\":0,\"FreeFloat\":0,\"OnCriticalPath\":true}},\"Milestones\":[{\"ID\":\"M0\",\"OnCriticalPath\":true,\"EventTime\":15}],\"Summary\":{\"TotalDurationDays\":15,\"CriticalPathDays\":15,\"MaxFloat\":0}}","errorExpected":false}`)
+		expect(t, "manage-projects-P2", 2, out2, err2, `{"kind":"returns","model":{"value":{"Nodes":{"requirements":{"EarliestStart":0,"EarliestFinish":5,"LatestStart":0,"LatestFinish":5,"TotalFloat":0,"FreeFloat":0,"OnCriticalPath":true},"architecture":{"EarliestStart":5,"EarliestFinish":10,"LatestStart":5,"LatestFinish":10,"TotalFloat":0,"FreeFloat":0,"OnCriticalPath":true},"projectDesign":{"EarliestStart":10,"EarliestFinish":15,"LatestStart":10,"LatestFinish":15,"TotalFloat":0,"FreeFloat":0,"OnCriticalPath":true}},"Milestones":[{"ID":"M0","OnCriticalPath":true,"EventTime":15}],"Summary":{"TotalDurationDays":15,"CriticalPathDays":15,"MaxFloat":0}}}}`)
 	})
 }
 
@@ -468,7 +468,7 @@ func TestScenario_replan_under_scope_change_P1(t *testing.T) {
                           "C-orders-access"
                         ],"totalWeeks":1,"calendarDaysPerWeek":5}`, &in1)
 		out1, err1 = subject.ComputeEarnedValue(h.EngineContext(t), in1.Activities, in1.Network, in1.Integrated, in1.TotalWeeks, in1.CalendarDaysPerWeek)
-		expect(t, "replan-under-scope-change-P1", 1, out1, err1, `{"result":"{\"spi\":0.75}","errorExpected":false}`)
+		expect(t, "replan-under-scope-change-P1", 1, out1, err1, `{"kind":"returns","model":{"value":{"spi":0.75}}}`)
 	})
 }
 
@@ -525,7 +525,7 @@ func TestScenario_replan_under_scope_change_P2(t *testing.T) {
                           "C-orders-access"
                         ],"totalWeeks":1,"calendarDaysPerWeek":5}`, &in1)
 		out1, err1 = subject.ComputeEarnedValue(h.EngineContext(t), in1.Activities, in1.Network, in1.Integrated, in1.TotalWeeks, in1.CalendarDaysPerWeek)
-		expect(t, "replan-under-scope-change-P2", 1, out1, err1, `{"result":"{\"spi\":0.75}","errorExpected":false}`)
+		expect(t, "replan-under-scope-change-P2", 1, out1, err1, `{"kind":"returns","model":{"value":{"spi":0.75}}}`)
 		// step 2: EstimateForOption (node rebuild-options; guards classify=[no: scope change], mgmt=[accept])
 		var out2 any
 		var err2 error
@@ -611,7 +611,7 @@ func TestScenario_replan_under_scope_change_P2(t *testing.T) {
                           "criticalSpeedup": 1
                         }}`, &in2)
 		out2, err2 = subject.EstimateForOption(h.EngineContext(t), in2.Option)
-		expect(t, "replan-under-scope-change-P2", 2, out2, err2, `{"result":"{\"DurationDays\":35,\"DirectCost\":{\"minorUnits\":1680000,\"currency\":\"USD\"},\"IndirectCost\":{\"minorUnits\":350000,\"currency\":\"USD\"},\"BuildCost\":{\"minorUnits\":2030000,\"currency\":\"USD\"}}","errorExpected":false}`)
+		expect(t, "replan-under-scope-change-P2", 2, out2, err2, `{"kind":"returns","model":{"value":{"DurationDays":35,"DirectCost":{"minorUnits":1680000,"currency":"USD"},"IndirectCost":{"minorUnits":350000,"currency":"USD"},"BuildCost":{"minorUnits":2030000,"currency":"USD"}}}}`)
 	})
 }
 
@@ -669,7 +669,7 @@ func TestScenario_replan_under_scope_change_P3(t *testing.T) {
                           "C-orders-manager"
                         ],"totalWeeks":1,"calendarDaysPerWeek":5}`, &in1)
 		out1, err1 = subject.ComputeEarnedValue(h.EngineContext(t), in1.Activities, in1.Network, in1.Integrated, in1.TotalWeeks, in1.CalendarDaysPerWeek)
-		expect(t, "replan-under-scope-change-P3", 1, out1, err1, `{"result":"{\"spi\":1}","errorExpected":false}`)
+		expect(t, "replan-under-scope-change-P3", 1, out1, err1, `{"kind":"returns","model":{"value":{"spi":1}}}`)
 		// step 2: EstimateForOption (node rebuild-options; guards classify=[no: scope change], mgmt=[reject])
 		var out2 any
 		var err2 error
@@ -755,7 +755,7 @@ func TestScenario_replan_under_scope_change_P3(t *testing.T) {
                           "criticalSpeedup": 1
                         }}`, &in2)
 		out2, err2 = subject.EstimateForOption(h.EngineContext(t), in2.Option)
-		expect(t, "replan-under-scope-change-P3", 2, out2, err2, `{"result":"{\"DurationDays\":35,\"DirectCost\":{\"minorUnits\":1820000,\"currency\":\"USD\"},\"IndirectCost\":{\"minorUnits\":350000,\"currency\":\"USD\"},\"BuildCost\":{\"minorUnits\":2170000,\"currency\":\"USD\"}}","errorExpected":false}`)
+		expect(t, "replan-under-scope-change-P3", 2, out2, err2, `{"kind":"returns","model":{"value":{"DurationDays":35,"DirectCost":{"minorUnits":1820000,"currency":"USD"},"IndirectCost":{"minorUnits":350000,"currency":"USD"},"BuildCost":{"minorUnits":2170000,"currency":"USD"}}}}`)
 	})
 }
 
@@ -807,7 +807,7 @@ func TestScenario_track_weekly_project_progress_P1(t *testing.T) {
                           "C-orders-access"
                         ],"totalWeeks":1,"calendarDaysPerWeek":5}`, &in1)
 		out1, err1 = subject.ComputeEarnedValue(h.EngineContext(t), in1.Activities, in1.Network, in1.Integrated, in1.TotalWeeks, in1.CalendarDaysPerWeek)
-		expect(t, "track-weekly-project-progress-P1", 1, out1, err1, `{"result":"{\"spi\":0.75}","errorExpected":false}`)
+		expect(t, "track-weekly-project-progress-P1", 1, out1, err1, `{"kind":"returns","model":{"value":{"spi":0.75}}}`)
 	})
 }
 
@@ -860,7 +860,7 @@ func TestScenario_track_weekly_project_progress_P2(t *testing.T) {
                           "C-orders-manager"
                         ],"totalWeeks":1,"calendarDaysPerWeek":5}`, &in1)
 		out1, err1 = subject.ComputeEarnedValue(h.EngineContext(t), in1.Activities, in1.Network, in1.Integrated, in1.TotalWeeks, in1.CalendarDaysPerWeek)
-		expect(t, "track-weekly-project-progress-P2", 1, out1, err1, `{"result":"{\"spi\":1}","errorExpected":false}`)
+		expect(t, "track-weekly-project-progress-P2", 1, out1, err1, `{"kind":"returns","model":{"value":{"spi":1}}}`)
 	})
 }
 
@@ -921,7 +921,7 @@ func TestScenario_track_weekly_project_progress_P3(t *testing.T) {
                           "C-orders-access"
                         ],"totalWeeks":1,"calendarDaysPerWeek":5}`, &in1)
 		out1, err1 = subject.ComputeEarnedValue(h.EngineContext(t), in1.Activities, in1.Network, in1.Integrated, in1.TotalWeeks, in1.CalendarDaysPerWeek)
-		expect(t, "track-weekly-project-progress-P3", 1, out1, err1, `{"result":"{\"spi\":0.75}","errorExpected":false}`)
+		expect(t, "track-weekly-project-progress-P3", 1, out1, err1, `{"kind":"returns","model":{"value":{"spi":0.75}}}`)
 		// step 2: ComputeEarnedValue (node project-eac; guards enough-points=[yes], off-track=[yes])
 		var out2 any
 		var err2 error
@@ -955,7 +955,7 @@ func TestScenario_track_weekly_project_progress_P3(t *testing.T) {
                           "C-orders-access"
                         ],"totalWeeks":1,"calendarDaysPerWeek":5}`, &in2)
 		out2, err2 = subject.ComputeEarnedValue(h.EngineContext(t), in2.Activities, in2.Network, in2.Integrated, in2.TotalWeeks, in2.CalendarDaysPerWeek)
-		expect(t, "track-weekly-project-progress-P3", 2, out2, err2, `{"result":"{\"spi\":0.75}","errorExpected":false}`)
+		expect(t, "track-weekly-project-progress-P3", 2, out2, err2, `{"kind":"returns","model":{"value":{"spi":0.75}}}`)
 	})
 }
 
@@ -1017,7 +1017,7 @@ func TestScenario_track_weekly_project_progress_P4(t *testing.T) {
                           "C-orders-manager"
                         ],"totalWeeks":1,"calendarDaysPerWeek":5}`, &in1)
 		out1, err1 = subject.ComputeEarnedValue(h.EngineContext(t), in1.Activities, in1.Network, in1.Integrated, in1.TotalWeeks, in1.CalendarDaysPerWeek)
-		expect(t, "track-weekly-project-progress-P4", 1, out1, err1, `{"result":"{\"spi\":1}","errorExpected":false}`)
+		expect(t, "track-weekly-project-progress-P4", 1, out1, err1, `{"kind":"returns","model":{"value":{"spi":1}}}`)
 		// step 2: ComputeEarnedValue (node project-eac; guards enough-points=[yes], off-track=[no])
 		var out2 any
 		var err2 error
@@ -1052,7 +1052,7 @@ func TestScenario_track_weekly_project_progress_P4(t *testing.T) {
                           "C-orders-manager"
                         ],"totalWeeks":1,"calendarDaysPerWeek":5}`, &in2)
 		out2, err2 = subject.ComputeEarnedValue(h.EngineContext(t), in2.Activities, in2.Network, in2.Integrated, in2.TotalWeeks, in2.CalendarDaysPerWeek)
-		expect(t, "track-weekly-project-progress-P4", 2, out2, err2, `{"result":"{\"spi\":1}","errorExpected":false}`)
+		expect(t, "track-weekly-project-progress-P4", 2, out2, err2, `{"kind":"returns","model":{"value":{"spi":1}}}`)
 	})
 }
 
@@ -1063,42 +1063,61 @@ func mustUnmarshal(t *testing.T, raw string, into any) {
 	}
 }
 
-// check judges one outcome against its expectation: an expected error must
-// arrive (carrying the expected code, when one is named); an unexpected error
-// fails; a named result must be a JSON subset of the marshalled outcome. It
-// returns "" when the expectation holds, the failure otherwise.
-func check(scenario string, seq int, out any, err error, expectJSON string) string {
-	var want struct {
-		Result        string `json:"result"`
-		ErrorExpected bool   `json:"errorExpected"`
-		ErrorCode     string `json:"errorCode"`
+// check judges one outcome against its Expect envelope: returns needs no error and a result that is a
+// JSON subset of the marshalled outcome; fails needs an error (carrying the code, when one is named);
+// succeeds needs no error and ignores the result. It returns "" when the expectation holds, the failure
+// otherwise.
+func check(scenario string, seq int, out any, err error, spec string) string {
+	var env struct {
+		Kind  string          `json:"kind"`
+		Model json.RawMessage `json:"model"`
 	}
-	if e := json.Unmarshal([]byte(expectJSON), &want); e != nil {
-		return fmt.Sprintf("testgen: decode %s: %v", expectJSON, e)
+	if e := json.Unmarshal([]byte(spec), &env); e != nil {
+		return fmt.Sprintf("testgen: decode %s: %v", spec, e)
 	}
-	if want.ErrorExpected {
-		if err == nil {
-			return fmt.Sprintf("%s step %d: expected error %q, got nil", scenario, seq, want.ErrorCode)
+	switch env.Kind {
+	case "returns":
+		var want struct {
+			Value json.RawMessage `json:"value"`
 		}
-		if want.ErrorCode != "" && !errorHasCode(err, want.ErrorCode) {
-			return fmt.Sprintf("%s step %d: expected error code %q, got %v", scenario, seq, want.ErrorCode, err)
+		if e := json.Unmarshal(env.Model, &want); e != nil {
+			return fmt.Sprintf("testgen: decode %s: %v", spec, e)
+		}
+		if err != nil {
+			return fmt.Sprintf("%s step %d: unexpected error: %v", scenario, seq, err)
+		}
+		if !resultMatches(string(want.Value), out) {
+			got, _ := json.Marshal(out)
+			return fmt.Sprintf("%s step %d: result %s is not a subset of %s", scenario, seq, want.Value, got)
+		}
+		return ""
+	case "fails":
+		var want struct {
+			Code string `json:"code"`
+		}
+		if e := json.Unmarshal(env.Model, &want); e != nil {
+			return fmt.Sprintf("testgen: decode %s: %v", spec, e)
+		}
+		if err == nil {
+			return fmt.Sprintf("%s step %d: expected error %q, got nil", scenario, seq, want.Code)
+		}
+		if want.Code != "" && !errorHasCode(err, want.Code) {
+			return fmt.Sprintf("%s step %d: expected error code %q, got %v", scenario, seq, want.Code, err)
+		}
+		return ""
+	case "succeeds":
+		if err != nil {
+			return fmt.Sprintf("%s step %d: unexpected error: %v", scenario, seq, err)
 		}
 		return ""
 	}
-	if err != nil {
-		return fmt.Sprintf("%s step %d: unexpected error: %v", scenario, seq, err)
-	}
-	if want.Result != "" && !resultMatches(want.Result, out) {
-		got, _ := json.Marshal(out)
-		return fmt.Sprintf("%s step %d: result %s is not a subset of %s", scenario, seq, want.Result, got)
-	}
-	return ""
+	return fmt.Sprintf("%s step %d: no expectation (kind %q)", scenario, seq, env.Kind)
 }
 
 // expect fails the test unless the outcome meets its expectation.
-func expect(t *testing.T, scenario string, seq int, out any, err error, expectJSON string) {
+func expect(t *testing.T, scenario string, seq int, out any, err error, spec string) {
 	t.Helper()
-	if msg := check(scenario, seq, out, err, expectJSON); msg != "" {
+	if msg := check(scenario, seq, out, err, spec); msg != "" {
 		t.Fatal(msg)
 	}
 }
@@ -1111,23 +1130,23 @@ func probeTimedOut(err error) bool {
 
 // expectProbe is expect for a probe's read: a read that timed out fails the step with that, instead
 // of being judged against the expectation (an expected error would otherwise accept the timeout).
-func expectProbe(t *testing.T, scenario string, seq int, out any, err error, expectJSON string) {
+func expectProbe(t *testing.T, scenario string, seq int, out any, err error, spec string) {
 	t.Helper()
 	if probeTimedOut(err) {
 		t.Fatalf("%s step %d: probe timed out: %v", scenario, seq, err)
 	}
-	expect(t, scenario, seq, out, err, expectJSON)
+	expect(t, scenario, seq, out, err, spec)
 }
 
-// held reports whether the outcome of run already meets expectJSON: the pre-state
+// held reports whether the outcome of run already meets spec: the pre-state
 // reading of the differential. A read that timed out held nothing: it does not count as the
 // expectation already being true.
-func held(scenario string, seq int, run func() (any, error), expectJSON string) bool {
+func held(scenario string, seq int, run func() (any, error), spec string) bool {
 	out, err := run()
 	if probeTimedOut(err) {
 		return false
 	}
-	return check(scenario, seq, out, err, expectJSON) == ""
+	return check(scenario, seq, out, err, spec) == ""
 }
 
 // differential fails a step whose every probe expectation held before the step

@@ -129,19 +129,19 @@ func TestScenario_register_a_delivered_system_for_operation_P1(t *testing.T) {
                             }}`, &in)
 			return subject.ReadInFlightOperatedApps(pc.ResourceAccessContext(t, "1.3"), in.Scope)
 		}
-		pre1_1 := held("register-a-delivered-system-for-operation-P1 probe 1.1 before", 1, run1_1, `{"result":"{\"ID\":\"0c5a0000-0000-4000-8000-000000000008\",\"CustomerID\":\"0c5ac000-0000-4000-8000-000000000008\",\"Version\":1,\"InFlight\":false,\"ProjectRef\":\"proj-osa-0008\",\"DeployableBundleRef\":\"bundle-osa-0008\"}","errorExpected":false}`)
-		pre1_2 := held("register-a-delivered-system-for-operation-P1 probe 1.2 before", 1, run1_2, `{"result":"{\"ID\":\"0c5a0000-0000-4000-8000-000000000008\",\"CustomerID\":\"0c5ac000-0000-4000-8000-000000000008\",\"Version\":1,\"InFlight\":false,\"ProjectRef\":\"proj-osa-0008\",\"DeployableBundleRef\":\"bundle-osa-0008\"}","errorExpected":false}`)
-		pre1_3 := held("register-a-delivered-system-for-operation-P1 probe 1.3 before", 1, run1_3, `{"result":"[]","errorExpected":false}`)
+		pre1_1 := held("register-a-delivered-system-for-operation-P1 probe 1.1 before", 1, run1_1, `{"kind":"returns","model":{"value":{"ID":"0c5a0000-0000-4000-8000-000000000008","CustomerID":"0c5ac000-0000-4000-8000-000000000008","Version":1,"InFlight":false,"ProjectRef":"proj-osa-0008","DeployableBundleRef":"bundle-osa-0008"}}}`)
+		pre1_2 := held("register-a-delivered-system-for-operation-P1 probe 1.2 before", 1, run1_2, `{"kind":"returns","model":{"value":{"ID":"0c5a0000-0000-4000-8000-000000000008","CustomerID":"0c5ac000-0000-4000-8000-000000000008","Version":1,"InFlight":false,"ProjectRef":"proj-osa-0008","DeployableBundleRef":"bundle-osa-0008"}}}`)
+		pre1_3 := held("register-a-delivered-system-for-operation-P1 probe 1.3 before", 1, run1_3, `{"kind":"returns","model":{"value":[]}}`)
 		var in1 inputRegisterADeliveredSystemForOperationP1S1
 		mustUnmarshal(t, `{"operatedAppID":"0c5a0000-0000-4000-8000-000000000008","customerID":"0c5ac000-0000-4000-8000-000000000008","projectRef":"proj-osa-0008","deployableBundleRef":"bundle-osa-0008","idempotencyKey":"stp-osa-reg-P1-1"}`, &in1)
 		out1, err1 = subject.RegisterOperatedSystem(h.ResourceAccessContext(t, "1"), in1.OperatedAppID, in1.CustomerID, in1.ProjectRef, in1.DeployableBundleRef, in1.IdempotencyKey)
-		expect(t, "register-a-delivered-system-for-operation-P1", 1, out1, err1, `{"result":"1","errorExpected":false}`)
+		expect(t, "register-a-delivered-system-for-operation-P1", 1, out1, err1, `{"kind":"returns","model":{"value":1}}`)
 		pout1_1, perr1_1 = run1_1()
-		expectProbe(t, "register-a-delivered-system-for-operation-P1 probe 1.1", 1, pout1_1, perr1_1, `{"result":"{\"ID\":\"0c5a0000-0000-4000-8000-000000000008\",\"CustomerID\":\"0c5ac000-0000-4000-8000-000000000008\",\"Version\":1,\"InFlight\":false,\"ProjectRef\":\"proj-osa-0008\",\"DeployableBundleRef\":\"bundle-osa-0008\"}","errorExpected":false}`)
+		expectProbe(t, "register-a-delivered-system-for-operation-P1 probe 1.1", 1, pout1_1, perr1_1, `{"kind":"returns","model":{"value":{"ID":"0c5a0000-0000-4000-8000-000000000008","CustomerID":"0c5ac000-0000-4000-8000-000000000008","Version":1,"InFlight":false,"ProjectRef":"proj-osa-0008","DeployableBundleRef":"bundle-osa-0008"}}}`)
 		pout1_2, perr1_2 = run1_2()
-		expectProbe(t, "register-a-delivered-system-for-operation-P1 probe 1.2", 1, pout1_2, perr1_2, `{"result":"{\"ID\":\"0c5a0000-0000-4000-8000-000000000008\",\"CustomerID\":\"0c5ac000-0000-4000-8000-000000000008\",\"Version\":1,\"InFlight\":false,\"ProjectRef\":\"proj-osa-0008\",\"DeployableBundleRef\":\"bundle-osa-0008\"}","errorExpected":false}`)
+		expectProbe(t, "register-a-delivered-system-for-operation-P1 probe 1.2", 1, pout1_2, perr1_2, `{"kind":"returns","model":{"value":{"ID":"0c5a0000-0000-4000-8000-000000000008","CustomerID":"0c5ac000-0000-4000-8000-000000000008","Version":1,"InFlight":false,"ProjectRef":"proj-osa-0008","DeployableBundleRef":"bundle-osa-0008"}}}`)
 		pout1_3, perr1_3 = run1_3()
-		expectProbe(t, "register-a-delivered-system-for-operation-P1 probe 1.3", 1, pout1_3, perr1_3, `{"result":"[]","errorExpected":false}`)
+		expectProbe(t, "register-a-delivered-system-for-operation-P1 probe 1.3", 1, pout1_3, perr1_3, `{"kind":"returns","model":{"value":[]}}`)
 		differential(t, "register-a-delivered-system-for-operation-P1", 1, pre1_1, pre1_2, pre1_3)
 	})
 }
@@ -187,7 +187,7 @@ func TestScenario_view_operating_cost_projection_P2(t *testing.T) {
 		var in1 inputViewOperatingCostProjectionP2S1
 		mustUnmarshal(t, `{"operatedAppID":"0c5a0000-0000-4000-8000-00000000000c"}`, &in1)
 		out1, err1 = subject.ReadOperatedSystem(h.ResourceAccessContext(t, "1"), in1.OperatedAppID)
-		expect(t, "view-operating-cost-projection-P2", 1, out1, err1, `{"errorExpected":true,"errorCode":"NotFound"}`)
+		expect(t, "view-operating-cost-projection-P2", 1, out1, err1, `{"kind":"fails","model":{"code":"NotFound"}}`)
 	})
 }
 
@@ -214,42 +214,61 @@ func mustUnmarshal(t *testing.T, raw string, into any) {
 	}
 }
 
-// check judges one outcome against its expectation: an expected error must
-// arrive (carrying the expected code, when one is named); an unexpected error
-// fails; a named result must be a JSON subset of the marshalled outcome. It
-// returns "" when the expectation holds, the failure otherwise.
-func check(scenario string, seq int, out any, err error, expectJSON string) string {
-	var want struct {
-		Result        string `json:"result"`
-		ErrorExpected bool   `json:"errorExpected"`
-		ErrorCode     string `json:"errorCode"`
+// check judges one outcome against its Expect envelope: returns needs no error and a result that is a
+// JSON subset of the marshalled outcome; fails needs an error (carrying the code, when one is named);
+// succeeds needs no error and ignores the result. It returns "" when the expectation holds, the failure
+// otherwise.
+func check(scenario string, seq int, out any, err error, spec string) string {
+	var env struct {
+		Kind  string          `json:"kind"`
+		Model json.RawMessage `json:"model"`
 	}
-	if e := json.Unmarshal([]byte(expectJSON), &want); e != nil {
-		return fmt.Sprintf("testgen: decode %s: %v", expectJSON, e)
+	if e := json.Unmarshal([]byte(spec), &env); e != nil {
+		return fmt.Sprintf("testgen: decode %s: %v", spec, e)
 	}
-	if want.ErrorExpected {
-		if err == nil {
-			return fmt.Sprintf("%s step %d: expected error %q, got nil", scenario, seq, want.ErrorCode)
+	switch env.Kind {
+	case "returns":
+		var want struct {
+			Value json.RawMessage `json:"value"`
 		}
-		if want.ErrorCode != "" && !errorHasCode(err, want.ErrorCode) {
-			return fmt.Sprintf("%s step %d: expected error code %q, got %v", scenario, seq, want.ErrorCode, err)
+		if e := json.Unmarshal(env.Model, &want); e != nil {
+			return fmt.Sprintf("testgen: decode %s: %v", spec, e)
+		}
+		if err != nil {
+			return fmt.Sprintf("%s step %d: unexpected error: %v", scenario, seq, err)
+		}
+		if !resultMatches(string(want.Value), out) {
+			got, _ := json.Marshal(out)
+			return fmt.Sprintf("%s step %d: result %s is not a subset of %s", scenario, seq, want.Value, got)
+		}
+		return ""
+	case "fails":
+		var want struct {
+			Code string `json:"code"`
+		}
+		if e := json.Unmarshal(env.Model, &want); e != nil {
+			return fmt.Sprintf("testgen: decode %s: %v", spec, e)
+		}
+		if err == nil {
+			return fmt.Sprintf("%s step %d: expected error %q, got nil", scenario, seq, want.Code)
+		}
+		if want.Code != "" && !errorHasCode(err, want.Code) {
+			return fmt.Sprintf("%s step %d: expected error code %q, got %v", scenario, seq, want.Code, err)
+		}
+		return ""
+	case "succeeds":
+		if err != nil {
+			return fmt.Sprintf("%s step %d: unexpected error: %v", scenario, seq, err)
 		}
 		return ""
 	}
-	if err != nil {
-		return fmt.Sprintf("%s step %d: unexpected error: %v", scenario, seq, err)
-	}
-	if want.Result != "" && !resultMatches(want.Result, out) {
-		got, _ := json.Marshal(out)
-		return fmt.Sprintf("%s step %d: result %s is not a subset of %s", scenario, seq, want.Result, got)
-	}
-	return ""
+	return fmt.Sprintf("%s step %d: no expectation (kind %q)", scenario, seq, env.Kind)
 }
 
 // expect fails the test unless the outcome meets its expectation.
-func expect(t *testing.T, scenario string, seq int, out any, err error, expectJSON string) {
+func expect(t *testing.T, scenario string, seq int, out any, err error, spec string) {
 	t.Helper()
-	if msg := check(scenario, seq, out, err, expectJSON); msg != "" {
+	if msg := check(scenario, seq, out, err, spec); msg != "" {
 		t.Fatal(msg)
 	}
 }
@@ -262,23 +281,23 @@ func probeTimedOut(err error) bool {
 
 // expectProbe is expect for a probe's read: a read that timed out fails the step with that, instead
 // of being judged against the expectation (an expected error would otherwise accept the timeout).
-func expectProbe(t *testing.T, scenario string, seq int, out any, err error, expectJSON string) {
+func expectProbe(t *testing.T, scenario string, seq int, out any, err error, spec string) {
 	t.Helper()
 	if probeTimedOut(err) {
 		t.Fatalf("%s step %d: probe timed out: %v", scenario, seq, err)
 	}
-	expect(t, scenario, seq, out, err, expectJSON)
+	expect(t, scenario, seq, out, err, spec)
 }
 
-// held reports whether the outcome of run already meets expectJSON: the pre-state
+// held reports whether the outcome of run already meets spec: the pre-state
 // reading of the differential. A read that timed out held nothing: it does not count as the
 // expectation already being true.
-func held(scenario string, seq int, run func() (any, error), expectJSON string) bool {
+func held(scenario string, seq int, run func() (any, error), spec string) bool {
 	out, err := run()
 	if probeTimedOut(err) {
 		return false
 	}
-	return check(scenario, seq, out, err, expectJSON) == ""
+	return check(scenario, seq, out, err, spec) == ""
 }
 
 // differential fails a step whose every probe expectation held before the step

@@ -55,7 +55,7 @@ func TestScenario_ActivityExecutionAccess_add_a_use_case_to_an_in_flight_project
 			mustUnmarshal(t, `{"projectID":"stp-aea-auc-p1","branch":"activity/D-REQ"}`, &in)
 			return scenariocompose.NewDesignSessionAccess(t, h).ReadProjectOnBranch(pc.ResourceAccessContext(t, "1.1"), in.ProjectID, in.Branch)
 		}
-		pre1_1 := held("add-a-use-case-to-an-in-flight-project-P1 probe 1.1 before", 1, run1_1, `{"result":"{\"id\":\"stp-aea-auc-p1\",\"slots\":{\"4\":{\"model\":{\"kind\":\"coreUseCases\",\"model\":{\"decisions\":[{\"useCase\":{\"id\":\"stp-added-use-case\",\"name\":\"STP Added Use Case\",\"actors\":[{\"id\":\"architect-user\",\"role\":\"Architect User\"}],\"trigger\":\"clientAction\"},\"essenceRationale\":\"Amendment staged for review by the test plan.\",\"rejectionReason\":\"\"}]}}}}}","errorExpected":false}`)
+		pre1_1 := held("add-a-use-case-to-an-in-flight-project-P1 probe 1.1 before", 1, run1_1, `{"kind":"returns","model":{"value":{"id":"stp-aea-auc-p1","slots":{"4":{"model":{"kind":"coreUseCases","model":{"decisions":[{"useCase":{"id":"stp-added-use-case","name":"STP Added Use Case","actors":[{"id":"architect-user","role":"Architect User"}],"trigger":"clientAction"},"essenceRationale":"Amendment staged for review by the test plan.","rejectionReason":""}]}}}}}}}`)
 		var in1 inputActivityExecutionAccessAddAUseCaseToAnInFlightProjectP1S1
 		mustUnmarshal(t, `{"projectID":"stp-aea-auc-p1","expectedVersion":0,"expectedActivityVersion":0,"activityID":"D-REQ","taskID":"coreUseCasesDraft","branch":"activity/D-REQ","model":{
                           "kind": "coreUseCases",
@@ -120,9 +120,9 @@ func TestScenario_ActivityExecutionAccess_add_a_use_case_to_an_in_flight_project
                           "ExpiresAt": "2027-01-01T00:00:00Z"
                         },"idempotencyKey":"stp-aea-auc-p1:stage:1"}`, &in1)
 		out1, err1 = subject.StageTaskOutput(h.ResourceAccessContext(t, "1"), in1.ProjectID, in1.ExpectedVersion, in1.ExpectedActivityVersion, in1.ActivityID, in1.TaskID, in1.Branch, in1.Model, in1.Cred, in1.IdempotencyKey)
-		expect(t, "add-a-use-case-to-an-in-flight-project-P1", 1, out1, err1, `{"result":"{\"activityId\":\"D-REQ\",\"taskId\":\"coreUseCasesDraft\",\"branch\":\"activity/D-REQ\"}","errorExpected":false}`)
+		expect(t, "add-a-use-case-to-an-in-flight-project-P1", 1, out1, err1, `{"kind":"returns","model":{"value":{"activityId":"D-REQ","taskId":"coreUseCasesDraft","branch":"activity/D-REQ"}}}`)
 		pout1_1, perr1_1 = run1_1()
-		expectProbe(t, "add-a-use-case-to-an-in-flight-project-P1 probe 1.1", 1, pout1_1, perr1_1, `{"result":"{\"id\":\"stp-aea-auc-p1\",\"slots\":{\"4\":{\"model\":{\"kind\":\"coreUseCases\",\"model\":{\"decisions\":[{\"useCase\":{\"id\":\"stp-added-use-case\",\"name\":\"STP Added Use Case\",\"actors\":[{\"id\":\"architect-user\",\"role\":\"Architect User\"}],\"trigger\":\"clientAction\"},\"essenceRationale\":\"Amendment staged for review by the test plan.\",\"rejectionReason\":\"\"}]}}}}}","errorExpected":false}`)
+		expectProbe(t, "add-a-use-case-to-an-in-flight-project-P1 probe 1.1", 1, pout1_1, perr1_1, `{"kind":"returns","model":{"value":{"id":"stp-aea-auc-p1","slots":{"4":{"model":{"kind":"coreUseCases","model":{"decisions":[{"useCase":{"id":"stp-added-use-case","name":"STP Added Use Case","actors":[{"id":"architect-user","role":"Architect User"}],"trigger":"clientAction"},"essenceRationale":"Amendment staged for review by the test plan.","rejectionReason":""}]}}}}}}}`)
 		differential(t, "add-a-use-case-to-an-in-flight-project-P1", 1, pre1_1)
 	})
 }
@@ -189,7 +189,7 @@ func TestScenario_ActivityExecutionAccess_ask_a_clarifying_question_during_revie
 			}
 			mustUnmarshal(t, `{"projectID":"stp-aea-ask-p2","owner":"stp-aea-owner-auc-p1","name":"STP Ask P2"}`, &in)
 			aout, aerr = scenariocompose.NewProjectStateAccess(t, h).CreateProject(h.ResourceAccessContext(t, "arrange-1"), in.ProjectID, in.Owner, in.Name)
-			expect(t, "ask-a-clarifying-question-during-review-P2 arrange 1", 0, aout, aerr, `{"result":"1","errorExpected":false}`)
+			expect(t, "ask-a-clarifying-question-during-review-P2 arrange 1", 0, aout, aerr, `{"kind":"returns","model":{"value":1}}`)
 		}
 		// arrange 2: contractCall
 		{
@@ -213,7 +213,7 @@ func TestScenario_ActivityExecutionAccess_ask_a_clarifying_question_during_revie
                             "ExpiresAt": "2027-01-01T00:00:00Z"
                           },"idempotencyKey":"stp-aea-ask-p2:arr:1"}`, &in)
 			aout, aerr = subject.OpenActivity(h.ResourceAccessContext(t, "arrange-2"), in.ProjectID, in.ExpectedActivityVersion, in.ActivityID, in.Typ, in.Variant, in.Pin, in.Cred, in.IdempotencyKey)
-			expect(t, "ask-a-clarifying-question-during-review-P2 arrange 2", 0, aout, aerr, `{"errorExpected":false}`)
+			expect(t, "ask-a-clarifying-question-during-review-P2 arrange 2", 0, aout, aerr, `{"kind":"succeeds","model":{}}`)
 		}
 		// arrange 3: contractCall
 		{
@@ -242,7 +242,7 @@ func TestScenario_ActivityExecutionAccess_ask_a_clarifying_question_during_revie
                             "ExpiresAt": "2027-01-01T00:00:00Z"
                           },"idempotencyKey":"stp-aea-ask-p2:arr:2"}`, &in)
 			aout, aerr = subject.OpenReviewRound(h.ResourceAccessContext(t, "arrange-3"), in.ProjectID, in.ExpectedActivityVersion, in.ActivityID, in.Round, in.Cred, in.IdempotencyKey)
-			expect(t, "ask-a-clarifying-question-during-review-P2 arrange 3", 0, aout, aerr, `{"errorExpected":false}`)
+			expect(t, "ask-a-clarifying-question-during-review-P2 arrange 3", 0, aout, aerr, `{"kind":"succeeds","model":{}}`)
 		}
 		// arrange 4: contractCall
 		{
@@ -266,7 +266,7 @@ func TestScenario_ActivityExecutionAccess_ask_a_clarifying_question_during_revie
                             "ExpiresAt": "2027-01-01T00:00:00Z"
                           },"idempotencyKey":"stp-aea-ask-p2:arr:3"}`, &in)
 			aout, aerr = subject.OpenActivity(h.ResourceAccessContext(t, "arrange-4"), in.ProjectID, in.ExpectedActivityVersion, in.ActivityID, in.Typ, in.Variant, in.Pin, in.Cred, in.IdempotencyKey)
-			expect(t, "ask-a-clarifying-question-during-review-P2 arrange 4", 0, aout, aerr, `{"errorExpected":false}`)
+			expect(t, "ask-a-clarifying-question-during-review-P2 arrange 4", 0, aout, aerr, `{"kind":"succeeds","model":{}}`)
 		}
 		// arrange 5: contractCall
 		{
@@ -290,7 +290,7 @@ func TestScenario_ActivityExecutionAccess_ask_a_clarifying_question_during_revie
                             "ExpiresAt": "2027-01-01T00:00:00Z"
                           },"idempotencyKey":"stp-aea-ask-p2:arr:4"}`, &in)
 			aout, aerr = subject.OpenActivity(h.ResourceAccessContext(t, "arrange-5"), in.ProjectID, in.ExpectedActivityVersion, in.ActivityID, in.Typ, in.Variant, in.Pin, in.Cred, in.IdempotencyKey)
-			expect(t, "ask-a-clarifying-question-during-review-P2 arrange 5", 0, aout, aerr, `{"errorExpected":true,"errorCode":"ContractMisuse"}`)
+			expect(t, "ask-a-clarifying-question-during-review-P2 arrange 5", 0, aout, aerr, `{"kind":"fails","model":{"code":"ContractMisuse"}}`)
 		}
 		// arrange 6: contractCall
 		{
@@ -302,7 +302,7 @@ func TestScenario_ActivityExecutionAccess_ask_a_clarifying_question_during_revie
 			}
 			mustUnmarshal(t, `{"projectID":"stp-aea-ask-p2","activityID":"D-PIN-LIVE"}`, &in)
 			aout, aerr = subject.ReadActivityExecution(h.ResourceAccessContext(t, "arrange-6"), in.ProjectID, in.ActivityID)
-			expect(t, "ask-a-clarifying-question-during-review-P2 arrange 6", 0, aout, aerr, `{"result":"{\"activityID\":\"D-PIN-LIVE\",\"lifecyclePin\":{\"typeKey\":\"requirements\",\"assetsVersion\":\"v0.10.1\"}}","errorExpected":false}`)
+			expect(t, "ask-a-clarifying-question-during-review-P2 arrange 6", 0, aout, aerr, `{"kind":"returns","model":{"value":{"activityID":"D-PIN-LIVE","lifecyclePin":{"typeKey":"requirements","assetsVersion":"v0.10.1"}}}}`)
 		}
 		// arrange 7: contractCall
 		{
@@ -326,7 +326,7 @@ func TestScenario_ActivityExecutionAccess_ask_a_clarifying_question_during_revie
                             "ExpiresAt": "2027-01-01T00:00:00Z"
                           },"idempotencyKey":"stp-aea-ask-p2:arr:5"}`, &in)
 			aout, aerr = subject.OpenActivity(h.ResourceAccessContext(t, "arrange-7"), in.ProjectID, in.ExpectedActivityVersion, in.ActivityID, in.Typ, in.Variant, in.Pin, in.Cred, in.IdempotencyKey)
-			expect(t, "ask-a-clarifying-question-during-review-P2 arrange 7", 0, aout, aerr, `{"errorExpected":false}`)
+			expect(t, "ask-a-clarifying-question-during-review-P2 arrange 7", 0, aout, aerr, `{"kind":"succeeds","model":{}}`)
 		}
 		// arrange 8: contractCall
 		{
@@ -354,7 +354,7 @@ func TestScenario_ActivityExecutionAccess_ask_a_clarifying_question_during_revie
                             "ExpiresAt": "2027-01-01T00:00:00Z"
                           },"idempotencyKey":"stp-aea-ask-p2:arr:6"}`, &in)
 			aout, aerr = subject.RecordAttemptOutcome(h.ResourceAccessContext(t, "arrange-8"), in.ProjectID, in.ExpectedActivityVersion, in.ActivityID, in.Attempt, in.Cred, in.IdempotencyKey)
-			expect(t, "ask-a-clarifying-question-during-review-P2 arrange 8", 0, aout, aerr, `{"errorExpected":false}`)
+			expect(t, "ask-a-clarifying-question-during-review-P2 arrange 8", 0, aout, aerr, `{"kind":"succeeds","model":{}}`)
 		}
 		// arrange 9: contractCall
 		{
@@ -375,7 +375,7 @@ func TestScenario_ActivityExecutionAccess_ask_a_clarifying_question_during_revie
                             "ExpiresAt": "2027-01-01T00:00:00Z"
                           },"idempotencyKey":"stp-aea-ask-p2:arr:7"}`, &in)
 			aout, aerr = subject.RecordActivityOutcome(h.ResourceAccessContext(t, "arrange-9"), in.ProjectID, in.ExpectedActivityVersion, in.ActivityID, in.Outcome, in.Reason, in.Detail, in.Cred, in.IdempotencyKey)
-			expect(t, "ask-a-clarifying-question-during-review-P2 arrange 9", 0, aout, aerr, `{"errorExpected":false}`)
+			expect(t, "ask-a-clarifying-question-during-review-P2 arrange 9", 0, aout, aerr, `{"kind":"succeeds","model":{}}`)
 		}
 		// arrange 10: contractCall
 		{
@@ -401,7 +401,7 @@ func TestScenario_ActivityExecutionAccess_ask_a_clarifying_question_during_revie
                             "ExpiresAt": "2027-01-01T00:00:00Z"
                           },"idempotencyKey":"stp-aea-ask-p2:arr:8"}`, &in)
 			aout, aerr = subject.RecordOperatorNote(h.ResourceAccessContext(t, "arrange-10"), in.ProjectID, in.ExpectedActivityVersion, in.ActivityID, in.Note, in.DeliveredToAttemptID, in.Cred, in.IdempotencyKey)
-			expect(t, "ask-a-clarifying-question-during-review-P2 arrange 10", 0, aout, aerr, `{"errorExpected":false}`)
+			expect(t, "ask-a-clarifying-question-during-review-P2 arrange 10", 0, aout, aerr, `{"kind":"succeeds","model":{}}`)
 		}
 		// arrange 11: contractCall
 		{
@@ -425,7 +425,7 @@ func TestScenario_ActivityExecutionAccess_ask_a_clarifying_question_during_revie
                             "ExpiresAt": "2027-01-01T00:00:00Z"
                           },"idempotencyKey":"stp-aea-ask-p2:arr:9"}`, &in)
 			aout, aerr = subject.OpenActivity(h.ResourceAccessContext(t, "arrange-11"), in.ProjectID, in.ExpectedActivityVersion, in.ActivityID, in.Typ, in.Variant, in.Pin, in.Cred, in.IdempotencyKey)
-			expect(t, "ask-a-clarifying-question-during-review-P2 arrange 11", 0, aout, aerr, `{"errorExpected":false}`)
+			expect(t, "ask-a-clarifying-question-during-review-P2 arrange 11", 0, aout, aerr, `{"kind":"succeeds","model":{}}`)
 		}
 		// arrange 12: contractCall
 		{
@@ -437,7 +437,7 @@ func TestScenario_ActivityExecutionAccess_ask_a_clarifying_question_during_revie
 			}
 			mustUnmarshal(t, `{"projectID":"stp-aea-ask-p2","activityID":"D-PIN-REPIN"}`, &in)
 			aout, aerr = subject.ReadActivityExecution(h.ResourceAccessContext(t, "arrange-12"), in.ProjectID, in.ActivityID)
-			expect(t, "ask-a-clarifying-question-during-review-P2 arrange 12", 0, aout, aerr, `{"result":"{\"activityID\":\"D-PIN-REPIN\",\"lifecyclePin\":{\"typeKey\":\"requirements\",\"assetsVersion\":\"v0.10.2\"},\"lifecyclePinHistory\":[{\"pin\":{\"typeKey\":\"requirements\",\"assetsVersion\":\"v0.10.1\"}}]}","errorExpected":false}`)
+			expect(t, "ask-a-clarifying-question-during-review-P2 arrange 12", 0, aout, aerr, `{"kind":"returns","model":{"value":{"activityID":"D-PIN-REPIN","lifecyclePin":{"typeKey":"requirements","assetsVersion":"v0.10.2"},"lifecyclePinHistory":[{"pin":{"typeKey":"requirements","assetsVersion":"v0.10.1"}}]}}}`)
 		}
 		// arrange 13: contractCall
 		{
@@ -461,7 +461,7 @@ func TestScenario_ActivityExecutionAccess_ask_a_clarifying_question_during_revie
                             "ExpiresAt": "2027-01-01T00:00:00Z"
                           },"idempotencyKey":"stp-aea-ask-p2:arr:10"}`, &in)
 			aout, aerr = subject.OpenActivity(h.ResourceAccessContext(t, "arrange-13"), in.ProjectID, in.ExpectedActivityVersion, in.ActivityID, in.Typ, in.Variant, in.Pin, in.Cred, in.IdempotencyKey)
-			expect(t, "ask-a-clarifying-question-during-review-P2 arrange 13", 0, aout, aerr, `{"errorExpected":false}`)
+			expect(t, "ask-a-clarifying-question-during-review-P2 arrange 13", 0, aout, aerr, `{"kind":"succeeds","model":{}}`)
 		}
 		// arrange 14: contractCall
 		{
@@ -489,7 +489,7 @@ func TestScenario_ActivityExecutionAccess_ask_a_clarifying_question_during_revie
                             "ExpiresAt": "2027-01-01T00:00:00Z"
                           },"idempotencyKey":"stp-aea-ask-p2:arr:11"}`, &in)
 			aout, aerr = subject.RecordAttemptOutcome(h.ResourceAccessContext(t, "arrange-14"), in.ProjectID, in.ExpectedActivityVersion, in.ActivityID, in.Attempt, in.Cred, in.IdempotencyKey)
-			expect(t, "ask-a-clarifying-question-during-review-P2 arrange 14", 0, aout, aerr, `{"errorExpected":false}`)
+			expect(t, "ask-a-clarifying-question-during-review-P2 arrange 14", 0, aout, aerr, `{"kind":"succeeds","model":{}}`)
 		}
 		// arrange 15: contractCall
 		{
@@ -510,7 +510,7 @@ func TestScenario_ActivityExecutionAccess_ask_a_clarifying_question_during_revie
                             "ExpiresAt": "2027-01-01T00:00:00Z"
                           },"idempotencyKey":"stp-aea-ask-p2:arr:12"}`, &in)
 			aout, aerr = subject.RecordActivityOutcome(h.ResourceAccessContext(t, "arrange-15"), in.ProjectID, in.ExpectedActivityVersion, in.ActivityID, in.Outcome, in.Reason, in.Detail, in.Cred, in.IdempotencyKey)
-			expect(t, "ask-a-clarifying-question-during-review-P2 arrange 15", 0, aout, aerr, `{"errorExpected":false}`)
+			expect(t, "ask-a-clarifying-question-during-review-P2 arrange 15", 0, aout, aerr, `{"kind":"succeeds","model":{}}`)
 		}
 		// arrange 16: contractCall
 		{
@@ -536,7 +536,7 @@ func TestScenario_ActivityExecutionAccess_ask_a_clarifying_question_during_revie
                             "ExpiresAt": "2027-01-01T00:00:00Z"
                           },"idempotencyKey":"stp-aea-ask-p2:arr:13"}`, &in)
 			aout, aerr = subject.RecordOperatorNote(h.ResourceAccessContext(t, "arrange-16"), in.ProjectID, in.ExpectedActivityVersion, in.ActivityID, in.Note, in.DeliveredToAttemptID, in.Cred, in.IdempotencyKey)
-			expect(t, "ask-a-clarifying-question-during-review-P2 arrange 16", 0, aout, aerr, `{"errorExpected":false}`)
+			expect(t, "ask-a-clarifying-question-during-review-P2 arrange 16", 0, aout, aerr, `{"kind":"succeeds","model":{}}`)
 		}
 		// arrange 17: contractCall
 		{
@@ -560,7 +560,7 @@ func TestScenario_ActivityExecutionAccess_ask_a_clarifying_question_during_revie
                             "ExpiresAt": "2027-01-01T00:00:00Z"
                           },"idempotencyKey":"stp-aea-ask-p2:arr:14"}`, &in)
 			aout, aerr = subject.OpenActivity(h.ResourceAccessContext(t, "arrange-17"), in.ProjectID, in.ExpectedActivityVersion, in.ActivityID, in.Typ, in.Variant, in.Pin, in.Cred, in.IdempotencyKey)
-			expect(t, "ask-a-clarifying-question-during-review-P2 arrange 17", 0, aout, aerr, `{"errorExpected":true,"errorCode":"Conflict"}`)
+			expect(t, "ask-a-clarifying-question-during-review-P2 arrange 17", 0, aout, aerr, `{"kind":"fails","model":{"code":"Conflict"}}`)
 		}
 		// arrange 18: contractCall
 		{
@@ -572,7 +572,7 @@ func TestScenario_ActivityExecutionAccess_ask_a_clarifying_question_during_revie
 			}
 			mustUnmarshal(t, `{"projectID":"stp-aea-ask-p2","activityID":"D-PIN-MISSING"}`, &in)
 			aout, aerr = subject.ReadActivityExecution(h.ResourceAccessContext(t, "arrange-18"), in.ProjectID, in.ActivityID)
-			expect(t, "ask-a-clarifying-question-during-review-P2 arrange 18", 0, aout, aerr, `{"result":"{\"activityID\":\"D-PIN-MISSING\",\"lifecyclePin\":{\"typeKey\":\"requirements\",\"assetsVersion\":\"v0.10.1\"}}","errorExpected":false}`)
+			expect(t, "ask-a-clarifying-question-during-review-P2 arrange 18", 0, aout, aerr, `{"kind":"returns","model":{"value":{"activityID":"D-PIN-MISSING","lifecyclePin":{"typeKey":"requirements","assetsVersion":"v0.10.1"}}}}`)
 		}
 		// arrange 19: contractCall
 		{
@@ -596,7 +596,7 @@ func TestScenario_ActivityExecutionAccess_ask_a_clarifying_question_during_revie
                             "ExpiresAt": "2027-01-01T00:00:00Z"
                           },"idempotencyKey":"stp-aea-ask-p2:arr:15"}`, &in)
 			aout, aerr = subject.OpenActivity(h.ResourceAccessContext(t, "arrange-19"), in.ProjectID, in.ExpectedActivityVersion, in.ActivityID, in.Typ, in.Variant, in.Pin, in.Cred, in.IdempotencyKey)
-			expect(t, "ask-a-clarifying-question-during-review-P2 arrange 19", 0, aout, aerr, `{"errorExpected":false}`)
+			expect(t, "ask-a-clarifying-question-during-review-P2 arrange 19", 0, aout, aerr, `{"kind":"succeeds","model":{}}`)
 		}
 		// arrange 20: contractCall
 		{
@@ -617,7 +617,7 @@ func TestScenario_ActivityExecutionAccess_ask_a_clarifying_question_during_revie
                             "ExpiresAt": "2027-01-01T00:00:00Z"
                           },"idempotencyKey":"stp-aea-ask-p2:arr:16"}`, &in)
 			aout, aerr = subject.RecordActivityOutcome(h.ResourceAccessContext(t, "arrange-20"), in.ProjectID, in.ExpectedActivityVersion, in.ActivityID, in.Outcome, in.Reason, in.Detail, in.Cred, in.IdempotencyKey)
-			expect(t, "ask-a-clarifying-question-during-review-P2 arrange 20", 0, aout, aerr, `{"errorExpected":false}`)
+			expect(t, "ask-a-clarifying-question-during-review-P2 arrange 20", 0, aout, aerr, `{"kind":"succeeds","model":{}}`)
 		}
 		// arrange 21: contractCall
 		{
@@ -643,7 +643,7 @@ func TestScenario_ActivityExecutionAccess_ask_a_clarifying_question_during_revie
                             "ExpiresAt": "2027-01-01T00:00:00Z"
                           },"idempotencyKey":"stp-aea-ask-p2:arr:17"}`, &in)
 			aout, aerr = subject.RecordOperatorNote(h.ResourceAccessContext(t, "arrange-21"), in.ProjectID, in.ExpectedActivityVersion, in.ActivityID, in.Note, in.DeliveredToAttemptID, in.Cred, in.IdempotencyKey)
-			expect(t, "ask-a-clarifying-question-during-review-P2 arrange 21", 0, aout, aerr, `{"errorExpected":false}`)
+			expect(t, "ask-a-clarifying-question-during-review-P2 arrange 21", 0, aout, aerr, `{"kind":"succeeds","model":{}}`)
 		}
 		// arrange 22: contractCall
 		{
@@ -667,7 +667,7 @@ func TestScenario_ActivityExecutionAccess_ask_a_clarifying_question_during_revie
                             "ExpiresAt": "2027-01-01T00:00:00Z"
                           },"idempotencyKey":"stp-aea-ask-p2:arr:18"}`, &in)
 			aout, aerr = subject.OpenActivity(h.ResourceAccessContext(t, "arrange-22"), in.ProjectID, in.ExpectedActivityVersion, in.ActivityID, in.Typ, in.Variant, in.Pin, in.Cred, in.IdempotencyKey)
-			expect(t, "ask-a-clarifying-question-during-review-P2 arrange 22", 0, aout, aerr, `{"errorExpected":true,"errorCode":"ContractMisuse"}`)
+			expect(t, "ask-a-clarifying-question-during-review-P2 arrange 22", 0, aout, aerr, `{"kind":"fails","model":{"code":"ContractMisuse"}}`)
 		}
 		// arrange 23: contractCall
 		{
@@ -679,7 +679,7 @@ func TestScenario_ActivityExecutionAccess_ask_a_clarifying_question_during_revie
 			}
 			mustUnmarshal(t, `{"projectID":"stp-aea-ask-p2","activityID":"D-PIN-TYPE"}`, &in)
 			aout, aerr = subject.ReadActivityExecution(h.ResourceAccessContext(t, "arrange-23"), in.ProjectID, in.ActivityID)
-			expect(t, "ask-a-clarifying-question-during-review-P2 arrange 23", 0, aout, aerr, `{"result":"{\"activityID\":\"D-PIN-TYPE\",\"lifecyclePin\":{\"typeKey\":\"requirements\",\"assetsVersion\":\"v0.10.1\"}}","errorExpected":false}`)
+			expect(t, "ask-a-clarifying-question-during-review-P2 arrange 23", 0, aout, aerr, `{"kind":"returns","model":{"value":{"activityID":"D-PIN-TYPE","lifecyclePin":{"typeKey":"requirements","assetsVersion":"v0.10.1"}}}}`)
 		}
 		// arrange 24: contractCall
 		{
@@ -703,7 +703,7 @@ func TestScenario_ActivityExecutionAccess_ask_a_clarifying_question_during_revie
                             "ExpiresAt": "2027-01-01T00:00:00Z"
                           },"idempotencyKey":"stp-aea-ask-p2:arr:19"}`, &in)
 			aout, aerr = subject.OpenActivity(h.ResourceAccessContext(t, "arrange-24"), in.ProjectID, in.ExpectedActivityVersion, in.ActivityID, in.Typ, in.Variant, in.Pin, in.Cred, in.IdempotencyKey)
-			expect(t, "ask-a-clarifying-question-during-review-P2 arrange 24", 0, aout, aerr, `{"errorExpected":false}`)
+			expect(t, "ask-a-clarifying-question-during-review-P2 arrange 24", 0, aout, aerr, `{"kind":"succeeds","model":{}}`)
 		}
 		// arrange 25: contractCall
 		{
@@ -732,7 +732,7 @@ func TestScenario_ActivityExecutionAccess_ask_a_clarifying_question_during_revie
                             "ExpiresAt": "2027-01-01T00:00:00Z"
                           },"idempotencyKey":"stp-aea-ask-p2:arr:20"}`, &in)
 			aout, aerr = subject.OpenReviewRound(h.ResourceAccessContext(t, "arrange-25"), in.ProjectID, in.ExpectedActivityVersion, in.ActivityID, in.Round, in.Cred, in.IdempotencyKey)
-			expect(t, "ask-a-clarifying-question-during-review-P2 arrange 25", 0, aout, aerr, `{"errorExpected":false}`)
+			expect(t, "ask-a-clarifying-question-during-review-P2 arrange 25", 0, aout, aerr, `{"kind":"succeeds","model":{}}`)
 		}
 		// arrange 26: contractCall
 		{
@@ -753,7 +753,7 @@ func TestScenario_ActivityExecutionAccess_ask_a_clarifying_question_during_revie
                             "ExpiresAt": "2027-01-01T00:00:00Z"
                           },"idempotencyKey":"stp-aea-ask-p2:arr:21"}`, &in)
 			aout, aerr = subject.RecordActivityOutcome(h.ResourceAccessContext(t, "arrange-26"), in.ProjectID, in.ExpectedActivityVersion, in.ActivityID, in.Outcome, in.Reason, in.Detail, in.Cred, in.IdempotencyKey)
-			expect(t, "ask-a-clarifying-question-during-review-P2 arrange 26", 0, aout, aerr, `{"errorExpected":false}`)
+			expect(t, "ask-a-clarifying-question-during-review-P2 arrange 26", 0, aout, aerr, `{"kind":"succeeds","model":{}}`)
 		}
 		// arrange 27: contractCall
 		{
@@ -779,7 +779,7 @@ func TestScenario_ActivityExecutionAccess_ask_a_clarifying_question_during_revie
                             "ExpiresAt": "2027-01-01T00:00:00Z"
                           },"idempotencyKey":"stp-aea-ask-p2:arr:22"}`, &in)
 			aout, aerr = subject.RecordOperatorNote(h.ResourceAccessContext(t, "arrange-27"), in.ProjectID, in.ExpectedActivityVersion, in.ActivityID, in.Note, in.DeliveredToAttemptID, in.Cred, in.IdempotencyKey)
-			expect(t, "ask-a-clarifying-question-during-review-P2 arrange 27", 0, aout, aerr, `{"errorExpected":false}`)
+			expect(t, "ask-a-clarifying-question-during-review-P2 arrange 27", 0, aout, aerr, `{"kind":"succeeds","model":{}}`)
 		}
 		// arrange 28: contractCall
 		{
@@ -803,7 +803,7 @@ func TestScenario_ActivityExecutionAccess_ask_a_clarifying_question_during_revie
                             "ExpiresAt": "2027-01-01T00:00:00Z"
                           },"idempotencyKey":"stp-aea-ask-p2:arr:23"}`, &in)
 			aout, aerr = subject.OpenActivity(h.ResourceAccessContext(t, "arrange-28"), in.ProjectID, in.ExpectedActivityVersion, in.ActivityID, in.Typ, in.Variant, in.Pin, in.Cred, in.IdempotencyKey)
-			expect(t, "ask-a-clarifying-question-during-review-P2 arrange 28", 0, aout, aerr, `{"errorExpected":true,"errorCode":"Conflict"}`)
+			expect(t, "ask-a-clarifying-question-during-review-P2 arrange 28", 0, aout, aerr, `{"kind":"fails","model":{"code":"Conflict"}}`)
 		}
 		// arrange 29: contractCall
 		{
@@ -815,7 +815,7 @@ func TestScenario_ActivityExecutionAccess_ask_a_clarifying_question_during_revie
 			}
 			mustUnmarshal(t, `{"projectID":"stp-aea-ask-p2","activityID":"D-PIN-RTASK"}`, &in)
 			aout, aerr = subject.ReadActivityExecution(h.ResourceAccessContext(t, "arrange-29"), in.ProjectID, in.ActivityID)
-			expect(t, "ask-a-clarifying-question-during-review-P2 arrange 29", 0, aout, aerr, `{"result":"{\"activityID\":\"D-PIN-RTASK\",\"lifecyclePin\":{\"typeKey\":\"requirements\",\"assetsVersion\":\"v0.10.1\"}}","errorExpected":false}`)
+			expect(t, "ask-a-clarifying-question-during-review-P2 arrange 29", 0, aout, aerr, `{"kind":"returns","model":{"value":{"activityID":"D-PIN-RTASK","lifecyclePin":{"typeKey":"requirements","assetsVersion":"v0.10.1"}}}}`)
 		}
 		// arrange 30: contractCall
 		{
@@ -839,7 +839,7 @@ func TestScenario_ActivityExecutionAccess_ask_a_clarifying_question_during_revie
                             "ExpiresAt": "2027-01-01T00:00:00Z"
                           },"idempotencyKey":"stp-aea-ask-p2:arr:24"}`, &in)
 			aout, aerr = subject.OpenActivity(h.ResourceAccessContext(t, "arrange-30"), in.ProjectID, in.ExpectedActivityVersion, in.ActivityID, in.Typ, in.Variant, in.Pin, in.Cred, in.IdempotencyKey)
-			expect(t, "ask-a-clarifying-question-during-review-P2 arrange 30", 0, aout, aerr, `{"errorExpected":false}`)
+			expect(t, "ask-a-clarifying-question-during-review-P2 arrange 30", 0, aout, aerr, `{"kind":"succeeds","model":{}}`)
 		}
 		// arrange 31: contractCall
 		{
@@ -868,7 +868,7 @@ func TestScenario_ActivityExecutionAccess_ask_a_clarifying_question_during_revie
                             "ExpiresAt": "2027-01-01T00:00:00Z"
                           },"idempotencyKey":"stp-aea-ask-p2:arr:25"}`, &in)
 			aout, aerr = subject.OpenReviewRound(h.ResourceAccessContext(t, "arrange-31"), in.ProjectID, in.ExpectedActivityVersion, in.ActivityID, in.Round, in.Cred, in.IdempotencyKey)
-			expect(t, "ask-a-clarifying-question-during-review-P2 arrange 31", 0, aout, aerr, `{"errorExpected":false}`)
+			expect(t, "ask-a-clarifying-question-during-review-P2 arrange 31", 0, aout, aerr, `{"kind":"succeeds","model":{}}`)
 		}
 		// arrange 32: contractCall
 		{
@@ -889,7 +889,7 @@ func TestScenario_ActivityExecutionAccess_ask_a_clarifying_question_during_revie
                             "ExpiresAt": "2027-01-01T00:00:00Z"
                           },"idempotencyKey":"stp-aea-ask-p2:arr:26"}`, &in)
 			aout, aerr = subject.RecordActivityOutcome(h.ResourceAccessContext(t, "arrange-32"), in.ProjectID, in.ExpectedActivityVersion, in.ActivityID, in.Outcome, in.Reason, in.Detail, in.Cred, in.IdempotencyKey)
-			expect(t, "ask-a-clarifying-question-during-review-P2 arrange 32", 0, aout, aerr, `{"errorExpected":false}`)
+			expect(t, "ask-a-clarifying-question-during-review-P2 arrange 32", 0, aout, aerr, `{"kind":"succeeds","model":{}}`)
 		}
 		// arrange 33: contractCall
 		{
@@ -915,7 +915,7 @@ func TestScenario_ActivityExecutionAccess_ask_a_clarifying_question_during_revie
                             "ExpiresAt": "2027-01-01T00:00:00Z"
                           },"idempotencyKey":"stp-aea-ask-p2:arr:27"}`, &in)
 			aout, aerr = subject.RecordOperatorNote(h.ResourceAccessContext(t, "arrange-33"), in.ProjectID, in.ExpectedActivityVersion, in.ActivityID, in.Note, in.DeliveredToAttemptID, in.Cred, in.IdempotencyKey)
-			expect(t, "ask-a-clarifying-question-during-review-P2 arrange 33", 0, aout, aerr, `{"errorExpected":false}`)
+			expect(t, "ask-a-clarifying-question-during-review-P2 arrange 33", 0, aout, aerr, `{"kind":"succeeds","model":{}}`)
 		}
 		// arrange 34: contractCall
 		{
@@ -939,7 +939,7 @@ func TestScenario_ActivityExecutionAccess_ask_a_clarifying_question_during_revie
                             "ExpiresAt": "2027-01-01T00:00:00Z"
                           },"idempotencyKey":"stp-aea-ask-p2:arr:28"}`, &in)
 			aout, aerr = subject.OpenActivity(h.ResourceAccessContext(t, "arrange-34"), in.ProjectID, in.ExpectedActivityVersion, in.ActivityID, in.Typ, in.Variant, in.Pin, in.Cred, in.IdempotencyKey)
-			expect(t, "ask-a-clarifying-question-during-review-P2 arrange 34", 0, aout, aerr, `{"errorExpected":true,"errorCode":"Conflict"}`)
+			expect(t, "ask-a-clarifying-question-during-review-P2 arrange 34", 0, aout, aerr, `{"kind":"fails","model":{"code":"Conflict"}}`)
 		}
 		// arrange 35: contractCall
 		{
@@ -951,7 +951,7 @@ func TestScenario_ActivityExecutionAccess_ask_a_clarifying_question_during_revie
 			}
 			mustUnmarshal(t, `{"projectID":"stp-aea-ask-p2","activityID":"D-PIN-RREV"}`, &in)
 			aout, aerr = subject.ReadActivityExecution(h.ResourceAccessContext(t, "arrange-35"), in.ProjectID, in.ActivityID)
-			expect(t, "ask-a-clarifying-question-during-review-P2 arrange 35", 0, aout, aerr, `{"result":"{\"activityID\":\"D-PIN-RREV\",\"lifecyclePin\":{\"typeKey\":\"requirements\",\"assetsVersion\":\"v0.10.1\"}}","errorExpected":false}`)
+			expect(t, "ask-a-clarifying-question-during-review-P2 arrange 35", 0, aout, aerr, `{"kind":"returns","model":{"value":{"activityID":"D-PIN-RREV","lifecyclePin":{"typeKey":"requirements","assetsVersion":"v0.10.1"}}}}`)
 		}
 		// arrange 36: contractCall
 		{
@@ -975,7 +975,7 @@ func TestScenario_ActivityExecutionAccess_ask_a_clarifying_question_during_revie
                             "ExpiresAt": "2027-01-01T00:00:00Z"
                           },"idempotencyKey":"stp-aea-ask-p2:arr:29"}`, &in)
 			aout, aerr = subject.OpenActivity(h.ResourceAccessContext(t, "arrange-36"), in.ProjectID, in.ExpectedActivityVersion, in.ActivityID, in.Typ, in.Variant, in.Pin, in.Cred, in.IdempotencyKey)
-			expect(t, "ask-a-clarifying-question-during-review-P2 arrange 36", 0, aout, aerr, `{"errorExpected":false}`)
+			expect(t, "ask-a-clarifying-question-during-review-P2 arrange 36", 0, aout, aerr, `{"kind":"succeeds","model":{}}`)
 		}
 		// arrange 37: contractCall
 		{
@@ -987,7 +987,7 @@ func TestScenario_ActivityExecutionAccess_ask_a_clarifying_question_during_revie
 			}
 			mustUnmarshal(t, `{"projectID":"stp-aea-ask-p2","activityID":"D-PIN-LIVE"}`, &in)
 			aout, aerr = subject.ReadActivityExecution(h.ResourceAccessContext(t, "arrange-37"), in.ProjectID, in.ActivityID)
-			expect(t, "ask-a-clarifying-question-during-review-P2 arrange 37", 0, aout, aerr, `{"result":"{\"activityID\":\"D-PIN-LIVE\",\"lifecyclePin\":{\"typeKey\":\"requirements\",\"assetsVersion\":\"v0.10.1\"}}","errorExpected":false}`)
+			expect(t, "ask-a-clarifying-question-during-review-P2 arrange 37", 0, aout, aerr, `{"kind":"returns","model":{"value":{"activityID":"D-PIN-LIVE","lifecyclePin":{"typeKey":"requirements","assetsVersion":"v0.10.1"}}}}`)
 		}
 		// arrange 38: contractCall
 		{
@@ -1011,7 +1011,7 @@ func TestScenario_ActivityExecutionAccess_ask_a_clarifying_question_during_revie
                             "ExpiresAt": "2027-01-01T00:00:00Z"
                           },"idempotencyKey":"stp-aea-ask-p2:arr:30"}`, &in)
 			aout, aerr = subject.OpenActivity(h.ResourceAccessContext(t, "arrange-38"), in.ProjectID, in.ExpectedActivityVersion, in.ActivityID, in.Typ, in.Variant, in.Pin, in.Cred, in.IdempotencyKey)
-			expect(t, "ask-a-clarifying-question-during-review-P2 arrange 38", 0, aout, aerr, `{"errorExpected":false}`)
+			expect(t, "ask-a-clarifying-question-during-review-P2 arrange 38", 0, aout, aerr, `{"kind":"succeeds","model":{}}`)
 		}
 		// arrange 39: contractCall
 		{
@@ -1039,7 +1039,7 @@ func TestScenario_ActivityExecutionAccess_ask_a_clarifying_question_during_revie
                             "ExpiresAt": "2027-01-01T00:00:00Z"
                           },"idempotencyKey":"stp-aea-ask-p2:arr:31"}`, &in)
 			aout, aerr = subject.RecordAttemptOutcome(h.ResourceAccessContext(t, "arrange-39"), in.ProjectID, in.ExpectedActivityVersion, in.ActivityID, in.Attempt, in.Cred, in.IdempotencyKey)
-			expect(t, "ask-a-clarifying-question-during-review-P2 arrange 39", 0, aout, aerr, `{"errorExpected":false}`)
+			expect(t, "ask-a-clarifying-question-during-review-P2 arrange 39", 0, aout, aerr, `{"kind":"succeeds","model":{}}`)
 		}
 		// arrange 40: contractCall
 		{
@@ -1060,7 +1060,7 @@ func TestScenario_ActivityExecutionAccess_ask_a_clarifying_question_during_revie
                             "ExpiresAt": "2027-01-01T00:00:00Z"
                           },"idempotencyKey":"stp-aea-ask-p2:arr:32"}`, &in)
 			aout, aerr = subject.RecordActivityOutcome(h.ResourceAccessContext(t, "arrange-40"), in.ProjectID, in.ExpectedActivityVersion, in.ActivityID, in.Outcome, in.Reason, in.Detail, in.Cred, in.IdempotencyKey)
-			expect(t, "ask-a-clarifying-question-during-review-P2 arrange 40", 0, aout, aerr, `{"errorExpected":false}`)
+			expect(t, "ask-a-clarifying-question-during-review-P2 arrange 40", 0, aout, aerr, `{"kind":"succeeds","model":{}}`)
 		}
 		// arrange 41: contractCall
 		{
@@ -1086,7 +1086,7 @@ func TestScenario_ActivityExecutionAccess_ask_a_clarifying_question_during_revie
                             "ExpiresAt": "2027-01-01T00:00:00Z"
                           },"idempotencyKey":"stp-aea-ask-p2:arr:33"}`, &in)
 			aout, aerr = subject.RecordOperatorNote(h.ResourceAccessContext(t, "arrange-41"), in.ProjectID, in.ExpectedActivityVersion, in.ActivityID, in.Note, in.DeliveredToAttemptID, in.Cred, in.IdempotencyKey)
-			expect(t, "ask-a-clarifying-question-during-review-P2 arrange 41", 0, aout, aerr, `{"errorExpected":false}`)
+			expect(t, "ask-a-clarifying-question-during-review-P2 arrange 41", 0, aout, aerr, `{"kind":"succeeds","model":{}}`)
 		}
 		// arrange 42: contractCall
 		{
@@ -1110,7 +1110,7 @@ func TestScenario_ActivityExecutionAccess_ask_a_clarifying_question_during_revie
                             "ExpiresAt": "2027-01-01T00:00:00Z"
                           },"idempotencyKey":"stp-aea-ask-p2:arr:34"}`, &in)
 			aout, aerr = subject.OpenActivity(h.ResourceAccessContext(t, "arrange-42"), in.ProjectID, in.ExpectedActivityVersion, in.ActivityID, in.Typ, in.Variant, in.Pin, in.Cred, in.IdempotencyKey)
-			expect(t, "ask-a-clarifying-question-during-review-P2 arrange 42", 0, aout, aerr, `{"errorExpected":false}`)
+			expect(t, "ask-a-clarifying-question-during-review-P2 arrange 42", 0, aout, aerr, `{"kind":"succeeds","model":{}}`)
 		}
 		// arrange 43: contractCall
 		{
@@ -1122,7 +1122,7 @@ func TestScenario_ActivityExecutionAccess_ask_a_clarifying_question_during_revie
 			}
 			mustUnmarshal(t, `{"projectID":"stp-aea-ask-p2","activityID":"D-PIN-KEEP"}`, &in)
 			aout, aerr = subject.ReadActivityExecution(h.ResourceAccessContext(t, "arrange-43"), in.ProjectID, in.ActivityID)
-			expect(t, "ask-a-clarifying-question-during-review-P2 arrange 43", 0, aout, aerr, `{"result":"{\"activityID\":\"D-PIN-KEEP\",\"lifecyclePin\":{\"typeKey\":\"requirements\",\"assetsVersion\":\"v0.10.1\"}}","errorExpected":false}`)
+			expect(t, "ask-a-clarifying-question-during-review-P2 arrange 43", 0, aout, aerr, `{"kind":"returns","model":{"value":{"activityID":"D-PIN-KEEP","lifecyclePin":{"typeKey":"requirements","assetsVersion":"v0.10.1"}}}}`)
 		}
 		// arrange 44: contractCall
 		{
@@ -1150,7 +1150,7 @@ func TestScenario_ActivityExecutionAccess_ask_a_clarifying_question_during_revie
                             "ExpiresAt": "2027-01-01T00:00:00Z"
                           },"idempotencyKey":"stp-aea-ask-p2:arr:35"}`, &in)
 			aout, aerr = subject.RecordAttemptOutcome(h.ResourceAccessContext(t, "arrange-44"), in.ProjectID, in.ExpectedActivityVersion, in.ActivityID, in.Attempt, in.Cred, in.IdempotencyKey)
-			expect(t, "ask-a-clarifying-question-during-review-P2 arrange 44", 0, aout, aerr, `{"errorExpected":false}`)
+			expect(t, "ask-a-clarifying-question-during-review-P2 arrange 44", 0, aout, aerr, `{"kind":"succeeds","model":{}}`)
 		}
 		// arrange 45: contractCall
 		{
@@ -1171,7 +1171,7 @@ func TestScenario_ActivityExecutionAccess_ask_a_clarifying_question_during_revie
                             "ExpiresAt": "2027-01-01T00:00:00Z"
                           },"idempotencyKey":"stp-aea-ask-p2:arr:36"}`, &in)
 			aout, aerr = subject.RecordActivityOutcome(h.ResourceAccessContext(t, "arrange-45"), in.ProjectID, in.ExpectedActivityVersion, in.ActivityID, in.Outcome, in.Reason, in.Detail, in.Cred, in.IdempotencyKey)
-			expect(t, "ask-a-clarifying-question-during-review-P2 arrange 45", 0, aout, aerr, `{"errorExpected":false}`)
+			expect(t, "ask-a-clarifying-question-during-review-P2 arrange 45", 0, aout, aerr, `{"kind":"succeeds","model":{}}`)
 		}
 		// arrange 46: contractCall
 		{
@@ -1197,7 +1197,7 @@ func TestScenario_ActivityExecutionAccess_ask_a_clarifying_question_during_revie
                             "ExpiresAt": "2027-01-01T00:00:00Z"
                           },"idempotencyKey":"stp-aea-ask-p2:arr:37"}`, &in)
 			aout, aerr = subject.RecordOperatorNote(h.ResourceAccessContext(t, "arrange-46"), in.ProjectID, in.ExpectedActivityVersion, in.ActivityID, in.Note, in.DeliveredToAttemptID, in.Cred, in.IdempotencyKey)
-			expect(t, "ask-a-clarifying-question-during-review-P2 arrange 46", 0, aout, aerr, `{"errorExpected":false}`)
+			expect(t, "ask-a-clarifying-question-during-review-P2 arrange 46", 0, aout, aerr, `{"kind":"succeeds","model":{}}`)
 		}
 		// arrange 47: contractCall
 		{
@@ -1221,7 +1221,7 @@ func TestScenario_ActivityExecutionAccess_ask_a_clarifying_question_during_revie
                             "ExpiresAt": "2027-01-01T00:00:00Z"
                           },"idempotencyKey":"stp-aea-ask-p2:arr:38"}`, &in)
 			aout, aerr = subject.OpenActivity(h.ResourceAccessContext(t, "arrange-47"), in.ProjectID, in.ExpectedActivityVersion, in.ActivityID, in.Typ, in.Variant, in.Pin, in.Cred, in.IdempotencyKey)
-			expect(t, "ask-a-clarifying-question-during-review-P2 arrange 47", 0, aout, aerr, `{"errorExpected":false}`)
+			expect(t, "ask-a-clarifying-question-during-review-P2 arrange 47", 0, aout, aerr, `{"kind":"succeeds","model":{}}`)
 		}
 		// arrange 48: contractCall
 		{
@@ -1233,7 +1233,7 @@ func TestScenario_ActivityExecutionAccess_ask_a_clarifying_question_during_revie
 			}
 			mustUnmarshal(t, `{"projectID":"stp-aea-ask-p2","activityID":"D-PIN-KEEP"}`, &in)
 			aout, aerr = subject.ReadActivityExecution(h.ResourceAccessContext(t, "arrange-48"), in.ProjectID, in.ActivityID)
-			expect(t, "ask-a-clarifying-question-during-review-P2 arrange 48", 0, aout, aerr, `{"result":"{\"activityID\":\"D-PIN-KEEP\",\"lifecyclePin\":{\"typeKey\":\"requirements\",\"assetsVersion\":\"v0.10.2\"},\"lifecyclePinHistory\":[{\"pin\":{\"typeKey\":\"requirements\",\"assetsVersion\":\"v0.10.1\"}}]}","errorExpected":false}`)
+			expect(t, "ask-a-clarifying-question-during-review-P2 arrange 48", 0, aout, aerr, `{"kind":"returns","model":{"value":{"activityID":"D-PIN-KEEP","lifecyclePin":{"typeKey":"requirements","assetsVersion":"v0.10.2"},"lifecyclePinHistory":[{"pin":{"typeKey":"requirements","assetsVersion":"v0.10.1"}}]}}}`)
 		}
 		// step 1: AppendReviewVerdict (node append-session-branch; guards artifact-state=[yes: session branch], answer-ran=[no: dispatch miss])
 		var out1 any
@@ -1250,7 +1250,7 @@ func TestScenario_ActivityExecutionAccess_ask_a_clarifying_question_during_revie
 			mustUnmarshal(t, `{"projectID":"stp-aea-ask-p2","activityID":"D-REQ"}`, &in)
 			return subject.ReadActivityExecution(pc.ResourceAccessContext(t, "1.1"), in.ProjectID, in.ActivityID)
 		}
-		pre1_1 := held("ask-a-clarifying-question-during-review-P2 probe 1.1 before", 1, run1_1, `{"result":"{\"reviews\":[{\"roundId\":\"D-REQ:missionReview:mission:1\",\"verdicts\":[{\"verdict\":\"abstain\"}],\"thread\":[{\"id\":\"r1c1\",\"type\":\"question\",\"status\":\"open\"}]}]}","errorExpected":false}`)
+		pre1_1 := held("ask-a-clarifying-question-during-review-P2 probe 1.1 before", 1, run1_1, `{"kind":"returns","model":{"value":{"reviews":[{"roundId":"D-REQ:missionReview:mission:1","verdicts":[{"verdict":"abstain"}],"thread":[{"id":"r1c1","type":"question","status":"open"}]}]}}}`)
 		var in1 inputActivityExecutionAccessAskAClarifyingQuestionDuringReviewP2S1
 		mustUnmarshal(t, `{"projectID":"stp-aea-ask-p2","expectedActivityVersion":0,"activityID":"D-REQ","roundID":"D-REQ:missionReview:mission:1","verdict":{
                           "reviewerRole": "operator",
@@ -1279,9 +1279,9 @@ func TestScenario_ActivityExecutionAccess_ask_a_clarifying_question_during_revie
                           "ExpiresAt": "2027-01-01T00:00:00Z"
                         },"idempotencyKey":"stp-aea-ask-p2:verdict:1"}`, &in1)
 		out1, err1 = subject.AppendReviewVerdict(h.ResourceAccessContext(t, "1"), in1.ProjectID, in1.ExpectedActivityVersion, in1.ActivityID, in1.RoundID, in1.Verdict, in1.Comments, in1.Replies, in1.Cred, in1.IdempotencyKey)
-		expect(t, "ask-a-clarifying-question-during-review-P2", 1, out1, err1, `{"errorExpected":false}`)
+		expect(t, "ask-a-clarifying-question-during-review-P2", 1, out1, err1, `{"kind":"succeeds","model":{}}`)
 		pout1_1, perr1_1 = run1_1()
-		expectProbe(t, "ask-a-clarifying-question-during-review-P2 probe 1.1", 1, pout1_1, perr1_1, `{"result":"{\"reviews\":[{\"roundId\":\"D-REQ:missionReview:mission:1\",\"verdicts\":[{\"verdict\":\"abstain\"}],\"thread\":[{\"id\":\"r1c1\",\"type\":\"question\",\"status\":\"open\"}]}]}","errorExpected":false}`)
+		expectProbe(t, "ask-a-clarifying-question-during-review-P2 probe 1.1", 1, pout1_1, perr1_1, `{"kind":"returns","model":{"value":{"reviews":[{"roundId":"D-REQ:missionReview:mission:1","verdicts":[{"verdict":"abstain"}],"thread":[{"id":"r1c1","type":"question","status":"open"}]}]}}}`)
 		differential(t, "ask-a-clarifying-question-during-review-P2", 1, pre1_1)
 	})
 }
@@ -1834,13 +1834,13 @@ func TestScenario_ProjectStateAccess_manage_projects_P1(t *testing.T) {
 			mustUnmarshal(t, `{"projectID":"stp-psa-mp-p1"}`, &in)
 			return subject.ReadProject(pc.ResourceAccessContext(t, "1.1"), in.ProjectID)
 		}
-		pre1_1 := held("manage-projects-P1 probe 1.1 before", 1, run1_1, `{"result":"{\"ID\":\"stp-psa-mp-p1\",\"Version\":1,\"Phase\":0,\"Owner\":\"stp-psa-owner-mp-p1\",\"Name\":\"STP Manage Projects P1\",\"OperatingModel\":\"selfOperated\"}","errorExpected":false}`)
+		pre1_1 := held("manage-projects-P1 probe 1.1 before", 1, run1_1, `{"kind":"returns","model":{"value":{"ID":"stp-psa-mp-p1","Version":1,"Phase":0,"Owner":"stp-psa-owner-mp-p1","Name":"STP Manage Projects P1","OperatingModel":"selfOperated"}}}`)
 		var in1 inputProjectStateAccessManageProjectsP1S1
 		mustUnmarshal(t, `{"projectID":"stp-psa-mp-p1","owner":"stp-psa-owner-mp-p1","name":"STP Manage Projects P1"}`, &in1)
 		out1, err1 = subject.CreateProject(h.ResourceAccessContext(t, "1"), in1.ProjectID, in1.Owner, in1.Name)
-		expect(t, "manage-projects-P1", 1, out1, err1, `{"result":"1","errorExpected":false}`)
+		expect(t, "manage-projects-P1", 1, out1, err1, `{"kind":"returns","model":{"value":1}}`)
 		pout1_1, perr1_1 = run1_1()
-		expectProbe(t, "manage-projects-P1 probe 1.1", 1, pout1_1, perr1_1, `{"result":"{\"ID\":\"stp-psa-mp-p1\",\"Version\":1,\"Phase\":0,\"Owner\":\"stp-psa-owner-mp-p1\",\"Name\":\"STP Manage Projects P1\",\"OperatingModel\":\"selfOperated\"}","errorExpected":false}`)
+		expectProbe(t, "manage-projects-P1 probe 1.1", 1, pout1_1, perr1_1, `{"kind":"returns","model":{"value":{"ID":"stp-psa-mp-p1","Version":1,"Phase":0,"Owner":"stp-psa-owner-mp-p1","Name":"STP Manage Projects P1","OperatingModel":"selfOperated"}}}`)
 		differential(t, "manage-projects-P1", 1, pre1_1)
 		// step 2: ReadProject (node catalog-open; guards operating-model=[no: self-operated])
 		var out2 any
@@ -1848,14 +1848,14 @@ func TestScenario_ProjectStateAccess_manage_projects_P1(t *testing.T) {
 		var in2 inputProjectStateAccessManageProjectsP1S2
 		mustUnmarshal(t, `{"projectID":"stp-psa-mp-p1"}`, &in2)
 		out2, err2 = subject.ReadProject(h.ResourceAccessContext(t, "2"), in2.ProjectID)
-		expect(t, "manage-projects-P1", 2, out2, err2, `{"result":"{\"ID\":\"stp-psa-mp-p1\",\"Version\":1,\"Owner\":\"stp-psa-owner-mp-p1\",\"Name\":\"STP Manage Projects P1\",\"Phase\":0}","errorExpected":false}`)
+		expect(t, "manage-projects-P1", 2, out2, err2, `{"kind":"returns","model":{"value":{"ID":"stp-psa-mp-p1","Version":1,"Owner":"stp-psa-owner-mp-p1","Name":"STP Manage Projects P1","Phase":0}}}`)
 		// step 3: ListProjects (node catalog-open; guards operating-model=[no: self-operated])
 		var out3 any
 		var err3 error
 		var in3 inputProjectStateAccessManageProjectsP1S3
 		mustUnmarshal(t, `{"owner":"stp-psa-owner-mp-p1"}`, &in3)
 		out3, err3 = subject.ListProjects(h.ResourceAccessContext(t, "3"), in3.Owner)
-		expect(t, "manage-projects-P1", 3, out3, err3, `{"result":"[{\"ProjectID\":\"stp-psa-mp-p1\",\"Name\":\"STP Manage Projects P1\",\"Owner\":\"stp-psa-owner-mp-p1\",\"Phase\":0}]","errorExpected":false}`)
+		expect(t, "manage-projects-P1", 3, out3, err3, `{"kind":"returns","model":{"value":[{"ProjectID":"stp-psa-mp-p1","Name":"STP Manage Projects P1","Owner":"stp-psa-owner-mp-p1","Phase":0}]}}`)
 		// step 4: RecordReviewPolicy (node set-review-policy; guards operating-model=[no: self-operated])
 		var out4 any
 		var err4 error
@@ -1870,15 +1870,15 @@ func TestScenario_ProjectStateAccess_manage_projects_P1(t *testing.T) {
 			mustUnmarshal(t, `{"projectID":"stp-psa-mp-p1"}`, &in)
 			return subject.ReadProject(pc.ResourceAccessContext(t, "4.1"), in.ProjectID)
 		}
-		pre4_1 := held("manage-projects-P1 probe 4.1 before", 4, run4_1, `{"result":"{\"Version\":2,\"reviewPolicy\":{\"preset\":\"full\"}}","errorExpected":false}`)
+		pre4_1 := held("manage-projects-P1 probe 4.1 before", 4, run4_1, `{"kind":"returns","model":{"value":{"Version":2,"reviewPolicy":{"preset":"full"}}}}`)
 		var in4 inputProjectStateAccessManageProjectsP1S4
 		mustUnmarshal(t, `{"projectID":"stp-psa-mp-p1","expectedVersion":1,"policy":{
                           "preset": "full"
                         },"idempotencyKey":"stp-psa-mp-p1:policy"}`, &in4)
 		out4, err4 = subject.RecordReviewPolicy(h.ResourceAccessContext(t, "4"), in4.ProjectID, in4.ExpectedVersion, in4.Policy, in4.IdempotencyKey)
-		expect(t, "manage-projects-P1", 4, out4, err4, `{"result":"2","errorExpected":false}`)
+		expect(t, "manage-projects-P1", 4, out4, err4, `{"kind":"returns","model":{"value":2}}`)
 		pout4_1, perr4_1 = run4_1()
-		expectProbe(t, "manage-projects-P1 probe 4.1", 4, pout4_1, perr4_1, `{"result":"{\"Version\":2,\"reviewPolicy\":{\"preset\":\"full\"}}","errorExpected":false}`)
+		expectProbe(t, "manage-projects-P1 probe 4.1", 4, pout4_1, perr4_1, `{"kind":"returns","model":{"value":{"Version":2,"reviewPolicy":{"preset":"full"}}}}`)
 		differential(t, "manage-projects-P1", 4, pre4_1)
 		// step 5: SetResearchInput (node capture-research; guards operating-model=[no: self-operated])
 		var out5 any
@@ -1894,7 +1894,7 @@ func TestScenario_ProjectStateAccess_manage_projects_P1(t *testing.T) {
 			mustUnmarshal(t, `{"projectID":"stp-psa-mp-p1"}`, &in)
 			return subject.ReadProject(pc.ResourceAccessContext(t, "5.1"), in.ProjectID)
 		}
-		pre5_1 := held("manage-projects-P1 probe 5.1 before", 5, run5_1, `{"result":"{\"Version\":3,\"Research\":{\"sources\":[{\"title\":\"Founder brief\",\"path\":\".aiarch/state/research/00-founder-brief.txt\",\"contentBytes\":67}]}}","errorExpected":false}`)
+		pre5_1 := held("manage-projects-P1 probe 5.1 before", 5, run5_1, `{"kind":"returns","model":{"value":{"Version":3,"Research":{"sources":[{"title":"Founder brief","path":".aiarch/state/research/00-founder-brief.txt","contentBytes":67}]}}}}`)
 		var in5 inputProjectStateAccessManageProjectsP1S5
 		mustUnmarshal(t, `{"projectID":"stp-psa-mp-p1","expectedVersion":2,"research":{
                           "Sources": [
@@ -1905,9 +1905,9 @@ func TestScenario_ProjectStateAccess_manage_projects_P1(t *testing.T) {
                           ]
                         }}`, &in5)
 		out5, err5 = subject.SetResearchInput(h.ResourceAccessContext(t, "5"), in5.ProjectID, in5.ExpectedVersion, in5.Research)
-		expect(t, "manage-projects-P1", 5, out5, err5, `{"result":"3","errorExpected":false}`)
+		expect(t, "manage-projects-P1", 5, out5, err5, `{"kind":"returns","model":{"value":3}}`)
 		pout5_1, perr5_1 = run5_1()
-		expectProbe(t, "manage-projects-P1 probe 5.1", 5, pout5_1, perr5_1, `{"result":"{\"Version\":3,\"Research\":{\"sources\":[{\"title\":\"Founder brief\",\"path\":\".aiarch/state/research/00-founder-brief.txt\",\"contentBytes\":67}]}}","errorExpected":false}`)
+		expectProbe(t, "manage-projects-P1 probe 5.1", 5, pout5_1, perr5_1, `{"kind":"returns","model":{"value":{"Version":3,"Research":{"sources":[{"title":"Founder brief","path":".aiarch/state/research/00-founder-brief.txt","contentBytes":67}]}}}}`)
 		differential(t, "manage-projects-P1", 5, pre5_1)
 	})
 }
@@ -2099,7 +2099,7 @@ func TestScenario_ProjectStateAccess_view_the_project_state_log_P2(t *testing.T)
 			}
 			mustUnmarshal(t, `{"projectID":"stp-psa-vsl-p2","owner":"stp-psa-owner-vsl-p2","name":"STP View State Log P2"}`, &in)
 			aout, aerr = subject.CreateProject(h.ResourceAccessContext(t, "arrange-1"), in.ProjectID, in.Owner, in.Name)
-			expect(t, "view-the-project-state-log-P2 arrange 1", 0, aout, aerr, `{"result":"1","errorExpected":false}`)
+			expect(t, "view-the-project-state-log-P2 arrange 1", 0, aout, aerr, `{"kind":"returns","model":{"value":1}}`)
 		}
 		// arrange 2: contractCall
 		{
@@ -2115,7 +2115,7 @@ func TestScenario_ProjectStateAccess_view_the_project_state_log_P2(t *testing.T)
                             "preset": "full"
                           },"idempotencyKey":"stp-psa-vsl-p2:policy"}`, &in)
 			aout, aerr = subject.RecordReviewPolicy(h.ResourceAccessContext(t, "arrange-2"), in.ProjectID, in.ExpectedVersion, in.Policy, in.IdempotencyKey)
-			expect(t, "view-the-project-state-log-P2 arrange 2", 0, aout, aerr, `{"result":"2","errorExpected":false}`)
+			expect(t, "view-the-project-state-log-P2 arrange 2", 0, aout, aerr, `{"kind":"returns","model":{"value":2}}`)
 		}
 		// arrange 3: contractCall
 		{
@@ -2135,7 +2135,7 @@ func TestScenario_ProjectStateAccess_view_the_project_state_log_P2(t *testing.T)
                             ]
                           }}`, &in)
 			aout, aerr = subject.SetResearchInput(h.ResourceAccessContext(t, "arrange-3"), in.ProjectID, in.ExpectedVersion, in.Research)
-			expect(t, "view-the-project-state-log-P2 arrange 3", 0, aout, aerr, `{"result":"3","errorExpected":false}`)
+			expect(t, "view-the-project-state-log-P2 arrange 3", 0, aout, aerr, `{"kind":"returns","model":{"value":3}}`)
 		}
 		// step 1: ReadProjectVersion (node read-commits; guards inspect=[no])
 		var out1 any
@@ -2143,14 +2143,14 @@ func TestScenario_ProjectStateAccess_view_the_project_state_log_P2(t *testing.T)
 		var in1 inputProjectStateAccessViewTheProjectStateLogP2S1
 		mustUnmarshal(t, `{"projectID":"stp-psa-vsl-p2"}`, &in1)
 		out1, err1 = subject.ReadProjectVersion(h.ResourceAccessContext(t, "1"), in1.ProjectID)
-		expect(t, "view-the-project-state-log-P2", 1, out1, err1, `{"result":"3","errorExpected":false}`)
+		expect(t, "view-the-project-state-log-P2", 1, out1, err1, `{"kind":"returns","model":{"value":3}}`)
 		// step 2: ReadProjectVersion (node read-ledger; guards inspect=[no])
 		var out2 any
 		var err2 error
 		var in2 inputProjectStateAccessViewTheProjectStateLogP2S2
 		mustUnmarshal(t, `{"projectID":"stp-psa-vsl-p2"}`, &in2)
 		out2, err2 = subject.ReadProjectVersion(h.ResourceAccessContext(t, "2"), in2.ProjectID)
-		expect(t, "view-the-project-state-log-P2", 2, out2, err2, `{"result":"3","errorExpected":false}`)
+		expect(t, "view-the-project-state-log-P2", 2, out2, err2, `{"kind":"returns","model":{"value":3}}`)
 	})
 }
 
@@ -2161,42 +2161,61 @@ func mustUnmarshal(t *testing.T, raw string, into any) {
 	}
 }
 
-// check judges one outcome against its expectation: an expected error must
-// arrive (carrying the expected code, when one is named); an unexpected error
-// fails; a named result must be a JSON subset of the marshalled outcome. It
-// returns "" when the expectation holds, the failure otherwise.
-func check(scenario string, seq int, out any, err error, expectJSON string) string {
-	var want struct {
-		Result        string `json:"result"`
-		ErrorExpected bool   `json:"errorExpected"`
-		ErrorCode     string `json:"errorCode"`
+// check judges one outcome against its Expect envelope: returns needs no error and a result that is a
+// JSON subset of the marshalled outcome; fails needs an error (carrying the code, when one is named);
+// succeeds needs no error and ignores the result. It returns "" when the expectation holds, the failure
+// otherwise.
+func check(scenario string, seq int, out any, err error, spec string) string {
+	var env struct {
+		Kind  string          `json:"kind"`
+		Model json.RawMessage `json:"model"`
 	}
-	if e := json.Unmarshal([]byte(expectJSON), &want); e != nil {
-		return fmt.Sprintf("testgen: decode %s: %v", expectJSON, e)
+	if e := json.Unmarshal([]byte(spec), &env); e != nil {
+		return fmt.Sprintf("testgen: decode %s: %v", spec, e)
 	}
-	if want.ErrorExpected {
-		if err == nil {
-			return fmt.Sprintf("%s step %d: expected error %q, got nil", scenario, seq, want.ErrorCode)
+	switch env.Kind {
+	case "returns":
+		var want struct {
+			Value json.RawMessage `json:"value"`
 		}
-		if want.ErrorCode != "" && !errorHasCode(err, want.ErrorCode) {
-			return fmt.Sprintf("%s step %d: expected error code %q, got %v", scenario, seq, want.ErrorCode, err)
+		if e := json.Unmarshal(env.Model, &want); e != nil {
+			return fmt.Sprintf("testgen: decode %s: %v", spec, e)
+		}
+		if err != nil {
+			return fmt.Sprintf("%s step %d: unexpected error: %v", scenario, seq, err)
+		}
+		if !resultMatches(string(want.Value), out) {
+			got, _ := json.Marshal(out)
+			return fmt.Sprintf("%s step %d: result %s is not a subset of %s", scenario, seq, want.Value, got)
+		}
+		return ""
+	case "fails":
+		var want struct {
+			Code string `json:"code"`
+		}
+		if e := json.Unmarshal(env.Model, &want); e != nil {
+			return fmt.Sprintf("testgen: decode %s: %v", spec, e)
+		}
+		if err == nil {
+			return fmt.Sprintf("%s step %d: expected error %q, got nil", scenario, seq, want.Code)
+		}
+		if want.Code != "" && !errorHasCode(err, want.Code) {
+			return fmt.Sprintf("%s step %d: expected error code %q, got %v", scenario, seq, want.Code, err)
+		}
+		return ""
+	case "succeeds":
+		if err != nil {
+			return fmt.Sprintf("%s step %d: unexpected error: %v", scenario, seq, err)
 		}
 		return ""
 	}
-	if err != nil {
-		return fmt.Sprintf("%s step %d: unexpected error: %v", scenario, seq, err)
-	}
-	if want.Result != "" && !resultMatches(want.Result, out) {
-		got, _ := json.Marshal(out)
-		return fmt.Sprintf("%s step %d: result %s is not a subset of %s", scenario, seq, want.Result, got)
-	}
-	return ""
+	return fmt.Sprintf("%s step %d: no expectation (kind %q)", scenario, seq, env.Kind)
 }
 
 // expect fails the test unless the outcome meets its expectation.
-func expect(t *testing.T, scenario string, seq int, out any, err error, expectJSON string) {
+func expect(t *testing.T, scenario string, seq int, out any, err error, spec string) {
 	t.Helper()
-	if msg := check(scenario, seq, out, err, expectJSON); msg != "" {
+	if msg := check(scenario, seq, out, err, spec); msg != "" {
 		t.Fatal(msg)
 	}
 }
@@ -2209,23 +2228,23 @@ func probeTimedOut(err error) bool {
 
 // expectProbe is expect for a probe's read: a read that timed out fails the step with that, instead
 // of being judged against the expectation (an expected error would otherwise accept the timeout).
-func expectProbe(t *testing.T, scenario string, seq int, out any, err error, expectJSON string) {
+func expectProbe(t *testing.T, scenario string, seq int, out any, err error, spec string) {
 	t.Helper()
 	if probeTimedOut(err) {
 		t.Fatalf("%s step %d: probe timed out: %v", scenario, seq, err)
 	}
-	expect(t, scenario, seq, out, err, expectJSON)
+	expect(t, scenario, seq, out, err, spec)
 }
 
-// held reports whether the outcome of run already meets expectJSON: the pre-state
+// held reports whether the outcome of run already meets spec: the pre-state
 // reading of the differential. A read that timed out held nothing: it does not count as the
 // expectation already being true.
-func held(scenario string, seq int, run func() (any, error), expectJSON string) bool {
+func held(scenario string, seq int, run func() (any, error), spec string) bool {
 	out, err := run()
 	if probeTimedOut(err) {
 		return false
 	}
-	return check(scenario, seq, out, err, expectJSON) == ""
+	return check(scenario, seq, out, err, spec) == ""
 }
 
 // differential fails a step whose every probe expectation held before the step

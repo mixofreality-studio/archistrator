@@ -47,7 +47,7 @@ func TestScenario_execute_a_project_activity_P2(t *testing.T) {
                           }
                         }}`, &in1)
 		out1, err1 = subject.DecideOnVariance(h.EngineContext(t), in1.Variance)
-		expect(t, "execute-a-project-activity-P2", 1, out1, err1, `{"result":"2","errorExpected":false}`)
+		expect(t, "execute-a-project-activity-P2", 1, out1, err1, `{"kind":"returns","model":{"value":2}}`)
 	})
 }
 
@@ -80,7 +80,7 @@ func TestScenario_execute_a_project_activity_P5(t *testing.T) {
                           }
                         }}`, &in1)
 		out1, err1 = subject.DecideOnVariance(h.EngineContext(t), in1.Variance)
-		expect(t, "execute-a-project-activity-P5", 1, out1, err1, `{"result":"1","errorExpected":false}`)
+		expect(t, "execute-a-project-activity-P5", 1, out1, err1, `{"kind":"returns","model":{"value":1}}`)
 	})
 }
 
@@ -113,7 +113,7 @@ func TestScenario_execute_a_project_activity_P6(t *testing.T) {
                           }
                         }}`, &in1)
 		out1, err1 = subject.DecideOnVariance(h.EngineContext(t), in1.Variance)
-		expect(t, "execute-a-project-activity-P6", 1, out1, err1, `{"result":"2","errorExpected":false}`)
+		expect(t, "execute-a-project-activity-P6", 1, out1, err1, `{"kind":"returns","model":{"value":2}}`)
 	})
 }
 
@@ -159,7 +159,7 @@ func TestScenario_pause_construction_P1(t *testing.T) {
                           }
                         }}`, &in1)
 		out1, err1 = subject.ApplyPausePolicy(h.EngineContext(t), in1.Ctx)
-		expect(t, "pause-construction-P1", 1, out1, err1, `{"result":"{\"RecordPaused\":true,\"NotifyTargets\":[\"operator\",\"architect\"]}","errorExpected":false}`)
+		expect(t, "pause-construction-P1", 1, out1, err1, `{"kind":"returns","model":{"value":{"RecordPaused":true,"NotifyTargets":["operator","architect"]}}}`)
 	})
 }
 
@@ -192,7 +192,7 @@ func TestScenario_retry_a_declined_service_invoice_P1(t *testing.T) {
                           }
                         }}`, &in1)
 		out1, err1 = subject.DecideOnSettlementFailure(h.EngineContext(t), in1.Failure)
-		expect(t, "retry-a-declined-service-invoice-P1", 1, out1, err1, `{"result":"1","errorExpected":false}`)
+		expect(t, "retry-a-declined-service-invoice-P1", 1, out1, err1, `{"kind":"returns","model":{"value":1}}`)
 	})
 }
 
@@ -225,7 +225,7 @@ func TestScenario_retry_a_declined_service_invoice_P2(t *testing.T) {
                           }
                         }}`, &in1)
 		out1, err1 = subject.DecideOnSettlementFailure(h.EngineContext(t), in1.Failure)
-		expect(t, "retry-a-declined-service-invoice-P2", 1, out1, err1, `{"result":"1","errorExpected":false}`)
+		expect(t, "retry-a-declined-service-invoice-P2", 1, out1, err1, `{"kind":"returns","model":{"value":1}}`)
 	})
 }
 
@@ -258,7 +258,7 @@ func TestScenario_retry_a_declined_service_invoice_P3(t *testing.T) {
                           }
                         }}`, &in1)
 		out1, err1 = subject.DecideOnSettlementFailure(h.EngineContext(t), in1.Failure)
-		expect(t, "retry-a-declined-service-invoice-P3", 1, out1, err1, `{"result":"2","errorExpected":false}`)
+		expect(t, "retry-a-declined-service-invoice-P3", 1, out1, err1, `{"kind":"returns","model":{"value":2}}`)
 	})
 }
 
@@ -291,7 +291,7 @@ func TestScenario_retry_a_declined_service_invoice_P4(t *testing.T) {
                           }
                         }}`, &in1)
 		out1, err1 = subject.DecideOnSettlementFailure(h.EngineContext(t), in1.Failure)
-		expect(t, "retry-a-declined-service-invoice-P4", 1, out1, err1, `{"result":"3","errorExpected":false}`)
+		expect(t, "retry-a-declined-service-invoice-P4", 1, out1, err1, `{"kind":"returns","model":{"value":3}}`)
 	})
 }
 
@@ -302,42 +302,61 @@ func mustUnmarshal(t *testing.T, raw string, into any) {
 	}
 }
 
-// check judges one outcome against its expectation: an expected error must
-// arrive (carrying the expected code, when one is named); an unexpected error
-// fails; a named result must be a JSON subset of the marshalled outcome. It
-// returns "" when the expectation holds, the failure otherwise.
-func check(scenario string, seq int, out any, err error, expectJSON string) string {
-	var want struct {
-		Result        string `json:"result"`
-		ErrorExpected bool   `json:"errorExpected"`
-		ErrorCode     string `json:"errorCode"`
+// check judges one outcome against its Expect envelope: returns needs no error and a result that is a
+// JSON subset of the marshalled outcome; fails needs an error (carrying the code, when one is named);
+// succeeds needs no error and ignores the result. It returns "" when the expectation holds, the failure
+// otherwise.
+func check(scenario string, seq int, out any, err error, spec string) string {
+	var env struct {
+		Kind  string          `json:"kind"`
+		Model json.RawMessage `json:"model"`
 	}
-	if e := json.Unmarshal([]byte(expectJSON), &want); e != nil {
-		return fmt.Sprintf("testgen: decode %s: %v", expectJSON, e)
+	if e := json.Unmarshal([]byte(spec), &env); e != nil {
+		return fmt.Sprintf("testgen: decode %s: %v", spec, e)
 	}
-	if want.ErrorExpected {
-		if err == nil {
-			return fmt.Sprintf("%s step %d: expected error %q, got nil", scenario, seq, want.ErrorCode)
+	switch env.Kind {
+	case "returns":
+		var want struct {
+			Value json.RawMessage `json:"value"`
 		}
-		if want.ErrorCode != "" && !errorHasCode(err, want.ErrorCode) {
-			return fmt.Sprintf("%s step %d: expected error code %q, got %v", scenario, seq, want.ErrorCode, err)
+		if e := json.Unmarshal(env.Model, &want); e != nil {
+			return fmt.Sprintf("testgen: decode %s: %v", spec, e)
+		}
+		if err != nil {
+			return fmt.Sprintf("%s step %d: unexpected error: %v", scenario, seq, err)
+		}
+		if !resultMatches(string(want.Value), out) {
+			got, _ := json.Marshal(out)
+			return fmt.Sprintf("%s step %d: result %s is not a subset of %s", scenario, seq, want.Value, got)
+		}
+		return ""
+	case "fails":
+		var want struct {
+			Code string `json:"code"`
+		}
+		if e := json.Unmarshal(env.Model, &want); e != nil {
+			return fmt.Sprintf("testgen: decode %s: %v", spec, e)
+		}
+		if err == nil {
+			return fmt.Sprintf("%s step %d: expected error %q, got nil", scenario, seq, want.Code)
+		}
+		if want.Code != "" && !errorHasCode(err, want.Code) {
+			return fmt.Sprintf("%s step %d: expected error code %q, got %v", scenario, seq, want.Code, err)
+		}
+		return ""
+	case "succeeds":
+		if err != nil {
+			return fmt.Sprintf("%s step %d: unexpected error: %v", scenario, seq, err)
 		}
 		return ""
 	}
-	if err != nil {
-		return fmt.Sprintf("%s step %d: unexpected error: %v", scenario, seq, err)
-	}
-	if want.Result != "" && !resultMatches(want.Result, out) {
-		got, _ := json.Marshal(out)
-		return fmt.Sprintf("%s step %d: result %s is not a subset of %s", scenario, seq, want.Result, got)
-	}
-	return ""
+	return fmt.Sprintf("%s step %d: no expectation (kind %q)", scenario, seq, env.Kind)
 }
 
 // expect fails the test unless the outcome meets its expectation.
-func expect(t *testing.T, scenario string, seq int, out any, err error, expectJSON string) {
+func expect(t *testing.T, scenario string, seq int, out any, err error, spec string) {
 	t.Helper()
-	if msg := check(scenario, seq, out, err, expectJSON); msg != "" {
+	if msg := check(scenario, seq, out, err, spec); msg != "" {
 		t.Fatal(msg)
 	}
 }
@@ -350,23 +369,23 @@ func probeTimedOut(err error) bool {
 
 // expectProbe is expect for a probe's read: a read that timed out fails the step with that, instead
 // of being judged against the expectation (an expected error would otherwise accept the timeout).
-func expectProbe(t *testing.T, scenario string, seq int, out any, err error, expectJSON string) {
+func expectProbe(t *testing.T, scenario string, seq int, out any, err error, spec string) {
 	t.Helper()
 	if probeTimedOut(err) {
 		t.Fatalf("%s step %d: probe timed out: %v", scenario, seq, err)
 	}
-	expect(t, scenario, seq, out, err, expectJSON)
+	expect(t, scenario, seq, out, err, spec)
 }
 
-// held reports whether the outcome of run already meets expectJSON: the pre-state
+// held reports whether the outcome of run already meets spec: the pre-state
 // reading of the differential. A read that timed out held nothing: it does not count as the
 // expectation already being true.
-func held(scenario string, seq int, run func() (any, error), expectJSON string) bool {
+func held(scenario string, seq int, run func() (any, error), spec string) bool {
 	out, err := run()
 	if probeTimedOut(err) {
 		return false
 	}
-	return check(scenario, seq, out, err, expectJSON) == ""
+	return check(scenario, seq, out, err, spec) == ""
 }
 
 // differential fails a step whose every probe expectation held before the step

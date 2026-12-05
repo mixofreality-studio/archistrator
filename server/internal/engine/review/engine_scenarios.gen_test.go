@@ -54,7 +54,7 @@ func TestScenario_commit_to_a_project_option_P1(t *testing.T) {
                           "reviewEngine"
                         ]}`, &in1)
 		out1, err1 = subject.ProposeReviews(h.EngineContext(t), in1.Change, in1.ActivityType, in1.LifecyclePhase, in1.ComponentID, in1.Policy, in1.FloorTouched, in1.Contracts)
-		expect(t, "commit-to-a-project-option-P1", 1, out1, err1, `{"result":"{\"RequiresHuman\": true}","errorExpected":false}`)
+		expect(t, "commit-to-a-project-option-P1", 1, out1, err1, `{"kind":"returns","model":{"value":{"RequiresHuman":true}}}`)
 	})
 }
 
@@ -94,7 +94,7 @@ func TestScenario_commit_to_a_project_option_P2(t *testing.T) {
                           "reviewEngine"
                         ]}`, &in1)
 		out1, err1 = subject.ProposeReviews(h.EngineContext(t), in1.Change, in1.ActivityType, in1.LifecyclePhase, in1.ComponentID, in1.Policy, in1.FloorTouched, in1.Contracts)
-		expect(t, "commit-to-a-project-option-P2", 1, out1, err1, `{"result":"{\"RequiresHuman\": true}","errorExpected":false}`)
+		expect(t, "commit-to-a-project-option-P2", 1, out1, err1, `{"kind":"returns","model":{"value":{"RequiresHuman":true}}}`)
 	})
 }
 
@@ -134,7 +134,7 @@ func TestScenario_commit_to_a_project_option_P3(t *testing.T) {
                           "reviewEngine"
                         ]}`, &in1)
 		out1, err1 = subject.ProposeReviews(h.EngineContext(t), in1.Change, in1.ActivityType, in1.LifecyclePhase, in1.ComponentID, in1.Policy, in1.FloorTouched, in1.Contracts)
-		expect(t, "commit-to-a-project-option-P3", 1, out1, err1, `{"result":"{\"RequiresHuman\": true}","errorExpected":false}`)
+		expect(t, "commit-to-a-project-option-P3", 1, out1, err1, `{"kind":"returns","model":{"value":{"RequiresHuman":true}}}`)
 	})
 }
 
@@ -188,7 +188,7 @@ func TestScenario_execute_a_project_activity_P1(t *testing.T) {
                           "task": "glossaryDraft"
                         }}`, &in1)
 		out1, err1 = subject.DeriveTaskSpec(h.EngineContext(t), in1.Project, in1.Facts)
-		expect(t, "execute-a-project-activity-P1", 1, out1, err1, `{"result":"{\"activity\": \"requirements\", \"task\": \"glossaryDraft\", \"identity\": {\"kind\": \"dispatch\", \"command\": \"glossary-draft\"}, \"editScope\": {\"stateOnly\": true}}","errorExpected":false}`)
+		expect(t, "execute-a-project-activity-P1", 1, out1, err1, `{"kind":"returns","model":{"value":{"activity":"requirements","task":"glossaryDraft","identity":{"kind":"dispatch","command":"glossary-draft"},"editScope":{"stateOnly":true}}}}`)
 		// step 2: TaskSpecHash (node dispatch-task; guards task-kind=dispatch, exit-met=yes)
 		var out2 any
 		var err2 error
@@ -241,14 +241,14 @@ func TestScenario_execute_a_project_activity_P1(t *testing.T) {
                           }
                         }}`, &in2)
 		out2, err2 = subject.TaskSpecHash(h.EngineContext(t), in2.Spec)
-		expect(t, "execute-a-project-activity-P1", 2, out2, err2, `{"result":"\"3ea43c1afef3a6aae20ba64c78d4c7dfbe263e962ef83319134281d79ded3dd8\"","errorExpected":false}`)
+		expect(t, "execute-a-project-activity-P1", 2, out2, err2, `{"kind":"returns","model":{"value":"3ea43c1afef3a6aae20ba64c78d4c7dfbe263e962ef83319134281d79ded3dd8"}}`)
 		// step 3: AdmitArtifact (node observe-validate; guards task-kind=dispatch, exit-met=yes)
 		var out3 any
 		var err3 error
 		var in3 inputExecuteAProjectActivityP1S3
 		mustUnmarshal(t, `{"project":"{\"id\": \"stp-review-admit\", \"serviceContracts\": {\"x\": {\"component\": \"x\", \"layer\": \"Manager\", \"goPackage\": \"internal/manager/x\", \"title\": \"x\", \"interface\": {\"name\": \"X\", \"layer\": \"manager\", \"operations\": [{\"name\": \"Op\", \"params\": [], \"error\": true}]}}}}","kind":"serviceContract","appgenConfig":"","goMod":""}`, &in3)
 		out3, err3 = subject.AdmitArtifact(h.EngineContext(t), in3.Project, in3.Kind, in3.AppgenConfig, in3.GoMod)
-		expect(t, "execute-a-project-activity-P1", 3, out3, err3, `{"result":"[{\"consumer\": \"modelgen\", \"path\": \"\", \"severity\": \"local\", \"tier\": \"tier1\"}]","errorExpected":false}`)
+		expect(t, "execute-a-project-activity-P1", 3, out3, err3, `{"kind":"returns","model":{"value":[{"consumer":"modelgen","path":"","severity":"local","tier":"tier1"}]}}`)
 	})
 }
 
@@ -302,7 +302,7 @@ func TestScenario_execute_a_project_activity_P2(t *testing.T) {
                           "task": "glossaryDraft"
                         }}`, &in1)
 		out1, err1 = subject.DeriveTaskSpec(h.EngineContext(t), in1.Project, in1.Facts)
-		expect(t, "execute-a-project-activity-P2", 1, out1, err1, `{"result":"{\"activity\": \"requirements\", \"task\": \"glossaryDraft\", \"identity\": {\"kind\": \"dispatch\", \"command\": \"glossary-draft\"}, \"editScope\": {\"stateOnly\": true}}","errorExpected":false}`)
+		expect(t, "execute-a-project-activity-P2", 1, out1, err1, `{"kind":"returns","model":{"value":{"activity":"requirements","task":"glossaryDraft","identity":{"kind":"dispatch","command":"glossary-draft"},"editScope":{"stateOnly":true}}}}`)
 		// step 2: TaskSpecHash (node dispatch-task; guards task-kind=dispatch, exit-met=no, retry-remain=no: exhausted, operator-intervened=yes)
 		var out2 any
 		var err2 error
@@ -355,14 +355,14 @@ func TestScenario_execute_a_project_activity_P2(t *testing.T) {
                           }
                         }}`, &in2)
 		out2, err2 = subject.TaskSpecHash(h.EngineContext(t), in2.Spec)
-		expect(t, "execute-a-project-activity-P2", 2, out2, err2, `{"result":"\"3ea43c1afef3a6aae20ba64c78d4c7dfbe263e962ef83319134281d79ded3dd8\"","errorExpected":false}`)
+		expect(t, "execute-a-project-activity-P2", 2, out2, err2, `{"kind":"returns","model":{"value":"3ea43c1afef3a6aae20ba64c78d4c7dfbe263e962ef83319134281d79ded3dd8"}}`)
 		// step 3: AdmitArtifact (node observe-validate; guards task-kind=dispatch, exit-met=no, retry-remain=no: exhausted, operator-intervened=yes)
 		var out3 any
 		var err3 error
 		var in3 inputExecuteAProjectActivityP2S3
 		mustUnmarshal(t, `{"project":"{\"id\": \"stp-review-admit\"}","kind":"serviceContract","appgenConfig":"not json","goMod":""}`, &in3)
 		out3, err3 = subject.AdmitArtifact(h.EngineContext(t), in3.Project, in3.Kind, in3.AppgenConfig, in3.GoMod)
-		expect(t, "execute-a-project-activity-P2", 3, out3, err3, `{"errorExpected":true,"errorCode":"ContractMisuse"}`)
+		expect(t, "execute-a-project-activity-P2", 3, out3, err3, `{"kind":"fails","model":{"code":"ContractMisuse"}}`)
 	})
 }
 
@@ -413,7 +413,7 @@ func TestScenario_execute_a_project_activity_P3(t *testing.T) {
                           "reviewEngine"
                         ]}`, &in1)
 		out1, err1 = subject.ProposeReviews(h.EngineContext(t), in1.Change, in1.ActivityType, in1.LifecyclePhase, in1.ComponentID, in1.Policy, in1.FloorTouched, in1.Contracts)
-		expect(t, "execute-a-project-activity-P3", 1, out1, err1, `{"result":"{\"RequiresHuman\": false, \"ArtifactKind\": \"Construction\"}","errorExpected":false}`)
+		expect(t, "execute-a-project-activity-P3", 1, out1, err1, `{"kind":"returns","model":{"value":{"RequiresHuman":false,"ArtifactKind":"Construction"}}}`)
 		// step 2: ProposeReviews (node requires-human; guards task-kind=review, requires-human=agents only, verdict=approve)
 		var out2 any
 		var err2 error
@@ -433,7 +433,7 @@ func TestScenario_execute_a_project_activity_P3(t *testing.T) {
                           "reviewEngine"
                         ]}`, &in2)
 		out2, err2 = subject.ProposeReviews(h.EngineContext(t), in2.Change, in2.ActivityType, in2.LifecyclePhase, in2.ComponentID, in2.Policy, in2.FloorTouched, in2.Contracts)
-		expect(t, "execute-a-project-activity-P3", 2, out2, err2, `{"result":"{\"RequiresHuman\": false, \"ArtifactKind\": \"Construction\"}","errorExpected":false}`)
+		expect(t, "execute-a-project-activity-P3", 2, out2, err2, `{"kind":"returns","model":{"value":{"RequiresHuman":false,"ArtifactKind":"Construction"}}}`)
 	})
 }
 
@@ -484,7 +484,7 @@ func TestScenario_execute_a_project_activity_P4(t *testing.T) {
                           "reviewEngine"
                         ]}`, &in1)
 		out1, err1 = subject.ProposeReviews(h.EngineContext(t), in1.Change, in1.ActivityType, in1.LifecyclePhase, in1.ComponentID, in1.Policy, in1.FloorTouched, in1.Contracts)
-		expect(t, "execute-a-project-activity-P4", 1, out1, err1, `{"result":"{\"RequiresHuman\": true, \"ArtifactKind\": \"Construction\"}","errorExpected":false}`)
+		expect(t, "execute-a-project-activity-P4", 1, out1, err1, `{"kind":"returns","model":{"value":{"RequiresHuman":true,"ArtifactKind":"Construction"}}}`)
 		// step 2: ProposeReviews (node requires-human; guards task-kind=review, requires-human=human required, verdict=approve)
 		var out2 any
 		var err2 error
@@ -504,7 +504,7 @@ func TestScenario_execute_a_project_activity_P4(t *testing.T) {
                           "reviewEngine"
                         ]}`, &in2)
 		out2, err2 = subject.ProposeReviews(h.EngineContext(t), in2.Change, in2.ActivityType, in2.LifecyclePhase, in2.ComponentID, in2.Policy, in2.FloorTouched, in2.Contracts)
-		expect(t, "execute-a-project-activity-P4", 2, out2, err2, `{"result":"{\"RequiresHuman\": true, \"ArtifactKind\": \"Construction\"}","errorExpected":false}`)
+		expect(t, "execute-a-project-activity-P4", 2, out2, err2, `{"kind":"returns","model":{"value":{"RequiresHuman":true,"ArtifactKind":"Construction"}}}`)
 	})
 }
 
@@ -577,7 +577,7 @@ func TestScenario_execute_a_project_activity_P5(t *testing.T) {
                           "task": "glossaryDraft"
                         }}`, &in1)
 		out1, err1 = subject.DeriveTaskSpec(h.EngineContext(t), in1.Project, in1.Facts)
-		expect(t, "execute-a-project-activity-P5", 1, out1, err1, `{"result":"{\"activity\": \"requirements\", \"task\": \"glossaryDraft\", \"identity\": {\"kind\": \"dispatch\", \"command\": \"glossary-draft\"}, \"editScope\": {\"stateOnly\": true}}","errorExpected":false}`)
+		expect(t, "execute-a-project-activity-P5", 1, out1, err1, `{"kind":"returns","model":{"value":{"activity":"requirements","task":"glossaryDraft","identity":{"kind":"dispatch","command":"glossary-draft"},"editScope":{"stateOnly":true}}}}`)
 		// step 2: TaskSpecHash (node dispatch-task; guards task-kind=dispatch, exit-met=no, retry-remain=yes: retry, exit-met=yes)
 		var out2 any
 		var err2 error
@@ -630,14 +630,14 @@ func TestScenario_execute_a_project_activity_P5(t *testing.T) {
                           }
                         }}`, &in2)
 		out2, err2 = subject.TaskSpecHash(h.EngineContext(t), in2.Spec)
-		expect(t, "execute-a-project-activity-P5", 2, out2, err2, `{"result":"\"3ea43c1afef3a6aae20ba64c78d4c7dfbe263e962ef83319134281d79ded3dd8\"","errorExpected":false}`)
+		expect(t, "execute-a-project-activity-P5", 2, out2, err2, `{"kind":"returns","model":{"value":"3ea43c1afef3a6aae20ba64c78d4c7dfbe263e962ef83319134281d79ded3dd8"}}`)
 		// step 3: AdmitArtifact (node observe-validate; guards task-kind=dispatch, exit-met=no, retry-remain=yes: retry, exit-met=yes)
 		var out3 any
 		var err3 error
 		var in3 inputExecuteAProjectActivityP5S3
 		mustUnmarshal(t, `{"project":"{\"id\": \"admit-config-fixture\", \"version\": 1, \"slots\": {\"6\": {\"kind\": 6, \"model\": {\"deployment\": {\"deliveryStyle\": \"cloud\", \"containers\": [{\"key\": \"order-app\", \"name\": \"order-app\", \"components\": [\"orderManager\", \"messageBus\"]}], \"settings\": [{\"name\": \"listenAddr\", \"type\": \"string\", \"default\": \":8080\", \"env\": \"ORDER_LISTEN_ADDR\", \"description\": \"HTTP listen address.\"}], \"environments\": [{\"profile\": \"local\", \"title\": \"Local\"}], \"infrastructure\": [{\"key\": \"temporal\", \"substrate\": \"temporal\", \"profiles\": [\"local\"], \"presence\": \"required\"}], \"bindings\": [{\"component\": \"messageBus\", \"presence\": \"required\", \"perProfile\": {\"local\": {\"variant\": \"Temporal\", \"infra\": [\"temporal\"]}}}]}}}}, \"serviceContracts\": {\"orderManager\": {\"component\": \"orderManager\", \"layer\": \"Manager\", \"goPackage\": \"internal/manager/order\", \"title\": \"order contract\", \"deps\": [{\"name\": \"messageBus\", \"component\": \"messageBus\"}], \"$defs\": {\"OrderID\": {\"type\": \"string\"}}, \"interface\": {\"name\": \"OrderManager\", \"layer\": \"manager\", \"operations\": [{\"name\": \"PlaceOrder\", \"params\": [{\"name\": \"id\", \"schema\": {\"$ref\": \"#/$defs/OrderID\"}}], \"error\": true}]}}, \"messageBus\": {\"component\": \"messageBus\", \"layer\": \"Utility\", \"infra\": [\"Temporal\"], \"goPackage\": \"internal/utility/messagebus\", \"title\": \"messagebus contract\", \"$defs\": {\"ExecutionID\": {\"type\": \"string\"}}, \"interface\": {\"name\": \"MessageBus\", \"layer\": \"utility\", \"operations\": [{\"name\": \"DeliverSignal\", \"params\": [{\"name\": \"targetExecutionID\", \"schema\": {\"$ref\": \"#/$defs/ExecutionID\"}}], \"error\": true}]}}}}","kind":"serviceContract","appgenConfig":"","goMod":"module example.com/app\n\ngo 1.25\n"}`, &in3)
 		out3, err3 = subject.AdmitArtifact(h.EngineContext(t), in3.Project, in3.Kind, in3.AppgenConfig, in3.GoMod)
-		expect(t, "execute-a-project-activity-P5", 3, out3, err3, `{"result":"[{\"consumer\": \"appgen compose\", \"path\": \"cmd/server/main.gen.go\", \"severity\": \"local\", \"tier\": \"tier1\"}, {\"consumer\": \"appgen scenariocompose\", \"path\": \"internal/scenariocompose/compose.gen.go\", \"severity\": \"local\", \"tier\": \"tier1\"}]","errorExpected":false}`)
+		expect(t, "execute-a-project-activity-P5", 3, out3, err3, `{"kind":"returns","model":{"value":[{"consumer":"appgen compose","path":"cmd/server/main.gen.go","severity":"local","tier":"tier1"},{"consumer":"appgen scenariocompose","path":"internal/scenariocompose/compose.gen.go","severity":"local","tier":"tier1"}]}}`)
 		// step 4: DeriveTaskSpec (node dispatch-task; guards task-kind=dispatch, exit-met=no, retry-remain=yes: retry, exit-met=yes)
 		var out4 any
 		var err4 error
@@ -663,7 +663,7 @@ func TestScenario_execute_a_project_activity_P5(t *testing.T) {
                           "task": "glossaryDraft"
                         }}`, &in4)
 		out4, err4 = subject.DeriveTaskSpec(h.EngineContext(t), in4.Project, in4.Facts)
-		expect(t, "execute-a-project-activity-P5", 4, out4, err4, `{"result":"{\"activity\": \"requirements\", \"task\": \"glossaryDraft\", \"identity\": {\"kind\": \"dispatch\", \"command\": \"glossary-draft\"}, \"editScope\": {\"stateOnly\": true}}","errorExpected":false}`)
+		expect(t, "execute-a-project-activity-P5", 4, out4, err4, `{"kind":"returns","model":{"value":{"activity":"requirements","task":"glossaryDraft","identity":{"kind":"dispatch","command":"glossary-draft"},"editScope":{"stateOnly":true}}}}`)
 		// step 5: TaskSpecHash (node dispatch-task; guards task-kind=dispatch, exit-met=no, retry-remain=yes: retry, exit-met=yes)
 		var out5 any
 		var err5 error
@@ -716,14 +716,14 @@ func TestScenario_execute_a_project_activity_P5(t *testing.T) {
                           }
                         }}`, &in5)
 		out5, err5 = subject.TaskSpecHash(h.EngineContext(t), in5.Spec)
-		expect(t, "execute-a-project-activity-P5", 5, out5, err5, `{"result":"\"3ea43c1afef3a6aae20ba64c78d4c7dfbe263e962ef83319134281d79ded3dd8\"","errorExpected":false}`)
+		expect(t, "execute-a-project-activity-P5", 5, out5, err5, `{"kind":"returns","model":{"value":"3ea43c1afef3a6aae20ba64c78d4c7dfbe263e962ef83319134281d79ded3dd8"}}`)
 		// step 6: AdmitArtifact (node observe-validate; guards task-kind=dispatch, exit-met=no, retry-remain=yes: retry, exit-met=yes)
 		var out6 any
 		var err6 error
 		var in6 inputExecuteAProjectActivityP5S6
 		mustUnmarshal(t, `{"project":"{\"id\": \"admit-config-fixture\", \"version\": 1, \"slots\": {\"6\": {\"kind\": 6, \"model\": {\"deployment\": {\"deliveryStyle\": \"cloud\", \"containers\": [{\"key\": \"order-app\", \"name\": \"order-app\", \"components\": [\"orderManager\", \"messageBus\"]}], \"settings\": [{\"name\": \"listenAddr\", \"type\": \"string\", \"default\": \":8080\", \"env\": \"ORDER_LISTEN_ADDR\", \"description\": \"HTTP listen address.\"}], \"environments\": [{\"profile\": \"local\", \"title\": \"Local\"}], \"infrastructure\": [{\"key\": \"temporal\", \"substrate\": \"temporal\", \"profiles\": [\"local\"], \"presence\": \"required\"}], \"bindings\": [{\"component\": \"messageBus\", \"presence\": \"required\", \"perProfile\": {\"local\": {\"variant\": \"Temporal\", \"infra\": [\"temporal\"]}}}]}}}}, \"serviceContracts\": {\"orderManager\": {\"component\": \"orderManager\", \"layer\": \"Manager\", \"goPackage\": \"internal/manager/order\", \"title\": \"order contract\", \"deps\": [{\"name\": \"messageBus\", \"component\": \"messageBus\"}], \"$defs\": {\"OrderID\": {\"type\": \"string\"}}, \"interface\": {\"name\": \"OrderManager\", \"layer\": \"manager\", \"operations\": [{\"name\": \"PlaceOrder\", \"params\": [{\"name\": \"id\", \"schema\": {\"$ref\": \"#/$defs/OrderID\"}}], \"error\": true}]}}, \"messageBus\": {\"component\": \"messageBus\", \"layer\": \"Utility\", \"infra\": [\"Temporal\"], \"goPackage\": \"internal/utility/messagebus\", \"title\": \"messagebus contract\", \"$defs\": {\"ExecutionID\": {\"type\": \"string\"}}, \"interface\": {\"name\": \"MessageBus\", \"layer\": \"utility\", \"operations\": [{\"name\": \"DeliverSignal\", \"params\": [{\"name\": \"targetExecutionID\", \"schema\": {\"$ref\": \"#/$defs/ExecutionID\"}}], \"error\": true}]}}}}","kind":"serviceContract","appgenConfig":"{\"variantConstructorNoError\":{\"messageBus/Temporal\":true}}","goMod":"module example.com/app\n\ngo 1.25\n"}`, &in6)
 		out6, err6 = subject.AdmitArtifact(h.EngineContext(t), in6.Project, in6.Kind, in6.AppgenConfig, in6.GoMod)
-		expect(t, "execute-a-project-activity-P5", 6, out6, err6, `{"result":"null","errorExpected":false}`)
+		expect(t, "execute-a-project-activity-P5", 6, out6, err6, `{"kind":"returns","model":{"value":[]}}`)
 	})
 }
 
@@ -777,7 +777,7 @@ func TestScenario_execute_a_project_activity_P6(t *testing.T) {
                           "task": "glossaryDraft"
                         }}`, &in1)
 		out1, err1 = subject.DeriveTaskSpec(h.EngineContext(t), in1.Project, in1.Facts)
-		expect(t, "execute-a-project-activity-P6", 1, out1, err1, `{"result":"{\"activity\": \"requirements\", \"task\": \"glossaryDraft\", \"identity\": {\"kind\": \"dispatch\", \"command\": \"glossary-draft\"}, \"editScope\": {\"stateOnly\": true}}","errorExpected":false}`)
+		expect(t, "execute-a-project-activity-P6", 1, out1, err1, `{"kind":"returns","model":{"value":{"activity":"requirements","task":"glossaryDraft","identity":{"kind":"dispatch","command":"glossary-draft"},"editScope":{"stateOnly":true}}}}`)
 		// step 2: TaskSpecHash (node dispatch-task; guards task-kind=dispatch, exit-met=no, retry-remain=no: exhausted, operator-intervened=no, operator-intervened=yes)
 		var out2 any
 		var err2 error
@@ -830,14 +830,14 @@ func TestScenario_execute_a_project_activity_P6(t *testing.T) {
                           }
                         }}`, &in2)
 		out2, err2 = subject.TaskSpecHash(h.EngineContext(t), in2.Spec)
-		expect(t, "execute-a-project-activity-P6", 2, out2, err2, `{"result":"\"3ea43c1afef3a6aae20ba64c78d4c7dfbe263e962ef83319134281d79ded3dd8\"","errorExpected":false}`)
+		expect(t, "execute-a-project-activity-P6", 2, out2, err2, `{"kind":"returns","model":{"value":"3ea43c1afef3a6aae20ba64c78d4c7dfbe263e962ef83319134281d79ded3dd8"}}`)
 		// step 3: AdmitArtifact (node observe-validate; guards task-kind=dispatch, exit-met=no, retry-remain=no: exhausted, operator-intervened=no, operator-intervened=yes)
 		var out3 any
 		var err3 error
 		var in3 inputExecuteAProjectActivityP6S3
 		mustUnmarshal(t, `{"project":"{\"id\": \"stp-review-admit\"}","kind":"serviceContract","appgenConfig":"","goMod":"go 1.25\n"}`, &in3)
 		out3, err3 = subject.AdmitArtifact(h.EngineContext(t), in3.Project, in3.Kind, in3.AppgenConfig, in3.GoMod)
-		expect(t, "execute-a-project-activity-P6", 3, out3, err3, `{"errorExpected":true,"errorCode":"ContractMisuse"}`)
+		expect(t, "execute-a-project-activity-P6", 3, out3, err3, `{"kind":"fails","model":{"code":"ContractMisuse"}}`)
 	})
 }
 
@@ -911,7 +911,7 @@ func TestScenario_execute_a_project_activity_P7(t *testing.T) {
                           "reviewEngine"
                         ]}`, &in1)
 		out1, err1 = subject.ProposeReviews(h.EngineContext(t), in1.Change, in1.ActivityType, in1.LifecyclePhase, in1.ComponentID, in1.Policy, in1.FloorTouched, in1.Contracts)
-		expect(t, "execute-a-project-activity-P7", 1, out1, err1, `{"result":"{\"RequiresHuman\": false, \"ArtifactKind\": \"DetailedDesign\"}","errorExpected":false}`)
+		expect(t, "execute-a-project-activity-P7", 1, out1, err1, `{"kind":"returns","model":{"value":{"RequiresHuman":false,"ArtifactKind":"DetailedDesign"}}}`)
 		// step 2: ProposeReviews (node requires-human; guards task-kind=review, requires-human=agents only, verdict=sendBack: reopens the judged task as revision n+1, task-kind=dispatch, exit-met=yes)
 		var out2 any
 		var err2 error
@@ -935,7 +935,7 @@ func TestScenario_execute_a_project_activity_P7(t *testing.T) {
                           "reviewEngine"
                         ]}`, &in2)
 		out2, err2 = subject.ProposeReviews(h.EngineContext(t), in2.Change, in2.ActivityType, in2.LifecyclePhase, in2.ComponentID, in2.Policy, in2.FloorTouched, in2.Contracts)
-		expect(t, "execute-a-project-activity-P7", 2, out2, err2, `{"result":"{\"RequiresHuman\": false, \"ArtifactKind\": \"DetailedDesign\"}","errorExpected":false}`)
+		expect(t, "execute-a-project-activity-P7", 2, out2, err2, `{"kind":"returns","model":{"value":{"RequiresHuman":false,"ArtifactKind":"DetailedDesign"}}}`)
 		// step 3: DeriveTaskSpec (node dispatch-task; guards task-kind=review, requires-human=agents only, verdict=sendBack: reopens the judged task as revision n+1, task-kind=dispatch, exit-met=yes)
 		var out3 any
 		var err3 error
@@ -961,7 +961,7 @@ func TestScenario_execute_a_project_activity_P7(t *testing.T) {
                           "task": "glossaryDraft"
                         }}`, &in3)
 		out3, err3 = subject.DeriveTaskSpec(h.EngineContext(t), in3.Project, in3.Facts)
-		expect(t, "execute-a-project-activity-P7", 3, out3, err3, `{"result":"{\"activity\": \"requirements\", \"task\": \"glossaryDraft\", \"identity\": {\"kind\": \"dispatch\", \"command\": \"glossary-draft\"}, \"editScope\": {\"stateOnly\": true}}","errorExpected":false}`)
+		expect(t, "execute-a-project-activity-P7", 3, out3, err3, `{"kind":"returns","model":{"value":{"activity":"requirements","task":"glossaryDraft","identity":{"kind":"dispatch","command":"glossary-draft"},"editScope":{"stateOnly":true}}}}`)
 		// step 4: TaskSpecHash (node dispatch-task; guards task-kind=review, requires-human=agents only, verdict=sendBack: reopens the judged task as revision n+1, task-kind=dispatch, exit-met=yes)
 		var out4 any
 		var err4 error
@@ -1014,14 +1014,14 @@ func TestScenario_execute_a_project_activity_P7(t *testing.T) {
                           }
                         }}`, &in4)
 		out4, err4 = subject.TaskSpecHash(h.EngineContext(t), in4.Spec)
-		expect(t, "execute-a-project-activity-P7", 4, out4, err4, `{"result":"\"3ea43c1afef3a6aae20ba64c78d4c7dfbe263e962ef83319134281d79ded3dd8\"","errorExpected":false}`)
+		expect(t, "execute-a-project-activity-P7", 4, out4, err4, `{"kind":"returns","model":{"value":"3ea43c1afef3a6aae20ba64c78d4c7dfbe263e962ef83319134281d79ded3dd8"}}`)
 		// step 5: AdmitArtifact (node observe-validate; guards task-kind=review, requires-human=agents only, verdict=sendBack: reopens the judged task as revision n+1, task-kind=dispatch, exit-met=yes)
 		var out5 any
 		var err5 error
 		var in5 inputExecuteAProjectActivityP7S5
 		mustUnmarshal(t, `{"project":"{\"id\": \"stp-review-admit\", \"serviceContracts\": {\"x\": {\"component\": \"x\", \"layer\": \"Manager\", \"goPackage\": \"internal/manager/x\", \"title\": \"x\", \"interface\": {\"name\": \"X\", \"layer\": \"manager\", \"operations\": [{\"name\": \"Op\", \"params\": [], \"error\": true}]}}}}","kind":"serviceContract","appgenConfig":"","goMod":""}`, &in5)
 		out5, err5 = subject.AdmitArtifact(h.EngineContext(t), in5.Project, in5.Kind, in5.AppgenConfig, in5.GoMod)
-		expect(t, "execute-a-project-activity-P7", 5, out5, err5, `{"result":"[{\"consumer\": \"modelgen\", \"path\": \"\", \"severity\": \"local\", \"tier\": \"tier1\"}]","errorExpected":false}`)
+		expect(t, "execute-a-project-activity-P7", 5, out5, err5, `{"kind":"returns","model":{"value":[{"consumer":"modelgen","path":"","severity":"local","tier":"tier1"}]}}`)
 	})
 }
 
@@ -1032,42 +1032,61 @@ func mustUnmarshal(t *testing.T, raw string, into any) {
 	}
 }
 
-// check judges one outcome against its expectation: an expected error must
-// arrive (carrying the expected code, when one is named); an unexpected error
-// fails; a named result must be a JSON subset of the marshalled outcome. It
-// returns "" when the expectation holds, the failure otherwise.
-func check(scenario string, seq int, out any, err error, expectJSON string) string {
-	var want struct {
-		Result        string `json:"result"`
-		ErrorExpected bool   `json:"errorExpected"`
-		ErrorCode     string `json:"errorCode"`
+// check judges one outcome against its Expect envelope: returns needs no error and a result that is a
+// JSON subset of the marshalled outcome; fails needs an error (carrying the code, when one is named);
+// succeeds needs no error and ignores the result. It returns "" when the expectation holds, the failure
+// otherwise.
+func check(scenario string, seq int, out any, err error, spec string) string {
+	var env struct {
+		Kind  string          `json:"kind"`
+		Model json.RawMessage `json:"model"`
 	}
-	if e := json.Unmarshal([]byte(expectJSON), &want); e != nil {
-		return fmt.Sprintf("testgen: decode %s: %v", expectJSON, e)
+	if e := json.Unmarshal([]byte(spec), &env); e != nil {
+		return fmt.Sprintf("testgen: decode %s: %v", spec, e)
 	}
-	if want.ErrorExpected {
-		if err == nil {
-			return fmt.Sprintf("%s step %d: expected error %q, got nil", scenario, seq, want.ErrorCode)
+	switch env.Kind {
+	case "returns":
+		var want struct {
+			Value json.RawMessage `json:"value"`
 		}
-		if want.ErrorCode != "" && !errorHasCode(err, want.ErrorCode) {
-			return fmt.Sprintf("%s step %d: expected error code %q, got %v", scenario, seq, want.ErrorCode, err)
+		if e := json.Unmarshal(env.Model, &want); e != nil {
+			return fmt.Sprintf("testgen: decode %s: %v", spec, e)
+		}
+		if err != nil {
+			return fmt.Sprintf("%s step %d: unexpected error: %v", scenario, seq, err)
+		}
+		if !resultMatches(string(want.Value), out) {
+			got, _ := json.Marshal(out)
+			return fmt.Sprintf("%s step %d: result %s is not a subset of %s", scenario, seq, want.Value, got)
+		}
+		return ""
+	case "fails":
+		var want struct {
+			Code string `json:"code"`
+		}
+		if e := json.Unmarshal(env.Model, &want); e != nil {
+			return fmt.Sprintf("testgen: decode %s: %v", spec, e)
+		}
+		if err == nil {
+			return fmt.Sprintf("%s step %d: expected error %q, got nil", scenario, seq, want.Code)
+		}
+		if want.Code != "" && !errorHasCode(err, want.Code) {
+			return fmt.Sprintf("%s step %d: expected error code %q, got %v", scenario, seq, want.Code, err)
+		}
+		return ""
+	case "succeeds":
+		if err != nil {
+			return fmt.Sprintf("%s step %d: unexpected error: %v", scenario, seq, err)
 		}
 		return ""
 	}
-	if err != nil {
-		return fmt.Sprintf("%s step %d: unexpected error: %v", scenario, seq, err)
-	}
-	if want.Result != "" && !resultMatches(want.Result, out) {
-		got, _ := json.Marshal(out)
-		return fmt.Sprintf("%s step %d: result %s is not a subset of %s", scenario, seq, want.Result, got)
-	}
-	return ""
+	return fmt.Sprintf("%s step %d: no expectation (kind %q)", scenario, seq, env.Kind)
 }
 
 // expect fails the test unless the outcome meets its expectation.
-func expect(t *testing.T, scenario string, seq int, out any, err error, expectJSON string) {
+func expect(t *testing.T, scenario string, seq int, out any, err error, spec string) {
 	t.Helper()
-	if msg := check(scenario, seq, out, err, expectJSON); msg != "" {
+	if msg := check(scenario, seq, out, err, spec); msg != "" {
 		t.Fatal(msg)
 	}
 }
@@ -1080,23 +1099,23 @@ func probeTimedOut(err error) bool {
 
 // expectProbe is expect for a probe's read: a read that timed out fails the step with that, instead
 // of being judged against the expectation (an expected error would otherwise accept the timeout).
-func expectProbe(t *testing.T, scenario string, seq int, out any, err error, expectJSON string) {
+func expectProbe(t *testing.T, scenario string, seq int, out any, err error, spec string) {
 	t.Helper()
 	if probeTimedOut(err) {
 		t.Fatalf("%s step %d: probe timed out: %v", scenario, seq, err)
 	}
-	expect(t, scenario, seq, out, err, expectJSON)
+	expect(t, scenario, seq, out, err, spec)
 }
 
-// held reports whether the outcome of run already meets expectJSON: the pre-state
+// held reports whether the outcome of run already meets spec: the pre-state
 // reading of the differential. A read that timed out held nothing: it does not count as the
 // expectation already being true.
-func held(scenario string, seq int, run func() (any, error), expectJSON string) bool {
+func held(scenario string, seq int, run func() (any, error), spec string) bool {
 	out, err := run()
 	if probeTimedOut(err) {
 		return false
 	}
-	return check(scenario, seq, out, err, expectJSON) == ""
+	return check(scenario, seq, out, err, spec) == ""
 }
 
 // differential fails a step whose every probe expectation held before the step

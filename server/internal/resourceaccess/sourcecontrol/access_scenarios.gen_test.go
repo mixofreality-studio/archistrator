@@ -63,7 +63,7 @@ func TestScenario_ask_a_clarifying_question_during_review_P2(t *testing.T) {
                             "ExpiresAt": "9999-12-31T00:00:00Z"
                           }}`, &in)
 			aout, aerr = subject.CommitManagedFiles(h.ResourceAccessContext(t, "arrange-1"), in.Repo, in.Files, in.Cred)
-			expect(t, "ask-a-clarifying-question-during-review-P2 arrange 1", 0, aout, aerr, `{"errorExpected":false}`)
+			expect(t, "ask-a-clarifying-question-during-review-P2 arrange 1", 0, aout, aerr, `{"kind":"succeeds","model":{}}`)
 		}
 		// step 1: ProjectRepo (node dispatch-answer-job; guards artifact-state=[yes: session branch], answer-ran=[no: dispatch miss])
 		var out1 any
@@ -71,7 +71,7 @@ func TestScenario_ask_a_clarifying_question_during_review_P2(t *testing.T) {
 		var in1 inputAskAClarifyingQuestionDuringReviewP2S1
 		mustUnmarshal(t, `{"projectID":"stp-sca-acq-p2"}`, &in1)
 		out1, err1 = subject.ProjectRepo(h.ResourceAccessContext(t, "1"), in1.ProjectID)
-		expect(t, "ask-a-clarifying-question-during-review-P2", 1, out1, err1, `{"result":"{\"Repo\":\"local|local/stp-sca-acq-p2\",\"WebURL\":\"\",\"Found\":true}","errorExpected":false}`)
+		expect(t, "ask-a-clarifying-question-during-review-P2", 1, out1, err1, `{"kind":"returns","model":{"value":{"Repo":"local|local/stp-sca-acq-p2","WebURL":"","Found":true}}}`)
 		// step 2: ReadManagedFile (node dispatch-answer-job; guards artifact-state=[yes: session branch], answer-ran=[no: dispatch miss])
 		var out2 any
 		var err2 error
@@ -81,7 +81,7 @@ func TestScenario_ask_a_clarifying_question_during_review_P2(t *testing.T) {
                           "ExpiresAt": "9999-12-31T00:00:00Z"
                         }}`, &in2)
 		out2, err2 = subject.ReadManagedFile(h.ResourceAccessContext(t, "2"), in2.Repo, in2.Path, in2.Cred)
-		expect(t, "ask-a-clarifying-question-during-review-P2", 2, out2, err2, `{"result":"{\"Content\":\"eyJ2ZXJzaW9uIjoidGVzdCJ9\",\"Found\":true}","errorExpected":false}`)
+		expect(t, "ask-a-clarifying-question-during-review-P2", 2, out2, err2, `{"kind":"returns","model":{"value":{"Content":"eyJ2ZXJzaW9uIjoidGVzdCJ9","Found":true}}}`)
 	})
 }
 
@@ -130,7 +130,7 @@ func TestScenario_ask_a_clarifying_question_during_review_P4(t *testing.T) {
                             "ExpiresAt": "9999-12-31T00:00:00Z"
                           }}`, &in)
 			aout, aerr = subject.CommitManagedFiles(h.ResourceAccessContext(t, "arrange-1"), in.Repo, in.Files, in.Cred)
-			expect(t, "ask-a-clarifying-question-during-review-P4 arrange 1", 0, aout, aerr, `{"errorExpected":false}`)
+			expect(t, "ask-a-clarifying-question-during-review-P4 arrange 1", 0, aout, aerr, `{"kind":"succeeds","model":{}}`)
 		}
 		// step 1: ProjectRepo (node dispatch-answer-job; guards artifact-state=[no: committed], answer-ran=[no: dispatch miss])
 		var out1 any
@@ -138,7 +138,7 @@ func TestScenario_ask_a_clarifying_question_during_review_P4(t *testing.T) {
 		var in1 inputAskAClarifyingQuestionDuringReviewP4S1
 		mustUnmarshal(t, `{"projectID":"stp-sca-acq-p4"}`, &in1)
 		out1, err1 = subject.ProjectRepo(h.ResourceAccessContext(t, "1"), in1.ProjectID)
-		expect(t, "ask-a-clarifying-question-during-review-P4", 1, out1, err1, `{"result":"{\"Repo\":\"local|local/stp-sca-acq-p4\",\"WebURL\":\"\",\"Found\":true}","errorExpected":false}`)
+		expect(t, "ask-a-clarifying-question-during-review-P4", 1, out1, err1, `{"kind":"returns","model":{"value":{"Repo":"local|local/stp-sca-acq-p4","WebURL":"","Found":true}}}`)
 		// step 2: ReadManagedFile (node dispatch-answer-job; guards artifact-state=[no: committed], answer-ran=[no: dispatch miss])
 		var out2 any
 		var err2 error
@@ -148,7 +148,7 @@ func TestScenario_ask_a_clarifying_question_during_review_P4(t *testing.T) {
                           "ExpiresAt": "9999-12-31T00:00:00Z"
                         }}`, &in2)
 		out2, err2 = subject.ReadManagedFile(h.ResourceAccessContext(t, "2"), in2.Repo, in2.Path, in2.Cred)
-		expect(t, "ask-a-clarifying-question-during-review-P4", 2, out2, err2, `{"result":"{\"Content\":\"eyJ2ZXJzaW9uIjoidGVzdCJ9\",\"Found\":true}","errorExpected":false}`)
+		expect(t, "ask-a-clarifying-question-during-review-P4", 2, out2, err2, `{"kind":"returns","model":{"value":{"Content":"eyJ2ZXJzaW9uIjoidGVzdCJ9","Found":true}}}`)
 	})
 }
 
@@ -195,14 +195,14 @@ func TestScenario_execute_a_project_activity_P1(t *testing.T) {
 		var in1 inputExecuteAProjectActivityP1S1
 		mustUnmarshal(t, `{"projectID":"stp-sca-eapa-p1"}`, &in1)
 		out1, err1 = subject.ProjectRepo(h.ResourceAccessContext(t, "1"), in1.ProjectID)
-		expect(t, "execute-a-project-activity-P1", 1, out1, err1, `{"result":"{\"Repo\":\"local|local/stp-sca-eapa-p1\",\"WebURL\":\"\",\"Found\":true}","errorExpected":false}`)
+		expect(t, "execute-a-project-activity-P1", 1, out1, err1, `{"kind":"returns","model":{"value":{"Repo":"local|local/stp-sca-eapa-p1","WebURL":"","Found":true}}}`)
 		// step 2: GetInstallationToken (node dispatch-task; guards task-kind=dispatch, exit-met=yes)
 		var out2 any
 		var err2 error
 		var in2 inputExecuteAProjectActivityP1S2
 		mustUnmarshal(t, `{"repo":"local|local/stp-sca-eapa-p1"}`, &in2)
 		out2, err2 = subject.GetInstallationToken(h.ResourceAccessContext(t, "2"), in2.Repo)
-		expect(t, "execute-a-project-activity-P1", 2, out2, err2, `{"result":"{\"Bytes\":\"bG9jYWw=\",\"ExpiresAt\":\"9999-12-31T00:00:00Z\"}","errorExpected":false}`)
+		expect(t, "execute-a-project-activity-P1", 2, out2, err2, `{"kind":"returns","model":{"value":{"Bytes":"bG9jYWw=","ExpiresAt":"9999-12-31T00:00:00Z"}}}`)
 		// step 3: OpenBranch (node dispatch-task; guards task-kind=dispatch, exit-met=yes)
 		var out3 any
 		var err3 error
@@ -212,7 +212,7 @@ func TestScenario_execute_a_project_activity_P1(t *testing.T) {
                           "ExpiresAt": "9999-12-31T00:00:00Z"
                         }}`, &in3)
 		out3, err3 = subject.OpenBranch(h.ResourceAccessContext(t, "3"), in3.Repo, in3.Branch, in3.Cred)
-		expect(t, "execute-a-project-activity-P1", 3, out3, err3, `{"result":"activity/C-SCA","errorExpected":false}`)
+		expect(t, "execute-a-project-activity-P1", 3, out3, err3, `{"kind":"returns","model":{"value":"activity/C-SCA"}}`)
 		// step 4: OpenPullRequest (node dispatch-task; guards task-kind=dispatch, exit-met=yes)
 		var out4 any
 		var err4 error
@@ -228,7 +228,7 @@ func TestScenario_execute_a_project_activity_P1(t *testing.T) {
                           "ExpiresAt": "9999-12-31T00:00:00Z"
                         }}`, &in4)
 		out4, err4 = subject.OpenPullRequest(h.ResourceAccessContext(t, "4"), in4.Repo, in4.Spec, in4.Cred)
-		expect(t, "execute-a-project-activity-P1", 4, out4, err4, `{"result":"local#activity/C-SCA","errorExpected":false}`)
+		expect(t, "execute-a-project-activity-P1", 4, out4, err4, `{"kind":"returns","model":{"value":"local#activity/C-SCA"}}`)
 		// step 5: GetPullRequestStatus (node observe-validate; guards task-kind=dispatch, exit-met=yes)
 		var out5 any
 		var err5 error
@@ -238,7 +238,7 @@ func TestScenario_execute_a_project_activity_P1(t *testing.T) {
                           "ExpiresAt": "9999-12-31T00:00:00Z"
                         }}`, &in5)
 		out5, err5 = subject.GetPullRequestStatus(h.ResourceAccessContext(t, "5"), in5.Repo, in5.Pr, in5.Cred)
-		expect(t, "execute-a-project-activity-P1", 5, out5, err5, `{"result":"{\"CheckRollup\":1,\"Mergeable\":true}","errorExpected":false}`)
+		expect(t, "execute-a-project-activity-P1", 5, out5, err5, `{"kind":"returns","model":{"value":{"CheckRollup":1,"Mergeable":true}}}`)
 	})
 }
 
@@ -285,14 +285,14 @@ func TestScenario_execute_a_project_activity_P2(t *testing.T) {
 		var in1 inputExecuteAProjectActivityP2S1
 		mustUnmarshal(t, `{"projectID":"stp-sca-eapa-p2"}`, &in1)
 		out1, err1 = subject.ProjectRepo(h.ResourceAccessContext(t, "1"), in1.ProjectID)
-		expect(t, "execute-a-project-activity-P2", 1, out1, err1, `{"result":"{\"Repo\":\"local|local/stp-sca-eapa-p2\",\"WebURL\":\"\",\"Found\":true}","errorExpected":false}`)
+		expect(t, "execute-a-project-activity-P2", 1, out1, err1, `{"kind":"returns","model":{"value":{"Repo":"local|local/stp-sca-eapa-p2","WebURL":"","Found":true}}}`)
 		// step 2: GetInstallationToken (node dispatch-task; guards task-kind=dispatch, exit-met=no, retry-remain=no: exhausted, operator-intervened=yes)
 		var out2 any
 		var err2 error
 		var in2 inputExecuteAProjectActivityP2S2
 		mustUnmarshal(t, `{"repo":"local|local/stp-sca-eapa-p2"}`, &in2)
 		out2, err2 = subject.GetInstallationToken(h.ResourceAccessContext(t, "2"), in2.Repo)
-		expect(t, "execute-a-project-activity-P2", 2, out2, err2, `{"result":"{\"Bytes\":\"bG9jYWw=\",\"ExpiresAt\":\"9999-12-31T00:00:00Z\"}","errorExpected":false}`)
+		expect(t, "execute-a-project-activity-P2", 2, out2, err2, `{"kind":"returns","model":{"value":{"Bytes":"bG9jYWw=","ExpiresAt":"9999-12-31T00:00:00Z"}}}`)
 		// step 3: OpenBranch (node dispatch-task; guards task-kind=dispatch, exit-met=no, retry-remain=no: exhausted, operator-intervened=yes)
 		var out3 any
 		var err3 error
@@ -302,7 +302,7 @@ func TestScenario_execute_a_project_activity_P2(t *testing.T) {
                           "ExpiresAt": "9999-12-31T00:00:00Z"
                         }}`, &in3)
 		out3, err3 = subject.OpenBranch(h.ResourceAccessContext(t, "3"), in3.Repo, in3.Branch, in3.Cred)
-		expect(t, "execute-a-project-activity-P2", 3, out3, err3, `{"result":"activity/C-SCA","errorExpected":false}`)
+		expect(t, "execute-a-project-activity-P2", 3, out3, err3, `{"kind":"returns","model":{"value":"activity/C-SCA"}}`)
 		// step 4: OpenPullRequest (node dispatch-task; guards task-kind=dispatch, exit-met=no, retry-remain=no: exhausted, operator-intervened=yes)
 		var out4 any
 		var err4 error
@@ -318,7 +318,7 @@ func TestScenario_execute_a_project_activity_P2(t *testing.T) {
                           "ExpiresAt": "9999-12-31T00:00:00Z"
                         }}`, &in4)
 		out4, err4 = subject.OpenPullRequest(h.ResourceAccessContext(t, "4"), in4.Repo, in4.Spec, in4.Cred)
-		expect(t, "execute-a-project-activity-P2", 4, out4, err4, `{"result":"local#activity/C-SCA","errorExpected":false}`)
+		expect(t, "execute-a-project-activity-P2", 4, out4, err4, `{"kind":"returns","model":{"value":"local#activity/C-SCA"}}`)
 		// step 5: GetPullRequestStatus (node observe-validate; guards task-kind=dispatch, exit-met=no, retry-remain=no: exhausted, operator-intervened=yes)
 		var out5 any
 		var err5 error
@@ -328,7 +328,7 @@ func TestScenario_execute_a_project_activity_P2(t *testing.T) {
                           "ExpiresAt": "9999-12-31T00:00:00Z"
                         }}`, &in5)
 		out5, err5 = subject.GetPullRequestStatus(h.ResourceAccessContext(t, "5"), in5.Repo, in5.Pr, in5.Cred)
-		expect(t, "execute-a-project-activity-P2", 5, out5, err5, `{"result":"{\"CheckRollup\":1,\"Mergeable\":true}","errorExpected":false}`)
+		expect(t, "execute-a-project-activity-P2", 5, out5, err5, `{"kind":"returns","model":{"value":{"CheckRollup":1,"Mergeable":true}}}`)
 	})
 }
 
@@ -422,14 +422,14 @@ func TestScenario_execute_a_project_activity_P5(t *testing.T) {
 		var in1 inputExecuteAProjectActivityP5S1
 		mustUnmarshal(t, `{"projectID":"stp-sca-eapa-p5"}`, &in1)
 		out1, err1 = subject.ProjectRepo(h.ResourceAccessContext(t, "1"), in1.ProjectID)
-		expect(t, "execute-a-project-activity-P5", 1, out1, err1, `{"result":"{\"Repo\":\"local|local/stp-sca-eapa-p5\",\"WebURL\":\"\",\"Found\":true}","errorExpected":false}`)
+		expect(t, "execute-a-project-activity-P5", 1, out1, err1, `{"kind":"returns","model":{"value":{"Repo":"local|local/stp-sca-eapa-p5","WebURL":"","Found":true}}}`)
 		// step 2: GetInstallationToken (node dispatch-task; guards task-kind=dispatch, exit-met=no, retry-remain=yes: retry, exit-met=yes)
 		var out2 any
 		var err2 error
 		var in2 inputExecuteAProjectActivityP5S2
 		mustUnmarshal(t, `{"repo":"local|local/stp-sca-eapa-p5"}`, &in2)
 		out2, err2 = subject.GetInstallationToken(h.ResourceAccessContext(t, "2"), in2.Repo)
-		expect(t, "execute-a-project-activity-P5", 2, out2, err2, `{"result":"{\"Bytes\":\"bG9jYWw=\",\"ExpiresAt\":\"9999-12-31T00:00:00Z\"}","errorExpected":false}`)
+		expect(t, "execute-a-project-activity-P5", 2, out2, err2, `{"kind":"returns","model":{"value":{"Bytes":"bG9jYWw=","ExpiresAt":"9999-12-31T00:00:00Z"}}}`)
 		// step 3: OpenBranch (node dispatch-task; guards task-kind=dispatch, exit-met=no, retry-remain=yes: retry, exit-met=yes)
 		var out3 any
 		var err3 error
@@ -439,7 +439,7 @@ func TestScenario_execute_a_project_activity_P5(t *testing.T) {
                           "ExpiresAt": "9999-12-31T00:00:00Z"
                         }}`, &in3)
 		out3, err3 = subject.OpenBranch(h.ResourceAccessContext(t, "3"), in3.Repo, in3.Branch, in3.Cred)
-		expect(t, "execute-a-project-activity-P5", 3, out3, err3, `{"result":"activity/C-SCA","errorExpected":false}`)
+		expect(t, "execute-a-project-activity-P5", 3, out3, err3, `{"kind":"returns","model":{"value":"activity/C-SCA"}}`)
 		// step 4: OpenPullRequest (node dispatch-task; guards task-kind=dispatch, exit-met=no, retry-remain=yes: retry, exit-met=yes)
 		var out4 any
 		var err4 error
@@ -455,7 +455,7 @@ func TestScenario_execute_a_project_activity_P5(t *testing.T) {
                           "ExpiresAt": "9999-12-31T00:00:00Z"
                         }}`, &in4)
 		out4, err4 = subject.OpenPullRequest(h.ResourceAccessContext(t, "4"), in4.Repo, in4.Spec, in4.Cred)
-		expect(t, "execute-a-project-activity-P5", 4, out4, err4, `{"result":"local#activity/C-SCA","errorExpected":false}`)
+		expect(t, "execute-a-project-activity-P5", 4, out4, err4, `{"kind":"returns","model":{"value":"local#activity/C-SCA"}}`)
 		// step 5: GetPullRequestStatus (node observe-validate; guards task-kind=dispatch, exit-met=no, retry-remain=yes: retry, exit-met=yes)
 		var out5 any
 		var err5 error
@@ -465,21 +465,21 @@ func TestScenario_execute_a_project_activity_P5(t *testing.T) {
                           "ExpiresAt": "9999-12-31T00:00:00Z"
                         }}`, &in5)
 		out5, err5 = subject.GetPullRequestStatus(h.ResourceAccessContext(t, "5"), in5.Repo, in5.Pr, in5.Cred)
-		expect(t, "execute-a-project-activity-P5", 5, out5, err5, `{"result":"{\"CheckRollup\":1,\"Mergeable\":true}","errorExpected":false}`)
+		expect(t, "execute-a-project-activity-P5", 5, out5, err5, `{"kind":"returns","model":{"value":{"CheckRollup":1,"Mergeable":true}}}`)
 		// step 6: ProjectRepo (node dispatch-task; guards task-kind=dispatch, exit-met=no, retry-remain=yes: retry, exit-met=yes)
 		var out6 any
 		var err6 error
 		var in6 inputExecuteAProjectActivityP5S6
 		mustUnmarshal(t, `{"projectID":"stp-sca-eapa-p5"}`, &in6)
 		out6, err6 = subject.ProjectRepo(h.ResourceAccessContext(t, "6"), in6.ProjectID)
-		expect(t, "execute-a-project-activity-P5", 6, out6, err6, `{"result":"{\"Repo\":\"local|local/stp-sca-eapa-p5\",\"WebURL\":\"\",\"Found\":true}","errorExpected":false}`)
+		expect(t, "execute-a-project-activity-P5", 6, out6, err6, `{"kind":"returns","model":{"value":{"Repo":"local|local/stp-sca-eapa-p5","WebURL":"","Found":true}}}`)
 		// step 7: GetInstallationToken (node dispatch-task; guards task-kind=dispatch, exit-met=no, retry-remain=yes: retry, exit-met=yes)
 		var out7 any
 		var err7 error
 		var in7 inputExecuteAProjectActivityP5S7
 		mustUnmarshal(t, `{"repo":"local|local/stp-sca-eapa-p5"}`, &in7)
 		out7, err7 = subject.GetInstallationToken(h.ResourceAccessContext(t, "7"), in7.Repo)
-		expect(t, "execute-a-project-activity-P5", 7, out7, err7, `{"result":"{\"Bytes\":\"bG9jYWw=\",\"ExpiresAt\":\"9999-12-31T00:00:00Z\"}","errorExpected":false}`)
+		expect(t, "execute-a-project-activity-P5", 7, out7, err7, `{"kind":"returns","model":{"value":{"Bytes":"bG9jYWw=","ExpiresAt":"9999-12-31T00:00:00Z"}}}`)
 		// step 8: OpenBranch (node dispatch-task; guards task-kind=dispatch, exit-met=no, retry-remain=yes: retry, exit-met=yes)
 		var out8 any
 		var err8 error
@@ -489,7 +489,7 @@ func TestScenario_execute_a_project_activity_P5(t *testing.T) {
                           "ExpiresAt": "9999-12-31T00:00:00Z"
                         }}`, &in8)
 		out8, err8 = subject.OpenBranch(h.ResourceAccessContext(t, "8"), in8.Repo, in8.Branch, in8.Cred)
-		expect(t, "execute-a-project-activity-P5", 8, out8, err8, `{"result":"activity/C-SCA","errorExpected":false}`)
+		expect(t, "execute-a-project-activity-P5", 8, out8, err8, `{"kind":"returns","model":{"value":"activity/C-SCA"}}`)
 		// step 9: OpenPullRequest (node dispatch-task; guards task-kind=dispatch, exit-met=no, retry-remain=yes: retry, exit-met=yes)
 		var out9 any
 		var err9 error
@@ -505,7 +505,7 @@ func TestScenario_execute_a_project_activity_P5(t *testing.T) {
                           "ExpiresAt": "9999-12-31T00:00:00Z"
                         }}`, &in9)
 		out9, err9 = subject.OpenPullRequest(h.ResourceAccessContext(t, "9"), in9.Repo, in9.Spec, in9.Cred)
-		expect(t, "execute-a-project-activity-P5", 9, out9, err9, `{"result":"local#activity/C-SCA","errorExpected":false}`)
+		expect(t, "execute-a-project-activity-P5", 9, out9, err9, `{"kind":"returns","model":{"value":"local#activity/C-SCA"}}`)
 		// step 10: GetPullRequestStatus (node observe-validate; guards task-kind=dispatch, exit-met=no, retry-remain=yes: retry, exit-met=yes)
 		var out10 any
 		var err10 error
@@ -515,7 +515,7 @@ func TestScenario_execute_a_project_activity_P5(t *testing.T) {
                           "ExpiresAt": "9999-12-31T00:00:00Z"
                         }}`, &in10)
 		out10, err10 = subject.GetPullRequestStatus(h.ResourceAccessContext(t, "10"), in10.Repo, in10.Pr, in10.Cred)
-		expect(t, "execute-a-project-activity-P5", 10, out10, err10, `{"result":"{\"CheckRollup\":1,\"Mergeable\":true}","errorExpected":false}`)
+		expect(t, "execute-a-project-activity-P5", 10, out10, err10, `{"kind":"returns","model":{"value":{"CheckRollup":1,"Mergeable":true}}}`)
 	})
 }
 
@@ -562,14 +562,14 @@ func TestScenario_execute_a_project_activity_P6(t *testing.T) {
 		var in1 inputExecuteAProjectActivityP6S1
 		mustUnmarshal(t, `{"projectID":"stp-sca-eapa-p6"}`, &in1)
 		out1, err1 = subject.ProjectRepo(h.ResourceAccessContext(t, "1"), in1.ProjectID)
-		expect(t, "execute-a-project-activity-P6", 1, out1, err1, `{"result":"{\"Repo\":\"local|local/stp-sca-eapa-p6\",\"WebURL\":\"\",\"Found\":true}","errorExpected":false}`)
+		expect(t, "execute-a-project-activity-P6", 1, out1, err1, `{"kind":"returns","model":{"value":{"Repo":"local|local/stp-sca-eapa-p6","WebURL":"","Found":true}}}`)
 		// step 2: GetInstallationToken (node dispatch-task; guards task-kind=dispatch, exit-met=no, retry-remain=no: exhausted, operator-intervened=no, operator-intervened=yes)
 		var out2 any
 		var err2 error
 		var in2 inputExecuteAProjectActivityP6S2
 		mustUnmarshal(t, `{"repo":"local|local/stp-sca-eapa-p6"}`, &in2)
 		out2, err2 = subject.GetInstallationToken(h.ResourceAccessContext(t, "2"), in2.Repo)
-		expect(t, "execute-a-project-activity-P6", 2, out2, err2, `{"result":"{\"Bytes\":\"bG9jYWw=\",\"ExpiresAt\":\"9999-12-31T00:00:00Z\"}","errorExpected":false}`)
+		expect(t, "execute-a-project-activity-P6", 2, out2, err2, `{"kind":"returns","model":{"value":{"Bytes":"bG9jYWw=","ExpiresAt":"9999-12-31T00:00:00Z"}}}`)
 		// step 3: OpenBranch (node dispatch-task; guards task-kind=dispatch, exit-met=no, retry-remain=no: exhausted, operator-intervened=no, operator-intervened=yes)
 		var out3 any
 		var err3 error
@@ -579,7 +579,7 @@ func TestScenario_execute_a_project_activity_P6(t *testing.T) {
                           "ExpiresAt": "9999-12-31T00:00:00Z"
                         }}`, &in3)
 		out3, err3 = subject.OpenBranch(h.ResourceAccessContext(t, "3"), in3.Repo, in3.Branch, in3.Cred)
-		expect(t, "execute-a-project-activity-P6", 3, out3, err3, `{"result":"activity/C-SCA","errorExpected":false}`)
+		expect(t, "execute-a-project-activity-P6", 3, out3, err3, `{"kind":"returns","model":{"value":"activity/C-SCA"}}`)
 		// step 4: OpenPullRequest (node dispatch-task; guards task-kind=dispatch, exit-met=no, retry-remain=no: exhausted, operator-intervened=no, operator-intervened=yes)
 		var out4 any
 		var err4 error
@@ -595,7 +595,7 @@ func TestScenario_execute_a_project_activity_P6(t *testing.T) {
                           "ExpiresAt": "9999-12-31T00:00:00Z"
                         }}`, &in4)
 		out4, err4 = subject.OpenPullRequest(h.ResourceAccessContext(t, "4"), in4.Repo, in4.Spec, in4.Cred)
-		expect(t, "execute-a-project-activity-P6", 4, out4, err4, `{"result":"local#activity/C-SCA","errorExpected":false}`)
+		expect(t, "execute-a-project-activity-P6", 4, out4, err4, `{"kind":"returns","model":{"value":"local#activity/C-SCA"}}`)
 		// step 5: GetPullRequestStatus (node observe-validate; guards task-kind=dispatch, exit-met=no, retry-remain=no: exhausted, operator-intervened=no, operator-intervened=yes)
 		var out5 any
 		var err5 error
@@ -605,7 +605,7 @@ func TestScenario_execute_a_project_activity_P6(t *testing.T) {
                           "ExpiresAt": "9999-12-31T00:00:00Z"
                         }}`, &in5)
 		out5, err5 = subject.GetPullRequestStatus(h.ResourceAccessContext(t, "5"), in5.Repo, in5.Pr, in5.Cred)
-		expect(t, "execute-a-project-activity-P6", 5, out5, err5, `{"result":"{\"CheckRollup\":1,\"Mergeable\":true}","errorExpected":false}`)
+		expect(t, "execute-a-project-activity-P6", 5, out5, err5, `{"kind":"returns","model":{"value":{"CheckRollup":1,"Mergeable":true}}}`)
 	})
 }
 
@@ -652,14 +652,14 @@ func TestScenario_execute_a_project_activity_P7(t *testing.T) {
 		var in1 inputExecuteAProjectActivityP7S1
 		mustUnmarshal(t, `{"projectID":"stp-sca-eapa-p7"}`, &in1)
 		out1, err1 = subject.ProjectRepo(h.ResourceAccessContext(t, "1"), in1.ProjectID)
-		expect(t, "execute-a-project-activity-P7", 1, out1, err1, `{"result":"{\"Repo\":\"local|local/stp-sca-eapa-p7\",\"WebURL\":\"\",\"Found\":true}","errorExpected":false}`)
+		expect(t, "execute-a-project-activity-P7", 1, out1, err1, `{"kind":"returns","model":{"value":{"Repo":"local|local/stp-sca-eapa-p7","WebURL":"","Found":true}}}`)
 		// step 2: GetInstallationToken (node dispatch-task; guards task-kind=review, requires-human=agents only, verdict=sendBack: reopens the judged task as revision n+1, task-kind=dispatch, exit-met=yes)
 		var out2 any
 		var err2 error
 		var in2 inputExecuteAProjectActivityP7S2
 		mustUnmarshal(t, `{"repo":"local|local/stp-sca-eapa-p7"}`, &in2)
 		out2, err2 = subject.GetInstallationToken(h.ResourceAccessContext(t, "2"), in2.Repo)
-		expect(t, "execute-a-project-activity-P7", 2, out2, err2, `{"result":"{\"Bytes\":\"bG9jYWw=\",\"ExpiresAt\":\"9999-12-31T00:00:00Z\"}","errorExpected":false}`)
+		expect(t, "execute-a-project-activity-P7", 2, out2, err2, `{"kind":"returns","model":{"value":{"Bytes":"bG9jYWw=","ExpiresAt":"9999-12-31T00:00:00Z"}}}`)
 		// step 3: OpenBranch (node dispatch-task; guards task-kind=review, requires-human=agents only, verdict=sendBack: reopens the judged task as revision n+1, task-kind=dispatch, exit-met=yes)
 		var out3 any
 		var err3 error
@@ -669,7 +669,7 @@ func TestScenario_execute_a_project_activity_P7(t *testing.T) {
                           "ExpiresAt": "9999-12-31T00:00:00Z"
                         }}`, &in3)
 		out3, err3 = subject.OpenBranch(h.ResourceAccessContext(t, "3"), in3.Repo, in3.Branch, in3.Cred)
-		expect(t, "execute-a-project-activity-P7", 3, out3, err3, `{"result":"activity/C-SCA","errorExpected":false}`)
+		expect(t, "execute-a-project-activity-P7", 3, out3, err3, `{"kind":"returns","model":{"value":"activity/C-SCA"}}`)
 		// step 4: OpenPullRequest (node dispatch-task; guards task-kind=review, requires-human=agents only, verdict=sendBack: reopens the judged task as revision n+1, task-kind=dispatch, exit-met=yes)
 		var out4 any
 		var err4 error
@@ -685,7 +685,7 @@ func TestScenario_execute_a_project_activity_P7(t *testing.T) {
                           "ExpiresAt": "9999-12-31T00:00:00Z"
                         }}`, &in4)
 		out4, err4 = subject.OpenPullRequest(h.ResourceAccessContext(t, "4"), in4.Repo, in4.Spec, in4.Cred)
-		expect(t, "execute-a-project-activity-P7", 4, out4, err4, `{"result":"local#activity/C-SCA","errorExpected":false}`)
+		expect(t, "execute-a-project-activity-P7", 4, out4, err4, `{"kind":"returns","model":{"value":"local#activity/C-SCA"}}`)
 		// step 5: GetPullRequestStatus (node observe-validate; guards task-kind=review, requires-human=agents only, verdict=sendBack: reopens the judged task as revision n+1, task-kind=dispatch, exit-met=yes)
 		var out5 any
 		var err5 error
@@ -695,7 +695,7 @@ func TestScenario_execute_a_project_activity_P7(t *testing.T) {
                           "ExpiresAt": "9999-12-31T00:00:00Z"
                         }}`, &in5)
 		out5, err5 = subject.GetPullRequestStatus(h.ResourceAccessContext(t, "5"), in5.Repo, in5.Pr, in5.Cred)
-		expect(t, "execute-a-project-activity-P7", 5, out5, err5, `{"result":"{\"CheckRollup\":1,\"Mergeable\":true}","errorExpected":false}`)
+		expect(t, "execute-a-project-activity-P7", 5, out5, err5, `{"kind":"returns","model":{"value":{"CheckRollup":1,"Mergeable":true}}}`)
 	})
 }
 
@@ -744,14 +744,14 @@ func TestScenario_replan_under_scope_change_P2(t *testing.T) {
 		var in1 inputReplanUnderScopeChangeP2S1
 		mustUnmarshal(t, `{"projectID":"stp-sca-rusc-p2"}`, &in1)
 		out1, err1 = subject.ProjectRepo(h.ResourceAccessContext(t, "1"), in1.ProjectID)
-		expect(t, "replan-under-scope-change-P2", 1, out1, err1, `{"result":"{\"Repo\":\"local|local/stp-sca-rusc-p2\",\"WebURL\":\"\",\"Found\":true}","errorExpected":false}`)
+		expect(t, "replan-under-scope-change-P2", 1, out1, err1, `{"kind":"returns","model":{"value":{"Repo":"local|local/stp-sca-rusc-p2","WebURL":"","Found":true}}}`)
 		// step 2: GetInstallationToken (node reenter; guards classify=[no: scope change], mgmt=[accept])
 		var out2 any
 		var err2 error
 		var in2 inputReplanUnderScopeChangeP2S2
 		mustUnmarshal(t, `{"repo":"local|local/stp-sca-rusc-p2"}`, &in2)
 		out2, err2 = subject.GetInstallationToken(h.ResourceAccessContext(t, "2"), in2.Repo)
-		expect(t, "replan-under-scope-change-P2", 2, out2, err2, `{"result":"{\"Bytes\":\"bG9jYWw=\",\"ExpiresAt\":\"9999-12-31T00:00:00Z\"}","errorExpected":false}`)
+		expect(t, "replan-under-scope-change-P2", 2, out2, err2, `{"kind":"returns","model":{"value":{"Bytes":"bG9jYWw=","ExpiresAt":"9999-12-31T00:00:00Z"}}}`)
 		// step 3: OpenBranch (node reenter; guards classify=[no: scope change], mgmt=[accept])
 		var out3 any
 		var err3 error
@@ -771,16 +771,16 @@ func TestScenario_replan_under_scope_change_P2(t *testing.T) {
                             }}`, &in)
 			return subject.GetPullRequestStatus(pc.ResourceAccessContext(t, "3.1"), in.Repo, in.Pr, in.Cred)
 		}
-		pre3_1 := held("replan-under-scope-change-P2 probe 3.1 before", 3, run3_1, `{"result":"{\"CheckRollup\":1,\"Mergeable\":true}","errorExpected":false}`)
+		pre3_1 := held("replan-under-scope-change-P2 probe 3.1 before", 3, run3_1, `{"kind":"returns","model":{"value":{"CheckRollup":1,"Mergeable":true}}}`)
 		var in3 inputReplanUnderScopeChangeP2S3
 		mustUnmarshal(t, `{"repo":"local|local/stp-sca-rusc-p2","branch":"aiarch/session/amendment-1","cred":{
                           "Bytes": "bG9jYWw=",
                           "ExpiresAt": "9999-12-31T00:00:00Z"
                         }}`, &in3)
 		out3, err3 = subject.OpenBranch(h.ResourceAccessContext(t, "3"), in3.Repo, in3.Branch, in3.Cred)
-		expect(t, "replan-under-scope-change-P2", 3, out3, err3, `{"result":"aiarch/session/amendment-1","errorExpected":false}`)
+		expect(t, "replan-under-scope-change-P2", 3, out3, err3, `{"kind":"returns","model":{"value":"aiarch/session/amendment-1"}}`)
 		pout3_1, perr3_1 = run3_1()
-		expectProbe(t, "replan-under-scope-change-P2 probe 3.1", 3, pout3_1, perr3_1, `{"result":"{\"CheckRollup\":1,\"Mergeable\":true}","errorExpected":false}`)
+		expectProbe(t, "replan-under-scope-change-P2 probe 3.1", 3, pout3_1, perr3_1, `{"kind":"returns","model":{"value":{"CheckRollup":1,"Mergeable":true}}}`)
 		differential(t, "replan-under-scope-change-P2", 3, pre3_1)
 	})
 }
@@ -800,42 +800,61 @@ func mustUnmarshal(t *testing.T, raw string, into any) {
 	}
 }
 
-// check judges one outcome against its expectation: an expected error must
-// arrive (carrying the expected code, when one is named); an unexpected error
-// fails; a named result must be a JSON subset of the marshalled outcome. It
-// returns "" when the expectation holds, the failure otherwise.
-func check(scenario string, seq int, out any, err error, expectJSON string) string {
-	var want struct {
-		Result        string `json:"result"`
-		ErrorExpected bool   `json:"errorExpected"`
-		ErrorCode     string `json:"errorCode"`
+// check judges one outcome against its Expect envelope: returns needs no error and a result that is a
+// JSON subset of the marshalled outcome; fails needs an error (carrying the code, when one is named);
+// succeeds needs no error and ignores the result. It returns "" when the expectation holds, the failure
+// otherwise.
+func check(scenario string, seq int, out any, err error, spec string) string {
+	var env struct {
+		Kind  string          `json:"kind"`
+		Model json.RawMessage `json:"model"`
 	}
-	if e := json.Unmarshal([]byte(expectJSON), &want); e != nil {
-		return fmt.Sprintf("testgen: decode %s: %v", expectJSON, e)
+	if e := json.Unmarshal([]byte(spec), &env); e != nil {
+		return fmt.Sprintf("testgen: decode %s: %v", spec, e)
 	}
-	if want.ErrorExpected {
-		if err == nil {
-			return fmt.Sprintf("%s step %d: expected error %q, got nil", scenario, seq, want.ErrorCode)
+	switch env.Kind {
+	case "returns":
+		var want struct {
+			Value json.RawMessage `json:"value"`
 		}
-		if want.ErrorCode != "" && !errorHasCode(err, want.ErrorCode) {
-			return fmt.Sprintf("%s step %d: expected error code %q, got %v", scenario, seq, want.ErrorCode, err)
+		if e := json.Unmarshal(env.Model, &want); e != nil {
+			return fmt.Sprintf("testgen: decode %s: %v", spec, e)
+		}
+		if err != nil {
+			return fmt.Sprintf("%s step %d: unexpected error: %v", scenario, seq, err)
+		}
+		if !resultMatches(string(want.Value), out) {
+			got, _ := json.Marshal(out)
+			return fmt.Sprintf("%s step %d: result %s is not a subset of %s", scenario, seq, want.Value, got)
+		}
+		return ""
+	case "fails":
+		var want struct {
+			Code string `json:"code"`
+		}
+		if e := json.Unmarshal(env.Model, &want); e != nil {
+			return fmt.Sprintf("testgen: decode %s: %v", spec, e)
+		}
+		if err == nil {
+			return fmt.Sprintf("%s step %d: expected error %q, got nil", scenario, seq, want.Code)
+		}
+		if want.Code != "" && !errorHasCode(err, want.Code) {
+			return fmt.Sprintf("%s step %d: expected error code %q, got %v", scenario, seq, want.Code, err)
+		}
+		return ""
+	case "succeeds":
+		if err != nil {
+			return fmt.Sprintf("%s step %d: unexpected error: %v", scenario, seq, err)
 		}
 		return ""
 	}
-	if err != nil {
-		return fmt.Sprintf("%s step %d: unexpected error: %v", scenario, seq, err)
-	}
-	if want.Result != "" && !resultMatches(want.Result, out) {
-		got, _ := json.Marshal(out)
-		return fmt.Sprintf("%s step %d: result %s is not a subset of %s", scenario, seq, want.Result, got)
-	}
-	return ""
+	return fmt.Sprintf("%s step %d: no expectation (kind %q)", scenario, seq, env.Kind)
 }
 
 // expect fails the test unless the outcome meets its expectation.
-func expect(t *testing.T, scenario string, seq int, out any, err error, expectJSON string) {
+func expect(t *testing.T, scenario string, seq int, out any, err error, spec string) {
 	t.Helper()
-	if msg := check(scenario, seq, out, err, expectJSON); msg != "" {
+	if msg := check(scenario, seq, out, err, spec); msg != "" {
 		t.Fatal(msg)
 	}
 }
@@ -848,23 +867,23 @@ func probeTimedOut(err error) bool {
 
 // expectProbe is expect for a probe's read: a read that timed out fails the step with that, instead
 // of being judged against the expectation (an expected error would otherwise accept the timeout).
-func expectProbe(t *testing.T, scenario string, seq int, out any, err error, expectJSON string) {
+func expectProbe(t *testing.T, scenario string, seq int, out any, err error, spec string) {
 	t.Helper()
 	if probeTimedOut(err) {
 		t.Fatalf("%s step %d: probe timed out: %v", scenario, seq, err)
 	}
-	expect(t, scenario, seq, out, err, expectJSON)
+	expect(t, scenario, seq, out, err, spec)
 }
 
-// held reports whether the outcome of run already meets expectJSON: the pre-state
+// held reports whether the outcome of run already meets spec: the pre-state
 // reading of the differential. A read that timed out held nothing: it does not count as the
 // expectation already being true.
-func held(scenario string, seq int, run func() (any, error), expectJSON string) bool {
+func held(scenario string, seq int, run func() (any, error), spec string) bool {
 	out, err := run()
 	if probeTimedOut(err) {
 		return false
 	}
-	return check(scenario, seq, out, err, expectJSON) == ""
+	return check(scenario, seq, out, err, spec) == ""
 }
 
 // differential fails a step whose every probe expectation held before the step

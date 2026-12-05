@@ -47,7 +47,7 @@ func TestScenario_execute_a_project_activity_P1(t *testing.T) {
                             }}`, &in)
 			return subject.ListEpisodes(pc.ResourceAccessContext(t, "1.1"), in.Query)
 		}
-		pre1_1 := held("execute-a-project-activity-P1 probe 1.1 before", 1, run1_1, `{"result":"[{\"EpisodeID\":\"ep-exec-P1-a1\",\"Kind\":1,\"TargetRef\":\"C-dct-ep-alpha\",\"Outcome\":0,\"Lineage\":{\"WorkflowID\":\"dct-ep-exec-P1:activity:C-dct-ep-alpha\",\"RunID\":\"run-p1-0001\",\"ActivityID\":\"C-dct-ep-alpha\"},\"WorkerClass\":\"senior-developer\",\"Model\":\"claude-opus-5-5\",\"Usage\":{\"In\":41200,\"Out\":3900,\"CacheRead\":512000,\"CacheCreate\":18000},\"StreamedUsage\":{\"In\":41000,\"Out\":3850,\"CacheRead\":511000,\"CacheCreate\":17950},\"CostUSD\":3.75,\"NumTurns\":37,\"ToolCallCounts\":{\"Read\":21,\"Edit\":9,\"Bash\":14},\"SubagentSpans\":[{\"ToolUseID\":\"toolu_p1_01\",\"StartedAt\":\"2026-10-01T09:05:00Z\",\"EndedAt\":\"2026-10-01T09:18:30Z\"}],\"StartedAt\":\"2026-10-01T09:00:00Z\",\"EndedAt\":\"2026-10-01T09:42:10Z\",\"TracePath\":\"episodes/traces/ep-exec-P1-a1.jsonl\"}]","errorExpected":false}`)
+		pre1_1 := held("execute-a-project-activity-P1 probe 1.1 before", 1, run1_1, `{"kind":"returns","model":{"value":[{"EpisodeID":"ep-exec-P1-a1","Kind":1,"TargetRef":"C-dct-ep-alpha","Outcome":0,"Lineage":{"WorkflowID":"dct-ep-exec-P1:activity:C-dct-ep-alpha","RunID":"run-p1-0001","ActivityID":"C-dct-ep-alpha"},"WorkerClass":"senior-developer","Model":"claude-opus-5-5","Usage":{"In":41200,"Out":3900,"CacheRead":512000,"CacheCreate":18000},"StreamedUsage":{"In":41000,"Out":3850,"CacheRead":511000,"CacheCreate":17950},"CostUSD":3.75,"NumTurns":37,"ToolCallCounts":{"Read":21,"Edit":9,"Bash":14},"SubagentSpans":[{"ToolUseID":"toolu_p1_01","StartedAt":"2026-10-01T09:05:00Z","EndedAt":"2026-10-01T09:18:30Z"}],"StartedAt":"2026-10-01T09:00:00Z","EndedAt":"2026-10-01T09:42:10Z","TracePath":"episodes/traces/ep-exec-P1-a1.jsonl"}]}}`)
 		var in1 inputExecuteAProjectActivityP1S1
 		mustUnmarshal(t, `{"projectID":"dct-ep-exec-P1","record":{
                           "EpisodeID": "ep-exec-P1-a1",
@@ -92,9 +92,9 @@ func TestScenario_execute_a_project_activity_P1(t *testing.T) {
                           "TracePath": "episodes/traces/ep-exec-P1-a1.jsonl"
                         }}`, &in1)
 		err1 = subject.AppendEpisode(h.ResourceAccessContext(t, "1"), in1.ProjectID, in1.Record)
-		expect(t, "execute-a-project-activity-P1", 1, out1, err1, `{"errorExpected":false}`)
+		expect(t, "execute-a-project-activity-P1", 1, out1, err1, `{"kind":"succeeds","model":{}}`)
 		pout1_1, perr1_1 = run1_1()
-		expectProbe(t, "execute-a-project-activity-P1 probe 1.1", 1, pout1_1, perr1_1, `{"result":"[{\"EpisodeID\":\"ep-exec-P1-a1\",\"Kind\":1,\"TargetRef\":\"C-dct-ep-alpha\",\"Outcome\":0,\"Lineage\":{\"WorkflowID\":\"dct-ep-exec-P1:activity:C-dct-ep-alpha\",\"RunID\":\"run-p1-0001\",\"ActivityID\":\"C-dct-ep-alpha\"},\"WorkerClass\":\"senior-developer\",\"Model\":\"claude-opus-5-5\",\"Usage\":{\"In\":41200,\"Out\":3900,\"CacheRead\":512000,\"CacheCreate\":18000},\"StreamedUsage\":{\"In\":41000,\"Out\":3850,\"CacheRead\":511000,\"CacheCreate\":17950},\"CostUSD\":3.75,\"NumTurns\":37,\"ToolCallCounts\":{\"Read\":21,\"Edit\":9,\"Bash\":14},\"SubagentSpans\":[{\"ToolUseID\":\"toolu_p1_01\",\"StartedAt\":\"2026-10-01T09:05:00Z\",\"EndedAt\":\"2026-10-01T09:18:30Z\"}],\"StartedAt\":\"2026-10-01T09:00:00Z\",\"EndedAt\":\"2026-10-01T09:42:10Z\",\"TracePath\":\"episodes/traces/ep-exec-P1-a1.jsonl\"}]","errorExpected":false}`)
+		expectProbe(t, "execute-a-project-activity-P1 probe 1.1", 1, pout1_1, perr1_1, `{"kind":"returns","model":{"value":[{"EpisodeID":"ep-exec-P1-a1","Kind":1,"TargetRef":"C-dct-ep-alpha","Outcome":0,"Lineage":{"WorkflowID":"dct-ep-exec-P1:activity:C-dct-ep-alpha","RunID":"run-p1-0001","ActivityID":"C-dct-ep-alpha"},"WorkerClass":"senior-developer","Model":"claude-opus-5-5","Usage":{"In":41200,"Out":3900,"CacheRead":512000,"CacheCreate":18000},"StreamedUsage":{"In":41000,"Out":3850,"CacheRead":511000,"CacheCreate":17950},"CostUSD":3.75,"NumTurns":37,"ToolCallCounts":{"Read":21,"Edit":9,"Bash":14},"SubagentSpans":[{"ToolUseID":"toolu_p1_01","StartedAt":"2026-10-01T09:05:00Z","EndedAt":"2026-10-01T09:18:30Z"}],"StartedAt":"2026-10-01T09:00:00Z","EndedAt":"2026-10-01T09:42:10Z","TracePath":"episodes/traces/ep-exec-P1-a1.jsonl"}]}}`)
 		differential(t, "execute-a-project-activity-P1", 1, pre1_1)
 	})
 }
@@ -128,7 +128,7 @@ func TestScenario_execute_a_project_activity_P2(t *testing.T) {
                             }}`, &in)
 			return subject.ListEpisodes(pc.ResourceAccessContext(t, "1.1"), in.Query)
 		}
-		pre1_1 := held("execute-a-project-activity-P2 probe 1.1 before", 1, run1_1, `{"result":"[{\"EpisodeID\":\"ep-exec-P2-a3\",\"Kind\":1,\"TargetRef\":\"C-dct-ep-bravo\",\"Outcome\":1,\"Usage\":{\"In\":41200,\"Out\":3900,\"CacheRead\":512000,\"CacheCreate\":18000},\"StartedAt\":\"2026-10-01T10:00:00Z\",\"EndedAt\":\"2026-10-01T10:31:00Z\"}]","errorExpected":false}`)
+		pre1_1 := held("execute-a-project-activity-P2 probe 1.1 before", 1, run1_1, `{"kind":"returns","model":{"value":[{"EpisodeID":"ep-exec-P2-a3","Kind":1,"TargetRef":"C-dct-ep-bravo","Outcome":1,"Usage":{"In":41200,"Out":3900,"CacheRead":512000,"CacheCreate":18000},"StartedAt":"2026-10-01T10:00:00Z","EndedAt":"2026-10-01T10:31:00Z"}]}}`)
 		var in1 inputExecuteAProjectActivityP2S1
 		mustUnmarshal(t, `{"projectID":"dct-ep-exec-P2","record":{
                           "EpisodeID": "ep-exec-P2-a3",
@@ -145,9 +145,9 @@ func TestScenario_execute_a_project_activity_P2(t *testing.T) {
                           "Outcome": 1
                         }}`, &in1)
 		err1 = subject.AppendEpisode(h.ResourceAccessContext(t, "1"), in1.ProjectID, in1.Record)
-		expect(t, "execute-a-project-activity-P2", 1, out1, err1, `{"errorExpected":false}`)
+		expect(t, "execute-a-project-activity-P2", 1, out1, err1, `{"kind":"succeeds","model":{}}`)
 		pout1_1, perr1_1 = run1_1()
-		expectProbe(t, "execute-a-project-activity-P2 probe 1.1", 1, pout1_1, perr1_1, `{"result":"[{\"EpisodeID\":\"ep-exec-P2-a3\",\"Kind\":1,\"TargetRef\":\"C-dct-ep-bravo\",\"Outcome\":1,\"Usage\":{\"In\":41200,\"Out\":3900,\"CacheRead\":512000,\"CacheCreate\":18000},\"StartedAt\":\"2026-10-01T10:00:00Z\",\"EndedAt\":\"2026-10-01T10:31:00Z\"}]","errorExpected":false}`)
+		expectProbe(t, "execute-a-project-activity-P2 probe 1.1", 1, pout1_1, perr1_1, `{"kind":"returns","model":{"value":[{"EpisodeID":"ep-exec-P2-a3","Kind":1,"TargetRef":"C-dct-ep-bravo","Outcome":1,"Usage":{"In":41200,"Out":3900,"CacheRead":512000,"CacheCreate":18000},"StartedAt":"2026-10-01T10:00:00Z","EndedAt":"2026-10-01T10:31:00Z"}]}}`)
 		differential(t, "execute-a-project-activity-P2", 1, pre1_1)
 	})
 }
@@ -187,7 +187,7 @@ func TestScenario_execute_a_project_activity_P5(t *testing.T) {
                             }}`, &in)
 			return subject.ListEpisodes(pc.ResourceAccessContext(t, "1.1"), in.Query)
 		}
-		pre1_1 := held("execute-a-project-activity-P5 probe 1.1 before", 1, run1_1, `{"result":"[{\"EpisodeID\":\"ep-exec-P5-a1\",\"Kind\":1,\"TargetRef\":\"C-dct-ep-charlie\",\"Outcome\":1}]","errorExpected":false}`)
+		pre1_1 := held("execute-a-project-activity-P5 probe 1.1 before", 1, run1_1, `{"kind":"returns","model":{"value":[{"EpisodeID":"ep-exec-P5-a1","Kind":1,"TargetRef":"C-dct-ep-charlie","Outcome":1}]}}`)
 		var in1 inputExecuteAProjectActivityP5S1
 		mustUnmarshal(t, `{"projectID":"dct-ep-exec-P5","record":{
                           "EpisodeID": "ep-exec-P5-a1",
@@ -211,9 +211,9 @@ func TestScenario_execute_a_project_activity_P5(t *testing.T) {
                           "CostUSD": 1.9
                         }}`, &in1)
 		err1 = subject.AppendEpisode(h.ResourceAccessContext(t, "1"), in1.ProjectID, in1.Record)
-		expect(t, "execute-a-project-activity-P5", 1, out1, err1, `{"errorExpected":false}`)
+		expect(t, "execute-a-project-activity-P5", 1, out1, err1, `{"kind":"succeeds","model":{}}`)
 		pout1_1, perr1_1 = run1_1()
-		expectProbe(t, "execute-a-project-activity-P5 probe 1.1", 1, pout1_1, perr1_1, `{"result":"[{\"EpisodeID\":\"ep-exec-P5-a1\",\"Kind\":1,\"TargetRef\":\"C-dct-ep-charlie\",\"Outcome\":1}]","errorExpected":false}`)
+		expectProbe(t, "execute-a-project-activity-P5 probe 1.1", 1, pout1_1, perr1_1, `{"kind":"returns","model":{"value":[{"EpisodeID":"ep-exec-P5-a1","Kind":1,"TargetRef":"C-dct-ep-charlie","Outcome":1}]}}`)
 		differential(t, "execute-a-project-activity-P5", 1, pre1_1)
 		// step 2: AppendEpisode (node observe-validate; guards task-kind=dispatch, exit-met=no, retry-remain=yes: retry, exit-met=yes)
 		var out2 any
@@ -232,7 +232,7 @@ func TestScenario_execute_a_project_activity_P5(t *testing.T) {
                             }}`, &in)
 			return subject.ListEpisodes(pc.ResourceAccessContext(t, "2.1"), in.Query)
 		}
-		pre2_1 := held("execute-a-project-activity-P5 probe 2.1 before", 2, run2_1, `{"result":"[{\"EpisodeID\":\"ep-exec-P5-a1\",\"Kind\":1,\"TargetRef\":\"C-dct-ep-charlie\",\"Outcome\":1},{\"EpisodeID\":\"ep-exec-P5-a2\",\"Kind\":1,\"TargetRef\":\"C-dct-ep-charlie\",\"Outcome\":0}]","errorExpected":false}`)
+		pre2_1 := held("execute-a-project-activity-P5 probe 2.1 before", 2, run2_1, `{"kind":"returns","model":{"value":[{"EpisodeID":"ep-exec-P5-a1","Kind":1,"TargetRef":"C-dct-ep-charlie","Outcome":1},{"EpisodeID":"ep-exec-P5-a2","Kind":1,"TargetRef":"C-dct-ep-charlie","Outcome":0}]}}`)
 		var in2 inputExecuteAProjectActivityP5S2
 		mustUnmarshal(t, `{"projectID":"dct-ep-exec-P5","record":{
                           "EpisodeID": "ep-exec-P5-a2",
@@ -256,9 +256,9 @@ func TestScenario_execute_a_project_activity_P5(t *testing.T) {
                           "CostUSD": 2.6
                         }}`, &in2)
 		err2 = subject.AppendEpisode(h.ResourceAccessContext(t, "2"), in2.ProjectID, in2.Record)
-		expect(t, "execute-a-project-activity-P5", 2, out2, err2, `{"errorExpected":false}`)
+		expect(t, "execute-a-project-activity-P5", 2, out2, err2, `{"kind":"succeeds","model":{}}`)
 		pout2_1, perr2_1 = run2_1()
-		expectProbe(t, "execute-a-project-activity-P5 probe 2.1", 2, pout2_1, perr2_1, `{"result":"[{\"EpisodeID\":\"ep-exec-P5-a1\",\"Kind\":1,\"TargetRef\":\"C-dct-ep-charlie\",\"Outcome\":1},{\"EpisodeID\":\"ep-exec-P5-a2\",\"Kind\":1,\"TargetRef\":\"C-dct-ep-charlie\",\"Outcome\":0}]","errorExpected":false}`)
+		expectProbe(t, "execute-a-project-activity-P5 probe 2.1", 2, pout2_1, perr2_1, `{"kind":"returns","model":{"value":[{"EpisodeID":"ep-exec-P5-a1","Kind":1,"TargetRef":"C-dct-ep-charlie","Outcome":1},{"EpisodeID":"ep-exec-P5-a2","Kind":1,"TargetRef":"C-dct-ep-charlie","Outcome":0}]}}`)
 		differential(t, "execute-a-project-activity-P5", 2, pre2_1)
 	})
 }
@@ -292,7 +292,7 @@ func TestScenario_execute_a_project_activity_P6(t *testing.T) {
                             }}`, &in)
 			return subject.ListEpisodes(pc.ResourceAccessContext(t, "1.1"), in.Query)
 		}
-		pre1_1 := held("execute-a-project-activity-P6 probe 1.1 before", 1, run1_1, `{"result":"[{\"EpisodeID\":\"ep-exec-P6-a3\",\"Kind\":1,\"TargetRef\":\"C-dct-ep-delta\",\"Outcome\":1,\"Lineage\":{\"WorkflowID\":\"dct-ep-exec-P6:activity:C-dct-ep-delta\",\"RunID\":\"run-p6-0003\"},\"ToolCallCounts\":{\"Bash\":40}}]","errorExpected":false}`)
+		pre1_1 := held("execute-a-project-activity-P6 probe 1.1 before", 1, run1_1, `{"kind":"returns","model":{"value":[{"EpisodeID":"ep-exec-P6-a3","Kind":1,"TargetRef":"C-dct-ep-delta","Outcome":1,"Lineage":{"WorkflowID":"dct-ep-exec-P6:activity:C-dct-ep-delta","RunID":"run-p6-0003"},"ToolCallCounts":{"Bash":40}}]}}`)
 		var in1 inputExecuteAProjectActivityP6S1
 		mustUnmarshal(t, `{"projectID":"dct-ep-exec-P6","record":{
                           "EpisodeID": "ep-exec-P6-a3",
@@ -317,9 +317,9 @@ func TestScenario_execute_a_project_activity_P6(t *testing.T) {
                           }
                         }}`, &in1)
 		err1 = subject.AppendEpisode(h.ResourceAccessContext(t, "1"), in1.ProjectID, in1.Record)
-		expect(t, "execute-a-project-activity-P6", 1, out1, err1, `{"errorExpected":false}`)
+		expect(t, "execute-a-project-activity-P6", 1, out1, err1, `{"kind":"succeeds","model":{}}`)
 		pout1_1, perr1_1 = run1_1()
-		expectProbe(t, "execute-a-project-activity-P6 probe 1.1", 1, pout1_1, perr1_1, `{"result":"[{\"EpisodeID\":\"ep-exec-P6-a3\",\"Kind\":1,\"TargetRef\":\"C-dct-ep-delta\",\"Outcome\":1,\"Lineage\":{\"WorkflowID\":\"dct-ep-exec-P6:activity:C-dct-ep-delta\",\"RunID\":\"run-p6-0003\"},\"ToolCallCounts\":{\"Bash\":40}}]","errorExpected":false}`)
+		expectProbe(t, "execute-a-project-activity-P6 probe 1.1", 1, pout1_1, perr1_1, `{"kind":"returns","model":{"value":[{"EpisodeID":"ep-exec-P6-a3","Kind":1,"TargetRef":"C-dct-ep-delta","Outcome":1,"Lineage":{"WorkflowID":"dct-ep-exec-P6:activity:C-dct-ep-delta","RunID":"run-p6-0003"},"ToolCallCounts":{"Bash":40}}]}}`)
 		differential(t, "execute-a-project-activity-P6", 1, pre1_1)
 	})
 }
@@ -353,7 +353,7 @@ func TestScenario_execute_a_project_activity_P7(t *testing.T) {
                             }}`, &in)
 			return subject.ListEpisodes(pc.ResourceAccessContext(t, "1.1"), in.Query)
 		}
-		pre1_1 := held("execute-a-project-activity-P7 probe 1.1 before", 1, run1_1, `{"result":"[{\"EpisodeID\":\"ep-exec-P7-r2\",\"Kind\":3,\"TargetRef\":\"C-dct-ep-echo\",\"Outcome\":0,\"WorkerClass\":\"senior-developer\"}]","errorExpected":false}`)
+		pre1_1 := held("execute-a-project-activity-P7 probe 1.1 before", 1, run1_1, `{"kind":"returns","model":{"value":[{"EpisodeID":"ep-exec-P7-r2","Kind":3,"TargetRef":"C-dct-ep-echo","Outcome":0,"WorkerClass":"senior-developer"}]}}`)
 		var in1 inputExecuteAProjectActivityP7S1
 		mustUnmarshal(t, `{"projectID":"dct-ep-exec-P7","record":{
                           "EpisodeID": "ep-exec-P7-r2",
@@ -376,9 +376,9 @@ func TestScenario_execute_a_project_activity_P7(t *testing.T) {
                           "WorkerClass": "senior-developer"
                         }}`, &in1)
 		err1 = subject.AppendEpisode(h.ResourceAccessContext(t, "1"), in1.ProjectID, in1.Record)
-		expect(t, "execute-a-project-activity-P7", 1, out1, err1, `{"errorExpected":false}`)
+		expect(t, "execute-a-project-activity-P7", 1, out1, err1, `{"kind":"succeeds","model":{}}`)
 		pout1_1, perr1_1 = run1_1()
-		expectProbe(t, "execute-a-project-activity-P7 probe 1.1", 1, pout1_1, perr1_1, `{"result":"[{\"EpisodeID\":\"ep-exec-P7-r2\",\"Kind\":3,\"TargetRef\":\"C-dct-ep-echo\",\"Outcome\":0,\"WorkerClass\":\"senior-developer\"}]","errorExpected":false}`)
+		expectProbe(t, "execute-a-project-activity-P7 probe 1.1", 1, pout1_1, perr1_1, `{"kind":"returns","model":{"value":[{"EpisodeID":"ep-exec-P7-r2","Kind":3,"TargetRef":"C-dct-ep-echo","Outcome":0,"WorkerClass":"senior-developer"}]}}`)
 		differential(t, "execute-a-project-activity-P7", 1, pre1_1)
 	})
 }
@@ -414,42 +414,61 @@ func mustUnmarshal(t *testing.T, raw string, into any) {
 	}
 }
 
-// check judges one outcome against its expectation: an expected error must
-// arrive (carrying the expected code, when one is named); an unexpected error
-// fails; a named result must be a JSON subset of the marshalled outcome. It
-// returns "" when the expectation holds, the failure otherwise.
-func check(scenario string, seq int, out any, err error, expectJSON string) string {
-	var want struct {
-		Result        string `json:"result"`
-		ErrorExpected bool   `json:"errorExpected"`
-		ErrorCode     string `json:"errorCode"`
+// check judges one outcome against its Expect envelope: returns needs no error and a result that is a
+// JSON subset of the marshalled outcome; fails needs an error (carrying the code, when one is named);
+// succeeds needs no error and ignores the result. It returns "" when the expectation holds, the failure
+// otherwise.
+func check(scenario string, seq int, out any, err error, spec string) string {
+	var env struct {
+		Kind  string          `json:"kind"`
+		Model json.RawMessage `json:"model"`
 	}
-	if e := json.Unmarshal([]byte(expectJSON), &want); e != nil {
-		return fmt.Sprintf("testgen: decode %s: %v", expectJSON, e)
+	if e := json.Unmarshal([]byte(spec), &env); e != nil {
+		return fmt.Sprintf("testgen: decode %s: %v", spec, e)
 	}
-	if want.ErrorExpected {
-		if err == nil {
-			return fmt.Sprintf("%s step %d: expected error %q, got nil", scenario, seq, want.ErrorCode)
+	switch env.Kind {
+	case "returns":
+		var want struct {
+			Value json.RawMessage `json:"value"`
 		}
-		if want.ErrorCode != "" && !errorHasCode(err, want.ErrorCode) {
-			return fmt.Sprintf("%s step %d: expected error code %q, got %v", scenario, seq, want.ErrorCode, err)
+		if e := json.Unmarshal(env.Model, &want); e != nil {
+			return fmt.Sprintf("testgen: decode %s: %v", spec, e)
+		}
+		if err != nil {
+			return fmt.Sprintf("%s step %d: unexpected error: %v", scenario, seq, err)
+		}
+		if !resultMatches(string(want.Value), out) {
+			got, _ := json.Marshal(out)
+			return fmt.Sprintf("%s step %d: result %s is not a subset of %s", scenario, seq, want.Value, got)
+		}
+		return ""
+	case "fails":
+		var want struct {
+			Code string `json:"code"`
+		}
+		if e := json.Unmarshal(env.Model, &want); e != nil {
+			return fmt.Sprintf("testgen: decode %s: %v", spec, e)
+		}
+		if err == nil {
+			return fmt.Sprintf("%s step %d: expected error %q, got nil", scenario, seq, want.Code)
+		}
+		if want.Code != "" && !errorHasCode(err, want.Code) {
+			return fmt.Sprintf("%s step %d: expected error code %q, got %v", scenario, seq, want.Code, err)
+		}
+		return ""
+	case "succeeds":
+		if err != nil {
+			return fmt.Sprintf("%s step %d: unexpected error: %v", scenario, seq, err)
 		}
 		return ""
 	}
-	if err != nil {
-		return fmt.Sprintf("%s step %d: unexpected error: %v", scenario, seq, err)
-	}
-	if want.Result != "" && !resultMatches(want.Result, out) {
-		got, _ := json.Marshal(out)
-		return fmt.Sprintf("%s step %d: result %s is not a subset of %s", scenario, seq, want.Result, got)
-	}
-	return ""
+	return fmt.Sprintf("%s step %d: no expectation (kind %q)", scenario, seq, env.Kind)
 }
 
 // expect fails the test unless the outcome meets its expectation.
-func expect(t *testing.T, scenario string, seq int, out any, err error, expectJSON string) {
+func expect(t *testing.T, scenario string, seq int, out any, err error, spec string) {
 	t.Helper()
-	if msg := check(scenario, seq, out, err, expectJSON); msg != "" {
+	if msg := check(scenario, seq, out, err, spec); msg != "" {
 		t.Fatal(msg)
 	}
 }
@@ -462,23 +481,23 @@ func probeTimedOut(err error) bool {
 
 // expectProbe is expect for a probe's read: a read that timed out fails the step with that, instead
 // of being judged against the expectation (an expected error would otherwise accept the timeout).
-func expectProbe(t *testing.T, scenario string, seq int, out any, err error, expectJSON string) {
+func expectProbe(t *testing.T, scenario string, seq int, out any, err error, spec string) {
 	t.Helper()
 	if probeTimedOut(err) {
 		t.Fatalf("%s step %d: probe timed out: %v", scenario, seq, err)
 	}
-	expect(t, scenario, seq, out, err, expectJSON)
+	expect(t, scenario, seq, out, err, spec)
 }
 
-// held reports whether the outcome of run already meets expectJSON: the pre-state
+// held reports whether the outcome of run already meets spec: the pre-state
 // reading of the differential. A read that timed out held nothing: it does not count as the
 // expectation already being true.
-func held(scenario string, seq int, run func() (any, error), expectJSON string) bool {
+func held(scenario string, seq int, run func() (any, error), spec string) bool {
 	out, err := run()
 	if probeTimedOut(err) {
 		return false
 	}
-	return check(scenario, seq, out, err, expectJSON) == ""
+	return check(scenario, seq, out, err, spec) == ""
 }
 
 // differential fails a step whose every probe expectation held before the step

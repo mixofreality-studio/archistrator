@@ -35,7 +35,7 @@ func TestScenario_add_a_use_case_to_an_in_flight_project_P3(t *testing.T) {
 		var in1 inputAddAUseCaseToAnInFlightProjectP3S1
 		mustUnmarshal(t, `{"project":"{\"slots\":{\"coreUseCases\":{\"kind\":4,\"model\":{\"decisions\":[{\"useCase\":{\"id\":\"export-a-report\",\"name\":\"Export a Report\",\"classification\":\"core\",\"trigger\":\"The architect asks for a report\",\"actors\":[{\"id\":\"architect-user\",\"name\":\"Architect\"}],\"activity\":{\"nodes\":[{\"id\":\"start\",\"kind\":\"start\",\"label\":\"start\"},{\"id\":\"export\",\"kind\":\"action\",\"label\":\"Export the report\",\"linkedActorId\":\"architect-user\"},{\"id\":\"end\",\"kind\":\"end\",\"label\":\"end\"}],\"edges\":[{\"from\":\"start\",\"to\":\"export\",\"kind\":\"controlFlow\"},{\"from\":\"export\",\"to\":\"end\",\"kind\":\"controlFlow\"}]}},\"essenceRationale\":\"Reporting is how the business is accountable\"}]}}}}"}`, &in1)
 		out1, err1 = subject.EvaluateDesignHealth(h.EngineContext(t), in1.Project)
-		expect(t, "add-a-use-case-to-an-in-flight-project-P3", 1, out1, err1, `{"result":"[{\"ruleId\":\"DH-COV-UC-DYNAMIC\",\"severity\":\"error\",\"location\":{\"ordinal\":0,\"section\":\"useCase export-a-report\"}},{\"ruleId\":\"USECASE-DYNAMIC-MISSING\",\"severity\":\"error\",\"location\":{\"ordinal\":0,\"section\":\"use case Export a Report\"}}]","errorExpected":false}`)
+		expect(t, "add-a-use-case-to-an-in-flight-project-P3", 1, out1, err1, `{"kind":"returns","model":{"value":[{"ruleId":"DH-COV-UC-DYNAMIC","severity":"error","location":{"ordinal":0,"section":"useCase export-a-report"}},{"ruleId":"USECASE-DYNAMIC-MISSING","severity":"error","location":{"ordinal":0,"section":"use case Export a Report"}}]}}`)
 	})
 }
 
@@ -56,7 +56,7 @@ func TestScenario_add_a_use_case_to_an_in_flight_project_P4(t *testing.T) {
 		var in1 inputAddAUseCaseToAnInFlightProjectP4S1
 		mustUnmarshal(t, `{"project":"{\"slots\":{\"coreUseCases\":{\"kind\":4,\"model\":{\"decisions\":[{\"useCase\":{\"id\":\"export-a-report\",\"name\":\"Export a Report\",\"classification\":\"core\",\"trigger\":\"The architect asks for a report\",\"actors\":[{\"id\":\"architect-user\",\"name\":\"Architect\"}],\"activity\":{\"nodes\":[{\"id\":\"start\",\"kind\":\"start\",\"label\":\"start\"},{\"id\":\"export\",\"kind\":\"action\",\"label\":\"Export the report\",\"linkedActorId\":\"architect-user\"},{\"id\":\"end\",\"kind\":\"end\",\"label\":\"end\"}],\"edges\":[{\"from\":\"start\",\"to\":\"export\",\"kind\":\"controlFlow\"},{\"from\":\"export\",\"to\":\"end\",\"kind\":\"controlFlow\"}]}},\"essenceRationale\":null}]}}}}"}`, &in1)
 		out1, err1 = subject.EvaluateDesignHealth(h.EngineContext(t), in1.Project)
-		expect(t, "add-a-use-case-to-an-in-flight-project-P4", 1, out1, err1, `{"result":"[{\"ruleId\":\"DH-COV-UC-DYNAMIC\",\"severity\":\"error\",\"location\":{\"ordinal\":0,\"section\":\"useCase export-a-report\"}},{\"ruleId\":\"DH-UC-ESSENCE-MISSING\",\"severity\":\"warning\",\"location\":{\"ordinal\":0,\"section\":\"useCase export-a-report\"}},{\"ruleId\":\"USECASE-DYNAMIC-MISSING\",\"severity\":\"error\",\"location\":{\"ordinal\":0,\"section\":\"use case Export a Report\"}}]","errorExpected":false}`)
+		expect(t, "add-a-use-case-to-an-in-flight-project-P4", 1, out1, err1, `{"kind":"returns","model":{"value":[{"ruleId":"DH-COV-UC-DYNAMIC","severity":"error","location":{"ordinal":0,"section":"useCase export-a-report"}},{"ruleId":"DH-UC-ESSENCE-MISSING","severity":"warning","location":{"ordinal":0,"section":"useCase export-a-report"}},{"ruleId":"USECASE-DYNAMIC-MISSING","severity":"error","location":{"ordinal":0,"section":"use case Export a Report"}}]}}`)
 	})
 }
 
@@ -77,7 +77,7 @@ func TestScenario_execute_a_project_activity_P3(t *testing.T) {
 		var in1 inputExecuteAProjectActivityP3S1
 		mustUnmarshal(t, `{"project":"{\"slots\":{\"glossary\":{\"kind\":1,\"model\":{\"items\":[{\"term\":\"Architect\",\"definition\":\"The user who designs the system\",\"category\":\"Who\"},{\"term\":\"Use Case\",\"definition\":\"A required behavior of the system\",\"category\":\"What\"},{\"term\":\"Review\",\"definition\":\"How an artifact is approved\",\"category\":\"How\"},{\"term\":\"Repository\",\"definition\":\"Where project state lives\",\"category\":\"Where\"}]}},\"requirements\":{\"kind\":2,\"model\":{\"items\":[{\"id\":\"R1\",\"statement\":\"The system shall commit a reviewed artifact.\"}]}}}}"}`, &in1)
 		out1, err1 = subject.EvaluateDesignHealth(h.EngineContext(t), in1.Project)
-		expect(t, "execute-a-project-activity-P3", 1, out1, err1, `{"result":"[]","errorExpected":false}`)
+		expect(t, "execute-a-project-activity-P3", 1, out1, err1, `{"kind":"returns","model":{"value":[]}}`)
 	})
 }
 
@@ -98,7 +98,7 @@ func TestScenario_execute_a_project_activity_P4(t *testing.T) {
 		var in1 inputExecuteAProjectActivityP4S1
 		mustUnmarshal(t, `{"project":"{\"slots\":{\"glossary\":{\"kind\":1,\"model\":{\"items\":[{\"term\":\"Architect\",\"definition\":\"The user who designs the system\",\"category\":\"Who\"},{\"term\":\"Use Case\",\"definition\":\"A required behavior of the system\",\"category\":\"What\"},{\"term\":\"Review\",\"definition\":\"How an artifact is approved\",\"category\":\"How\"}]}},\"requirements\":{\"kind\":2,\"model\":{\"items\":[{\"id\":\"R1\",\"statement\":\"The system shall commit a reviewed artifact.\"}]}}}}"}`, &in1)
 		out1, err1 = subject.EvaluateDesignHealth(h.EngineContext(t), in1.Project)
-		expect(t, "execute-a-project-activity-P4", 1, out1, err1, `{"result":"[{\"ruleId\":\"GLOSS-FOURQ\",\"severity\":\"warning\",\"location\":{\"ordinal\":0,\"section\":\"glossary\"}}]","errorExpected":false}`)
+		expect(t, "execute-a-project-activity-P4", 1, out1, err1, `{"kind":"returns","model":{"value":[{"ruleId":"GLOSS-FOURQ","severity":"warning","location":{"ordinal":0,"section":"glossary"}}]}}`)
 	})
 }
 
@@ -109,42 +109,61 @@ func mustUnmarshal(t *testing.T, raw string, into any) {
 	}
 }
 
-// check judges one outcome against its expectation: an expected error must
-// arrive (carrying the expected code, when one is named); an unexpected error
-// fails; a named result must be a JSON subset of the marshalled outcome. It
-// returns "" when the expectation holds, the failure otherwise.
-func check(scenario string, seq int, out any, err error, expectJSON string) string {
-	var want struct {
-		Result        string `json:"result"`
-		ErrorExpected bool   `json:"errorExpected"`
-		ErrorCode     string `json:"errorCode"`
+// check judges one outcome against its Expect envelope: returns needs no error and a result that is a
+// JSON subset of the marshalled outcome; fails needs an error (carrying the code, when one is named);
+// succeeds needs no error and ignores the result. It returns "" when the expectation holds, the failure
+// otherwise.
+func check(scenario string, seq int, out any, err error, spec string) string {
+	var env struct {
+		Kind  string          `json:"kind"`
+		Model json.RawMessage `json:"model"`
 	}
-	if e := json.Unmarshal([]byte(expectJSON), &want); e != nil {
-		return fmt.Sprintf("testgen: decode %s: %v", expectJSON, e)
+	if e := json.Unmarshal([]byte(spec), &env); e != nil {
+		return fmt.Sprintf("testgen: decode %s: %v", spec, e)
 	}
-	if want.ErrorExpected {
-		if err == nil {
-			return fmt.Sprintf("%s step %d: expected error %q, got nil", scenario, seq, want.ErrorCode)
+	switch env.Kind {
+	case "returns":
+		var want struct {
+			Value json.RawMessage `json:"value"`
 		}
-		if want.ErrorCode != "" && !errorHasCode(err, want.ErrorCode) {
-			return fmt.Sprintf("%s step %d: expected error code %q, got %v", scenario, seq, want.ErrorCode, err)
+		if e := json.Unmarshal(env.Model, &want); e != nil {
+			return fmt.Sprintf("testgen: decode %s: %v", spec, e)
+		}
+		if err != nil {
+			return fmt.Sprintf("%s step %d: unexpected error: %v", scenario, seq, err)
+		}
+		if !resultMatches(string(want.Value), out) {
+			got, _ := json.Marshal(out)
+			return fmt.Sprintf("%s step %d: result %s is not a subset of %s", scenario, seq, want.Value, got)
+		}
+		return ""
+	case "fails":
+		var want struct {
+			Code string `json:"code"`
+		}
+		if e := json.Unmarshal(env.Model, &want); e != nil {
+			return fmt.Sprintf("testgen: decode %s: %v", spec, e)
+		}
+		if err == nil {
+			return fmt.Sprintf("%s step %d: expected error %q, got nil", scenario, seq, want.Code)
+		}
+		if want.Code != "" && !errorHasCode(err, want.Code) {
+			return fmt.Sprintf("%s step %d: expected error code %q, got %v", scenario, seq, want.Code, err)
+		}
+		return ""
+	case "succeeds":
+		if err != nil {
+			return fmt.Sprintf("%s step %d: unexpected error: %v", scenario, seq, err)
 		}
 		return ""
 	}
-	if err != nil {
-		return fmt.Sprintf("%s step %d: unexpected error: %v", scenario, seq, err)
-	}
-	if want.Result != "" && !resultMatches(want.Result, out) {
-		got, _ := json.Marshal(out)
-		return fmt.Sprintf("%s step %d: result %s is not a subset of %s", scenario, seq, want.Result, got)
-	}
-	return ""
+	return fmt.Sprintf("%s step %d: no expectation (kind %q)", scenario, seq, env.Kind)
 }
 
 // expect fails the test unless the outcome meets its expectation.
-func expect(t *testing.T, scenario string, seq int, out any, err error, expectJSON string) {
+func expect(t *testing.T, scenario string, seq int, out any, err error, spec string) {
 	t.Helper()
-	if msg := check(scenario, seq, out, err, expectJSON); msg != "" {
+	if msg := check(scenario, seq, out, err, spec); msg != "" {
 		t.Fatal(msg)
 	}
 }
@@ -157,23 +176,23 @@ func probeTimedOut(err error) bool {
 
 // expectProbe is expect for a probe's read: a read that timed out fails the step with that, instead
 // of being judged against the expectation (an expected error would otherwise accept the timeout).
-func expectProbe(t *testing.T, scenario string, seq int, out any, err error, expectJSON string) {
+func expectProbe(t *testing.T, scenario string, seq int, out any, err error, spec string) {
 	t.Helper()
 	if probeTimedOut(err) {
 		t.Fatalf("%s step %d: probe timed out: %v", scenario, seq, err)
 	}
-	expect(t, scenario, seq, out, err, expectJSON)
+	expect(t, scenario, seq, out, err, spec)
 }
 
-// held reports whether the outcome of run already meets expectJSON: the pre-state
+// held reports whether the outcome of run already meets spec: the pre-state
 // reading of the differential. A read that timed out held nothing: it does not count as the
 // expectation already being true.
-func held(scenario string, seq int, run func() (any, error), expectJSON string) bool {
+func held(scenario string, seq int, run func() (any, error), spec string) bool {
 	out, err := run()
 	if probeTimedOut(err) {
 		return false
 	}
-	return check(scenario, seq, out, err, expectJSON) == ""
+	return check(scenario, seq, out, err, spec) == ""
 }
 
 // differential fails a step whose every probe expectation held before the step
