@@ -60,6 +60,7 @@ import (
 	"time"
 
 	"github.com/mixofreality-studio/archistrator-platform/framework-go/methodcheck"
+	"github.com/mixofreality-studio/archistrator-platform/framework-go/testplan"
 	"github.com/mixofreality-studio/archistrator/server/internal/resourceaccess/projectstate"
 )
 
@@ -72,10 +73,17 @@ import (
 // downgrade as the general fallback beneath them. hasAmbient=false is the
 // whole-document mode: rules + staleness only, exactly the pre-slot-scoping behavior.
 func applyGateSeverityPolicies(proj projectstate.Project, ambient projectstate.ArtifactKind, hasAmbient bool, findings []methodcheck.Finding) []methodcheck.Finding {
+	return applyGateSeverityPoliciesTyped(proj, ambient, hasAmbient, findings, nil)
+}
+
+// applyGateSeverityPoliciesTyped is applyGateSeverityPolicies over a finding set that carries the
+// typed design findings it was rendered from (framework-go/validate, designgates.go): the slot-scoped
+// downgrade attributes each of those to the slot its Owner names, never by its rule id.
+func applyGateSeverityPoliciesTyped(proj projectstate.Project, ambient projectstate.ArtifactKind, hasAmbient bool, findings []methodcheck.Finding, typed []testplan.Finding) []methodcheck.Finding {
 	findings = appendAppSideCrossArtifactFindings(proj, findings)
 	findings = applyStaleBasisDowngrades(proj, findings)
 	if hasAmbient {
-		findings = applySlotScopeDowngrades(ambient, findings)
+		findings = applySlotScopeDowngradesTyped(ambient, findings, typed)
 	}
 	return projectstate.ApplyRuleWaivers(proj.RuleWaivers, waiverToday(), findings)
 }
@@ -140,7 +148,7 @@ func applyStaleBasisDowngrades(proj projectstate.Project, findings []methodcheck
 
 // ---------------------------------------------------------------------------------
 // The CONTRACTS-PENDING window is NOT here. SCN-UNADDRESSED, SCN-ACTOR-PATH-CLIENT and
-// TP-CLIENT-CONTRACTED read the whole contract set, so they are advisory until the contracts of
+// CONTRACT-CLIENT read the whole contract set, so they are advisory until the contracts of
 // every component still to be constructed are recorded; that window is a property of methodcheck's
 // rule registry (ruleFullSeverity, methodcheck.ContractsStillToCome), applied inside
 // ValidateProject. This seam used to carry its own copy, which the generated gate every built app
@@ -163,10 +171,29 @@ func applyStaleBasisDowngrades(proj projectstate.Project, findings []methodcheck
 // exactly which slot's own amendment must fix it. Ambient-slot findings and
 // unattributed findings keep full severity.
 func applySlotScopeDowngrades(ambient projectstate.ArtifactKind, findings []methodcheck.Finding) []methodcheck.Finding {
+	return applySlotScopeDowngradesTyped(ambient, findings, nil)
+}
+
+// applySlotScopeDowngradesTyped is applySlotScopeDowngrades where a finding rendered from a typed
+// design finding is attributed by its Owner: Architecture and UseCases to their slots, a contract's or
+// a plan's to that construction artifact (which no design session writes), a platform gap to none.
+func applySlotScopeDowngradesTyped(ambient projectstate.ArtifactKind, findings []methodcheck.Finding, typed []testplan.Finding) []methodcheck.Finding {
 	out := make([]methodcheck.Finding, len(findings))
 	for i, f := range findings {
 		out[i] = f
 		if f.Severity != methodcheck.SeverityError {
+			continue
+		}
+		if t, ok := typedOf(typed, f); ok {
+			kind, isSlot, elsewhere := ownerScope(t.Owner())
+			switch {
+			case isSlot && kind != ambient:
+				out[i].Severity = methodcheck.SeverityWarning
+				out[i].Message += slotScopeDowngradeNote(kind.WireName())
+			case !isSlot && elsewhere != "":
+				out[i].Severity = methodcheck.SeverityWarning
+				out[i].Message += slotScopeDowngradeNote(elsewhere)
+			}
 			continue
 		}
 		kind, class := projectstate.AttributeRule(string(f.RuleID))

@@ -40,6 +40,7 @@ import (
 	projectmodel "github.com/mixofreality-studio/archistrator-platform/framework-go-projectmodel"
 	"github.com/mixofreality-studio/archistrator-platform/framework-go/methodcheck"
 	"github.com/mixofreality-studio/archistrator-platform/framework-go/scenario"
+	"github.com/mixofreality-studio/archistrator-platform/framework-go/testplan"
 	"github.com/mixofreality-studio/archistrator/server/internal/resourceaccess/projectstate"
 )
 
@@ -59,21 +60,47 @@ type recordTestingStateInput struct {
 	Payload map[string]any `json:"payload" jsonschema:"a PhaseArtifactPayload with EXACTLY ONE testing-state field set (HarnessModule, PerfHarness, QualityGate, Defect, or QualityAuditReport); a CheckRun is refused — the venue's record-check-run step records runs"`
 }
 
-// writeGateErrors is the ONE whole-document Method gate every state write is held to:
-// methodcheck over the encoded document, then the gate severity policies in WHOLE-DOCUMENT
-// mode (a construct session works on a component + activity, not a Phase-1/2 artifact slot,
-// so there is no ambient slot to scope to — staleness applies, slot-scoping does not;
-// earmark: if construction ever meets grandfathered design-slot defects the way the design
-// rail did, extending the ambient concept to the construction targets is a founder
-// decision), keeping only the Errors. applyConstructionMutation refuses on any of them, and
-// a state-recording task's prefix-scoped rule check (runRule) reports the ones it would
-// otherwise hide, so the check and the write cannot disagree.
-func writeGateErrors(raw []byte, proj projectstate.Project) ([]methodcheck.Finding, error) {
-	findings, err := methodcheck.ValidateProjectJSON(raw, methodcheckOptions())
+// gateVerdict is a write gate's verdict: the Error findings that refuse the write, and the typed
+// design findings (framework-go/validate) they were rendered from, which carry each one's owner and
+// remedies.
+type gateVerdict struct {
+	Errors []methodcheck.Finding
+	typed  []testplan.Finding
+}
+
+// documentGate is a write gate over the encoded document and its typed project.
+type documentGate func(raw []byte, proj projectstate.Project) (gateVerdict, error)
+
+// writeGate is the ONE whole-document Method gate every state write is held to (a test plan's write
+// excepted: planOwnGate): framework-go/validate over the encoded document, the methodcheck rules and
+// the existential design gates (OBS-E, PRE-E, RUNAS-E, DISC-E, VALUE) at every scope, then the gate
+// severity policies in WHOLE-DOCUMENT mode (a construct session works on a component + activity, not
+// a Phase-1/2 artifact slot, so there is no ambient slot to scope to — staleness applies,
+// slot-scoping does not; earmark: if construction ever meets grandfathered design-slot defects the
+// way the design rail did, extending the ambient concept to the construction targets is a founder
+// decision), keeping only the Errors. applyConstructionMutation refuses on any of them, and a
+// state-recording task's prefix-scoped rule check (runRule) reports the ones it would otherwise
+// hide, so the check and the write cannot disagree.
+func writeGate(raw []byte, proj projectstate.Project) (gateVerdict, error) {
+	findings, typed, err := documentFindings(raw)
 	if err != nil {
-		return nil, fmt.Errorf("the Method coherence check failed: %w", err)
+		return gateVerdict{}, fmt.Errorf("the Method coherence check failed: %w", err)
 	}
-	return filterErrorFindings(applyGateSeverityPolicies(proj, 0, false, findings)), nil
+	return gateVerdict{Errors: filterErrorFindings(applyGateSeverityPolicies(proj, 0, false, findings)), typed: typed}, nil
+}
+
+// writeGateErrors is writeGate's Errors.
+func writeGateErrors(raw []byte, proj projectstate.Project) ([]methodcheck.Finding, error) {
+	v, err := writeGate(raw, proj)
+	return v.Errors, err
+}
+
+// planOwnGate is the document gate of a test plan's write: none. A plan's write is refused only by
+// the findings located in that plan and by loadability (SPEC §5.1; validate.PlanWriteGate, run as the
+// write's planGateRefusal), never by a design finding elsewhere in the document, which is refused at
+// its own record (REVIEW §1).
+func planOwnGate([]byte, projectstate.Project) (gateVerdict, error) {
+	return gateVerdict{}, nil
 }
 
 // applyConstructionMutation is the shared validate-then-write core for the construction
@@ -91,6 +118,11 @@ func (s *Session) applyConstructionMutation(what string, mutate func(*projectsta
 // routes the agent to that slot's amendment; a refusal the agent can act on itself must not
 // shadow it, so it is ordered after the gate.
 func (s *Session) applyConstructionMutationThen(what string, mutate func(*projectstate.Project) error, after func(*projectstate.Project) error, admitKinds ...string) error {
+	return s.applyGatedMutation(what, mutate, writeGate, after, admitKinds...)
+}
+
+// applyGatedMutation is applyConstructionMutationThen held to the document gate gate.
+func (s *Session) applyGatedMutation(what string, mutate func(*projectstate.Project) error, gate documentGate, after func(*projectstate.Project) error, admitKinds ...string) error {
 	proj, _, err := s.readProject()
 	if err != nil {
 		return err
@@ -112,14 +144,14 @@ func (s *Session) applyConstructionMutationThen(what string, mutate func(*projec
 		// code, so the whole list is shown to the agent at once, never just the first.
 		return fmt.Errorf("the %s change would leave a state no generator can load; fix every problem below and record again:\n%w", what, lerr)
 	}
-	errs, ferr := writeGateErrors(newBytes, proj)
+	v, ferr := gate(newBytes, proj)
 	if ferr != nil {
 		return ferr
 	}
-	if len(errs) > 0 {
-		s.recordRefusal(what, errs, proj)
+	if len(v.Errors) > 0 {
+		s.recordRefusal(what, v.Errors, v.typed)
 		return fmt.Errorf("the %s change violates %d Method rule(s) that the required CI check enforces — fix them and record again:\n%s",
-			what, len(errs), formatFindings(errs))
+			what, len(v.Errors), formatTypedFindings(v.Errors, v.typed))
 	}
 	if after != nil {
 		if err := after(&proj); err != nil {
@@ -461,7 +493,7 @@ func markReadOnlyOperations(sc *projectstate.ServiceContract) {
 // contractShape is the input recordServiceContract takes, named in its refusals and its tool
 // description. The goPackage, the layer and a Manager's deps are derived from the System, so the
 // shape leaves them out.
-const contractShape = "{title, $defs, interface:{name, operations:[{name, params:[{name, schema}], result, error}]}}"
+const contractShape = "{title, $defs, interface:{name, operations:[{name, params:[{name, schema}], result, error, blocking}]}}"
 
 // goPackageFromSystem sets a built contract's Go package from its component, as layerFromSystem
 // sets its layer: internal/<layer>/<leaf>, the layout every app's components follow (modelgen and
@@ -761,7 +793,11 @@ func (s *Session) recordPhaseArtifact(mapKey string, payload map[string]any) err
 	if err := refuseSystemEvidence("recordPhaseArtifact", pl); err != nil {
 		return err
 	}
-	return s.applyConstructionMutationThen("phase artifact", func(p *projectstate.Project) error {
+	gate := documentGate(writeGate)
+	if pl.TestPlan != nil {
+		gate = planOwnGate
+	}
+	return s.applyGatedMutation("phase artifact", func(p *projectstate.Project) error {
 		key := strings.TrimSpace(mapKey)
 		if pl.AcceptancePlan != nil {
 			// The one acceptance plan belongs to no component: whatever key the agent sent, it is
@@ -780,7 +816,7 @@ func (s *Session) recordPhaseArtifact(mapKey string, payload map[string]any) err
 			return projectstate.RecordBrowserContract(p, s.ComponentID)
 		}
 		return nil
-	}, func(p *projectstate.Project) error {
+	}, gate, func(p *projectstate.Project) error {
 		// After the Method-rule gate: a residual a design slot owns is reported by its rule.
 		if pl.AcceptancePlan != nil {
 			return projectstate.VacuousAcceptancePlanRefusal(p, *pl.AcceptancePlan)

@@ -88,12 +88,26 @@ func TestRefusedWriteIsAppendedToTheSidecar(t *testing.T) {
 				t.Errorf("owner slot = %q, want %q", f.OwnerSlot, wantKind.WireName())
 			}
 		}
-		if _, class := projectstate.AttributeRule(f.RuleID); class != projectstate.AttribSlot && f.OwnerSlot != "" {
-			t.Errorf("finding %s is owned by no slot yet names owner %q", f.RuleID, f.OwnerSlot)
-		}
+		assertRefusedOwner(t, f)
 	}
 	if !seen {
 		t.Errorf("the refusal does not carry UC-OUTCOME-AT-ASKING-SURFACE: %+v", got[0].Findings)
+	}
+}
+
+// assertRefusedOwner holds a refused finding of RUN-028 to its owner. A design ∃ finding's owner is its
+// typed Owner (refusals.go), not its rule id: RUN-028's publish-only bus (OBS-E) is the architecture's
+// to cure. Any other finding a rule owns names that slot, and one no slot owns names none.
+func assertRefusedOwner(t *testing.T, f agenticjob.RefusedFinding) {
+	t.Helper()
+	if f.RuleID == "OBS-E" {
+		if f.OwnerSlot != projectstate.KindSystem.WireName() {
+			t.Errorf("OBS-E on RUN-028's drawn bus is owned by %q, want the System slot", f.OwnerSlot)
+		}
+		return
+	}
+	if _, class := projectstate.AttributeRule(f.RuleID); class != projectstate.AttribSlot && f.OwnerSlot != "" {
+		t.Errorf("finding %s is owned by no slot yet names owner %q", f.RuleID, f.OwnerSlot)
 	}
 }
 

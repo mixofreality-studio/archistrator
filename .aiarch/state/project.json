@@ -17605,7 +17605,8 @@
             "result": {
               "$ref": "#/$defs/Version"
             },
-            "error": true
+            "error": true,
+            "blocking": false
           },
           {
             "name": "StageTaskOutput",
@@ -17669,7 +17670,8 @@
             "result": {
               "$ref": "#/$defs/StagedRef"
             },
-            "error": true
+            "error": true,
+            "blocking": false
           },
           {
             "name": "RecordAttemptOutcome",
@@ -17715,7 +17717,8 @@
             "result": {
               "$ref": "#/$defs/Version"
             },
-            "error": true
+            "error": true,
+            "blocking": false
           },
           {
             "name": "OpenReviewRound",
@@ -17761,7 +17764,8 @@
             "result": {
               "$ref": "#/$defs/Version"
             },
-            "error": true
+            "error": true,
+            "blocking": false
           },
           {
             "name": "AppendReviewVerdict",
@@ -17831,7 +17835,8 @@
             "result": {
               "$ref": "#/$defs/Version"
             },
-            "error": true
+            "error": true,
+            "blocking": false
           },
           {
             "name": "SetReviewCommentStatus",
@@ -17889,7 +17894,8 @@
             "result": {
               "$ref": "#/$defs/Version"
             },
-            "error": true
+            "error": true,
+            "blocking": false
           },
           {
             "name": "DecideReviewRound",
@@ -17947,7 +17953,8 @@
             "result": {
               "$ref": "#/$defs/Version"
             },
-            "error": true
+            "error": true,
+            "blocking": false
           },
           {
             "name": "RecordActivityOutcome",
@@ -18005,7 +18012,8 @@
             "result": {
               "$ref": "#/$defs/Version"
             },
-            "error": true
+            "error": true,
+            "blocking": false
           },
           {
             "name": "RecordOperatorNote",
@@ -18057,7 +18065,8 @@
             "result": {
               "$ref": "#/$defs/Version"
             },
-            "error": true
+            "error": true,
+            "blocking": false
           },
           {
             "name": "ReadActivityExecution",
@@ -18081,7 +18090,8 @@
               "description": "The whole stored execution record for one activity: the lifecycle pin and the head facts (type, variant, started, completed, failure) beside the two append-only ledgers, its produced artifacts, its operator notes and its per-activity version. Bound through x-go-type rather than a $def because the stored row carries omitempty head facts the schema dialect cannot express — a not-required $ref emits a pointer, a required one emits a member on every row — and the stored shape is the one thing this wave must keep byte-exact. The same seam the attempt ledger already uses (x-go-type []TaskAttempt)."
             },
             "error": true,
-            "readOnly": true
+            "readOnly": true,
+            "blocking": false
           }
         ]
       },
@@ -19023,7 +19033,8 @@
               "$ref": "#/$defs/PipelineObservation"
             },
             "error": true,
-            "readOnly": true
+            "readOnly": true,
+            "blocking": false
           },
           {
             "name": "SubmitAgenticJob",
@@ -19038,7 +19049,8 @@
             "result": {
               "$ref": "#/$defs/PipelineHandle"
             },
-            "error": true
+            "error": true,
+            "blocking": false
           }
         ]
       }
@@ -19130,7 +19142,8 @@
               "$ref": "#/$defs/TestRunIndex"
             },
             "error": true,
-            "readOnly": true
+            "readOnly": true,
+            "blocking": false
           },
           {
             "name": "ReadTestRunFile",
@@ -19152,7 +19165,8 @@
               "$ref": "#/$defs/ConstructionOutput"
             },
             "error": true,
-            "readOnly": true
+            "readOnly": true,
+            "blocking": false
           },
           {
             "name": "RetrieveConstructionOutput",
@@ -19168,7 +19182,8 @@
               "$ref": "#/$defs/ConstructionOutput"
             },
             "error": true,
-            "readOnly": true
+            "readOnly": true,
+            "blocking": false
           },
           {
             "name": "StoreConstructionOutput",
@@ -19183,7 +19198,8 @@
             "result": {
               "type": "string"
             },
-            "error": true
+            "error": true,
+            "blocking": false
           }
         ]
       }
@@ -19543,7 +19559,8 @@
               "$ref": "#/$defs/Decision"
             },
             "error": true,
-            "readOnly": true
+            "readOnly": true,
+            "blocking": false
           }
         ]
       }
@@ -19755,7 +19772,8 @@
               "$ref": "#/$defs/BillingResult"
             },
             "error": true,
-            "readOnly": true
+            "readOnly": true,
+            "blocking": false
           },
           {
             "name": "ProjectCommitTimeComputeCost",
@@ -19771,7 +19789,8 @@
               "$ref": "#/$defs/Projection"
             },
             "error": true,
-            "readOnly": true
+            "readOnly": true,
+            "blocking": false
           }
         ]
       }
@@ -19959,7 +19978,8 @@
             "result": {
               "$ref": "#/$defs/CloseCycleResult"
             },
-            "error": true
+            "error": true,
+            "blocking": false
           },
           {
             "name": "GetBillingCycle",
@@ -19984,7 +20004,8 @@
               "$ref": "#/$defs/BillingCycleView"
             },
             "error": true,
-            "readOnly": true
+            "readOnly": true,
+            "blocking": false
           },
           {
             "name": "OnboardPaymentIntegration",
@@ -20002,7 +20023,8 @@
             "result": {
               "$ref": "#/$defs/BillingRef"
             },
-            "error": true
+            "error": true,
+            "blocking": false
           },
           {
             "name": "RegisterCustomer",
@@ -20026,7 +20048,8 @@
             "result": {
               "$ref": "#/$defs/BillingRef"
             },
-            "error": true
+            "error": true,
+            "blocking": false
           },
           {
             "name": "RunShortfallSweep",
@@ -20041,7 +20064,8 @@
             "result": {
               "$ref": "#/$defs/ShortfallSweepResult"
             },
-            "error": true
+            "error": true,
+            "blocking": false
           }
         ]
       }
@@ -20334,7 +20358,8 @@
             "result": {
               "$ref": "#/$defs/Version"
             },
-            "error": true
+            "error": true,
+            "blocking": false
           },
           {
             "name": "ReadBilling",
@@ -20353,7 +20378,8 @@
               "$ref": "#/$defs/Billing"
             },
             "error": true,
-            "readOnly": true
+            "readOnly": true,
+            "blocking": false
           },
           {
             "name": "ReadCycle",
@@ -20378,7 +20404,8 @@
               "$ref": "#/$defs/BillingCycle"
             },
             "error": true,
-            "readOnly": true
+            "readOnly": true,
+            "blocking": false
           },
           {
             "name": "ReadDeclinedCycles",
@@ -20397,7 +20424,8 @@
               }
             },
             "error": true,
-            "readOnly": true
+            "readOnly": true,
+            "blocking": false
           },
           {
             "name": "ReadPersistentlyDelinquentCustomers",
@@ -20416,7 +20444,8 @@
               }
             },
             "error": true,
-            "readOnly": true
+            "readOnly": true,
+            "blocking": false
           },
           {
             "name": "RegisterCustomer",
@@ -20453,7 +20482,8 @@
             "result": {
               "$ref": "#/$defs/Version"
             },
-            "error": true
+            "error": true,
+            "blocking": false
           },
           {
             "name": "ResettleCycle",
@@ -20496,7 +20526,8 @@
             "result": {
               "$ref": "#/$defs/Version"
             },
-            "error": true
+            "error": true,
+            "blocking": false
           },
           {
             "name": "SettleCycle",
@@ -20539,7 +20570,8 @@
             "result": {
               "$ref": "#/$defs/Version"
             },
-            "error": true
+            "error": true,
+            "blocking": false
           }
         ]
       }
@@ -21568,6 +21600,9 @@
               "items": {
                 "$ref": "#/$defs/ContractStruct"
               }
+            },
+            "Blocking": {
+              "type": "boolean"
             }
           },
           "required": [
@@ -21575,7 +21610,8 @@
             "Stereotype",
             "Note",
             "Inputs",
-            "Outputs"
+            "Outputs",
+            "Blocking"
           ],
           "additionalProperties": false
         },
@@ -25170,7 +25206,8 @@
             "result": {
               "$ref": "#/$defs/StartProjectResult"
             },
-            "error": true
+            "error": true,
+            "blocking": false
           },
           {
             "name": "ExecuteNextActivity",
@@ -25191,7 +25228,8 @@
             "result": {
               "$ref": "#/$defs/PumpResult"
             },
-            "error": true
+            "error": true,
+            "blocking": false
           },
           {
             "name": "DispatchActivityTask",
@@ -25225,7 +25263,8 @@
             "result": {
               "$ref": "#/$defs/SessionRef"
             },
-            "error": true
+            "error": true,
+            "blocking": false
           },
           {
             "name": "SubmitReviewDecision",
@@ -25262,7 +25301,8 @@
                 }
               }
             ],
-            "error": true
+            "error": true,
+            "blocking": false
           },
           {
             "name": "AskQuestions",
@@ -25301,7 +25341,8 @@
                 }
               }
             ],
-            "error": true
+            "error": true,
+            "blocking": false
           },
           {
             "name": "AcknowledgeStaleBasis",
@@ -25331,7 +25372,8 @@
                 }
               }
             ],
-            "error": true
+            "error": true,
+            "blocking": false
           },
           {
             "name": "SetProjectRunState",
@@ -25355,7 +25397,8 @@
                 }
               }
             ],
-            "error": true
+            "error": true,
+            "blocking": false
           },
           {
             "name": "OverrideActivity",
@@ -25379,7 +25422,8 @@
                 }
               }
             ],
-            "error": true
+            "error": true,
+            "blocking": false
           },
           {
             "name": "SetProjectExecutionPolicy",
@@ -25397,7 +25441,8 @@
                 }
               }
             ],
-            "error": true
+            "error": true,
+            "blocking": false
           },
           {
             "name": "QueryProjectView",
@@ -25413,6 +25458,7 @@
               "$ref": "#/$defs/ProjectView"
             },
             "error": true,
+            "blocking": false,
             "ui": {
               "view": "system-design-session"
             }
@@ -25436,7 +25482,8 @@
             "result": {
               "$ref": "#/$defs/ActivityView"
             },
-            "error": true
+            "error": true,
+            "blocking": false
           }
         ]
       }
@@ -25541,7 +25588,8 @@
               }
             },
             "error": true,
-            "readOnly": true
+            "readOnly": true,
+            "blocking": false
           }
         ]
       }
@@ -25733,7 +25781,8 @@
               "x-go-type": "ProjectEnvelope"
             },
             "error": true,
-            "readOnly": true
+            "readOnly": true,
+            "blocking": false
           },
           {
             "name": "StageArtifactForReviewOnBranch",
@@ -25772,7 +25821,8 @@
             "result": {
               "$ref": "#/$defs/Version"
             },
-            "error": true
+            "error": true,
+            "blocking": false
           },
           {
             "name": "CommitArtifactWithProvenance",
@@ -25811,7 +25861,8 @@
             "result": {
               "$ref": "#/$defs/Version"
             },
-            "error": true
+            "error": true,
+            "blocking": false
           },
           {
             "name": "ReconcileBranchFromMain",
@@ -25854,7 +25905,8 @@
             "result": {
               "$ref": "#/$defs/Version"
             },
-            "error": true
+            "error": true,
+            "blocking": false
           },
           {
             "name": "SeedReviewCommentsOnBranch",
@@ -25918,7 +25970,8 @@
             "result": {
               "$ref": "#/$defs/Version"
             },
-            "error": true
+            "error": true,
+            "blocking": false
           }
         ]
       },
@@ -26148,7 +26201,8 @@
                 }
               }
             ],
-            "error": true
+            "error": true,
+            "blocking": false
           },
           {
             "name": "ListEpisodes",
@@ -26167,7 +26221,8 @@
               }
             },
             "error": true,
-            "readOnly": true
+            "readOnly": true,
+            "blocking": false
           },
           {
             "name": "ReadTraceEvents",
@@ -26196,7 +26251,8 @@
               }
             },
             "error": true,
-            "readOnly": true
+            "readOnly": true,
+            "blocking": false
           }
         ]
       }
@@ -27012,7 +27068,8 @@
               "$ref": "#/$defs/EVCurve"
             },
             "error": true,
-            "readOnly": true
+            "readOnly": true,
+            "blocking": false
           },
           {
             "name": "ComputeNetwork",
@@ -27034,7 +27091,8 @@
               "$ref": "#/$defs/NetworkSolution"
             },
             "error": true,
-            "readOnly": true
+            "readOnly": true,
+            "blocking": false
           },
           {
             "name": "EstimateForOption",
@@ -27050,7 +27108,8 @@
               "$ref": "#/$defs/ConstructionEstimate"
             },
             "error": true,
-            "readOnly": true
+            "readOnly": true,
+            "blocking": false
           },
           {
             "name": "DerivePlan",
@@ -27072,7 +27131,8 @@
               "$ref": "#/$defs/DerivedPlan"
             },
             "error": true,
-            "readOnly": true
+            "readOnly": true,
+            "blocking": false
           }
         ]
       }
@@ -27244,7 +27304,8 @@
             "result": {
               "$ref": "#/$defs/Version"
             },
-            "error": true
+            "error": true,
+            "blocking": false
           },
           {
             "name": "RecordActivityCIObserved",
@@ -27283,7 +27344,8 @@
             "result": {
               "$ref": "#/$defs/Version"
             },
-            "error": true
+            "error": true,
+            "blocking": false
           }
         ]
       },
@@ -27665,7 +27727,8 @@
               "$ref": "#/$defs/PausePlan"
             },
             "error": true,
-            "readOnly": true
+            "readOnly": true,
+            "blocking": false
           },
           {
             "name": "DecideOnHealth",
@@ -27681,7 +27744,8 @@
               "$ref": "#/$defs/HealthDirective"
             },
             "error": true,
-            "readOnly": true
+            "readOnly": true,
+            "blocking": false
           },
           {
             "name": "DecideOnSettlementFailure",
@@ -27697,7 +27761,8 @@
               "$ref": "#/$defs/SettlementFailureDirective"
             },
             "error": true,
-            "readOnly": true
+            "readOnly": true,
+            "blocking": false
           },
           {
             "name": "DecideOnVariance",
@@ -27713,7 +27778,8 @@
               "$ref": "#/$defs/VarianceDirective"
             },
             "error": true,
-            "readOnly": true
+            "readOnly": true,
+            "blocking": false
           }
         ]
       }
@@ -28664,6 +28730,9 @@
               "items": {
                 "$ref": "#/$defs/ContractStruct"
               }
+            },
+            "Blocking": {
+              "type": "boolean"
             }
           },
           "required": [
@@ -28671,7 +28740,8 @@
             "Stereotype",
             "Note",
             "Inputs",
-            "Outputs"
+            "Outputs",
+            "Blocking"
           ],
           "additionalProperties": false
         },
@@ -32273,7 +32343,8 @@
             "result": {
               "$ref": "#/$defs/DeliveryStartProjectOutput"
             },
-            "error": true
+            "error": true,
+            "blocking": false
           },
           {
             "name": "DeliveryExecuteNextActivity",
@@ -32294,7 +32365,8 @@
             "result": {
               "$ref": "#/$defs/DeliveryExecuteNextActivityOutput"
             },
-            "error": true
+            "error": true,
+            "blocking": false
           },
           {
             "name": "DeliveryDispatchActivityTask",
@@ -32328,7 +32400,8 @@
             "result": {
               "$ref": "#/$defs/DeliveryDispatchActivityTaskOutput"
             },
-            "error": true
+            "error": true,
+            "blocking": false
           },
           {
             "name": "DeliverySubmitReviewDecision",
@@ -32365,7 +32438,8 @@
                 }
               }
             ],
-            "error": true
+            "error": true,
+            "blocking": false
           },
           {
             "name": "DeliveryAskQuestions",
@@ -32404,7 +32478,8 @@
                 }
               }
             ],
-            "error": true
+            "error": true,
+            "blocking": false
           },
           {
             "name": "DeliveryAcknowledgeStaleBasis",
@@ -32434,7 +32509,8 @@
                 }
               }
             ],
-            "error": true
+            "error": true,
+            "blocking": false
           },
           {
             "name": "DeliverySetProjectRunState",
@@ -32458,7 +32534,8 @@
                 }
               }
             ],
-            "error": true
+            "error": true,
+            "blocking": false
           },
           {
             "name": "DeliveryOverrideActivity",
@@ -32482,7 +32559,8 @@
                 }
               }
             ],
-            "error": true
+            "error": true,
+            "blocking": false
           },
           {
             "name": "DeliverySetProjectExecutionPolicy",
@@ -32500,7 +32578,8 @@
                 }
               }
             ],
-            "error": true
+            "error": true,
+            "blocking": false
           },
           {
             "name": "DeliveryQueryProjectView",
@@ -32515,7 +32594,8 @@
             "result": {
               "$ref": "#/$defs/DeliveryQueryProjectViewOutput"
             },
-            "error": true
+            "error": true,
+            "blocking": false
           },
           {
             "name": "DeliveryQueryActivityView",
@@ -32536,7 +32616,8 @@
             "result": {
               "$ref": "#/$defs/DeliveryQueryActivityViewOutput"
             },
-            "error": true
+            "error": true,
+            "blocking": false
           }
         ]
       },
@@ -32675,7 +32756,8 @@
             "result": {
               "$ref": "#/$defs/BillingGetBillingCycleOutput"
             },
-            "error": true
+            "error": true,
+            "blocking": false
           },
           {
             "name": "BillingOnboardPaymentIntegration",
@@ -32693,7 +32775,8 @@
             "result": {
               "$ref": "#/$defs/BillingOnboardPaymentIntegrationOutput"
             },
-            "error": true
+            "error": true,
+            "blocking": false
           },
           {
             "name": "BillingRegisterCustomer",
@@ -32717,7 +32800,8 @@
             "result": {
               "$ref": "#/$defs/BillingRegisterCustomerOutput"
             },
-            "error": true
+            "error": true,
+            "blocking": false
           }
         ]
       },
@@ -33282,7 +33366,8 @@
                 }
               }
             ],
-            "error": true
+            "error": true,
+            "blocking": false
           },
           {
             "name": "OperationsDeployAfterConstruction",
@@ -33306,7 +33391,8 @@
             "result": {
               "$ref": "#/$defs/OperationsDeployAfterConstructionOutput"
             },
-            "error": true
+            "error": true,
+            "blocking": false
           },
           {
             "name": "OperationsQueryCostProjection",
@@ -33337,7 +33423,8 @@
             "result": {
               "$ref": "#/$defs/OperationsQueryCostProjectionOutput"
             },
-            "error": true
+            "error": true,
+            "blocking": false
           },
           {
             "name": "OperationsQueryDeploymentHealth",
@@ -33355,7 +33442,8 @@
             "result": {
               "$ref": "#/$defs/OperationsQueryDeploymentHealthOutput"
             },
-            "error": true
+            "error": true,
+            "blocking": false
           },
           {
             "name": "OperationsQueryOperatedSystemView",
@@ -33379,7 +33467,8 @@
             "result": {
               "$ref": "#/$defs/OperationsQueryOperatedSystemViewOutput"
             },
-            "error": true
+            "error": true,
+            "blocking": false
           },
           {
             "name": "OperationsReconcileOperatedState",
@@ -33401,7 +33490,8 @@
             "result": {
               "$ref": "#/$defs/OperationsReconcileOperatedStateOutput"
             },
-            "error": true
+            "error": true,
+            "blocking": false
           },
           {
             "name": "OperationsRegisterOperatedApp",
@@ -33440,7 +33530,8 @@
             "result": {
               "$ref": "#/$defs/OperationsRegisterOperatedAppOutput"
             },
-            "error": true
+            "error": true,
+            "blocking": false
           },
           {
             "name": "OperationsWithdrawSystem",
@@ -33470,7 +33561,8 @@
             "result": {
               "$ref": "#/$defs/OperationsWithdrawSystemOutput"
             },
-            "error": true
+            "error": true,
+            "blocking": false
           }
         ]
       },
@@ -33543,7 +33635,8 @@
                 }
               }
             ],
-            "error": true
+            "error": true,
+            "blocking": false
           },
           {
             "name": "ValidateStoredInstrument",
@@ -33564,7 +33657,8 @@
                 }
               }
             ],
-            "error": true
+            "error": true,
+            "blocking": false
           },
           {
             "name": "ReadStoredInstrument",
@@ -33583,7 +33677,8 @@
               "$ref": "#/$defs/StoredInstrument"
             },
             "error": true,
-            "readOnly": true
+            "readOnly": true,
+            "blocking": false
           }
         ]
       }
@@ -33740,7 +33835,8 @@
                 }
               }
             ],
-            "error": true
+            "error": true,
+            "blocking": false
           },
           {
             "name": "RegisterSchedule",
@@ -33758,7 +33854,8 @@
                 }
               }
             ],
-            "error": true
+            "error": true,
+            "blocking": false
           },
           {
             "name": "DescribeSchedule",
@@ -33774,7 +33871,8 @@
               "$ref": "#/$defs/ScheduleDescription"
             },
             "error": true,
-            "readOnly": true
+            "readOnly": true,
+            "blocking": false
           }
         ]
       }
@@ -34049,7 +34147,8 @@
               "$ref": "#/$defs/RuntimeStatus"
             },
             "error": true,
-            "readOnly": true
+            "readOnly": true,
+            "blocking": false
           },
           {
             "name": "GetDeploymentResourceHealth",
@@ -34077,7 +34176,8 @@
               }
             },
             "error": true,
-            "readOnly": true
+            "readOnly": true,
+            "blocking": false
           },
           {
             "name": "GetSloStatus",
@@ -34096,7 +34196,8 @@
               "$ref": "#/$defs/SloStatus"
             },
             "error": true,
-            "readOnly": true
+            "readOnly": true,
+            "blocking": false
           },
           {
             "name": "PublishDesiredState",
@@ -34124,7 +34225,8 @@
                 }
               }
             ],
-            "error": true
+            "error": true,
+            "blocking": false
           },
           {
             "name": "ReadComputeAttribution",
@@ -34149,7 +34251,8 @@
               "$ref": "#/$defs/ComputeAttribution"
             },
             "error": true,
-            "readOnly": true
+            "readOnly": true,
+            "blocking": false
           },
           {
             "name": "ReadWorkloadTelemetry",
@@ -34168,7 +34271,8 @@
               "$ref": "#/$defs/WorkloadTelemetry"
             },
             "error": true,
-            "readOnly": true
+            "readOnly": true,
+            "blocking": false
           },
           {
             "name": "Withdraw",
@@ -34190,7 +34294,8 @@
                 }
               }
             ],
-            "error": true
+            "error": true,
+            "blocking": false
           }
         ]
       }
@@ -34439,7 +34544,8 @@
             "result": {
               "$ref": "#/$defs/Version"
             },
-            "error": true
+            "error": true,
+            "blocking": false
           },
           {
             "name": "PublishDesiredState",
@@ -34482,7 +34588,8 @@
             "result": {
               "$ref": "#/$defs/Version"
             },
-            "error": true
+            "error": true,
+            "blocking": false
           },
           {
             "name": "ReadInFlightOperatedApps",
@@ -34501,7 +34608,8 @@
               }
             },
             "error": true,
-            "readOnly": true
+            "readOnly": true,
+            "blocking": false
           },
           {
             "name": "ReadOperatedSystem",
@@ -34520,7 +34628,8 @@
               "$ref": "#/$defs/OperatedSystem"
             },
             "error": true,
-            "readOnly": true
+            "readOnly": true,
+            "blocking": false
           },
           {
             "name": "RecordDelinquencyAction",
@@ -34557,7 +34666,8 @@
             "result": {
               "$ref": "#/$defs/Version"
             },
-            "error": true
+            "error": true,
+            "blocking": false
           },
           {
             "name": "RecordRuntimeStatusChange",
@@ -34594,7 +34704,8 @@
             "result": {
               "$ref": "#/$defs/Version"
             },
-            "error": true
+            "error": true,
+            "blocking": false
           },
           {
             "name": "WithdrawSystem",
@@ -34625,7 +34736,8 @@
             "result": {
               "$ref": "#/$defs/Version"
             },
-            "error": true
+            "error": true,
+            "blocking": false
           }
         ]
       }
@@ -34948,7 +35060,8 @@
               "$ref": "#/$defs/OperationForecast"
             },
             "error": true,
-            "readOnly": true
+            "readOnly": true,
+            "blocking": false
           },
           {
             "name": "ProjectForOperatedApp",
@@ -34979,7 +35092,8 @@
               "$ref": "#/$defs/CostProjection"
             },
             "error": true,
-            "readOnly": true
+            "readOnly": true,
+            "blocking": false
           }
         ]
       }
@@ -35502,7 +35616,8 @@
                 }
               }
             ],
-            "error": true
+            "error": true,
+            "blocking": false
           },
           {
             "name": "DeployAfterConstruction",
@@ -35526,7 +35641,8 @@
             "result": {
               "$ref": "#/$defs/DeployResult"
             },
-            "error": true
+            "error": true,
+            "blocking": false
           },
           {
             "name": "QueryCostProjection",
@@ -35558,7 +35674,8 @@
               "$ref": "#/$defs/CostProjectionSeam"
             },
             "error": true,
-            "readOnly": true
+            "readOnly": true,
+            "blocking": false
           },
           {
             "name": "QueryDeploymentHealth",
@@ -35577,7 +35694,8 @@
               "$ref": "#/$defs/DeploymentHealth"
             },
             "error": true,
-            "readOnly": true
+            "readOnly": true,
+            "blocking": false
           },
           {
             "name": "QueryOperatedSystemView",
@@ -35601,7 +35719,8 @@
             "result": {
               "$ref": "#/$defs/OperatedSystemView"
             },
-            "error": true
+            "error": true,
+            "blocking": false
           },
           {
             "name": "ReconcileOperatedState",
@@ -35623,7 +35742,8 @@
             "result": {
               "$ref": "#/$defs/ReconcileResult"
             },
-            "error": true
+            "error": true,
+            "blocking": false
           },
           {
             "name": "RegisterOperatedApp",
@@ -35662,7 +35782,8 @@
             "result": {
               "$ref": "#/$defs/Version"
             },
-            "error": true
+            "error": true,
+            "blocking": false
           },
           {
             "name": "WithdrawSystem",
@@ -35692,7 +35813,8 @@
             "result": {
               "$ref": "#/$defs/WithdrawResult"
             },
-            "error": true
+            "error": true,
+            "blocking": false
           }
         ]
       }
@@ -40745,7 +40867,8 @@
             "result": {
               "$ref": "#/$defs/Version"
             },
-            "error": true
+            "error": true,
+            "blocking": false
           },
           {
             "name": "AdvancePhase",
@@ -40766,7 +40889,8 @@
             "result": {
               "$ref": "#/$defs/Version"
             },
-            "error": true
+            "error": true,
+            "blocking": false
           },
           {
             "name": "CreateProject",
@@ -40793,7 +40917,8 @@
             "result": {
               "$ref": "#/$defs/Version"
             },
-            "error": true
+            "error": true,
+            "blocking": false
           },
           {
             "name": "ListProjects",
@@ -40812,7 +40937,8 @@
               }
             },
             "error": true,
-            "readOnly": true
+            "readOnly": true,
+            "blocking": false
           },
           {
             "name": "ReadProject",
@@ -40828,7 +40954,8 @@
               "x-go-type": "Project"
             },
             "error": true,
-            "readOnly": true
+            "readOnly": true,
+            "blocking": false
           },
           {
             "name": "ReadProjectVersion",
@@ -40844,7 +40971,8 @@
               "$ref": "#/$defs/Version"
             },
             "error": true,
-            "readOnly": true
+            "readOnly": true,
+            "blocking": false
           },
           {
             "name": "RecordOperatorPaused",
@@ -40877,7 +41005,8 @@
             "result": {
               "$ref": "#/$defs/Version"
             },
-            "error": true
+            "error": true,
+            "blocking": false
           },
           {
             "name": "RecordOperatorResumed",
@@ -40904,7 +41033,8 @@
             "result": {
               "$ref": "#/$defs/Version"
             },
-            "error": true
+            "error": true,
+            "blocking": false
           },
           {
             "name": "RecordReviewPolicy",
@@ -40937,7 +41067,8 @@
             "result": {
               "$ref": "#/$defs/Version"
             },
-            "error": true
+            "error": true,
+            "blocking": false
           },
           {
             "name": "RecordSdpReviewOutcome",
@@ -40976,7 +41107,8 @@
             "result": {
               "$ref": "#/$defs/Version"
             },
-            "error": true
+            "error": true,
+            "blocking": false
           },
           {
             "name": "RecordTrackingPoint",
@@ -41009,7 +41141,8 @@
             "result": {
               "$ref": "#/$defs/Version"
             },
-            "error": true
+            "error": true,
+            "blocking": false
           },
           {
             "name": "SetOperatingModel",
@@ -41036,7 +41169,8 @@
             "result": {
               "$ref": "#/$defs/Version"
             },
-            "error": true
+            "error": true,
+            "blocking": false
           },
           {
             "name": "SetResearchInput",
@@ -41063,7 +41197,8 @@
             "result": {
               "$ref": "#/$defs/Version"
             },
-            "error": true
+            "error": true,
+            "blocking": false
           }
         ]
       },
@@ -41886,7 +42021,8 @@
               "$ref": "#/$defs/ReviewSet"
             },
             "error": true,
-            "readOnly": true
+            "readOnly": true,
+            "blocking": false
           },
           {
             "name": "DeriveTaskSpec",
@@ -41909,7 +42045,8 @@
               "$ref": "#/$defs/TaskSpec"
             },
             "error": true,
-            "readOnly": true
+            "readOnly": true,
+            "blocking": false
           },
           {
             "name": "TaskSpecHash",
@@ -41925,7 +42062,8 @@
               "type": "string"
             },
             "error": true,
-            "readOnly": true
+            "readOnly": true,
+            "blocking": false
           },
           {
             "name": "AdmitArtifact",
@@ -41966,7 +42104,8 @@
               }
             },
             "error": true,
-            "readOnly": true
+            "readOnly": true,
+            "blocking": false
           }
         ]
       }
@@ -41982,12 +42121,14 @@
           {
             "name": "resolvePrincipal",
             "params": null,
-            "error": true
+            "error": true,
+            "blocking": false
           },
           {
             "name": "authorize",
             "params": null,
-            "error": true
+            "error": true,
+            "blocking": false
           }
         ]
       }
@@ -42253,7 +42394,8 @@
             "result": {
               "$ref": "#/$defs/RepoRef"
             },
-            "error": true
+            "error": true,
+            "blocking": false
           },
           {
             "name": "CommitManagedFiles",
@@ -42283,7 +42425,8 @@
             "result": {
               "$ref": "#/$defs/CommitRef"
             },
-            "error": true
+            "error": true,
+            "blocking": false
           },
           {
             "name": "GetInstallationToken",
@@ -42299,7 +42442,8 @@
               "$ref": "#/$defs/RepoCredential"
             },
             "error": true,
-            "readOnly": true
+            "readOnly": true,
+            "blocking": false
           },
           {
             "name": "GetPullRequestStatus",
@@ -42327,7 +42471,8 @@
               "$ref": "#/$defs/PullRequestStatus"
             },
             "error": true,
-            "readOnly": true
+            "readOnly": true,
+            "blocking": false
           },
           {
             "name": "MergePullRequest",
@@ -42354,7 +42499,8 @@
             "result": {
               "$ref": "#/$defs/MergeResult"
             },
-            "error": true
+            "error": true,
+            "blocking": false
           },
           {
             "name": "OpenBranch",
@@ -42381,7 +42527,8 @@
             "result": {
               "$ref": "#/$defs/BranchRef"
             },
-            "error": true
+            "error": true,
+            "blocking": false
           },
           {
             "name": "OpenPullRequest",
@@ -42408,7 +42555,8 @@
             "result": {
               "$ref": "#/$defs/PullRequestRef"
             },
-            "error": true
+            "error": true,
+            "blocking": false
           },
           {
             "name": "PostReview",
@@ -42438,7 +42586,8 @@
                 }
               }
             ],
-            "error": true
+            "error": true,
+            "blocking": false
           },
           {
             "name": "SyncManagedScaffold",
@@ -42459,7 +42608,8 @@
             "result": {
               "type": "boolean"
             },
-            "error": true
+            "error": true,
+            "blocking": false
           },
           {
             "name": "ReadManagedFile",
@@ -42487,7 +42637,8 @@
               "$ref": "#/$defs/ManagedFileRead"
             },
             "error": true,
-            "readOnly": true
+            "readOnly": true,
+            "blocking": false
           },
           {
             "name": "ProjectRepo",
@@ -42502,7 +42653,8 @@
             "result": {
               "$ref": "#/$defs/ProjectRepoInfo"
             },
-            "error": true
+            "error": true,
+            "blocking": false
           }
         ]
       }
@@ -42663,7 +42815,8 @@
               }
             },
             "error": true,
-            "readOnly": true
+            "readOnly": true,
+            "blocking": false
           },
           {
             "name": "RecordComputeUsage",
@@ -42684,7 +42837,8 @@
                 "$ref": "#/$defs/EntryRef"
               }
             },
-            "error": true
+            "error": true,
+            "blocking": false
           }
         ]
       }
@@ -43541,7 +43695,8 @@
             "result": {
               "$ref": "#/$defs/UIObservation"
             },
-            "error": false
+            "error": false,
+            "blocking": false
           },
           {
             "name": "DecideReview",
@@ -43556,7 +43711,8 @@
             "result": {
               "$ref": "#/$defs/UIObservation"
             },
-            "error": false
+            "error": false,
+            "blocking": false
           },
           {
             "name": "SendBackWithComments",
@@ -43571,7 +43727,8 @@
             "result": {
               "$ref": "#/$defs/UIObservation"
             },
-            "error": false
+            "error": false,
+            "blocking": false
           },
           {
             "name": "ReviewRedraft",
@@ -43586,7 +43743,8 @@
             "result": {
               "$ref": "#/$defs/UIObservation"
             },
-            "error": false
+            "error": false,
+            "blocking": false
           },
           {
             "name": "AskReviewQuestions",
@@ -43601,7 +43759,8 @@
             "result": {
               "$ref": "#/$defs/UIObservation"
             },
-            "error": false
+            "error": false,
+            "blocking": false
           },
           {
             "name": "AmendArtifact",
@@ -43616,7 +43775,8 @@
             "result": {
               "$ref": "#/$defs/UIObservation"
             },
-            "error": false
+            "error": false,
+            "blocking": false
           },
           {
             "name": "MarkReviewedUnaffected",
@@ -43631,7 +43791,8 @@
             "result": {
               "$ref": "#/$defs/UIObservation"
             },
-            "error": false
+            "error": false,
+            "blocking": false
           },
           {
             "name": "SteerActivity",
@@ -43646,7 +43807,8 @@
             "result": {
               "$ref": "#/$defs/UIObservation"
             },
-            "error": false
+            "error": false,
+            "blocking": false
           },
           {
             "name": "OpenFailedActivity",
@@ -43661,7 +43823,8 @@
             "result": {
               "$ref": "#/$defs/UIObservation"
             },
-            "error": false
+            "error": false,
+            "blocking": false
           },
           {
             "name": "RequeueActivity",
@@ -43676,7 +43839,8 @@
             "result": {
               "$ref": "#/$defs/UIObservation"
             },
-            "error": false
+            "error": false,
+            "blocking": false
           }
         ]
       },
@@ -44534,7 +44698,8 @@
             "result": {
               "$ref": "#/$defs/UIObservation"
             },
-            "error": false
+            "error": false,
+            "blocking": false
           },
           {
             "name": "RegisterPaymentInstrument",
@@ -44549,7 +44714,8 @@
             "result": {
               "$ref": "#/$defs/UIObservation"
             },
-            "error": false
+            "error": false,
+            "blocking": false
           },
           {
             "name": "OpenBillingCycle",
@@ -44565,7 +44731,8 @@
               "$ref": "#/$defs/UIObservation"
             },
             "error": false,
-            "readOnly": true
+            "readOnly": true,
+            "blocking": false
           }
         ]
       },
@@ -45423,7 +45590,8 @@
             "result": {
               "$ref": "#/$defs/UIObservation"
             },
-            "error": false
+            "error": false,
+            "blocking": false
           },
           {
             "name": "OpenOperationsConsole",
@@ -45438,7 +45606,8 @@
             "result": {
               "$ref": "#/$defs/UIObservation"
             },
-            "error": false
+            "error": false,
+            "blocking": false
           },
           {
             "name": "RequestCostProjection",
@@ -45453,7 +45622,8 @@
             "result": {
               "$ref": "#/$defs/UIObservation"
             },
-            "error": false
+            "error": false,
+            "blocking": false
           },
           {
             "name": "WithdrawOperatedSystem",
@@ -45468,7 +45638,8 @@
             "result": {
               "$ref": "#/$defs/UIObservation"
             },
-            "error": false
+            "error": false,
+            "blocking": false
           },
           {
             "name": "OpenDeploymentDiagram",
@@ -45484,7 +45655,8 @@
               "$ref": "#/$defs/UIObservation"
             },
             "error": false,
-            "readOnly": true
+            "readOnly": true,
+            "blocking": false
           },
           {
             "name": "RegisterDeliveredSystem",
@@ -45499,7 +45671,8 @@
             "result": {
               "$ref": "#/$defs/UIObservation"
             },
-            "error": false
+            "error": false,
+            "blocking": false
           }
         ]
       },
@@ -46357,7 +46530,8 @@
             "result": {
               "$ref": "#/$defs/UIObservation"
             },
-            "error": false
+            "error": false,
+            "blocking": false
           },
           {
             "name": "DecideSdpOption",
@@ -46372,7 +46546,8 @@
             "result": {
               "$ref": "#/$defs/UIObservation"
             },
-            "error": false
+            "error": false,
+            "blocking": false
           },
           {
             "name": "RevokeCommitment",
@@ -46387,7 +46562,8 @@
             "result": {
               "$ref": "#/$defs/UIObservation"
             },
-            "error": false
+            "error": false,
+            "blocking": false
           },
           {
             "name": "OpenProjectProgress",
@@ -46402,7 +46578,8 @@
             "result": {
               "$ref": "#/$defs/UIObservation"
             },
-            "error": false
+            "error": false,
+            "blocking": false
           },
           {
             "name": "OpenStateHistory",
@@ -46417,7 +46594,8 @@
             "result": {
               "$ref": "#/$defs/UIObservation"
             },
-            "error": false
+            "error": false,
+            "blocking": false
           },
           {
             "name": "OpenDeliveredSource",
@@ -46432,7 +46610,8 @@
             "result": {
               "$ref": "#/$defs/UIObservation"
             },
-            "error": false
+            "error": false,
+            "blocking": false
           },
           {
             "name": "OpenConstructionConsole",
@@ -46447,7 +46626,8 @@
             "result": {
               "$ref": "#/$defs/UIObservation"
             },
-            "error": false
+            "error": false,
+            "blocking": false
           },
           {
             "name": "ResumeConstruction",
@@ -46462,7 +46642,8 @@
             "result": {
               "$ref": "#/$defs/UIObservation"
             },
-            "error": false
+            "error": false,
+            "blocking": false
           },
           {
             "name": "PauseConstruction",
@@ -46477,7 +46658,8 @@
             "result": {
               "$ref": "#/$defs/UIObservation"
             },
-            "error": false
+            "error": false,
+            "blocking": false
           },
           {
             "name": "BeginConstruction",
@@ -46492,7 +46674,8 @@
             "result": {
               "$ref": "#/$defs/UIObservation"
             },
-            "error": false
+            "error": false,
+            "blocking": false
           }
         ]
       },
@@ -47350,7 +47533,8 @@
             "result": {
               "$ref": "#/$defs/UIObservation"
             },
-            "error": false
+            "error": false,
+            "blocking": false
           },
           {
             "name": "OpenProject",
@@ -47365,7 +47549,8 @@
             "result": {
               "$ref": "#/$defs/UIObservation"
             },
-            "error": false
+            "error": false,
+            "blocking": false
           },
           {
             "name": "SetReviewPolicy",
@@ -47380,7 +47565,8 @@
             "result": {
               "$ref": "#/$defs/UIObservation"
             },
-            "error": false
+            "error": false,
+            "blocking": false
           },
           {
             "name": "SubmitResearchInput",
@@ -47395,7 +47581,8 @@
             "result": {
               "$ref": "#/$defs/UIObservation"
             },
-            "error": false
+            "error": false,
+            "blocking": false
           }
         ]
       },
@@ -129916,6 +130103,31 @@
       "expires": "2026-12-31"
     },
     {
+      "rule": "CONTRACT-CLIENT",
+      "reason": "the planned SchedulerClient has no contract (see the SCN-UNADDRESSED waiver); it gets one when it is built or when the rule exempts planned components",
+      "expires": "2026-12-31"
+    },
+    {
+      "rule": "DISC-E",
+      "reason": "ruling 8: own design re-authoring scheduled",
+      "expires": "2026-12-31"
+    },
+    {
+      "rule": "OBS-E",
+      "reason": "ruling 8: own design re-authoring scheduled",
+      "expires": "2026-12-31"
+    },
+    {
+      "rule": "PRE-E",
+      "reason": "ruling 8: own design re-authoring scheduled",
+      "expires": "2026-12-31"
+    },
+    {
+      "rule": "RUNAS-E",
+      "reason": "ruling 8: own design re-authoring scheduled",
+      "expires": "2026-12-31"
+    },
+    {
       "rule": "SCN-ACTOR-PATH-CLIENT",
       "reason": "ruling 8: own-project rebinding scheduled",
       "expires": "2026-12-31"
@@ -129928,11 +130140,6 @@
     {
       "rule": "TP-ACTOR-OBSERVED",
       "reason": "ruling 8: own-project rebinding scheduled",
-      "expires": "2026-12-31"
-    },
-    {
-      "rule": "TP-CLIENT-CONTRACTED",
-      "reason": "the planned SchedulerClient has no contract (see the SCN-UNADDRESSED waiver); it gets one when it is built or when the rule exempts planned components",
       "expires": "2026-12-31"
     },
     {
@@ -129978,6 +130185,11 @@
     {
       "rule": "UC-PATH-OUTCOME",
       "reason": "ruling 8: own-project rebinding scheduled",
+      "expires": "2026-12-31"
+    },
+    {
+      "rule": "VALUE",
+      "reason": "ruling 8: own design re-authoring scheduled",
       "expires": "2026-12-31"
     }
   ],

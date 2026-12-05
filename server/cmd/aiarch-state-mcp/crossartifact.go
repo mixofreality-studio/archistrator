@@ -48,7 +48,7 @@ import (
 //
 // It also appends the LIVE design-health tier (internal/engine/designhealth, Wave-2
 // reshape-3): the pure DH-* rule layer over the re-encoded document. Re-encoding
-// proj yields the same bytes methodcheck.ValidateProjectJSON validated at this seam,
+// proj yields the same bytes validate.Run (framework-go/validate) validated at this seam,
 // so the live tier sees exactly the drafted state. DH-* findings then flow through
 // the same staleness / slot-scope severity policies below (DH-* is attributed to the
 // systemDesign slot in projectstate's rule attribution table), so the in-loop authoring gate,

@@ -761,6 +761,8 @@ components:
         DeliveryContractOp:
             additionalProperties: false
             properties:
+                Blocking:
+                    type: boolean
                 Inputs:
                     items:
                         $ref: '#/components/schemas/DeliveryContractStruct'
@@ -785,6 +787,7 @@ components:
                 - Note
                 - Inputs
                 - Outputs
+                - Blocking
             type: object
         DeliveryContractParty:
             additionalProperties: false

@@ -7591,7 +7591,7 @@ type testingGateEvidence struct {
 // integration attempt the round judges; an empty one is itself a hold, because a run cannot be
 // matched against a revision the walk does not know.
 //
-// NOTHING PROJECTED IS A HOLD, NEVER A VACUOUS PASS (dct5 round-2 ruling). TP-OP-REACHED makes
+// NOTHING PROJECTED IS A HOLD, NEVER A VACUOUS PASS (dct5 round-2 ruling). CONTRACT-OP-REACHED makes
 // every operation of every contract the input of some scenario, so a contract whose lifecycle
 // binds a test plan and projects zero scenarios is a model defect, never "nothing to test" —
 // and a gate that passed it would be passing a component nobody exercised.
@@ -7600,7 +7600,7 @@ func testingGateHold(ev testingGateEvidence, currentRevision string) string {
 		return fmt.Sprintf("the committed System gives component %q no contractKey, so it owns no contract whose test runs this gate could judge", ev.Contract)
 	}
 	if ev.Projected == 0 {
-		return fmt.Sprintf("no scenario is projected onto %s: a component whose lifecycle binds a test plan and projects none is a model defect (every operation is the input of a use case, TP-OP-REACHED), not nothing to test",
+		return fmt.Sprintf("no scenario is projected onto %s: a component whose lifecycle binds a test plan and projects none is a model defect (every operation is the input of a use case, CONTRACT-OP-REACHED), not nothing to test",
 			ev.Contract)
 	}
 	if ev.Run == nil {

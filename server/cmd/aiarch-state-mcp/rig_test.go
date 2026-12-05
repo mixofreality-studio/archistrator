@@ -13,7 +13,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/mixofreality-studio/archistrator-platform/framework-go/methodcheck"
+	"github.com/mixofreality-studio/archistrator-platform/framework-go/validate"
 	"github.com/mixofreality-studio/archistrator/server/internal/resourceaccess/projectstate"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
@@ -91,7 +91,7 @@ func TestRig_FullDraftCycleOverStdio(t *testing.T) {
 	if proj.Volatilities.Status != projectstate.ReviewCommitted || proj.Volatilities.Model == nil {
 		t.Fatalf("committed volatilities slot not populated: %+v", proj.Volatilities)
 	}
-	findings, _ := methodcheck.ValidateProjectJSON(raw, methodcheckOptions())
+	findings, _ := validate.ProjectJSON(raw, validateOptions())
 	if len(filterErrorFindings(findings)) != 0 {
 		t.Fatalf("committed state has methodcheck errors: %v", findings)
 	}
@@ -734,7 +734,7 @@ func rigRecordContract(t *testing.T, bin, repo, branch string, c projectstate.Co
 }
 
 // rigOpsOf is the operations the design's "|" labels name on a component, exported, as the agent
-// that designs its contract records them: TP-LABEL-OP holds a contract to those labels.
+// that designs its contract records them: CONTRACT-LABEL-OP holds a contract to those labels.
 func rigOpsOf(t *testing.T, repo, branch, componentID string) []map[string]any {
 	t.Helper()
 	proj, ok, err := projectstate.DecodeProjectJSON(gitShow(t, repo, "origin/"+branch, ".aiarch/state/project.json"), "rigproj")

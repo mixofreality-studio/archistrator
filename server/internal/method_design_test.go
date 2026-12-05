@@ -10,14 +10,17 @@ import (
 
 	"github.com/mixofreality-studio/archistrator-platform/framework-go-app-generator/appgen"
 	"github.com/mixofreality-studio/archistrator-platform/framework-go/methodcheck"
+	"github.com/mixofreality-studio/archistrator-platform/framework-go/validate"
 	"github.com/mixofreality-studio/archistrator/server/internal/resourceaccess/projectstate"
 )
 
-// TestMethodDesignArtifacts runs the platform methodcheck gate over archistrator's
+// TestMethodDesignArtifacts runs the platform Method gate over archistrator's
 // OWN committed `.aiarch/state/project.json` — archistrator eats its own dog food
 // exactly as a downstream consumer repo would via the generated
-// aiarch_arch_test.go.tmpl harness. methodcheck.Check is the all-in-one Method
-// validator: in this configuration it runs the Method-invariant DESIGN rules over
+// aiarch_arch_test.go.tmpl harness. validate.Check is the all-in-one Method
+// validator (methodcheck.Check with the whole-document gate, so the existential
+// design gates OBS-E/PRE-E/RUNAS-E/DISC-E/VALUE run too, held as Warnings here by
+// the project's own waivers): in this configuration it runs the Method-invariant DESIGN rules over
 // the committed JSON (including the C4 deployment DEP-* rules), which are GREEN
 // against the published framework-go v0.4.0 that decodes the C4 container model.
 //
@@ -49,7 +52,7 @@ import (
 // the PUBLISHED framework-go v0.4.1.
 func TestMethodDesignArtifacts(t *testing.T) {
 	root := findRepoRoot(t)
-	methodcheck.Check(t, methodcheck.ProjectSpec{
+	validate.Check(t, methodcheck.ProjectSpec{
 		RepoRoot: root,
 		// FULL gate: design rules + layer rules + the design↔code ALIGNMENT +
 		// conformance passes. Arch + EncapsulationAllowlist are the same helpers

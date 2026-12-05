@@ -1,7 +1,7 @@
 package main
 
 // contractswindow_test.go — the record verb and the gate every built app runs must judge a design
-// alike (RUN-029). SCN-UNADDRESSED, SCN-ACTOR-PATH-CLIENT and TP-CLIENT-CONTRACTED read the whole
+// alike (RUN-029). SCN-UNADDRESSED, SCN-ACTOR-PATH-CLIENT and CONTRACT-CLIENT read the whole
 // contract set, and contracts are recorded one component at a time, so they are advisory while a
 // component's contract may still arrive. That window used to live in this package only: the record
 // verb accepted the first contract and the construction task's command:arch check (the generated
@@ -15,6 +15,7 @@ import (
 
 	"github.com/mixofreality-studio/archistrator-platform/framework-go-conformance"
 	"github.com/mixofreality-studio/archistrator-platform/framework-go/methodcheck"
+	"github.com/mixofreality-studio/archistrator-platform/framework-go/validate"
 	"github.com/mixofreality-studio/archistrator/server/internal/resourceaccess/projectstate"
 )
 
@@ -80,7 +81,7 @@ func errorSet(fs []methodcheck.Finding) []string {
 // Warnings.
 func verdicts(t *testing.T, b []byte) (verb, gate []string, advisory int) {
 	t.Helper()
-	contractRules := map[methodcheck.RuleID]bool{"SCN-UNADDRESSED": true, "SCN-ACTOR-PATH-CLIENT": true, "TP-CLIENT-CONTRACTED": true}
+	contractRules := map[methodcheck.RuleID]bool{"SCN-UNADDRESSED": true, "SCN-ACTOR-PATH-CLIENT": true, "CONTRACT-CLIENT": true}
 	proj, ok, err := projectstate.DecodeProjectJSON(b, "")
 	if err != nil || !ok {
 		t.Fatalf("does not decode: %v (ok=%v)", err, ok)
@@ -89,11 +90,7 @@ func verdicts(t *testing.T, b []byte) (verb, gate []string, advisory int) {
 	if err != nil {
 		t.Fatalf("record verb: %v", err)
 	}
-	mp, ok, err := methodcheck.DecodeProject(b)
-	if err != nil || !ok {
-		t.Fatalf("methodcheck decode: %v (ok=%v)", err, ok)
-	}
-	gateAll, err := methodcheck.GateFindings(mp, methodcheck.ProjectSpec{SupportedSurfaces: methodcheckOptions().SupportedSurfaces})
+	gateAll, err := validate.GateFindings(b, methodcheck.ProjectSpec{SupportedSurfaces: methodcheckOptions().SupportedSurfaces})
 	if err != nil {
 		t.Fatalf("gate: %v", err)
 	}
@@ -106,8 +103,9 @@ func verdicts(t *testing.T, b []byte) (verb, gate []string, advisory int) {
 }
 
 // At every contract prefix of every conformance fixture, the Errors the record verb's own severity
-// pipeline (writeGateErrors: methodcheck, then every policy of this package) leaves are exactly the
-// Errors the built app's gate reports (methodcheck.GateFindings with the scaffold template's spec,
+// pipeline (writeGateErrors: framework-go/validate, then every policy of this package) leaves are exactly the
+// Errors the built app's gate reports (validate.GateFindings, the design verdict of validate.Check the
+// scaffold template runs, with its spec,
 // no FindingPolicy). The test fails whenever a policy here reclassifies a methodcheck finding the
 // gate would not: it failed on the state this fix replaces, where the window lived in this package.
 // The window is deliberately not compared under an ambient design slot: slot scoping is the design
@@ -141,7 +139,7 @@ func TestGateSeverityPolicies_LeaveTheContractsWindowToMethodcheck(t *testing.T)
 	in := []methodcheck.Finding{
 		{RuleID: "SCN-UNADDRESSED", Severity: methodcheck.SeverityError, Message: "unaddressed"},
 		{RuleID: "SCN-ACTOR-PATH-CLIENT", Severity: methodcheck.SeverityError, Message: "no client"},
-		{RuleID: "TP-CLIENT-CONTRACTED", Severity: methodcheck.SeverityError, Message: "no client contract"},
+		{RuleID: "CONTRACT-CLIENT", Severity: methodcheck.SeverityError, Message: "no client contract"},
 	}
 	kept := map[methodcheck.RuleID]methodcheck.Finding{}
 	for _, f := range applyGateSeverityPolicies(proj, 0, false, in) {

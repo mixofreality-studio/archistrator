@@ -161,19 +161,32 @@ func TestTaskSpecForStateTaskAndTestPlan(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// The merge commits the plan testgen reads: Tier 2 admission rides beside the rule check.
-	// Each contract the component owns is required to have a recorded plan: one rule check per key.
+	assertStpChecks(t, stp, ownedContractKeys(t, p, "agenticJobAccess"))
+}
+
+// ownedContractKeys is the sorted contract keys the component files its facets under (at least one).
+func ownedContractKeys(t *testing.T, p *projectstate.Project, component string) []string {
+	t.Helper()
 	var keys []string
 	for name, sc := range p.ServiceContracts {
-		if sc.Component == "agenticJobAccess" {
+		if sc.Component == component {
 			keys = append(keys, name)
 		}
 	}
 	slices.Sort(keys)
 	if len(keys) == 0 {
-		t.Fatal("fixture: agentic-job-access owns no service contract")
+		t.Fatalf("fixture: %s owns no service contract", component)
 	}
-	wantIDs := []string{"admission:tier2"}
+	return keys
+}
+
+// assertStpChecks holds a test plan task's spec to its checks. The merge commits the plan testgen
+// reads: Tier 2 admission rides beside the rule check. Each contract the component owns is required
+// to have a recorded plan: one rule check per key.
+func assertStpChecks(t *testing.T, stp review.TaskSpec, keys []string) {
+	t.Helper()
+	// The contract rules (CONTRACT-*, TP-* until S5) keep gating the plan under their own check.
+	wantIDs := []string{"admission:tier2", "rule:contract"}
 	for _, k := range keys {
 		wantIDs = append(wantIDs, "rule:tp:"+k)
 	}
@@ -190,6 +203,9 @@ func TestTaskSpecForStateTaskAndTestPlan(t *testing.T) {
 		if !slices.Equal(c.Source.RulePrefixes, []string{"TP-"}) || c.Source.Contract == nil || *c.Source.Contract != k {
 			t.Fatalf("stp check %s: prefixes %v contract %v, want TP- and %q", c.ID, c.Source.RulePrefixes, c.Source.Contract, k)
 		}
+	}
+	if c := checkByID(t, stp, "rule:contract"); !slices.Equal(c.Source.RulePrefixes, []string{"CONTRACT-"}) || c.Source.Contract != nil {
+		t.Fatalf("stp check rule:contract: prefixes %v contract %v, want CONTRACT- unscoped", c.Source.RulePrefixes, c.Source.Contract)
 	}
 }
 

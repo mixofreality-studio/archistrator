@@ -42,7 +42,7 @@ func projectWithComponent(t *testing.T, id string, kind ...projectstate.Componen
 
 // freshBus is a construct session over RUN-013's fresh project, ambient on its message bus, and
 // the bus's contract as its agent passed it with the operations under their declared key: a
-// contract has at least one operation, and TP-OP-REACHED holds each to a dynamic-view call, which
+// contract has at least one operation, and CONTRACT-OP-REACHED holds each to a dynamic-view call, which
 // this project has.
 func freshBus(t *testing.T) (*Session, map[string]any) {
 	t.Helper()

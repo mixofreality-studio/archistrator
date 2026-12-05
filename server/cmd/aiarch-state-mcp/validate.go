@@ -104,8 +104,8 @@ func methodcheckOptions() methodcheck.ValidateOptions {
 
 // validateFindings runs the policy-aware Method gate over the checkout at root and
 // returns its findings: the committed .aiarch/state/project.json decoded through the
-// STRICT server codec (read-back parity), the identical methodcheck design rules
-// putDraftModel enforces, the activity-record rules over the checkout, then the gate
+// STRICT server codec (read-back parity), the identical whole-document gate
+// (framework-go/validate: the methodcheck rules and the design ∃ gates) putDraftModel enforces, the activity-record rules over the checkout, then the gate
 // severity policies (staleness.go) — the slot-scoped downgrade only when hasAmbient. A
 // checkout with no (or an empty) state document has nothing to validate: no findings,
 // no error, mirroring methodcheck.Check. Only surviving SeverityError findings fail a
@@ -131,7 +131,7 @@ func validateFindings(root string, ambient projectstate.ArtifactKind, hasAmbient
 		return nil, nil
 	}
 
-	findings, ferr := methodcheck.ValidateProjectJSON(raw, methodcheckOptions())
+	findings, typed, ferr := documentFindings(raw)
 	if ferr != nil {
 		return nil, fmt.Errorf("the committed state is not a coherent artifact set: %w", ferr)
 	}
@@ -142,7 +142,7 @@ func validateFindings(root string, ambient projectstate.ArtifactKind, hasAmbient
 	if rerr != nil {
 		return nil, fmt.Errorf("the activity records cannot be checked against the checkout: %w", rerr)
 	}
-	return applyGateSeverityPolicies(proj, ambient, hasAmbient, append(findings, records...)), nil
+	return applyGateSeverityPoliciesTyped(proj, ambient, hasAmbient, append(findings, records...), typed), nil
 }
 
 // logf writes one gate-log line, deliberately discarding the writer error: the log is

@@ -122,8 +122,15 @@ func run028Errors(t *testing.T) []methodcheck.Finding {
 
 func TestRun028ValidateReportsTheEightUCErrorsWithSystemAmbient(t *testing.T) {
 	errs := run028Errors(t)
-	n := 0
+	n, obs := 0, 0
 	for _, f := range errs {
+		// Since S5 the design ∃ gate OBS-E (which replaced the deleted twin SYS-LEAF-UNOBSERVED) also
+		// holds RUN-028's System: its message bus is only published to. Owned by the architecture, it
+		// stays an Error under the ambient System.
+		if f.RuleID == "OBS-E" && strings.Contains(f.Message, "into message-bus") {
+			obs++
+			continue
+		}
 		if !strings.HasPrefix(string(f.RuleID), "UC-") {
 			t.Errorf("unexpected Error %s: %s", f.RuleID, f.Message)
 			continue
@@ -132,6 +139,9 @@ func TestRun028ValidateReportsTheEightUCErrorsWithSystemAmbient(t *testing.T) {
 	}
 	if n != 8 {
 		t.Fatalf("want the 8 UC-* Errors of RUN-028 at full severity under an ambient System, got %d", n)
+	}
+	if obs == 0 {
+		t.Error("RUN-028's publish-only message bus raised no OBS-E under the ambient System")
 	}
 }
 

@@ -1947,7 +1947,7 @@
       "expires": "2099-12-31"
     },
     {
-      "rule": "TP-CLIENT-CONTRACTED",
+      "rule": "CONTRACT-CLIENT",
       "reason": "a replayed paid run: its design predates binding model v2 (FPC plan 2)",
       "expires": "2099-12-31"
     },

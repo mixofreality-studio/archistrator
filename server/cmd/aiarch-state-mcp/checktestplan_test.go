@@ -298,9 +298,11 @@ func TestCheckTestPlan_SameVerdictAsRecord_RealAdmission(t *testing.T) {
 	}
 }
 
-// When the checkout already carries an Error the record's whole-document gate refuses, a clean
-// plan does not "pass": the check says the record will be refused until those are cleared.
-func TestCheckTestPlan_ExistingErrorsAreNamed(t *testing.T) {
+// When the checkout already carries an Error elsewhere in the document (here a methodcheck design
+// rule over the System), a clean plan still passes and records: a plan's write is held only to the
+// findings located in that plan (SPEC §5.1), and the check and the record agree on it. Before S5
+// the record's whole-document gate refused it and the check named the existing Errors.
+func TestCheckTestPlan_ErrorsElsewhereDoNotBlockThePlan(t *testing.T) {
 	r := newPlanRig(t)
 	r.as(t)
 	proj, _, err := r.s.readProject()
@@ -316,15 +318,16 @@ func TestCheckTestPlan_ExistingErrorsAreNamed(t *testing.T) {
 	if err := r.s.writeProjectBytes(raw); err != nil {
 		t.Fatal(err)
 	}
+	// Non-vacuity: the document carries an Error the whole-document gate refuses.
+	if whole, err := writeGateErrors(raw, proj); err != nil || len(whole) == 0 {
+		t.Fatalf("the cut relationship raised no whole-document Error (%v); the case proves nothing", err)
+	}
 	out, err := r.check(t, r.plan(t))
-	if err != nil {
-		t.Fatal(err)
+	if err != nil || !strings.HasPrefix(out, "No findings") {
+		t.Fatalf("the check is held to an Error outside the plan: %q, %v", out, err)
 	}
-	if strings.HasPrefix(out, "No findings") || !strings.Contains(out, "the record will be refused until these existing findings are cleared") {
-		t.Fatalf("existing errors not named:\n%.600s", out)
-	}
-	if recordErr := r.record(r.plan(t)); recordErr == nil {
-		t.Fatal("the record was not refused, so the check's warning is wrong")
+	if recordErr := r.record(r.plan(t)); recordErr != nil {
+		t.Fatalf("the record is held to an Error outside the plan: %v", recordErr)
 	}
 }
 

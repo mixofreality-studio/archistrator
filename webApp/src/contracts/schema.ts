@@ -633,6 +633,7 @@ export interface components {
     /** @enum {integer} */
     DeliveryConstructionStage: 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7;
     DeliveryContractOp: {
+      Blocking: boolean;
       Inputs: null | components['schemas']['DeliveryContractStruct'][];
       Note: string;
       Outputs: null | components['schemas']['DeliveryContractStruct'][];

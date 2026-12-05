@@ -19,6 +19,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/mixofreality-studio/archistrator-platform/framework-go/methodcheck"
+	"github.com/mixofreality-studio/archistrator-platform/framework-go/validate"
 	"github.com/mixofreality-studio/archistrator/server/internal/resourceaccess/projectstate"
 )
 
@@ -30,7 +31,7 @@ import (
 //     closed-enum field carrying free prose (F36) or a type mismatch is rejected HERE
 //     with the exact same strictness as the server read-back, not accepted-then-stalled.
 //  2. METHODCHECK (the required CI gate): the re-encoded whole-project document is run
-//     through methodcheck.ValidateProjectJSON — the identical Method-invariant rules the
+//     through validate.Run (framework-go/validate) — the identical Method-invariant rules the
 //     seated `go test` gate enforces (empty ids, missing activity diagrams, layering /
 //     cardinality). Only SeverityError findings fail, matching the CI verdict exactly.
 //
@@ -125,14 +126,14 @@ func (s *Session) putDraftModel(modelJSON []byte) error {
 	// grandfathered committed data — do not block; only ambient-slot and structural
 	// findings reject the draft).
 	s.lastDraftCandidate = newBytes
-	findings, ferr := methodcheck.ValidateProjectJSON(newBytes, methodcheckOptions())
+	findings, typed, ferr := documentFindings(newBytes)
 	if ferr != nil {
 		return fmt.Errorf("the Method coherence check failed: %w", ferr)
 	}
-	findings = applyGateSeverityPolicies(proj, s.Kind, true, findings)
+	findings = applyGateSeverityPoliciesTyped(proj, s.Kind, true, findings, typed)
 	if errs := filterErrorFindings(findings); len(errs) > 0 {
 		return fmt.Errorf("the %s draft violates %d Method rule(s) that the required CI check enforces — fix them and call putDraftModel again:\n%s",
-			s.Kind.WireName(), len(errs), formatFindings(errs))
+			s.Kind.WireName(), len(errs), formatTypedFindings(errs, typed))
 	}
 
 	// GATE 3 — TIER 1 ADMISSION (FPC Task 6.3). A kind a generator reads (the System, the
@@ -346,7 +347,7 @@ func (s *Session) refusalErrorFindings() ([]methodcheck.Finding, error) {
 			return nil, err
 		}
 	}
-	findings, err := methodcheck.ValidateProjectJSON(raw, methodcheckOptions())
+	findings, err := validate.ProjectJSON(raw, validateOptions())
 	if err != nil {
 		return nil, fmt.Errorf("the Method coherence check failed: %w", err)
 	}

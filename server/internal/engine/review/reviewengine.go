@@ -1570,18 +1570,29 @@ func (tp *taskProject) scopeAndChecksBase(ms methodassets.MethodSpec, item taskI
 // testPlanChecks is the test_plan task's rule checks: one per contract the component owns, each
 // naming the plan it requires, so a contract with no recorded test plan fails its check rather
 // than passing vacuously. A component with no contract names no plan to require, so it keeps the
-// single unscoped check.
+// single unscoped check. Beside them runs the contract rules' check (rule:contract).
 func (tp *taskProject) testPlanChecks(componentID string) []SpecCheck {
 	contracts := tp.componentContracts(componentID)
+	checks := []SpecCheck{contractRuleCheck()}
 	if len(contracts) == 0 {
-		return []SpecCheck{tpRuleCheck("")}
+		checks = append(checks, tpRuleCheck(""))
 	}
-	checks := make([]SpecCheck, 0, len(contracts))
 	for _, c := range contracts {
 		checks = append(checks, tpRuleCheck(c))
 	}
 	sortChecks(checks)
 	return checks
+}
+
+// contractRuleCheck is the contract rules' check (CONTRACT-*: every operation reached by a view,
+// every client contracted, every label naming an operation, every client's operations its design's).
+// They were TP-* until S5 and gated the test plan task under rule:tp; renamed for what they judge,
+// they keep gating it under their own check.
+func contractRuleCheck() SpecCheck {
+	return SpecCheck{
+		ID: "rule:contract", Kind: checkKindRule, Title: "Contract rules (CONTRACT-*)",
+		Source: SpecCheckSource{RulePrefixes: []string{"CONTRACT-"}}, TimeoutSec: ruleCheckTimeoutSec,
+	}
 }
 
 // tpRuleCheck is the test plan's rule check (TP-*). Given a contract it requires that contract's

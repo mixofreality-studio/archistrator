@@ -18,7 +18,7 @@ import (
 	"testing"
 
 	projectmodel "github.com/mixofreality-studio/archistrator-platform/framework-go-projectmodel"
-	"github.com/mixofreality-studio/archistrator-platform/framework-go/methodcheck"
+	"github.com/mixofreality-studio/archistrator-platform/framework-go/validate"
 	"github.com/mixofreality-studio/archistrator/server/internal/resourceaccess/projectstate"
 )
 
@@ -156,7 +156,7 @@ func TestConstructionRecordRefusesAStateNoGeneratorLoads(t *testing.T) {
 }
 
 // The derived machine clients over RUN-010's Manager, recorded through the verb with operations its
-// views' labels name, leave TP-LABEL-OP with nothing to say: the labels resolve through the Manager
+// views' labels name, leave CONTRACT-LABEL-OP with nothing to say: the labels resolve through the Manager
 // the clients front onto their derived operations.
 func TestRun010ManagerRecordKeepsTheLabelsResolved(t *testing.T) {
 	s := run010Recorded(t)
@@ -179,12 +179,12 @@ func TestRun010ManagerRecordKeepsTheLabelsResolved(t *testing.T) {
 			t.Errorf("%s's derived operations: %+v", client, ops)
 		}
 	}
-	findings, err := methodcheck.ValidateProjectJSON(stored, methodcheckOptions())
+	findings, err := validate.ProjectJSON(stored, validateOptions())
 	if err != nil {
 		t.Fatal(err)
 	}
 	for _, f := range findings {
-		if f.RuleID == "TP-LABEL-OP" {
+		if f.RuleID == "CONTRACT-LABEL-OP" {
 			t.Errorf("%s: %s", f.RuleID, f.Message)
 		}
 	}

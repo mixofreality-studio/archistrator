@@ -15,6 +15,7 @@ import (
 
 	projectmodel "github.com/mixofreality-studio/archistrator-platform/framework-go-projectmodel"
 	"github.com/mixofreality-studio/archistrator-platform/framework-go/methodcheck"
+	"github.com/mixofreality-studio/archistrator-platform/framework-go/validate"
 	"github.com/mixofreality-studio/archistrator/server/internal/engine/review"
 	"github.com/mixofreality-studio/archistrator/server/internal/resourceaccess/projectstate"
 )
@@ -85,7 +86,7 @@ func TestAdmit_PassesOwnProject(t *testing.T) {
 	if _, err := methodcheck.DeriveScenarios(mp); err != nil {
 		t.Fatalf("methodcheck.DeriveScenarios: %v", err)
 	}
-	findings, err := methodcheck.ValidateProjectJSON(raw, methodcheckOptions())
+	findings, err := validate.ProjectJSON(raw, validateOptions())
 	if err != nil {
 		t.Fatal(err)
 	}

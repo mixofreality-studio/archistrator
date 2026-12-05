@@ -100,23 +100,17 @@ func (s *Session) checkTestPlan(in checkTestPlanInput) (string, error) {
 		return fmt.Sprintf("%d finding(s); fix them all, then call checkTestPlan again:\n%s", len(findings), renderPlanFindings(findings)), nil
 	}
 	// What recordPhaseArtifact also holds the candidate to, in its order, without writing: every
-	// generator loads the state through projectmodel.Load, the whole-document write gate, Tier 1.
+	// generator loads the state through projectmodel.Load, the server reads it back, Tier 1. A
+	// finding elsewhere in the document does not refuse the plan's record (planOwnGate), so it is
+	// not reported here either.
 	if _, err := projectmodel.Load(candidate); err != nil {
 		return "", fmt.Errorf("the test plan would leave a state no generator can load; fix every problem below and check again:\n%w", err)
 	}
-	proj, _, err := projectstate.DecodeProjectJSON(candidate, s.ProjectID)
-	if err != nil {
+	if _, _, err := projectstate.DecodeProjectJSON(candidate, s.ProjectID); err != nil {
 		return "", fmt.Errorf("the test plan change would be rejected by the server on read-back: %w", err)
-	}
-	existing, err := writeGateErrors(candidate, proj)
-	if err != nil {
-		return "", err
 	}
 	if err := s.admitTier1("test plan", candidate, string(appgen.KindTestPlan)); err != nil {
 		return "", err
-	}
-	if len(existing) > 0 {
-		return fmt.Sprintf("The plan has no findings of its own, but the record will be refused until these existing findings are cleared:\n%s", formatFindings(existing)), nil
 	}
 	return "No findings: the plan passes. Record it once with recordPhaseArtifact.", nil
 }

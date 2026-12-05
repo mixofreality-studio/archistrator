@@ -6129,6 +6129,12 @@ type ContractOperation struct {
 	// surface's comes from the Manager operations it fans into. Omitted when false, so every
 	// operation that does not set it keeps its committed bytes.
 	ReadOnly bool `json:"readOnly,omitempty"`
+	// Blocking marks a read-only operation that waits for something to happen (a long poll): the
+	// platform's methodcheck.ContractOperation.Blocking. Unlike ReadOnly it is the author's word and
+	// nothing derives it: an operation is blocking only when its contract says so (SPEC §5.2), never
+	// by its name. A blocking read observes nothing a test can state, so the design gate OBS-E
+	// requires a non-blocking read beside it.
+	Blocking bool `json:"blocking"`
 	// UI optionally marks this operation as rendering an MCP App view.
 	// Ops without it stay plain tools. See docs/superpowers/specs/2026-07-13-mcp-apps-design.md §3.5.
 	UI *OpUI `json:"ui,omitempty"`
@@ -14220,7 +14226,7 @@ var uiDialectDefs []byte
 
 // RecordBrowserContract writes a browser surface's contract from the design, in the same
 // mutation that records its UI design and again on every re-record. Beyond the operation names
-// the contract holds nothing an author adds, so nobody authors it and methodcheck TP-CLIENT-OPS
+// the contract holds nothing an author adds, so nobody authors it and methodcheck CONTRACT-CLIENT-OPS
 // holds it to these names. A family already holding exactly them is left alone, so hand-split
 // facets stay.
 func RecordBrowserContract(p *Project, componentID string) error {

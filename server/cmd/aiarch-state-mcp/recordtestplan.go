@@ -10,13 +10,12 @@ package main
 // the recordPhaseArtifact verb takes and held to planGate (the gate checkTestPlan and
 // recordPhaseArtifact share, run over the codec-encoded document). The record is then
 // spliced byte-for-byte into .phaseArtifacts.testPlan[C], and the EXACT bytes about to be
-// written are gated again: re-decoded through the codec and held to the Method coherence
-// check against the committed bytes. The write is refused when either leaves any TP-* error
-// for C, or introduces any error the baseline did not have.
+// written are gated again: re-decoded through the codec and held to the same plan gate.
+// The write is refused when either leaves any Error located in C's plan.
 //
-// The whole-document gate is not applied as-is because, while the plans are recorded
-// one at a time, the other components' TP-BOUND errors are expected: "this component's
-// TP-* rules plus no new errors" is the per-writer gate.
+// The gate is validate.PlanWriteGate, scoped to the plan (SPEC §5.1): while the plans are
+// recorded one at a time the other components' TP-BOUND errors are expected, and a design
+// finding elsewhere in the document is refused at its own record, never at a plan's.
 
 import (
 	"bytes"
@@ -28,6 +27,7 @@ import (
 	"strings"
 
 	"github.com/mixofreality-studio/archistrator-platform/framework-go/methodcheck"
+	"github.com/mixofreality-studio/archistrator-platform/framework-go/validate"
 	"github.com/mixofreality-studio/archistrator/server/internal/resourceaccess/projectstate"
 )
 
@@ -91,16 +91,12 @@ func gateTestPlanRecord(raw []byte, component string, rec []byte) ([]byte, strin
 		return nil, "", fmt.Errorf("read-back decode found no project document")
 	}
 	// planGate judged the codec-encoded document, which is lossy against the committed one; the
-	// bytes that are written are the spliced ones, so they are judged too.
-	baseline, err := methodcheck.ValidateProjectJSON(raw, methodcheckOptions())
+	// bytes that are written are the spliced ones, so they are judged too, by the same gate.
+	bad, err = planWriteErrors(out, key)
 	if err != nil {
-		return nil, "", fmt.Errorf("baseline coherence check: %w", err)
+		return nil, "", err
 	}
-	after, err := methodcheck.ValidateProjectJSON(out, methodcheckOptions())
-	if err != nil {
-		return nil, "", fmt.Errorf("coherence check: %w", err)
-	}
-	if bad := newTestPlanErrors(baseline, after, key); len(bad) > 0 {
+	if len(bad) > 0 {
 		var b strings.Builder
 		for _, f := range bad {
 			fmt.Fprintf(&b, "  - %s\n", findingKey(f))
@@ -150,15 +146,6 @@ func gatePlanDoc(raw []byte, component string, rec []byte) (key string, canon, c
 	if !ok {
 		return "", nil, nil, nil, fmt.Errorf("no project state found")
 	}
-	// The baseline is the document as the codec writes it, so it and the candidate differ only by the plan.
-	before, err := projectstate.EncodeProjectJSON(proj)
-	if err != nil {
-		return "", nil, nil, nil, fmt.Errorf("encode project state: %w", err)
-	}
-	baseline, err := methodcheck.ValidateProjectJSON(before, methodcheckOptions())
-	if err != nil {
-		return "", nil, nil, nil, fmt.Errorf("baseline coherence check: %w", err)
-	}
 	projectstate.ApplyPhaseArtifactPayload(&proj, key, pl)
 	out, err := projectstate.EncodeProjectJSON(proj)
 	if err != nil {
@@ -169,11 +156,23 @@ func gatePlanDoc(raw []byte, component string, rec []byte) (key string, canon, c
 	} else if !ok {
 		return "", nil, nil, nil, fmt.Errorf("read-back decode found no project document")
 	}
-	after, err := methodcheck.ValidateProjectJSON(out, methodcheckOptions())
+	bad, err = planWriteErrors(out, key)
 	if err != nil {
-		return "", nil, nil, nil, fmt.Errorf("coherence check: %w", err)
+		return "", nil, nil, nil, err
 	}
-	return key, canon, out, newTestPlanErrors(baseline, after, key), nil
+	return key, canon, out, bad, nil
+}
+
+// planWriteErrors is validate.PlanWriteGate's Errors for the plan of contract in raw: only the
+// findings located in that plan refuse its write, never a design finding elsewhere in the document,
+// which is refused at its own record (SPEC §5.1, REVIEW §1). A document that cannot hold the plan is
+// an error, not a finding.
+func planWriteErrors(raw []byte, contract string) ([]methodcheck.Finding, error) {
+	r, err := validate.PlanWriteGate(raw, contract, validateOptions())
+	if err != nil {
+		return nil, fmt.Errorf("the test plan gate: %w", err)
+	}
+	return filterErrorFindings(r.Method), nil
 }
 
 // canonicalPlanRecord resolves the name a plan was recorded under to its contract key, and rewrites
@@ -209,33 +208,6 @@ func canonicalPlanRecord(raw []byte, component string, rec []byte, plan *project
 	return key, out, nil
 }
 
-// newTestPlanErrors returns the errors in after that refuse the write: every TP-* error
-// that names component, and every other error the baseline did not already have.
-func newTestPlanErrors(baseline, after []methodcheck.Finding, component string) []methodcheck.Finding {
-	seen := map[string]int{}
-	for _, f := range baseline {
-		if f.Severity == methodcheck.SeverityError {
-			seen[findingKey(f)]++
-		}
-	}
-	var bad []methodcheck.Finding
-	for _, f := range after {
-		if f.Severity != methodcheck.SeverityError {
-			continue
-		}
-		if strings.HasPrefix(string(f.RuleID), "TP-") && findingNames(f, component) {
-			bad = append(bad, f)
-			continue
-		}
-		if seen[findingKey(f)] > 0 {
-			seen[findingKey(f)]--
-			continue
-		}
-		bad = append(bad, f)
-	}
-	return bad
-}
-
 // findingKey identifies a finding by rule, section and message.
 func findingKey(f methodcheck.Finding) string {
 	loc := ""
@@ -243,14 +215,6 @@ func findingKey(f methodcheck.Finding) string {
 		loc = f.Location.Section
 	}
 	return fmt.Sprintf("[%s] (%s) %s", f.RuleID, loc, f.Message)
-}
-
-// findingNames reports whether a finding is about component's test plan.
-func findingNames(f methodcheck.Finding, component string) bool {
-	if f.Location != nil && strings.Contains(f.Location.Section, "testPlan."+component) {
-		return true
-	}
-	return strings.HasPrefix(f.Message, component+" ")
 }
 
 // spliceTestPlan replaces the text of .phaseArtifacts.testPlan[<component>] in place

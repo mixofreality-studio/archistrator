@@ -308,6 +308,7 @@ type ContractOp struct {
 	Note       string           `json:"Note"`
 	Inputs     []ContractStruct `json:"Inputs"`
 	Outputs    []ContractStruct `json:"Outputs"`
+	Blocking   bool             `json:"Blocking"`
 }
 
 type ContractParty struct {

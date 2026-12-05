@@ -1,0 +1,253 @@
+package main
+
+// designgates_test.go — every record path runs the design ∃ gates (framework-go/validate): a contract
+// whose writes nothing can observe is refused at its own record, naming the gate and its typed remedy;
+// a test plan's write is held only to the findings located in that plan (SPEC §5.1, REVIEW §1); a
+// contract's blocking flag is the contract's word, never its name's; the own project loads under the
+// whole-document gate with every new family waived; and a refusal names the owner its typed finding
+// carries, not one guessed from a twin rule's id.
+
+import (
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/mixofreality-studio/archistrator-platform/framework-go/methodcheck"
+	"github.com/mixofreality-studio/archistrator-platform/framework-go/testplan"
+	"github.com/mixofreality-studio/archistrator-platform/framework-go/validate"
+
+	"github.com/mixofreality-studio/archistrator/server/internal/engine/review"
+	"github.com/mixofreality-studio/archistrator/server/internal/resourceaccess/projectstate"
+)
+
+// blockingBus is RUN-013's bus contract with its one read, Subscribe, declared blocking: Publish then
+// has no non-blocking read on the bus's surface, which OBS-E refuses.
+func blockingBus(t *testing.T) (*Session, map[string]any) {
+	t.Helper()
+	s, c := freshBus(t)
+	c["component"] = "messageBus"
+	marked := false
+	for _, op := range c["interface"].(map[string]any)["operations"].([]any) {
+		if o := op.(map[string]any); o["name"] == "Subscribe" {
+			o["blocking"] = true
+			marked = true
+		}
+	}
+	if !marked {
+		t.Fatal("RUN-013's bus contract lost its Subscribe operation")
+	}
+	return s, c
+}
+
+// The bus contract whose only read is blocking is refused at its own record by OBS-E, and the refusal
+// carries the typed remedy (add a non-blocking read), not only the rule id.
+func TestWriteGate_ObsERefusesContract(t *testing.T) {
+	s, c := blockingBus(t)
+	err := s.recordServiceContract(c)
+	if err == nil {
+		t.Fatal("a bus whose only read is blocking was recorded: OBS-E did not run at the contract's record")
+	}
+	for _, want := range []string{"OBS-E", "AddReadOp"} {
+		if !strings.Contains(err.Error(), want) {
+			t.Errorf("the refusal does not name %s:\n%v", want, err)
+		}
+	}
+	if s.wroteState {
+		t.Error("a refused contract latched wroteState")
+	}
+	// Control: the same contract with Subscribe left non-blocking raises no OBS-E on the bus (RUN-013's
+	// fixture refuses it for reasons of its own design, so only the bus's finding is compared).
+	s2, c2 := freshBus(t)
+	c2["component"] = "messageBus"
+	if err := s2.recordServiceContract(c2); err != nil && strings.Contains(err.Error(), "effect of Publish") {
+		t.Errorf("the non-blocking bus is refused by OBS-E on Publish: the blocking flag is not what the gate read:\n%v", err)
+	}
+}
+
+// REVIEW §1: a design finding on another component's contract does not block this component's plan.
+// The todomvc bus has both its reads declared blocking, so Publish has no non-blocking reader (OBS-E,
+// owned by the bus's detailed design); the listRulingEngine plan is still checked and recorded.
+func TestPlanWrite_NotBlockedByOtherContractsDesign(t *testing.T) {
+	r := newPlanRig(t)
+	proj, _, err := r.s.readProject()
+	if err != nil {
+		t.Fatal(err)
+	}
+	bus := proj.ServiceContracts["messageBus"]
+	for i, op := range bus.Interface.Operations {
+		if op.ReadOnly {
+			bus.Interface.Operations[i].Blocking = true
+		}
+	}
+	proj.ServiceContracts["messageBus"] = bus
+	raw, err := projectstate.EncodeProjectJSON(proj)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := r.s.writeProjectBytes(raw); err != nil {
+		t.Fatal(err)
+	}
+	// Non-vacuity: the whole-document gate refuses the document on the bus's OBS-E.
+	whole, err := writeGateErrors(raw, proj)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !hasRule(whole, "OBS-E", "messageBus") {
+		t.Fatalf("the injected bus design raised no OBS-E on messageBus; the case proves nothing:\n%s", formatFindings(whole))
+	}
+	r.as(t)
+	out, err := r.check(t, r.plan(t))
+	if err != nil || !strings.HasPrefix(out, "No findings") {
+		t.Fatalf("checkTestPlan is held to another contract's design: %q, %v", out, err)
+	}
+	if err := r.record(r.plan(t)); err != nil {
+		t.Fatalf("the %s plan write is blocked by the bus's design:\n%v", planKey, err)
+	}
+}
+
+// hasRule reports whether fs holds a finding of rule whose location or message names subject.
+func hasRule(fs []methodcheck.Finding, rule, subject string) bool {
+	for _, f := range fs {
+		if string(f.RuleID) != rule {
+			continue
+		}
+		if strings.Contains(f.Message, subject) || (f.Location != nil && strings.Contains(f.Location.Section, subject)) {
+			return true
+		}
+	}
+	return false
+}
+
+// A declared blocking:true survives the record; an op the author did not declare blocking stays
+// false whatever its name, Subscribe included (SPEC §5.2: blocking only if the contract says so).
+func TestRecordServiceContract_CarriesBlocking(t *testing.T) {
+	fx, birth := admissionFixture(t)
+	spyAdmission(t, func(string) []review.AdmissionProblem { return nil })
+	s, _ := seedProject(t, birth, jobModeConstruct, 0)
+	for _, key := range conformanceRecordOrder(t, birth, fx.ServiceContracts) {
+		if conformanceComponentOf(t, birth, key).Kind == projectstate.CompClient {
+			continue
+		}
+		contract := deepCopy(t, fx.ServiceContracts[key])
+		if key == "messageBus" {
+			for _, op := range contract["interface"].(map[string]any)["operations"].([]any) {
+				o := op.(map[string]any)
+				delete(o, "blocking")
+				if o["name"] == "GetSequence" {
+					o["blocking"] = true
+				}
+			}
+		}
+		if err := recordContract(t, s, birth, key, contract); err != nil {
+			t.Fatalf("recordServiceContract(%s): %v", key, err)
+		}
+	}
+	proj, _, err := s.readProject()
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := map[string]projectstate.ContractOperation{}
+	for _, op := range proj.ServiceContracts["messageBus"].Interface.Operations {
+		got[op.Name] = op
+	}
+	if op, ok := got["GetSequence"]; !ok || !op.Blocking {
+		t.Errorf("the declared blocking:true of GetSequence did not survive the record: %+v", op)
+	}
+	if op, ok := got["Subscribe"]; !ok || op.Blocking || !op.ReadOnly {
+		t.Errorf("Subscribe, declared nothing, must stay a non-blocking read (never name-forced): %+v", op)
+	}
+}
+
+// The own project loads under the whole-document gate: the design ∃ families run over it (non-vacuity:
+// they find something) and every Error they raise is held as a Warning by the project's own waivers.
+func TestOwnProject_LoadsUnderValidate(t *testing.T) {
+	raw, err := os.ReadFile(filepath.Join("..", "..", "..", ".aiarch", "state", "project.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	proj, _, err := projectstate.DecodeProjectJSON(raw, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	findings, err := validate.ProjectJSON(raw, validate.Options{Method: methodcheckOptions()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if errs := filterErrorFindings(applyGateSeverityPolicies(proj, 0, false, findings)); len(errs) > 0 {
+		t.Fatalf("the own project carries %d Error(s) under validate.ProjectJSON:\n%s", len(errs), formatFindings(errs))
+	}
+	design := 0
+	for _, f := range findings {
+		switch f.RuleID {
+		case "OBS-E", "PRE-E", "RUNAS-E", "DISC-E", "VALUE":
+			design++
+		}
+	}
+	if design == 0 {
+		t.Fatal("no design ∃ finding on the own project: the gate did not run the testplan families")
+	}
+}
+
+// A refused contract's sidecar names the owner the typed finding carries: OBS-E on the bus contract is
+// the bus's detailed design (no design slot owns it, so the agent may cure it), and its message names
+// that owner and the typed remedy. Each Owner variant maps to the one design slot it names, if any.
+func TestRefusal_OwnerFromFinding(t *testing.T) {
+	s, c := blockingBus(t)
+	s.RefusalsFile = filepath.Join(t.TempDir(), "refusals.jsonl")
+	if err := s.recordServiceContract(c); err == nil {
+		t.Fatal("the blocking bus was recorded")
+	}
+	got := readRefusals(t, s.RefusalsFile)
+	if len(got) != 1 {
+		t.Fatalf("sidecar = %+v, want one refusal", got)
+	}
+	// RUN-013's System also carries an OBS-E of its own (a drawn write into member-identity-access no
+	// drawn read observes): one rule id, two owners, each named from its typed finding.
+	var bus, view int
+	for _, f := range got[0].Findings {
+		if f.RuleID != "OBS-E" {
+			continue
+		}
+		switch {
+		case strings.Contains(f.Message, "effect of Publish"):
+			bus++
+			if f.OwnerSlot != "" {
+				t.Errorf("OBS-E on the bus contract is owned by its detailed design, not the %q slot", f.OwnerSlot)
+			}
+			for _, want := range []string{"detailed design of messageBus", "AddReadOp"} {
+				if !strings.Contains(f.Message, want) {
+					t.Errorf("the refused OBS-E does not name %q: %s", want, f.Message)
+				}
+			}
+		case strings.Contains(f.Message, "member-identity-access"):
+			view++
+			if f.OwnerSlot != projectstate.KindSystem.WireName() || !strings.Contains(f.Message, "DrawRead") {
+				t.Errorf("OBS-E on a drawn write is the architecture's, cured by DrawRead: slot %q, %s", f.OwnerSlot, f.Message)
+			}
+		}
+	}
+	if bus != 1 || view == 0 {
+		t.Fatalf("want the bus's OBS-E once and the view's, got %d and %d: %+v", bus, view, got[0].Findings)
+	}
+	assertOwnerSlots(t)
+}
+
+// assertOwnerSlots pins the one design slot each Owner variant names, if any.
+func assertOwnerSlots(t *testing.T) {
+	t.Helper()
+	for _, tc := range []struct {
+		owner testplan.Owner
+		want  string
+	}{
+		{testplan.Architecture{}, projectstate.KindSystem.WireName()},
+		{testplan.UseCases{}, projectstate.KindCoreUseCases.WireName()},
+		{testplan.DetailedDesign{Component: "messageBus"}, ""},
+		{testplan.ThisPlan{}, ""},
+		{testplan.Platform{Capability: "principal"}, ""},
+	} {
+		if got := ownerSlot(tc.owner); got != tc.want {
+			t.Errorf("ownerSlot(%#v) = %q, want %q", tc.owner, got, tc.want)
+		}
+	}
+}
