@@ -15207,6 +15207,42 @@ func (s *StepBindingView) UnmarshalJSON(raw []byte) error {
 	return nil
 }
 
+// MarshalJSON writes the path with its door as the {"kind","model"} envelope the wire contract
+// declares: a sum held in an interface field would otherwise encode as the bare variant.
+func (p PathCoverage) MarshalJSON() ([]byte, error) {
+	door, err := MarshalCoverageDoor(p.Door)
+	if err != nil {
+		return nil, err
+	}
+	return json.Marshal(struct {
+		Scenario string          `json:"scenario"`
+		Guards   []string        `json:"guards"`
+		Door     json.RawMessage `json:"door"`
+		Replies  []string        `json:"replies"`
+		Problems []string        `json:"problems"`
+	}{p.Scenario, p.Guards, door, p.Replies, p.Problems})
+}
+
+// UnmarshalJSON is MarshalJSON's inverse (a view crosses a Temporal boundary as JSON).
+func (p *PathCoverage) UnmarshalJSON(raw []byte) error {
+	var aux struct {
+		Scenario string          `json:"scenario"`
+		Guards   []string        `json:"guards"`
+		Door     json.RawMessage `json:"door"`
+		Replies  []string        `json:"replies"`
+		Problems []string        `json:"problems"`
+	}
+	if err := json.Unmarshal(raw, &aux); err != nil {
+		return err
+	}
+	door, err := UnmarshalCoverageDoor(aux.Door)
+	if err != nil {
+		return fmt.Errorf("path %q door: %w", aux.Scenario, err)
+	}
+	*p = PathCoverage{Scenario: aux.Scenario, Guards: aux.Guards, Door: door, Replies: aux.Replies, Problems: aux.Problems}
+	return nil
+}
+
 // MarshalJSON writes the probe with its expect as the {"kind","model"} envelope.
 func (p ProbeView) MarshalJSON() ([]byte, error) {
 	expect, err := MarshalExpectView(p.Expect)
