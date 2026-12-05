@@ -1,7 +1,7 @@
 {
   "name": "archistrator-webapp",
   "private": true,
-  "version": "0.6.164",
+  "version": "0.6.165",
   "type": "module",
   "scripts": {
     "dev": "vite",
