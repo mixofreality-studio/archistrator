@@ -162,13 +162,21 @@ func TestRecordServiceContract_RefusesTier1Local(t *testing.T) {
 	}
 }
 
-// A first contract of a fresh project cannot be built into the composed app yet: the composition
-// needs the Manager the mcpApp fronts. That is the design in progress: the write lands, and the
-// tool result says Tier 2 enforces what Tier 1 could not yet build.
+// A contract Tier 1 judges incomplete (it names a part of the design not recorded yet: here the
+// composition finds the mcpApp fronting a Manager whose contract is still to come) is the design in
+// progress: the write lands, and the tool result says Tier 2 enforces what Tier 1 could not yet
+// build. The Incomplete problem is built at the Tier 1 boundary: the generators now compose a
+// partial todomvc design without failing, so no contract of the fixture, recorded first or in
+// order, is judged incomplete any more (appgen pins its own Incomplete classification,
+// TestAdmitTier1_IncompleteIsWarning); what this test owns is the verb's handling of one.
 func TestRecordServiceContract_Tier1IncompleteIsAWarning(t *testing.T) {
 	fx, birth := admissionFixture(t)
 	s, _ := seedProject(t, birth, jobModeConstruct, 0)
 	key := conformanceRecordOrder(t, birth, fx.ServiceContracts)[0]
+	const absent = `composegen: the mcpApp "todo-mcp-app" fronts no Manager`
+	spyAdmission(t, func(string) []review.AdmissionProblem {
+		return []review.AdmissionProblem{{Consumer: "appgen compose", Message: absent, Severity: review.AdmissionIncomplete, Tier: review.AdmissionTier1}}
+	})
 	if err := recordContract(t, s, birth, key, fx.ServiceContracts[key]); err != nil {
 		t.Fatalf("an incomplete design must not refuse the first contract: %v", err)
 	}
@@ -180,8 +188,8 @@ func TestRecordServiceContract_Tier1IncompleteIsAWarning(t *testing.T) {
 		t.Fatal("the write must land")
 	}
 	text := s.withAdmissionNotes("recorded.")
-	if !strings.Contains(text, "Tier 1 (incomplete, enforced at Tier 2)") {
-		t.Errorf("the tool result lacks the incomplete warning:\n%s", text)
+	if !strings.Contains(text, "Tier 1 (incomplete, enforced at Tier 2)") || !strings.Contains(text, absent) {
+		t.Errorf("the tool result lacks the incomplete warning naming the problem:\n%s", text)
 	}
 	if again := s.withAdmissionNotes("again."); again != "again." {
 		t.Errorf("the warnings are delivered once, got %q", again)
