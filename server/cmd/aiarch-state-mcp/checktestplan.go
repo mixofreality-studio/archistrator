@@ -15,7 +15,10 @@ import (
 	"regexp"
 	"strings"
 
+	"github.com/mixofreality-studio/archistrator-platform/framework-go-app-generator/appgen"
+	projectmodel "github.com/mixofreality-studio/archistrator-platform/framework-go-projectmodel"
 	"github.com/mixofreality-studio/archistrator-platform/framework-go/methodcheck"
+	"github.com/mixofreality-studio/archistrator/server/internal/resourceaccess/projectstate"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
@@ -87,14 +90,35 @@ func (s *Session) checkTestPlan(in checkTestPlanInput) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	findings, err := planGate(raw, component, in.Plan)
+	// gatePlanDoc is planGate's body, which also hands back the candidate document the record verb
+	// goes on to hold to the generators.
+	_, _, candidate, findings, err := gatePlanDoc(raw, component, in.Plan)
 	if err != nil {
 		return "", err
 	}
-	if len(findings) == 0 {
-		return "No findings: the plan passes. Record it once with recordPhaseArtifact.", nil
+	if len(findings) > 0 {
+		return fmt.Sprintf("%d finding(s); fix them all, then call checkTestPlan again:\n%s", len(findings), renderPlanFindings(findings)), nil
 	}
-	return fmt.Sprintf("%d finding(s); fix them all, then call checkTestPlan again:\n%s", len(findings), renderPlanFindings(findings)), nil
+	// What recordPhaseArtifact also holds the candidate to, in its order, without writing: every
+	// generator loads the state through projectmodel.Load, the whole-document write gate, Tier 1.
+	if _, err := projectmodel.Load(candidate); err != nil {
+		return "", fmt.Errorf("the test plan would leave a state no generator can load; fix every problem below and check again:\n%w", err)
+	}
+	proj, _, err := projectstate.DecodeProjectJSON(candidate, s.ProjectID)
+	if err != nil {
+		return "", fmt.Errorf("the test plan change would be rejected by the server on read-back: %w", err)
+	}
+	existing, err := writeGateErrors(candidate, proj)
+	if err != nil {
+		return "", err
+	}
+	if err := s.admitTier1("test plan", candidate, string(appgen.KindTestPlan)); err != nil {
+		return "", err
+	}
+	if len(existing) > 0 {
+		return fmt.Sprintf("The plan has no findings of its own, but the record will be refused until these existing findings are cleared:\n%s", formatFindings(existing)), nil
+	}
+	return "No findings: the plan passes. Record it once with recordPhaseArtifact.", nil
 }
 
 // unboundSummaryMarker is what a TP-BOUND "no binding" finding's message carries.

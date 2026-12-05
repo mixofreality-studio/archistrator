@@ -30,9 +30,15 @@ type planRig struct {
 
 func newPlanRig(t *testing.T) planRig {
 	t.Helper()
+	spyAdmission(t, func(string) []review.AdmissionProblem { return nil })
+	return newPlanRigReal(t)
+}
+
+// newPlanRigReal is the rig with Tier 1 admission left as it is: the real generators judge the plan.
+func newPlanRigReal(t *testing.T) planRig {
+	t.Helper()
 	fx, birth := admissionFixture(t)
 	s, fg := seedProject(t, birth, jobModeConstruct, 0)
-	spyAdmission(t, func(string) []review.AdmissionProblem { return nil })
 	for _, key := range conformanceRecordOrder(t, birth, fx.ServiceContracts) {
 		if conformanceComponentOf(t, birth, key).Kind == projectstate.CompClient {
 			continue
@@ -255,5 +261,89 @@ func TestCheckTestPlan_TPBoundCollapsedWhenOtherFindings(t *testing.T) {
 	}
 	if bytes.Contains([]byte(out), []byte("no binding for scenario")) {
 		t.Errorf("a per-scenario unbound line survives:\n%s", out)
+	}
+}
+
+// Check and record share Tier 1 and projectmodel.Load too, and this case leaves admission to the
+// real generators (no stub): the same appgen.json the generators cannot parse refuses the plan in
+// both, and a clean module admits it in both. (A plan-caused testgen refusal needs a plan the Method
+// rules pass and testgen cannot emit; none is known, so the cause is the module's config.)
+func TestCheckTestPlan_SameVerdictAsRecord_RealAdmission(t *testing.T) {
+	for _, c := range []struct {
+		name    string
+		config  string
+		wantErr string
+	}{
+		{"clean module", "", ""},
+		{"generators refuse the module", "{not json", "admission"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			r := newPlanRigReal(t)
+			r.as(t)
+			if c.config != "" {
+				if err := os.WriteFile(filepath.Join(r.s.StateRoot, appgenConfigFile), []byte(c.config), 0o600); err != nil {
+					t.Fatal(err)
+				}
+			}
+			out, checkErr := r.check(t, r.plan(t))
+			recordErr := r.record(r.plan(t))
+			passes := checkErr == nil && strings.HasPrefix(out, "No findings")
+			if passes != (recordErr == nil) || passes != (c.wantErr == "") {
+				t.Fatalf("check passes = %v (%q, %v), record: %v; want passes = %v", passes, out, checkErr, recordErr, c.wantErr == "")
+			}
+			if c.wantErr != "" && (!strings.Contains(checkErr.Error(), c.wantErr) || !strings.Contains(recordErr.Error(), c.wantErr)) {
+				t.Errorf("both must refuse with %q: check %v, record %v", c.wantErr, checkErr, recordErr)
+			}
+		})
+	}
+}
+
+// When the checkout already carries an Error the record's whole-document gate refuses, a clean
+// plan does not "pass": the check says the record will be refused until those are cleared.
+func TestCheckTestPlan_ExistingErrorsAreNamed(t *testing.T) {
+	r := newPlanRig(t)
+	r.as(t)
+	proj, _, err := r.s.readProject()
+	if err != nil {
+		t.Fatal(err)
+	}
+	sys := proj.SystemDesign.Model.(*projectstate.System)
+	sys.Relationships = sys.Relationships[1:]
+	raw, err := projectstate.EncodeProjectJSON(proj)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := r.s.writeProjectBytes(raw); err != nil {
+		t.Fatal(err)
+	}
+	out, err := r.check(t, r.plan(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.HasPrefix(out, "No findings") || !strings.Contains(out, "the record will be refused until these existing findings are cleared") {
+		t.Fatalf("existing errors not named:\n%.600s", out)
+	}
+	if recordErr := r.record(r.plan(t)); recordErr == nil {
+		t.Fatal("the record was not refused, so the check's warning is wrong")
+	}
+}
+
+// The record's own component may be the slot-5 id while mapKey is the contract key: what must agree
+// is the key each resolves to, and a refusal names both.
+func TestCheckTestPlan_ComponentResolvesThroughTheKey(t *testing.T) {
+	r := newPlanRig(t)
+	r.as(t)
+	plan := r.plan(t)
+	plan["component"] = conformanceComponentOf(t, r.birth, planKey).ID
+	if plan["component"] == planKey {
+		t.Fatal("the fixture's id equals its key: the case proves nothing")
+	}
+	if out, err := r.check(t, plan); err != nil || !strings.HasPrefix(out, "No findings") {
+		t.Fatalf("an id spelling of the same component must pass: %q, %v", out, err)
+	}
+	plan["component"] = "todoListAccess"
+	_, err := r.check(t, plan)
+	if err == nil || !strings.Contains(err.Error(), `plan.component "todoListAccess" resolves to "todoListAccess", mapKey to "`+planKey+`"`) {
+		t.Fatalf("want both resolved keys named, got %v", err)
 	}
 }
