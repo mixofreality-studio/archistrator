@@ -178,7 +178,7 @@ func TestSetCritiqueVerdict(t *testing.T) {
 // TestCritiqueNotesBudgetTagMatchesConstant pins the literal budget in the tool's
 // jsonschema tag to projectstate.MaxReviewNoteRunes so the two cannot drift.
 func TestCritiqueNotesBudgetTagMatchesConstant(t *testing.T) {
-	f, ok := reflect.TypeOf(setCritiqueVerdictInput{}).FieldByName("Notes")
+	f, ok := reflect.TypeFor[setCritiqueVerdictInput]().FieldByName("Notes")
 	if !ok {
 		t.Fatal("Notes field missing")
 	}

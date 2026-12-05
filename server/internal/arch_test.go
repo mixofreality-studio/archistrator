@@ -473,7 +473,7 @@ func encapAllowlist(t *testing.T) map[string][]string {
 			return err
 		}
 		var syms []string
-		for _, line := range strings.Split(string(raw), "\n") {
+		for line := range strings.SplitSeq(string(raw), "\n") {
 			if line = strings.TrimSpace(line); line != "" && !strings.HasPrefix(line, "#") {
 				syms = append(syms, line)
 			}

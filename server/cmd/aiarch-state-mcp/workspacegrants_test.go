@@ -135,7 +135,7 @@ func TestWorkspaceDispatch_AJudgeOnlyRepoIsNeverOpenedToTheAgent(t *testing.T) {
 	// Control: the judge-only worktree existed while the agent ran, so absence below is not vacuous.
 	platRoot := resolved(t, plat)
 	var judgeWT []string
-	for _, l := range strings.Split(mustRead(t, out+".wt"), "\n") {
+	for l := range strings.SplitSeq(mustRead(t, out+".wt"), "\n") {
 		if p, ok := strings.CutPrefix(l, "worktree "); ok && resolved(t, p) != platRoot {
 			judgeWT = append(judgeWT, resolved(t, p))
 		}

@@ -9,6 +9,7 @@ package main
 
 import (
 	"context"
+	"maps"
 	"os"
 	"path/filepath"
 	"strings"
@@ -323,9 +324,7 @@ func TestRecordPhaseArtifact_RefusesTwoFields(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			payload := map[string]any{"testPlan": r.plan(t)}
-			for k, v := range other {
-				payload[k] = v
-			}
+			maps.Copy(payload, other)
 			err := r.s.recordPhaseArtifact(planKey, payload)
 			if err == nil || !strings.Contains(err.Error(), "set exactly one payload field") {
 				t.Fatalf("a two-field payload must be refused, got %v", err)

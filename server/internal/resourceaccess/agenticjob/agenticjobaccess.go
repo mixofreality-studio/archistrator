@@ -3444,11 +3444,12 @@ func (a *localExecAccess) runRegenerations(g *localGate, workDir, head string, v
 			return true, head
 		}
 	}
-	message := "aiarch: module regeneration for " + g.branch + " (" + g.attempt + ")\n"
+	var message strings.Builder
+	message.WriteString("aiarch: module regeneration for " + g.branch + " (" + g.attempt + ")\n")
 	for _, r := range g.regenerate {
-		message += "\n" + singleLine(r.Title)
+		message.WriteString("\n" + singleLine(r.Title))
 	}
-	message += "\n"
+	message.WriteString("\n")
 	dirs := []string{workDir}
 	for _, w := range g.workspaces {
 		dirs = append(dirs, w.workDir)
@@ -3457,7 +3458,7 @@ func (a *localExecAccess) runRegenerations(g *localGate, workDir, head string, v
 	defer a.gitMu.Unlock()
 	committed := false
 	for _, dir := range dirs {
-		c, err := commitAll(dir, message)
+		c, err := commitAll(dir, message.String())
 		if err != nil {
 			v.failures = append(v.failures, "the module regeneration's output could not be committed: "+singleLine(outputTail(err.Error(), 600)))
 			return true, head

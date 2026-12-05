@@ -167,7 +167,7 @@ func isModuleFilePath(p string) bool {
 	if base := path.Base(p); (base != "appgen.json" && base != "go.mod") || p != path.Clean(p) || path.IsAbs(p) {
 		return false
 	}
-	for _, seg := range strings.Split(p, "/") {
+	for seg := range strings.SplitSeq(p, "/") {
 		if seg == ".." || seg == ".git" || seg == "node_modules" || seg == "vendor" {
 			return false
 		}

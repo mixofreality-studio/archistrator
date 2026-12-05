@@ -12,9 +12,9 @@ import (
 // two contracts: "a" (goPackage internal/a) and "b" (goPackage internal/b), each carrying the
 // given ownedPaths (a JSON array).
 func workspaceDoc(repos, aOwned, bOwned string) []byte {
-	return []byte(fmt.Sprintf(`{"workspaceRepos":%s,"serviceContracts":{
+	return fmt.Appendf(nil, `{"workspaceRepos":%s,"serviceContracts":{
 		"a":{"component":"A","layer":"Engine","goPackage":"internal/a","ownedPaths":%s},
-		"b":{"component":"B","layer":"Engine","goPackage":"internal/b","ownedPaths":%s}}}`, repos, aOwned, bOwned))
+		"b":{"component":"B","layer":"Engine","goPackage":"internal/b","ownedPaths":%s}}}`, repos, aOwned, bOwned)
 }
 
 const platformRepo = `[{"id":"archistrator-platform","relPath":"../archistrator-platform"}]`

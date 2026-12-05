@@ -9,6 +9,7 @@ package main
 
 import (
 	"encoding/json"
+	"maps"
 	"strings"
 	"testing"
 
@@ -200,9 +201,7 @@ func TestCanonicalizeAmendment_NewFindingBehindAnOldOneIsRefused(t *testing.T) {
 	// a bad $def added beside a committed finding
 	withBad := base
 	withBad.Defs = map[string]json.RawMessage{"Zzz-bad": json.RawMessage(`{"type":"string"}`)}
-	for k, v := range base.Defs {
-		withBad.Defs[k] = v
-	}
+	maps.Copy(withBad.Defs, base.Defs)
 	if err := canonicalizeAmendment("todoListAccess", &withBad, base, true); err == nil {
 		t.Fatal("a new bad $def behind a committed finding must be refused")
 	}
@@ -210,9 +209,7 @@ func TestCanonicalizeAmendment_NewFindingBehindAnOldOneIsRefused(t *testing.T) {
 	// a committed bad $def name is carried by its own stand-in: refused as a first record is
 	committed := base
 	committed.Defs = map[string]json.RawMessage{"Aaa-bad": json.RawMessage(`{"type":"string"}`)}
-	for k, v := range base.Defs {
-		committed.Defs[k] = v
-	}
+	maps.Copy(committed.Defs, base.Defs)
 	same := committed
 	if err := canonicalizeAmendment("todoListAccess", &same, committed, true); err == nil {
 		t.Fatal("a committed invalid $def name must not be waved through")
@@ -228,9 +225,7 @@ func TestCanonicalizeAmendment_NewFindingBehindAnOldOneIsRefused(t *testing.T) {
 	// removing a $def an untouched op still refs
 	gone := base
 	gone.Defs = map[string]json.RawMessage{"Gone": json.RawMessage(`{"type":"string"}`)}
-	for k, v := range base.Defs {
-		gone.Defs[k] = v
-	}
+	maps.Copy(gone.Defs, base.Defs)
 	gone.Interface.Operations = append([]projectstate.ContractOperation(nil), base.Interface.Operations...)
 	gone.Interface.Operations[last].Result = json.RawMessage(`{"$ref":"#/$defs/Gone"}`)
 	dangling := gone
@@ -283,9 +278,7 @@ func TestRecordServiceContractJSON_AmendsAFacetNotThePrimaryKey(t *testing.T) {
 	primary := before.ServiceContracts["projectStateAccess"]
 	facet.Component, facet.GoPackage, facet.Deps = "", "", nil
 	defs := map[string]json.RawMessage{"AmendedProbe": json.RawMessage(`{"type":"string"}`)}
-	for k, v := range facet.Defs {
-		defs[k] = v
-	}
+	maps.Copy(defs, facet.Defs)
 	facet.Defs = defs
 	raw, err := json.Marshal(facet)
 	if err != nil {

@@ -1286,7 +1286,7 @@ func (reviewEngineImpl) admitArtifact(_ fweng.Context, project string, kind stri
 
 // goModModule is the module line of a go.mod document.
 func goModModule(goMod string) (string, bool) {
-	for _, line := range strings.Split(goMod, "\n") {
+	for line := range strings.SplitSeq(goMod, "\n") {
 		if rest, ok := strings.CutPrefix(strings.TrimSpace(line), "module "); ok {
 			if m := strings.Trim(strings.TrimSpace(rest), `"`); m != "" {
 				return m, true

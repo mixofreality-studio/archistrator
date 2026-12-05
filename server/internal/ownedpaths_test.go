@@ -11,9 +11,9 @@ import (
 // contractsDoc is a project document with two service contracts: "a" fronts the Go package
 // internal/a and carries aOwned, "b" fronts internal/b and carries bOwned (each a JSON array).
 func contractsDoc(aOwned, bOwned string) []byte {
-	return []byte(fmt.Sprintf(`{"serviceContracts":{
+	return fmt.Appendf(nil, `{"serviceContracts":{
 		"a":{"component":"A","layer":"ResourceAccess","goPackage":"internal/a","ownedPaths":%s},
-		"b":{"component":"B","layer":"ResourceAccess","goPackage":"internal/b","ownedPaths":%s}}}`, aOwned, bOwned))
+		"b":{"component":"B","layer":"ResourceAccess","goPackage":"internal/b","ownedPaths":%s}}}`, aOwned, bOwned)
 }
 
 // TestDecodeOwnedPaths pins the decode validation of a service contract's ownedPaths: a clean
