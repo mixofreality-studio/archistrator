@@ -23660,6 +23660,107 @@
           ],
           "additionalProperties": false
         },
+        "ExpectView": {
+          "description": "The outcome a step, probe or arrange call asserts, as a {kind, model} envelope: returns (the operation's result contains the value, a subset match), fails (the operation fails with the error code; an empty code is legal only while the contract declares no error model) or succeeds (a void operation returns without error).",
+          "oneOf": [
+            {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "const": "returns"
+                },
+                "model": {
+                  "$ref": "#/$defs/ReturnsView"
+                }
+              },
+              "required": [
+                "kind",
+                "model"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "const": "fails"
+                },
+                "model": {
+                  "$ref": "#/$defs/FailsView"
+                }
+              },
+              "required": [
+                "kind",
+                "model"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "const": "succeeds"
+                },
+                "model": {
+                  "$ref": "#/$defs/SucceedsView"
+                }
+              },
+              "required": [
+                "kind",
+                "model"
+              ],
+              "additionalProperties": false
+            }
+          ],
+          "x-go-sumtype": {
+            "iface": "ExpectView",
+            "marker": "isExpectView",
+            "discriminatorKey": "kind",
+            "kindEnum": "ExpectViewKind",
+            "variants": [
+              {
+                "kind": "returns",
+                "type": "ReturnsView",
+                "kindConst": "ExpectViewKindReturns"
+              },
+              {
+                "kind": "fails",
+                "type": "FailsView",
+                "kindConst": "ExpectViewKindFails"
+              },
+              {
+                "kind": "succeeds",
+                "type": "SucceedsView",
+                "kindConst": "ExpectViewKindSucceeds"
+              }
+            ]
+          }
+        },
+        "ExpectViewKind": {
+          "type": "string",
+          "enum": [
+            "returns",
+            "fails",
+            "succeeds"
+          ],
+          "x-enum-varnames": [
+            "ExpectViewKindReturns",
+            "ExpectViewKindFails",
+            "ExpectViewKindSucceeds"
+          ]
+        },
+        "FailsView": {
+          "type": "object",
+          "properties": {
+            "code": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "code"
+          ],
+          "additionalProperties": false
+        },
         "FailureReason": {
           "type": "integer",
           "enum": [
@@ -24641,6 +24742,19 @@
           ],
           "additionalProperties": false
         },
+        "ReturnsView": {
+          "type": "object",
+          "properties": {
+            "value": {
+              "type": "string",
+              "description": "The expected result value as JSON text."
+            }
+          },
+          "required": [
+            "value"
+          ],
+          "additionalProperties": false
+        },
         "ReviewCommentReply": {
           "type": "object",
           "properties": {
@@ -25595,6 +25709,12 @@
           ],
           "additionalProperties": false
         },
+        "SucceedsView": {
+          "type": "object",
+          "properties": {},
+          "required": [],
+          "additionalProperties": false
+        },
         "TaskAttempt": {
           "type": "object",
           "properties": {
@@ -26128,126 +26248,6 @@
             "schemaRef"
           ],
           "additionalProperties": false
-        },
-        "ExpectView": {
-          "description": "The outcome a step, probe or arrange call asserts, as a {kind, model} envelope: returns (the operation's result contains the value, a subset match), fails (the operation fails with the error code; an empty code is legal only while the contract declares no error model) or succeeds (a void operation returns without error).",
-          "oneOf": [
-            {
-              "type": "object",
-              "properties": {
-                "kind": {
-                  "const": "returns"
-                },
-                "model": {
-                  "$ref": "#/$defs/ReturnsView"
-                }
-              },
-              "required": [
-                "kind",
-                "model"
-              ],
-              "additionalProperties": false
-            },
-            {
-              "type": "object",
-              "properties": {
-                "kind": {
-                  "const": "fails"
-                },
-                "model": {
-                  "$ref": "#/$defs/FailsView"
-                }
-              },
-              "required": [
-                "kind",
-                "model"
-              ],
-              "additionalProperties": false
-            },
-            {
-              "type": "object",
-              "properties": {
-                "kind": {
-                  "const": "succeeds"
-                },
-                "model": {
-                  "$ref": "#/$defs/SucceedsView"
-                }
-              },
-              "required": [
-                "kind",
-                "model"
-              ],
-              "additionalProperties": false
-            }
-          ],
-          "x-go-sumtype": {
-            "iface": "ExpectView",
-            "marker": "isExpectView",
-            "discriminatorKey": "kind",
-            "kindEnum": "ExpectViewKind",
-            "variants": [
-              {
-                "kind": "returns",
-                "type": "ReturnsView",
-                "kindConst": "ExpectViewKindReturns"
-              },
-              {
-                "kind": "fails",
-                "type": "FailsView",
-                "kindConst": "ExpectViewKindFails"
-              },
-              {
-                "kind": "succeeds",
-                "type": "SucceedsView",
-                "kindConst": "ExpectViewKindSucceeds"
-              }
-            ]
-          }
-        },
-        "ReturnsView": {
-          "type": "object",
-          "properties": {
-            "value": {
-              "type": "string",
-              "description": "The expected result value as JSON text."
-            }
-          },
-          "required": [
-            "value"
-          ],
-          "additionalProperties": false
-        },
-        "FailsView": {
-          "type": "object",
-          "properties": {
-            "code": {
-              "type": "string"
-            }
-          },
-          "required": [
-            "code"
-          ],
-          "additionalProperties": false
-        },
-        "SucceedsView": {
-          "type": "object",
-          "properties": {},
-          "required": [],
-          "additionalProperties": false
-        },
-        "ExpectViewKind": {
-          "type": "string",
-          "enum": [
-            "returns",
-            "fails",
-            "succeeds"
-          ],
-          "x-enum-varnames": [
-            "ExpectViewKindReturns",
-            "ExpectViewKindFails",
-            "ExpectViewKindSucceeds"
-          ]
         },
         "TestRunScenarioView": {
           "type": "object",
@@ -30866,6 +30866,107 @@
           ],
           "additionalProperties": false
         },
+        "ExpectView": {
+          "description": "The outcome a step, probe or arrange call asserts, as a {kind, model} envelope: returns (the operation's result contains the value, a subset match), fails (the operation fails with the error code; an empty code is legal only while the contract declares no error model) or succeeds (a void operation returns without error).",
+          "oneOf": [
+            {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "const": "returns"
+                },
+                "model": {
+                  "$ref": "#/$defs/ReturnsView"
+                }
+              },
+              "required": [
+                "kind",
+                "model"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "const": "fails"
+                },
+                "model": {
+                  "$ref": "#/$defs/FailsView"
+                }
+              },
+              "required": [
+                "kind",
+                "model"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "const": "succeeds"
+                },
+                "model": {
+                  "$ref": "#/$defs/SucceedsView"
+                }
+              },
+              "required": [
+                "kind",
+                "model"
+              ],
+              "additionalProperties": false
+            }
+          ],
+          "x-go-sumtype": {
+            "iface": "ExpectView",
+            "marker": "isExpectView",
+            "discriminatorKey": "kind",
+            "kindEnum": "ExpectViewKind",
+            "variants": [
+              {
+                "kind": "returns",
+                "type": "ReturnsView",
+                "kindConst": "ExpectViewKindReturns"
+              },
+              {
+                "kind": "fails",
+                "type": "FailsView",
+                "kindConst": "ExpectViewKindFails"
+              },
+              {
+                "kind": "succeeds",
+                "type": "SucceedsView",
+                "kindConst": "ExpectViewKindSucceeds"
+              }
+            ]
+          }
+        },
+        "ExpectViewKind": {
+          "type": "string",
+          "enum": [
+            "returns",
+            "fails",
+            "succeeds"
+          ],
+          "x-enum-varnames": [
+            "ExpectViewKindReturns",
+            "ExpectViewKindFails",
+            "ExpectViewKindSucceeds"
+          ]
+        },
+        "FailsView": {
+          "type": "object",
+          "properties": {
+            "code": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "code"
+          ],
+          "additionalProperties": false
+        },
         "FailureReason": {
           "type": "integer",
           "enum": [
@@ -31805,6 +31906,19 @@
           "required": [
             "title",
             "content"
+          ],
+          "additionalProperties": false
+        },
+        "ReturnsView": {
+          "type": "object",
+          "properties": {
+            "value": {
+              "type": "string",
+              "description": "The expected result value as JSON text."
+            }
+          },
+          "required": [
+            "value"
           ],
           "additionalProperties": false
         },
@@ -32748,6 +32862,12 @@
           ],
           "additionalProperties": false
         },
+        "SucceedsView": {
+          "type": "object",
+          "properties": {},
+          "required": [],
+          "additionalProperties": false
+        },
         "TaskAttempt": {
           "type": "object",
           "properties": {
@@ -33281,126 +33401,6 @@
             "schemaRef"
           ],
           "additionalProperties": false
-        },
-        "ExpectView": {
-          "description": "The outcome a step, probe or arrange call asserts, as a {kind, model} envelope: returns (the operation's result contains the value, a subset match), fails (the operation fails with the error code; an empty code is legal only while the contract declares no error model) or succeeds (a void operation returns without error).",
-          "oneOf": [
-            {
-              "type": "object",
-              "properties": {
-                "kind": {
-                  "const": "returns"
-                },
-                "model": {
-                  "$ref": "#/$defs/ReturnsView"
-                }
-              },
-              "required": [
-                "kind",
-                "model"
-              ],
-              "additionalProperties": false
-            },
-            {
-              "type": "object",
-              "properties": {
-                "kind": {
-                  "const": "fails"
-                },
-                "model": {
-                  "$ref": "#/$defs/FailsView"
-                }
-              },
-              "required": [
-                "kind",
-                "model"
-              ],
-              "additionalProperties": false
-            },
-            {
-              "type": "object",
-              "properties": {
-                "kind": {
-                  "const": "succeeds"
-                },
-                "model": {
-                  "$ref": "#/$defs/SucceedsView"
-                }
-              },
-              "required": [
-                "kind",
-                "model"
-              ],
-              "additionalProperties": false
-            }
-          ],
-          "x-go-sumtype": {
-            "iface": "ExpectView",
-            "marker": "isExpectView",
-            "discriminatorKey": "kind",
-            "kindEnum": "ExpectViewKind",
-            "variants": [
-              {
-                "kind": "returns",
-                "type": "ReturnsView",
-                "kindConst": "ExpectViewKindReturns"
-              },
-              {
-                "kind": "fails",
-                "type": "FailsView",
-                "kindConst": "ExpectViewKindFails"
-              },
-              {
-                "kind": "succeeds",
-                "type": "SucceedsView",
-                "kindConst": "ExpectViewKindSucceeds"
-              }
-            ]
-          }
-        },
-        "ReturnsView": {
-          "type": "object",
-          "properties": {
-            "value": {
-              "type": "string",
-              "description": "The expected result value as JSON text."
-            }
-          },
-          "required": [
-            "value"
-          ],
-          "additionalProperties": false
-        },
-        "FailsView": {
-          "type": "object",
-          "properties": {
-            "code": {
-              "type": "string"
-            }
-          },
-          "required": [
-            "code"
-          ],
-          "additionalProperties": false
-        },
-        "SucceedsView": {
-          "type": "object",
-          "properties": {},
-          "required": [],
-          "additionalProperties": false
-        },
-        "ExpectViewKind": {
-          "type": "string",
-          "enum": [
-            "returns",
-            "fails",
-            "succeeds"
-          ],
-          "x-enum-varnames": [
-            "ExpectViewKindReturns",
-            "ExpectViewKindFails",
-            "ExpectViewKindSucceeds"
-          ]
         },
         "TestRunScenarioView": {
           "type": "object",
@@ -38913,6 +38913,95 @@
           ],
           "additionalProperties": false
         },
+        "Expect": {
+          "description": "The outcome a step, probe or arrange call asserts, as a {kind, model} envelope: returns (the operation's result contains the value, a subset match), fails (the operation fails with the error code; an empty code is legal only while the contract declares no error model) or succeeds (a void operation returns without error).",
+          "oneOf": [
+            {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "const": "returns"
+                },
+                "model": {
+                  "$ref": "#/$defs/Returns"
+                }
+              },
+              "required": [
+                "kind",
+                "model"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "const": "fails"
+                },
+                "model": {
+                  "$ref": "#/$defs/Fails"
+                }
+              },
+              "required": [
+                "kind",
+                "model"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "const": "succeeds"
+                },
+                "model": {
+                  "$ref": "#/$defs/Succeeds"
+                }
+              },
+              "required": [
+                "kind",
+                "model"
+              ],
+              "additionalProperties": false
+            }
+          ],
+          "x-go-sumtype": {
+            "iface": "Expect",
+            "marker": "isExpect",
+            "discriminatorKey": "kind",
+            "kindEnum": "ExpectKind",
+            "variants": [
+              {
+                "kind": "returns",
+                "type": "Returns",
+                "kindConst": "ExpectKindReturns"
+              },
+              {
+                "kind": "fails",
+                "type": "Fails",
+                "kindConst": "ExpectKindFails"
+              },
+              {
+                "kind": "succeeds",
+                "type": "Succeeds",
+                "kindConst": "ExpectKindSucceeds"
+              }
+            ]
+          }
+        },
+        "ExpectKind": {
+          "type": "string",
+          "enum": [
+            "returns",
+            "fails",
+            "succeeds"
+          ],
+          "x-enum-varnames": [
+            "ExpectKindReturns",
+            "ExpectKindFails",
+            "ExpectKindSucceeds"
+          ]
+        },
         "FailNext": {
           "type": "object",
           "description": "Makes the next call of an operation fail with the error code.",
@@ -38931,6 +39020,18 @@
             "component",
             "operation",
             "errorCode"
+          ],
+          "additionalProperties": false
+        },
+        "Fails": {
+          "type": "object",
+          "properties": {
+            "code": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "code"
           ],
           "additionalProperties": false
         },
@@ -39941,6 +40042,20 @@
           ],
           "additionalProperties": false
         },
+        "Returns": {
+          "type": "object",
+          "description": "Asserts the result contains value, a JSON value; an empty, null or empty-object value asserts nothing and is refused.",
+          "properties": {
+            "value": {
+              "x-go-type": "json.RawMessage",
+              "x-go-import": "encoding/json"
+            }
+          },
+          "required": [
+            "value"
+          ],
+          "additionalProperties": false
+        },
         "ReviewComment": {
           "type": "object",
           "properties": {
@@ -40516,6 +40631,12 @@
           ],
           "additionalProperties": false
         },
+        "Succeeds": {
+          "type": "object",
+          "properties": {},
+          "required": [],
+          "additionalProperties": false
+        },
         "Surface": {
           "type": "string",
           "enum": [
@@ -40719,127 +40840,6 @@
             "TestArgRef",
             "TestArgPlanRef",
             "TestArgArrangeRef"
-          ]
-        },
-        "Expect": {
-          "description": "The outcome a step, probe or arrange call asserts, as a {kind, model} envelope: returns (the operation's result contains the value, a subset match), fails (the operation fails with the error code; an empty code is legal only while the contract declares no error model) or succeeds (a void operation returns without error).",
-          "oneOf": [
-            {
-              "type": "object",
-              "properties": {
-                "kind": {
-                  "const": "returns"
-                },
-                "model": {
-                  "$ref": "#/$defs/Returns"
-                }
-              },
-              "required": [
-                "kind",
-                "model"
-              ],
-              "additionalProperties": false
-            },
-            {
-              "type": "object",
-              "properties": {
-                "kind": {
-                  "const": "fails"
-                },
-                "model": {
-                  "$ref": "#/$defs/Fails"
-                }
-              },
-              "required": [
-                "kind",
-                "model"
-              ],
-              "additionalProperties": false
-            },
-            {
-              "type": "object",
-              "properties": {
-                "kind": {
-                  "const": "succeeds"
-                },
-                "model": {
-                  "$ref": "#/$defs/Succeeds"
-                }
-              },
-              "required": [
-                "kind",
-                "model"
-              ],
-              "additionalProperties": false
-            }
-          ],
-          "x-go-sumtype": {
-            "iface": "Expect",
-            "marker": "isExpect",
-            "discriminatorKey": "kind",
-            "kindEnum": "ExpectKind",
-            "variants": [
-              {
-                "kind": "returns",
-                "type": "Returns",
-                "kindConst": "ExpectKindReturns"
-              },
-              {
-                "kind": "fails",
-                "type": "Fails",
-                "kindConst": "ExpectKindFails"
-              },
-              {
-                "kind": "succeeds",
-                "type": "Succeeds",
-                "kindConst": "ExpectKindSucceeds"
-              }
-            ]
-          }
-        },
-        "Returns": {
-          "type": "object",
-          "description": "Asserts the result contains value, a JSON value; an empty, null or empty-object value asserts nothing and is refused.",
-          "properties": {
-            "value": {
-              "x-go-type": "json.RawMessage",
-              "x-go-import": "encoding/json"
-            }
-          },
-          "required": [
-            "value"
-          ],
-          "additionalProperties": false
-        },
-        "Fails": {
-          "type": "object",
-          "properties": {
-            "code": {
-              "type": "string"
-            }
-          },
-          "required": [
-            "code"
-          ],
-          "additionalProperties": false
-        },
-        "Succeeds": {
-          "type": "object",
-          "properties": {},
-          "required": [],
-          "additionalProperties": false
-        },
-        "ExpectKind": {
-          "type": "string",
-          "enum": [
-            "returns",
-            "fails",
-            "succeeds"
-          ],
-          "x-enum-varnames": [
-            "ExpectKindReturns",
-            "ExpectKindFails",
-            "ExpectKindSucceeds"
           ]
         },
         "TestPlanRecord": {
