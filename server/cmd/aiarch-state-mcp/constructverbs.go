@@ -85,7 +85,7 @@ func writeGate(raw []byte, proj projectstate.Project) (gateVerdict, error) {
 	if err != nil {
 		return gateVerdict{}, fmt.Errorf("the Method coherence check failed: %w", err)
 	}
-	errs, errTyped := errorsOf(applyGateSeverityPoliciesTyped(proj, 0, false, findings, typed), typed)
+	errs, errTyped := errorsOf(writeGatePolicies(proj, appendAppSideCrossArtifactFindings(proj, findings), typed), typed)
 	return gateVerdict{Errors: errs, typed: errTyped}, nil
 }
 

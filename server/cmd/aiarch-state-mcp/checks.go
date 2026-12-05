@@ -39,7 +39,6 @@ import (
 	"github.com/mixofreality-studio/archistrator-platform/framework-go-app-generator/devstack"
 	"github.com/mixofreality-studio/archistrator-platform/framework-go-projectmodel"
 	"github.com/mixofreality-studio/archistrator-platform/framework-go/methodcheck"
-	"github.com/mixofreality-studio/archistrator-platform/framework-go/validate"
 	"github.com/mixofreality-studio/archistrator/server/internal/engine/review"
 	"github.com/mixofreality-studio/archistrator/server/internal/resourceaccess/projectstate"
 )
@@ -357,11 +356,7 @@ func planCheckFindings(root, contract string) ([]methodcheck.Finding, error) {
 	if err != nil {
 		return nil, err
 	}
-	r, err := validate.PlanWriteGate(raw, contract, validateOptions())
-	if err != nil {
-		return nil, fmt.Errorf("the test plan gate: %w", err)
-	}
-	return r.Method, nil
+	return planGateFindings(raw, contract)
 }
 
 // appendWriteGateAgreement makes a document-scoped prefix check (no RuleSlot, e.g. rule:atp or an

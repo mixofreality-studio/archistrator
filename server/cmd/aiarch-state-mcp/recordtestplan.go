@@ -168,11 +168,31 @@ func gatePlanDoc(raw []byte, component string, rec []byte) (key string, canon, c
 // which is refused at its own record (SPEC §5.1, REVIEW §1). A document that cannot hold the plan is
 // an error, not a finding.
 func planWriteErrors(raw []byte, contract string) ([]methodcheck.Finding, error) {
+	findings, err := planGateFindings(raw, contract)
+	if err != nil {
+		return nil, err
+	}
+	return filterErrorFindings(findings), nil
+}
+
+// planGateFindings is validate.PlanWriteGate's findings for the plan of contract in raw under the
+// severity policies every state write applies (writeGatePolicies: staleness and the document's rule
+// waivers), so a rule the document waives refuses a plan's write no more than any other write. The
+// app-side cross-artifact findings writeGate adds are not added: they are located elsewhere in the
+// document, which the plan's write is never refused for.
+func planGateFindings(raw []byte, contract string) ([]methodcheck.Finding, error) {
 	r, err := validate.PlanWriteGate(raw, contract, validateOptions())
 	if err != nil {
 		return nil, fmt.Errorf("the test plan gate: %w", err)
 	}
-	return filterErrorFindings(r.Method), nil
+	proj, ok, err := projectstate.DecodeProjectJSON(raw, "")
+	if err != nil {
+		return nil, fmt.Errorf("the test plan gate: decode the document: %w", err)
+	}
+	if !ok {
+		return nil, fmt.Errorf("the test plan gate: no project document")
+	}
+	return writeGatePolicies(proj, r.Method, nil), nil
 }
 
 // canonicalPlanRecord resolves the name a plan was recorded under to its contract key, and rewrites

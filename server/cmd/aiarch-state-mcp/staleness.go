@@ -80,11 +80,26 @@ func applyGateSeverityPolicies(proj projectstate.Project, ambient projectstate.A
 // downgrade attributes each of those to the slot its Owner names, never by its rule id.
 func applyGateSeverityPoliciesTyped(proj projectstate.Project, ambient projectstate.ArtifactKind, hasAmbient bool, findings []methodcheck.Finding, typed typedIndex) []methodcheck.Finding {
 	findings = appendAppSideCrossArtifactFindings(proj, findings)
+	return applySeverityPolicies(proj, ambient, hasAmbient, findings, typed)
+}
+
+// applySeverityPolicies is the severity half of applyGateSeverityPoliciesTyped: the staleness
+// downgrades, the slot-scoped downgrade (with an ambient slot only) and the document's rule waivers.
+// It adds no finding, so a gate scoped to part of the document (a test plan's write) applies it
+// without widening its scope.
+func applySeverityPolicies(proj projectstate.Project, ambient projectstate.ArtifactKind, hasAmbient bool, findings []methodcheck.Finding, typed typedIndex) []methodcheck.Finding {
 	findings = applyStaleBasisDowngrades(proj, findings)
 	if hasAmbient {
 		findings = applySlotScopeDowngradesTyped(ambient, findings, typed)
 	}
 	return projectstate.ApplyRuleWaivers(proj.RuleWaivers, waiverToday(), findings)
+}
+
+// writeGatePolicies is the severity policies every state write applies, in whole-document mode (no
+// ambient slot): the construction verbs' writeGate and a test plan's write gate (planGateFindings)
+// both call it, so a waiver or downgrade that holds for one holds for the other.
+func writeGatePolicies(proj projectstate.Project, findings []methodcheck.Finding, typed typedIndex) []methodcheck.Finding {
+	return applySeverityPolicies(proj, 0, false, findings, typed)
 }
 
 // waiverToday is the clock a rule waiver's expiry is read against; a test replaces it.
