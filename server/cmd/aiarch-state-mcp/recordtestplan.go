@@ -65,25 +65,21 @@ func runRecordTestPlan(args []string, stdout io.Writer) error {
 	return err
 }
 
-// gateTestPlanRecord decodes the record, canonicalises it to the contract key the plan is
-// filed under, splices it into the document and runs the per-writer gate, returning the
-// document to write and the key.
+// gateTestPlanRecord is the record-test-plan writer's gate: planGate over the record, then the
+// record spliced byte-for-byte into the document. It returns the document to write and the key.
 func gateTestPlanRecord(raw []byte, component string, rec []byte) ([]byte, string, error) {
-	var pl projectstate.PhaseArtifactPayload
-	// Strict: agents have sent {component, scenarios}, and a lenient decode kept a plan with no
-	// bindings.
-	if err := decodeDraftStrict([]byte(`{"testPlan":`+string(rec)+`}`), &pl); err != nil {
-		return nil, "", fmt.Errorf("record does not conform to PhaseArtifactPayload: %w — a testPlan's shape is %s", err, testPlanShape)
-	}
-	key, rec, err := canonicalPlanRecord(raw, component, rec, pl.TestPlan)
+	key, canon, bad, err := gatePlan(raw, component, rec)
 	if err != nil {
 		return nil, "", err
 	}
-	baseline, err := methodcheck.ValidateProjectJSON(raw, methodcheckOptions())
-	if err != nil {
-		return nil, "", fmt.Errorf("baseline coherence check: %w", err)
+	if len(bad) > 0 {
+		var b strings.Builder
+		for _, f := range bad {
+			fmt.Fprintf(&b, "  - %s\n", findingKey(f))
+		}
+		return nil, "", fmt.Errorf("%d finding(s) for %s:\n%s", len(bad), key, b.String())
 	}
-	out, err := spliceTestPlan(raw, key, rec)
+	out, err := spliceTestPlan(raw, key, canon)
 	if err != nil {
 		return nil, "", err
 	}
@@ -92,18 +88,66 @@ func gateTestPlanRecord(raw []byte, component string, rec []byte) ([]byte, strin
 	} else if !ok {
 		return nil, "", fmt.Errorf("read-back decode found no project document")
 	}
+	return out, key, nil
+}
+
+// planGate is THE gate a test plan is held to: decode it strictly, file it under its contract
+// key, put it into the project the way the record verb does, read the document back through the
+// codec, and run the Method coherence check. It returns the findings that refuse the plan (none
+// means the plan is admitted); err is a refusal that is not a rule finding (the plan does not
+// decode, names no contract, or leaves a document the codec refuses). It writes nothing:
+// recordPhaseArtifact and checkTestPlan both call it, so the dry run and the write cannot disagree.
+func planGate(raw []byte, component string, rec []byte) (findings []methodcheck.Finding, err error) {
+	_, _, bad, err := gatePlan(raw, component, rec)
+	return bad, err
+}
+
+// gatePlan is planGate that also returns the key and the canonical record, for the writer that
+// splices the record itself (record-test-plan). It is the one body of the gate. The document is
+// gated through the codec, as the record verb's own write is, so a project with no plan yet (whose
+// encoded text has no testPlan object) is gated like any other.
+func gatePlan(raw []byte, component string, rec []byte) (key string, canon []byte, bad []methodcheck.Finding, err error) {
+	var pl projectstate.PhaseArtifactPayload
+	// Strict: agents have sent {component, scenarios}, and a lenient decode kept a plan with no
+	// bindings.
+	if err := decodeDraftStrict([]byte(`{"testPlan":`+string(rec)+`}`), &pl); err != nil {
+		return "", nil, nil, fmt.Errorf("record does not conform to PhaseArtifactPayload: %w — a testPlan's shape is %s", err, testPlanShape)
+	}
+	key, canon, err = canonicalPlanRecord(raw, component, rec, pl.TestPlan)
+	if err != nil {
+		return "", nil, nil, err
+	}
+	proj, ok, err := projectstate.DecodeProjectJSON(raw, "")
+	if err != nil {
+		return "", nil, nil, fmt.Errorf("the committed project state does not decode: %w", err)
+	}
+	if !ok {
+		return "", nil, nil, fmt.Errorf("no project state found")
+	}
+	// The baseline is the document as the codec writes it, so it and the candidate differ only by the plan.
+	before, err := projectstate.EncodeProjectJSON(proj)
+	if err != nil {
+		return "", nil, nil, fmt.Errorf("encode project state: %w", err)
+	}
+	baseline, err := methodcheck.ValidateProjectJSON(before, methodcheckOptions())
+	if err != nil {
+		return "", nil, nil, fmt.Errorf("baseline coherence check: %w", err)
+	}
+	projectstate.ApplyPhaseArtifactPayload(&proj, key, pl)
+	out, err := projectstate.EncodeProjectJSON(proj)
+	if err != nil {
+		return "", nil, nil, fmt.Errorf("encode project state: %w", err)
+	}
+	if _, ok, err := projectstate.DecodeProjectJSON(out, ""); err != nil {
+		return "", nil, nil, fmt.Errorf("read-back decode: %w", err)
+	} else if !ok {
+		return "", nil, nil, fmt.Errorf("read-back decode found no project document")
+	}
 	after, err := methodcheck.ValidateProjectJSON(out, methodcheckOptions())
 	if err != nil {
-		return nil, "", fmt.Errorf("coherence check: %w", err)
+		return "", nil, nil, fmt.Errorf("coherence check: %w", err)
 	}
-	if bad := newTestPlanErrors(baseline, after, key); len(bad) > 0 {
-		var b strings.Builder
-		for _, f := range bad {
-			fmt.Fprintf(&b, "  - %s\n", findingKey(f))
-		}
-		return nil, "", fmt.Errorf("%d finding(s) for %s:\n%s", len(bad), key, b.String())
-	}
-	return out, key, nil
+	return key, canon, newTestPlanErrors(baseline, after, key), nil
 }
 
 // canonicalPlanRecord resolves the name a plan was recorded under to its contract key, and rewrites

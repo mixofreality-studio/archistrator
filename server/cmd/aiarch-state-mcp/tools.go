@@ -379,6 +379,7 @@ func composedVerbs(s *Session) []composedVerb {
 				return s.withAdmissionNotes("The phase artifact passed validation and was written. Call publishDraft to commit it."), nil
 			}))
 		}},
+		{name: checkTestPlanTool, modes: construct, register: func(srv *mcp.Server) { registerCheckTestPlan(srv, s) }},
 		{name: "recordTestingState", modes: construct, register: func(srv *mcp.Server) {
 			mcp.AddTool(srv, &mcp.Tool{
 				Name: "recordTestingState",

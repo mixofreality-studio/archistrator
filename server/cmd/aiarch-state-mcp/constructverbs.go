@@ -785,6 +785,11 @@ func (s *Session) recordPhaseArtifact(mapKey string, payload map[string]any) err
 		if pl.AcceptancePlan != nil {
 			return projectstate.VacuousAcceptancePlanRefusal(p, *pl.AcceptancePlan)
 		}
+		if pl.TestPlan != nil {
+			// checkTestPlan's own gate, over the checkout the write is about to replace: the dry
+			// run and this verb cannot give different verdicts on the same plan.
+			return s.planGateRefusal(mapKey, payload)
+		}
 		return nil
 	}, phaseArtifactKinds(pl)...)
 }
