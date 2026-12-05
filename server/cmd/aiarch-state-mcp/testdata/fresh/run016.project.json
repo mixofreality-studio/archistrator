@@ -5929,10 +5929,8 @@
                   }
                 ],
                 "expect": {
-                  "kind": "returns",
-                  "model": {
-                    "value": null
-                  }
+                  "kind": "succeeds",
+                  "model": {}
                 },
                 "probes": null
               }
@@ -5960,10 +5958,8 @@
                   }
                 ],
                 "expect": {
-                  "kind": "returns",
-                  "model": {
-                    "value": null
-                  }
+                  "kind": "succeeds",
+                  "model": {}
                 },
                 "probes": null
               }
@@ -5991,10 +5987,8 @@
                   }
                 ],
                 "expect": {
-                  "kind": "returns",
-                  "model": {
-                    "value": null
-                  }
+                  "kind": "succeeds",
+                  "model": {}
                 },
                 "probes": null
               }
@@ -6022,10 +6016,8 @@
                   }
                 ],
                 "expect": {
-                  "kind": "returns",
-                  "model": {
-                    "value": null
-                  }
+                  "kind": "succeeds",
+                  "model": {}
                 },
                 "probes": null
               }
@@ -6053,10 +6045,8 @@
                   }
                 ],
                 "expect": {
-                  "kind": "returns",
-                  "model": {
-                    "value": null
-                  }
+                  "kind": "succeeds",
+                  "model": {}
                 },
                 "probes": null
               }
@@ -6084,10 +6074,8 @@
                   }
                 ],
                 "expect": {
-                  "kind": "returns",
-                  "model": {
-                    "value": null
-                  }
+                  "kind": "succeeds",
+                  "model": {}
                 },
                 "probes": null
               }
@@ -6115,10 +6103,8 @@
                   }
                 ],
                 "expect": {
-                  "kind": "returns",
-                  "model": {
-                    "value": null
-                  }
+                  "kind": "succeeds",
+                  "model": {}
                 },
                 "probes": null
               }
@@ -6146,10 +6132,8 @@
                   }
                 ],
                 "expect": {
-                  "kind": "returns",
-                  "model": {
-                    "value": null
-                  }
+                  "kind": "succeeds",
+                  "model": {}
                 },
                 "probes": null
               }
@@ -6177,10 +6161,8 @@
                   }
                 ],
                 "expect": {
-                  "kind": "returns",
-                  "model": {
-                    "value": null
-                  }
+                  "kind": "succeeds",
+                  "model": {}
                 },
                 "probes": null
               }
@@ -6208,10 +6190,8 @@
                   }
                 ],
                 "expect": {
-                  "kind": "returns",
-                  "model": {
-                    "value": null
-                  }
+                  "kind": "succeeds",
+                  "model": {}
                 },
                 "probes": null
               }

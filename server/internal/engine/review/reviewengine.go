@@ -1236,7 +1236,16 @@ func (reviewEngineImpl) TaskSpecHash(_ fweng.Context, spec TaskSpec) (string, er
 // names the module path the generators import the module's packages by; empty means the path is
 // inferred from the project document (a document whose contracts import none of the module's own
 // packages carries no path, and a placeholder stands for it).
-func (reviewEngineImpl) AdmitArtifact(_ fweng.Context, project string, kind string, appgenConfig string, goMod string) ([]AdmissionProblem, error) {
+func (e reviewEngineImpl) AdmitArtifact(rc fweng.Context, project string, kind string, appgenConfig string, goMod string) ([]AdmissionProblem, error) {
+	out, err := e.admitArtifact(rc, project, kind, appgenConfig, goMod)
+	if err == nil && out == nil {
+		// The contract result is an array: no problems is [], never null.
+		out = []AdmissionProblem{}
+	}
+	return out, err
+}
+
+func (reviewEngineImpl) admitArtifact(_ fweng.Context, project string, kind string, appgenConfig string, goMod string) ([]AdmissionProblem, error) {
 	k := appgen.ArtifactKind(kind)
 	if len(appgen.Consumers(k)) == 0 {
 		return nil, nil
