@@ -1,4 +1,4 @@
-package delivery_test
+package internal_test
 
 import (
 	"encoding/json"
