@@ -5929,9 +5929,10 @@
                   }
                 ],
                 "expect": {
-                  "result": "null",
-                  "errorExpected": false,
-                  "errorCode": ""
+                  "kind": "returns",
+                  "model": {
+                    "value": null
+                  }
                 },
                 "probes": null
               }
@@ -5959,9 +5960,10 @@
                   }
                 ],
                 "expect": {
-                  "result": "null",
-                  "errorExpected": false,
-                  "errorCode": ""
+                  "kind": "returns",
+                  "model": {
+                    "value": null
+                  }
                 },
                 "probes": null
               }
@@ -5989,9 +5991,10 @@
                   }
                 ],
                 "expect": {
-                  "result": "null",
-                  "errorExpected": false,
-                  "errorCode": ""
+                  "kind": "returns",
+                  "model": {
+                    "value": null
+                  }
                 },
                 "probes": null
               }
@@ -6019,9 +6022,10 @@
                   }
                 ],
                 "expect": {
-                  "result": "null",
-                  "errorExpected": false,
-                  "errorCode": ""
+                  "kind": "returns",
+                  "model": {
+                    "value": null
+                  }
                 },
                 "probes": null
               }
@@ -6049,9 +6053,10 @@
                   }
                 ],
                 "expect": {
-                  "result": "null",
-                  "errorExpected": false,
-                  "errorCode": ""
+                  "kind": "returns",
+                  "model": {
+                    "value": null
+                  }
                 },
                 "probes": null
               }
@@ -6079,9 +6084,10 @@
                   }
                 ],
                 "expect": {
-                  "result": "null",
-                  "errorExpected": false,
-                  "errorCode": ""
+                  "kind": "returns",
+                  "model": {
+                    "value": null
+                  }
                 },
                 "probes": null
               }
@@ -6109,9 +6115,10 @@
                   }
                 ],
                 "expect": {
-                  "result": "null",
-                  "errorExpected": false,
-                  "errorCode": ""
+                  "kind": "returns",
+                  "model": {
+                    "value": null
+                  }
                 },
                 "probes": null
               }
@@ -6139,9 +6146,10 @@
                   }
                 ],
                 "expect": {
-                  "result": "null",
-                  "errorExpected": false,
-                  "errorCode": ""
+                  "kind": "returns",
+                  "model": {
+                    "value": null
+                  }
                 },
                 "probes": null
               }
@@ -6169,9 +6177,10 @@
                   }
                 ],
                 "expect": {
-                  "result": "null",
-                  "errorExpected": false,
-                  "errorCode": ""
+                  "kind": "returns",
+                  "model": {
+                    "value": null
+                  }
                 },
                 "probes": null
               }
@@ -6199,9 +6208,10 @@
                   }
                 ],
                 "expect": {
-                  "result": "null",
-                  "errorExpected": false,
-                  "errorCode": ""
+                  "kind": "returns",
+                  "model": {
+                    "value": null
+                  }
                 },
                 "probes": null
               }

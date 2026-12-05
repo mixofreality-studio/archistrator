@@ -1000,18 +1000,18 @@ func decodePhaseArtifactPayload(payload map[string]any) (projectstate.PhaseArtif
 }
 
 // testPlanShape is a testPlan record's shape, named when one is refused: a strict decode names
-// only the stray key, and agents have put hook on the binding and expected values beside result.
+// only the stray key, and agents have put hook on the binding and a bare result string where the expect is a {kind, model} envelope.
 // There is no hook and no unobservable list (TP-HOOK): a record is data, and the platform writes the test.
 const testPlanShape = "{component, principals:{<name>:{subject, roles}}, bindings:[{scenario, arrange:[{kind, model}], " +
-	"steps:[{seq, operation, inputs:[{name, value:{kind:literal|ref, model}}], expect:{result, errorExpected, errorCode}, " +
-	"probes:[{for, component, operation, inputs, expect}], before}], skip:{reason, until}}]}"
+	"steps:[{seq, operation, inputs:[{name, value:{kind:literal|ref, model}}], expect:{kind:returns|fails|succeeds, model:{value}|{code}|{}}, " +
+	"probes:[{for, component, operation, inputs, expect}], before:{kind, model}}], skip:{reason, until}}]}"
 
 // acceptancePlanShape is the acceptance plan record's shape, named when one is refused. It is a
 // testPlan without the component (it is one per project) and with the browser actor, and a step's
 // input may be a planRef to the literal a client plan already binds, a probe may run as another actor.
 const acceptancePlanShape = "{principals:{<name>:{subject, roles, onBehalfOf}}, browserActor, bindings:[{scenario:\"<scenario>@<client>\", arrange:[{kind, model}], " +
-	"steps:[{seq, operation, inputs:[{name, value:{kind:literal|ref|planRef, model}}], expect:{result, errorExpected, errorCode}, " +
-	"probes:[{for, component, operation, inputs, expect, as}], before}], skip:{reason, until}}]}; a planRef's model is {component, scenario, seq, input}"
+	"steps:[{seq, operation, inputs:[{name, value:{kind:literal|ref|planRef, model}}], expect:{kind:returns|fails|succeeds, model:{value}|{code}|{}}, " +
+	"probes:[{for, component, operation, inputs, expect, as}], before:{kind, model}}], skip:{reason, until}}]}; a planRef's model is {component, scenario, seq, input}"
 
 // refuseBlankContent: a content-bearing record is its markdown text, which the phases after it
 // read. One recorded with no content records nothing but a passing write.

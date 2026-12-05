@@ -499,6 +499,19 @@ export const EPISODE_OUTCOME_APP_TO_ORDINAL: Readonly<Record<EpisodeOutcome, num
   cancelled: 2,
   gap: 3,
 };
+// --- ExpectViewKind ------------------------------------------------------
+// Sources: DeliveryExpectViewKind
+// String-valued enum — the wire value is already the app string (no ordinal indirection).
+export const EXPECT_VIEW_KIND_VALUES = ['returns', 'fails', 'succeeds'] as const;
+
+export type ExpectViewKind = (typeof EXPECT_VIEW_KIND_VALUES)[number];
+
+export const EXPECT_VIEW_KIND_GO_VARNAMES = [
+  'ExpectViewKindReturns',
+  'ExpectViewKindFails',
+  'ExpectViewKindSucceeds',
+] as const;
+
 // --- FailureReason -------------------------------------------------------
 // Sources: DeliveryFailureReason
 export const FAILURE_REASON_GO_VARNAMES = [

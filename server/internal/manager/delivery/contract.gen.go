@@ -590,6 +590,108 @@ type ExecutionPolicyInput struct {
 	Policy *ReviewPolicyInput `json:"policy,omitempty"`
 }
 
+// ExpectView is the generated sealed sum interface for this contract.
+//
+//sumtype:decl
+type ExpectView interface {
+	Kind() ExpectViewKind
+	isExpectView() // unexported marker: seals the sum to this package's variants
+}
+
+func (*ReturnsView) isExpectView()        {}
+func (*ReturnsView) Kind() ExpectViewKind { return ExpectViewKindReturns }
+
+func (*FailsView) isExpectView()        {}
+func (*FailsView) Kind() ExpectViewKind { return ExpectViewKindFails }
+
+func (*SucceedsView) isExpectView()        {}
+func (*SucceedsView) Kind() ExpectViewKind { return ExpectViewKindSucceeds }
+
+// ExpectViewEnvelope is the wire form of a ExpectView: the string kind discriminator + the
+// concrete variant's own JSON under "model".
+type ExpectViewEnvelope struct {
+	Kind  string          `json:"kind"`
+	Model json.RawMessage `json:"model,omitempty"`
+}
+
+// kindStringExpectView maps a variant's discriminator value to its wire kind string.
+func kindStringExpectView(k ExpectViewKind) (string, bool) {
+	switch k {
+	case ExpectViewKindReturns:
+		return "returns", true
+	case ExpectViewKindFails:
+		return "fails", true
+	case ExpectViewKindSucceeds:
+		return "succeeds", true
+	default:
+		return "", false
+	}
+}
+
+// MarshalExpectView encodes a ExpectView to its {"kind","model"} envelope, byte-identical to
+// the hand-written wire form. A nil value encodes as the zero envelope.
+func MarshalExpectView(v ExpectView) ([]byte, error) {
+	if v == nil {
+		return json.Marshal(ExpectViewEnvelope{})
+	}
+	kind, ok := kindStringExpectView(v.Kind())
+	if !ok {
+		return nil, fmt.Errorf("marshal ExpectView: no wire kind for %v", v.Kind())
+	}
+	raw, err := json.Marshal(v)
+	if err != nil {
+		return nil, fmt.Errorf("marshal ExpectView %v: %w", v.Kind(), err)
+	}
+	return json.Marshal(ExpectViewEnvelope{Kind: kind, Model: raw})
+}
+
+// newExpectViewForKind returns a freshly-allocated zero-value concrete variant for
+// the wire kind string, suitable for json.Unmarshal, or (nil,false) if unknown.
+func newExpectViewForKind(kind string) (ExpectView, bool) {
+	switch kind {
+	case "returns":
+		return &ReturnsView{}, true
+	case "fails":
+		return &FailsView{}, true
+	case "succeeds":
+		return &SucceedsView{}, true
+	default:
+		return nil, false
+	}
+}
+
+// UnmarshalExpectView decodes a {"kind","model"} envelope back into the concrete
+// variant selected by its kind. An empty model payload decodes to a nil value.
+func UnmarshalExpectView(data []byte) (ExpectView, error) {
+	var env ExpectViewEnvelope
+	if err := json.Unmarshal(data, &env); err != nil {
+		return nil, err
+	}
+	if len(env.Model) == 0 {
+		return nil, nil
+	}
+	v, ok := newExpectViewForKind(env.Kind)
+	if !ok {
+		return nil, fmt.Errorf("unknown kind %q for ExpectView", env.Kind)
+	}
+	if err := json.Unmarshal(env.Model, v); err != nil {
+		return nil, fmt.Errorf("unmarshal ExpectView %q: %w", env.Kind, err)
+	}
+	return v, nil
+}
+
+type ExpectViewKind string
+
+const (
+	ExpectViewKindReturns  ExpectViewKind = "returns"
+	ExpectViewKindFails    ExpectViewKind = "fails"
+	ExpectViewKindSucceeds ExpectViewKind = "succeeds"
+)
+
+type FailsView struct {
+	Code string `json:"code"`
+}
+
 type FailureReason int
 
 const (
@@ -735,11 +837,11 @@ const (
 )
 
 type ProbeView struct {
-	For       string         `json:"for"`
-	Component string         `json:"component"`
-	Operation string         `json:"operation"`
-	Inputs    []TestArgView  `json:"inputs"`
-	Expect    TestExpectView `json:"expect"`
+	For       string        `json:"for"`
+	Component string        `json:"component"`
+	Operation string        `json:"operation"`
+	Inputs    []TestArgView `json:"inputs"`
+	Expect    ExpectView    `json:"expect"`
 }
 
 type ProjectID string
@@ -859,6 +961,10 @@ type ResearchSource struct {
 	Title        string `json:"title"`
 	Content      string `json:"content"`
 	ContentBytes *int64 `json:"contentBytes,omitempty"`
+}
+
+type ReturnsView struct {
+	Value string `json:"value"`
 }
 
 type ReviewCommentReply struct {
@@ -1090,13 +1196,13 @@ type StartProjectResult struct {
 }
 
 type StepBindingView struct {
-	Seq          int64          `json:"seq"`
-	Operation    string         `json:"operation"`
-	Inputs       []TestArgView  `json:"inputs"`
-	Expect       TestExpectView `json:"expect"`
-	Probes       []ProbeView    `json:"probes"`
-	Unobservable []string       `json:"unobservable"`
-	Hook         bool           `json:"hook"`
+	Seq          int64         `json:"seq"`
+	Operation    string        `json:"operation"`
+	Inputs       []TestArgView `json:"inputs"`
+	Expect       ExpectView    `json:"expect"`
+	Probes       []ProbeView   `json:"probes"`
+	Unobservable []string      `json:"unobservable"`
+	Hook         bool          `json:"hook"`
 }
 
 type SubagentSpan struct {
@@ -1104,6 +1210,8 @@ type SubagentSpan struct {
 	StartedAt *time.Time `json:"startedAt,omitempty"`
 	EndedAt   *time.Time `json:"endedAt,omitempty"`
 }
+
+type SucceedsView map[string]interface{}
 
 type TaskAttempt struct {
 	AttemptId  string              `json:"attemptId"`
@@ -1234,12 +1342,6 @@ type TestArgView struct {
 	Name      string `json:"name"`
 	Value     string `json:"value"`
 	SchemaRef string `json:"schemaRef"`
-}
-
-type TestExpectView struct {
-	Result        string `json:"result"`
-	ErrorExpected bool   `json:"errorExpected"`
-	ErrorCode     string `json:"errorCode"`
 }
 
 type TestRunScenarioView struct {

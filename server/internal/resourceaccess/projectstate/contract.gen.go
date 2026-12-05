@@ -444,11 +444,11 @@ type ContainerInstance struct {
 type ContainerSurface string
 
 type ContractCall struct {
-	Component string     `json:"component"`
-	Operation string     `json:"operation"`
-	Inputs    []TestArg  `json:"inputs"`
-	Expect    TestExpect `json:"expect"`
-	As        *string    `json:"as,omitempty"`
+	Component string    `json:"component"`
+	Operation string    `json:"operation"`
+	Inputs    []TestArg `json:"inputs"`
+	Expect    Expect    `json:"expect"`
+	As        *string   `json:"as,omitempty"`
 }
 
 type ContractInterface struct {
@@ -629,10 +629,112 @@ type EvPoint struct {
 	AcPct      *float64 `json:"acPct,omitempty"`
 }
 
+// Expect is the generated sealed sum interface for this contract.
+//
+//sumtype:decl
+type Expect interface {
+	Kind() ExpectKind
+	isExpect() // unexported marker: seals the sum to this package's variants
+}
+
+func (*Returns) isExpect()        {}
+func (*Returns) Kind() ExpectKind { return ExpectKindReturns }
+
+func (*Fails) isExpect()        {}
+func (*Fails) Kind() ExpectKind { return ExpectKindFails }
+
+func (*Succeeds) isExpect()        {}
+func (*Succeeds) Kind() ExpectKind { return ExpectKindSucceeds }
+
+// ExpectEnvelope is the wire form of a Expect: the string kind discriminator + the
+// concrete variant's own JSON under "model".
+type ExpectEnvelope struct {
+	Kind  string          `json:"kind"`
+	Model json.RawMessage `json:"model,omitempty"`
+}
+
+// kindStringExpect maps a variant's discriminator value to its wire kind string.
+func kindStringExpect(k ExpectKind) (string, bool) {
+	switch k {
+	case ExpectKindReturns:
+		return "returns", true
+	case ExpectKindFails:
+		return "fails", true
+	case ExpectKindSucceeds:
+		return "succeeds", true
+	default:
+		return "", false
+	}
+}
+
+// MarshalExpect encodes a Expect to its {"kind","model"} envelope, byte-identical to
+// the hand-written wire form. A nil value encodes as the zero envelope.
+func MarshalExpect(v Expect) ([]byte, error) {
+	if v == nil {
+		return json.Marshal(ExpectEnvelope{})
+	}
+	kind, ok := kindStringExpect(v.Kind())
+	if !ok {
+		return nil, fmt.Errorf("marshal Expect: no wire kind for %v", v.Kind())
+	}
+	raw, err := json.Marshal(v)
+	if err != nil {
+		return nil, fmt.Errorf("marshal Expect %v: %w", v.Kind(), err)
+	}
+	return json.Marshal(ExpectEnvelope{Kind: kind, Model: raw})
+}
+
+// newExpectForKind returns a freshly-allocated zero-value concrete variant for
+// the wire kind string, suitable for json.Unmarshal, or (nil,false) if unknown.
+func newExpectForKind(kind string) (Expect, bool) {
+	switch kind {
+	case "returns":
+		return &Returns{}, true
+	case "fails":
+		return &Fails{}, true
+	case "succeeds":
+		return &Succeeds{}, true
+	default:
+		return nil, false
+	}
+}
+
+// UnmarshalExpect decodes a {"kind","model"} envelope back into the concrete
+// variant selected by its kind. An empty model payload decodes to a nil value.
+func UnmarshalExpect(data []byte) (Expect, error) {
+	var env ExpectEnvelope
+	if err := json.Unmarshal(data, &env); err != nil {
+		return nil, err
+	}
+	if len(env.Model) == 0 {
+		return nil, nil
+	}
+	v, ok := newExpectForKind(env.Kind)
+	if !ok {
+		return nil, fmt.Errorf("unknown kind %q for Expect", env.Kind)
+	}
+	if err := json.Unmarshal(env.Model, v); err != nil {
+		return nil, fmt.Errorf("unmarshal Expect %q: %w", env.Kind, err)
+	}
+	return v, nil
+}
+
+type ExpectKind string
+
+const (
+	ExpectKindReturns  ExpectKind = "returns"
+	ExpectKindFails    ExpectKind = "fails"
+	ExpectKindSucceeds ExpectKind = "succeeds"
+)
+
 type FailNext struct {
 	Component string `json:"component"`
 	Operation string `json:"operation"`
 	ErrorCode string `json:"errorCode"`
+}
+
+type Fails struct {
+	Code string `json:"code"`
 }
 
 // FailureCause is the generated sealed sum interface for this contract.
@@ -1013,12 +1115,12 @@ type PlanningAssumptions struct {
 }
 
 type Probe struct {
-	For       string     `json:"for"`
-	Component string     `json:"component"`
-	Operation string     `json:"operation"`
-	Inputs    []TestArg  `json:"inputs"`
-	Expect    TestExpect `json:"expect"`
-	As        *string    `json:"as,omitempty"`
+	For       string    `json:"for"`
+	Component string    `json:"component"`
+	Operation string    `json:"operation"`
+	Inputs    []TestArg `json:"inputs"`
+	Expect    Expect    `json:"expect"`
+	As        *string   `json:"as,omitempty"`
 }
 
 type Profile struct {
@@ -1138,6 +1240,10 @@ type ResearchInput struct {
 type ResearchSource struct {
 	Title   string `json:"Title"`
 	Content string `json:"Content"`
+}
+
+type Returns struct {
+	Value json.RawMessage `json:"value"`
 }
 
 type ReviewComment struct {
@@ -1351,12 +1457,12 @@ type StandardCheck struct {
 }
 
 type StepBinding struct {
-	Seq       int         `json:"seq"`
-	Operation string      `json:"operation"`
-	Inputs    []TestArg   `json:"inputs"`
-	Expect    TestExpect  `json:"expect"`
-	Probes    []Probe     `json:"probes"`
-	Before    *TestExpect `json:"before,omitempty"`
+	Seq       int       `json:"seq"`
+	Operation string    `json:"operation"`
+	Inputs    []TestArg `json:"inputs"`
+	Expect    Expect    `json:"expect"`
+	Probes    []Probe   `json:"probes"`
+	Before    *Expect   `json:"before,omitempty"`
 }
 
 type SubjectKind string
@@ -1371,6 +1477,8 @@ type SubjectRef struct {
 	Kind SubjectKind `json:"kind"`
 	Ref  string      `json:"ref"`
 }
+
+type Succeeds map[string]interface{}
 
 type Surface string
 
@@ -1512,12 +1620,6 @@ const (
 	TestArgPlanRef    TestArgValueKind = "planRef"
 	TestArgArrangeRef TestArgValueKind = "arrangeRef"
 )
-
-type TestExpect struct {
-	Result        string `json:"result"`
-	ErrorExpected bool   `json:"errorExpected"`
-	ErrorCode     string `json:"errorCode"`
-}
 
 type TestPlanRecord struct {
 	Component  string                   `json:"component"`

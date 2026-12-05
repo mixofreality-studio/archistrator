@@ -17,7 +17,8 @@
  * its class, never as loose text. `stimulusDiagram` returns the boxes per side
  * plus a plain-text summary for a screen reader.
  */
-import type { ProbeView } from '../../../contracts/types';
+import type { ExpectView, ProbeView } from '../../../contracts/types';
+import { assertNever } from '../../../contracts/exhaustive.ts';
 import { readableType } from '../contractCode.ts';
 import {
   isRecordValue,
@@ -80,27 +81,7 @@ function proofBox(id: string, pr: ProbeView): ClassBoxSpec {
                 },
               ]
         );
-  const answers: ClassRow[] = ex.errorExpected
-    ? [
-        {
-          key: 'answer:error',
-          name: 'fails with',
-          value: ex.errorCode.length > 0 ? ex.errorCode : 'any error',
-          tone: 'danger',
-          section: 'Must answer',
-        },
-      ]
-    : ex.result.length > 0
-      ? rowsFromValue(ex.result, 'answer', 'answer:').map((r) => ({ ...r, section: 'Must answer' }))
-      : [
-          {
-            key: 'answer:any',
-            name: 'answer',
-            value: 'anything, without an error',
-            tone: 'muted',
-            section: 'Must answer',
-          },
-        ];
+  const answers: ClassRow[] = proofAnswers(ex);
   return {
     id,
     role: 'proof',
@@ -109,6 +90,39 @@ function proofBox(id: string, pr: ProbeView): ClassBoxSpec {
     rows: [...asks, ...answers],
     provesAbove: true,
   };
+}
+
+/** The rows a probe's expectation reads as, a closed switch over the Expect kinds. */
+function proofAnswers(ex: ExpectView): ClassRow[] {
+  switch (ex.kind) {
+    case 'returns':
+      return rowsFromValue(ex.value, 'answer', 'answer:').map((r) => ({
+        ...r,
+        section: 'Must answer',
+      }));
+    case 'fails':
+      return [
+        {
+          key: 'answer:error',
+          name: 'fails with',
+          value: ex.code.length > 0 ? ex.code : 'any error',
+          tone: 'danger',
+          section: 'Must answer',
+        },
+      ];
+    case 'succeeds':
+      return [
+        {
+          key: 'answer:any',
+          name: 'answer',
+          value: 'succeeds, without an error',
+          tone: 'muted',
+          section: 'Must answer',
+        },
+      ];
+    default:
+      return assertNever(ex);
+  }
 }
 
 /** An expected output or state, and — right below it — the proof that reads it. */
@@ -256,33 +270,34 @@ export function stimulusDiagram(row: StimulusRow): StimulusDiagram {
 
   const right: ClassBoxSpec[] = [];
   const resultTitle = row.resultType.length > 0 ? readableType(row.resultType) : 'Result';
-  switch (row.expect.kind) {
-    case 'result':
+  const e = row.expect;
+  switch (e.kind) {
+    case 'returns':
       right.push({
         id: 'result',
         role: 'output',
         stereotype: '«result» must come back',
         title: resultTitle,
         titleTip: row.resultType,
-        rows: rowsFromValue(row.expect.text, 'value'),
+        rows: rowsFromValue(e.value, 'value'),
       });
       break;
-    case 'error':
+    case 'fails':
       right.push({
         id: 'result',
         role: 'error',
         stereotype: '«error» it must fail with',
-        title: row.expect.text,
+        title: e.code.length > 0 ? e.code : 'any error',
         rows: [],
       });
       break;
-    case 'none':
+    case 'succeeds':
       right.push({
         id: 'result',
         role: 'output',
         stereotype: '«result»',
         title: resultTitle,
-        rows: [{ key: 'none', name: 'returns', value: 'without an error', tone: 'muted' }],
+        rows: [{ key: 'none', name: 'succeeds', value: 'without an error', tone: 'muted' }],
       });
       break;
     case 'missing':
@@ -294,6 +309,8 @@ export function stimulusDiagram(row: StimulusRow): StimulusDiagram {
         rows: [owedRow('owed', 'expected', 'a result or an error — not bound yet')],
       });
       break;
+    default:
+      assertNever(e);
   }
   row.outputs.forEach((e, i) => right.push(...expectationBoxes(e, 'signal', `out-${String(i)}`)));
   row.states.forEach((e, i) => right.push(...expectationBoxes(e, 'state', `state-${String(i)}`)));

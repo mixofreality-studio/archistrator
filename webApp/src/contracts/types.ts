@@ -1038,14 +1038,16 @@ export interface TestArgView {
   schemaRef: string;
 }
 
-/** The expected outcome of a step: a result value, or an expected error. */
-export interface TestExpectView {
-  /** expected result value/shape (empty when an error is expected). */
-  result: string;
-  errorExpected: boolean;
-  /** expected error code / type. */
-  errorCode: string;
-}
+/**
+ * The expected outcome of a step or probe, a closed sum switched on `kind` (a new variant fails the
+ * typecheck at every `assertNever`): the operation returns a result containing `value` (JSON text),
+ * fails with the error `code` ('' while the contract declares no error model), or succeeds (a void
+ * operation returns without error).
+ */
+export type ExpectView =
+  | { kind: 'returns'; value: string }
+  | { kind: 'fails'; code: string }
+  | { kind: 'succeeds' };
 
 /** A call that proves one expected state / output node of a stimulus (§3). */
 export interface ProbeView {
@@ -1054,7 +1056,7 @@ export interface ProbeView {
   component: string;
   operation: string;
   inputs: TestArgView[];
-  expect: TestExpectView;
+  expect: ExpectView;
 }
 
 /** One projected stimulus, bound: concrete inputs, the expectation, its probes. */
@@ -1062,7 +1064,7 @@ export interface StepBindingView {
   seq: number;
   operation: string;
   inputs: TestArgView[];
-  expect: TestExpectView;
+  expect: ExpectView;
   probes: ProbeView[];
   /** expectedOutput node ids the binding declares unobservable, with no probe. */
   unobservable: string[];

@@ -1356,6 +1356,72 @@ components:
             required:
                 - preset
             type: object
+        DeliveryExpectView:
+            description: 'The outcome a step, probe or arrange call asserts, as a {kind, model} envelope: returns (the operation''s result contains the value, a subset match), fails (the operation fails with the error code; an empty code is legal only while the contract declares no error model) or succeeds (a void operation returns without error).'
+            oneOf:
+                - additionalProperties: false
+                  properties:
+                    kind:
+                        const: returns
+                    model:
+                        $ref: '#/components/schemas/DeliveryReturnsView'
+                  required:
+                    - kind
+                    - model
+                  type: object
+                - additionalProperties: false
+                  properties:
+                    kind:
+                        const: fails
+                    model:
+                        $ref: '#/components/schemas/DeliveryFailsView'
+                  required:
+                    - kind
+                    - model
+                  type: object
+                - additionalProperties: false
+                  properties:
+                    kind:
+                        const: succeeds
+                    model:
+                        $ref: '#/components/schemas/DeliverySucceedsView'
+                  required:
+                    - kind
+                    - model
+                  type: object
+            x-go-sumtype:
+                discriminatorKey: kind
+                iface: ExpectView
+                kindEnum: ExpectViewKind
+                marker: isExpectView
+                variants:
+                    - kind: returns
+                      kindConst: ExpectViewKindReturns
+                      type: ReturnsView
+                    - kind: fails
+                      kindConst: ExpectViewKindFails
+                      type: FailsView
+                    - kind: succeeds
+                      kindConst: ExpectViewKindSucceeds
+                      type: SucceedsView
+        DeliveryExpectViewKind:
+            enum:
+                - returns
+                - fails
+                - succeeds
+            type: string
+            x-enum-varnames:
+                - ExpectViewKindReturns
+                - ExpectViewKindFails
+                - ExpectViewKindSucceeds
+        DeliveryFailsView:
+            additionalProperties: false
+            properties:
+                code:
+                    type: string
+            required:
+                - code
+            type: object
         DeliveryFailureReason:
             enum:
                 - 0
@@ -1699,7 +1765,7 @@ components:
                 component:
                     type: string
                 expect:
-                    $ref: '#/components/schemas/DeliveryTestExpectView'
+                    $ref: '#/components/schemas/DeliveryExpectView'
                 for:
                     type: string
                 inputs:
@@ -2081,6 +2147,15 @@ components:
             required:
                 - title
                 - content
+            type: object
+        DeliveryReturnsView:
+            additionalProperties: false
+            properties:
+                value:
+                    description: The expected result value as JSON text.
+                    type: string
+            required:
+                - value
             type: object
         DeliveryReviewCommentReply:
             additionalProperties: false
@@ -2714,7 +2789,7 @@ components:
             additionalProperties: false
             properties:
                 expect:
-                    $ref: '#/components/schemas/DeliveryTestExpectView'
+                    $ref: '#/components/schemas/DeliveryExpectView'
                 hook:
                     type: boolean
                 inputs:
@@ -2766,6 +2841,11 @@ components:
                     x-go-name: ToolUseID
             required:
                 - toolUseId
+            type: object
+        DeliverySucceedsView:
+            additionalProperties: false
+            properties: {}
+            required: []
             type: object
         DeliveryTaskAttempt:
             additionalProperties: false
@@ -3157,20 +3237,6 @@ components:
                 - name
                 - value
                 - schemaRef
-            type: object
-        DeliveryTestExpectView:
-            additionalProperties: false
-            properties:
-                errorCode:
-                    type: string
-                errorExpected:
-                    type: boolean
-                result:
-                    type: string
-            required:
-                - result
-                - errorExpected
-                - errorCode
             type: object
         DeliveryTestRunScenarioView:
             additionalProperties: false

@@ -1,4 +1,4 @@
-/** summarize and statusTone (testRunPanelLogic.ts), bundled with esbuild, no DOM. */
+/** summarize and statusTone (testRunPanelLogic.ts) and expectText (scenarioPresentation.ts), bundled with esbuild, no DOM. */
 import { test, before } from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdirSync } from 'node:fs';
@@ -8,6 +8,7 @@ import { build } from 'esbuild';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 let logic;
+let presentation;
 
 before(async () => {
   const dir = join(root, 'node_modules', '.cache', 'scenario-row-test');
@@ -23,6 +24,17 @@ before(async () => {
     logLevel: 'error',
   });
   logic = await import(pathToFileURL(out).href);
+  const presOut = join(dir, 'presentation.mjs');
+  await build({
+    entryPoints: [join(root, 'src/components/construction/renderers/scenarioPresentation.ts')],
+    outfile: presOut,
+    bundle: true,
+    format: 'esm',
+    platform: 'node',
+    packages: 'external',
+    logLevel: 'error',
+  });
+  presentation = await import(pathToFileURL(presOut).href);
 });
 
 test('summarize counts timeout apart from fail and skip', () => {
@@ -44,4 +56,11 @@ test('statusTone: timeout is bad, unknown and unrecognised are never good', () =
   assert.equal(logic.statusTone('skip'), 'neutral');
   assert.equal(logic.statusTone('unknown'), 'neutral');
   assert.equal(logic.statusTone('weird'), 'neutral');
+});
+
+test('expectText says each Expect kind the way a reader does', () => {
+  assert.equal(presentation.expectText({ kind: 'returns', value: '{"n":1}' }), '{"n":1}');
+  assert.equal(presentation.expectText({ kind: 'fails', code: 'NotFound' }), 'fails with NotFound');
+  assert.equal(presentation.expectText({ kind: 'fails', code: '' }), 'fails with any error');
+  assert.equal(presentation.expectText({ kind: 'succeeds' }), 'succeeds');
 });

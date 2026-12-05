@@ -42,9 +42,8 @@
             }
           ],
           "expect": {
-            "result": "",
-            "errorExpected": false,
-            "errorCode": ""
+            "kind": "succeeds",
+            "model": {}
           },
           "probes": [
             {
@@ -64,9 +63,21 @@
                 }
               ],
               "expect": {
-                "result": "{\"todos\":[{\"title\":\"Existing\",\"completed\":false},{\"title\":\"Buy milk\",\"completed\":false}]}",
-                "errorExpected": false,
-                "errorCode": ""
+                "kind": "returns",
+                "model": {
+                  "value": {
+                    "todos": [
+                      {
+                        "title": "Existing",
+                        "completed": false
+                      },
+                      {
+                        "title": "Buy milk",
+                        "completed": false
+                      }
+                    ]
+                  }
+                }
               }
             }
           ]
@@ -87,9 +98,21 @@
             }
           ],
           "expect": {
-            "result": "{\"todos\":[{\"title\":\"Existing\",\"completed\":false},{\"title\":\"Buy milk\",\"completed\":false}]}",
-            "errorExpected": false,
-            "errorCode": ""
+            "kind": "returns",
+            "model": {
+              "value": {
+                "todos": [
+                  {
+                    "title": "Existing",
+                    "completed": false
+                  },
+                  {
+                    "title": "Buy milk",
+                    "completed": false
+                  }
+                ]
+              }
+            }
           },
           "probes": []
         }
@@ -115,9 +138,21 @@
             }
           ],
           "expect": {
-            "result": "{\"todos\":[{\"title\":\"Buy milk\",\"completed\":true},{\"title\":\"Walk dog\",\"completed\":false}]}",
-            "errorExpected": false,
-            "errorCode": ""
+            "kind": "returns",
+            "model": {
+              "value": {
+                "todos": [
+                  {
+                    "title": "Buy milk",
+                    "completed": true
+                  },
+                  {
+                    "title": "Walk dog",
+                    "completed": false
+                  }
+                ]
+              }
+            }
           },
           "probes": []
         }
@@ -143,9 +178,12 @@
             }
           ],
           "expect": {
-            "result": "{\"todos\":[]}",
-            "errorExpected": false,
-            "errorCode": ""
+            "kind": "returns",
+            "model": {
+              "value": {
+                "todos": []
+              }
+            }
           },
           "probes": []
         },
@@ -187,9 +225,8 @@
             }
           ],
           "expect": {
-            "result": "",
-            "errorExpected": false,
-            "errorCode": ""
+            "kind": "succeeds",
+            "model": {}
           },
           "probes": []
         },
@@ -239,9 +276,12 @@
             }
           ],
           "expect": {
-            "result": "{\"todoOnList\":true}",
-            "errorExpected": false,
-            "errorCode": ""
+            "kind": "returns",
+            "model": {
+              "value": {
+                "todoOnList": true
+              }
+            }
           },
           "probes": []
         },
@@ -291,9 +331,12 @@
             }
           ],
           "expect": {
-            "result": "{\"todoOnList\":true}",
-            "errorExpected": false,
-            "errorCode": ""
+            "kind": "returns",
+            "model": {
+              "value": {
+                "todoOnList": true
+              }
+            }
           },
           "probes": []
         },
@@ -333,9 +376,8 @@
             }
           ],
           "expect": {
-            "result": "",
-            "errorExpected": false,
-            "errorCode": ""
+            "kind": "succeeds",
+            "model": {}
           },
           "probes": []
         },
@@ -375,9 +417,12 @@
             }
           ],
           "expect": {
-            "result": "{\"todoOnList\":true}",
-            "errorExpected": false,
-            "errorCode": ""
+            "kind": "returns",
+            "model": {
+              "value": {
+                "todoOnList": true
+              }
+            }
           },
           "probes": []
         },
@@ -407,9 +452,10 @@
             }
           ],
           "expect": {
-            "result": "0",
-            "errorExpected": false,
-            "errorCode": ""
+            "kind": "returns",
+            "model": {
+              "value": 0
+            }
           },
           "probes": []
         },
@@ -429,9 +475,12 @@
             }
           ],
           "expect": {
-            "result": "{\"todos\":[]}",
-            "errorExpected": false,
-            "errorCode": ""
+            "kind": "returns",
+            "model": {
+              "value": {
+                "todos": []
+              }
+            }
           },
           "probes": []
         }
@@ -457,9 +506,21 @@
             }
           ],
           "expect": {
-            "result": "{\"todos\":[{\"title\":\"Buy milk\",\"completed\":false},{\"title\":\"Walk dog\",\"completed\":true}]}",
-            "errorExpected": false,
-            "errorCode": ""
+            "kind": "returns",
+            "model": {
+              "value": {
+                "todos": [
+                  {
+                    "title": "Buy milk",
+                    "completed": false
+                  },
+                  {
+                    "title": "Walk dog",
+                    "completed": true
+                  }
+                ]
+              }
+            }
           },
           "probes": []
         }
@@ -515,9 +576,12 @@
             }
           ],
           "expect": {
-            "result": "{\"todoOnList\":true}",
-            "errorExpected": false,
-            "errorCode": ""
+            "kind": "returns",
+            "model": {
+              "value": {
+                "todoOnList": true
+              }
+            }
           },
           "probes": [
             {
@@ -537,9 +601,17 @@
                 }
               ],
               "expect": {
-                "result": "{\"todos\":[{\"title\":\"Buy oat milk\",\"completed\":false}]}",
-                "errorExpected": false,
-                "errorCode": ""
+                "kind": "returns",
+                "model": {
+                  "value": {
+                    "todos": [
+                      {
+                        "title": "Buy oat milk",
+                        "completed": false
+                      }
+                    ]
+                  }
+                }
               }
             }
           ]
@@ -560,9 +632,17 @@
             }
           ],
           "expect": {
-            "result": "{\"todos\":[{\"title\":\"Buy oat milk\",\"completed\":false}]}",
-            "errorExpected": false,
-            "errorCode": ""
+            "kind": "returns",
+            "model": {
+              "value": {
+                "todos": [
+                  {
+                    "title": "Buy oat milk",
+                    "completed": false
+                  }
+                ]
+              }
+            }
           },
           "probes": []
         }
@@ -608,9 +688,12 @@
             }
           ],
           "expect": {
-            "result": "{\"todoOnList\":true}",
-            "errorExpected": false,
-            "errorCode": ""
+            "kind": "returns",
+            "model": {
+              "value": {
+                "todoOnList": true
+              }
+            }
           },
           "probes": [
             {
@@ -630,9 +713,17 @@
                 }
               ],
               "expect": {
-                "result": "{\"todos\":[{\"title\":\"Walk dog\",\"completed\":false}]}",
-                "errorExpected": false,
-                "errorCode": ""
+                "kind": "returns",
+                "model": {
+                  "value": {
+                    "todos": [
+                      {
+                        "title": "Walk dog",
+                        "completed": false
+                      }
+                    ]
+                  }
+                }
               }
             }
           ]
@@ -653,9 +744,17 @@
             }
           ],
           "expect": {
-            "result": "{\"todos\":[{\"title\":\"Walk dog\",\"completed\":false}]}",
-            "errorExpected": false,
-            "errorCode": ""
+            "kind": "returns",
+            "model": {
+              "value": {
+                "todos": [
+                  {
+                    "title": "Walk dog",
+                    "completed": false
+                  }
+                ]
+              }
+            }
           },
           "probes": []
         }
@@ -711,9 +810,12 @@
             }
           ],
           "expect": {
-            "result": "{\"todoOnList\":true}",
-            "errorExpected": false,
-            "errorCode": ""
+            "kind": "returns",
+            "model": {
+              "value": {
+                "todoOnList": true
+              }
+            }
           },
           "probes": [
             {
@@ -733,9 +835,17 @@
                 }
               ],
               "expect": {
-                "result": "{\"todos\":[{\"title\":\"Buy milk\",\"completed\":true}]}",
-                "errorExpected": false,
-                "errorCode": ""
+                "kind": "returns",
+                "model": {
+                  "value": {
+                    "todos": [
+                      {
+                        "title": "Buy milk",
+                        "completed": true
+                      }
+                    ]
+                  }
+                }
               }
             }
           ]
@@ -756,9 +866,17 @@
             }
           ],
           "expect": {
-            "result": "{\"todos\":[{\"title\":\"Buy milk\",\"completed\":true}]}",
-            "errorExpected": false,
-            "errorCode": ""
+            "kind": "returns",
+            "model": {
+              "value": {
+                "todos": [
+                  {
+                    "title": "Buy milk",
+                    "completed": true
+                  }
+                ]
+              }
+            }
           },
           "probes": []
         }
@@ -784,9 +902,21 @@
             }
           ],
           "expect": {
-            "result": "{\"todos\":[{\"title\":\"Buy milk\",\"completed\":true},{\"title\":\"Walk dog\",\"completed\":true}]}",
-            "errorExpected": false,
-            "errorCode": ""
+            "kind": "returns",
+            "model": {
+              "value": {
+                "todos": [
+                  {
+                    "title": "Buy milk",
+                    "completed": true
+                  },
+                  {
+                    "title": "Walk dog",
+                    "completed": true
+                  }
+                ]
+              }
+            }
           },
           "probes": []
         },
@@ -826,9 +956,8 @@
             }
           ],
           "expect": {
-            "result": "",
-            "errorExpected": false,
-            "errorCode": ""
+            "kind": "succeeds",
+            "model": {}
           },
           "probes": [
             {
@@ -848,9 +977,21 @@
                 }
               ],
               "expect": {
-                "result": "{\"todos\":[{\"title\":\"Buy milk\",\"completed\":false},{\"title\":\"Walk dog\",\"completed\":false}]}",
-                "errorExpected": false,
-                "errorCode": ""
+                "kind": "returns",
+                "model": {
+                  "value": {
+                    "todos": [
+                      {
+                        "title": "Buy milk",
+                        "completed": false
+                      },
+                      {
+                        "title": "Walk dog",
+                        "completed": false
+                      }
+                    ]
+                  }
+                }
               }
             }
           ]
@@ -871,9 +1012,21 @@
             }
           ],
           "expect": {
-            "result": "{\"todos\":[{\"title\":\"Buy milk\",\"completed\":false},{\"title\":\"Walk dog\",\"completed\":false}]}",
-            "errorExpected": false,
-            "errorCode": ""
+            "kind": "returns",
+            "model": {
+              "value": {
+                "todos": [
+                  {
+                    "title": "Buy milk",
+                    "completed": false
+                  },
+                  {
+                    "title": "Walk dog",
+                    "completed": false
+                  }
+                ]
+              }
+            }
           },
           "probes": []
         }
@@ -899,9 +1052,21 @@
             }
           ],
           "expect": {
-            "result": "{\"todos\":[{\"title\":\"Buy milk\",\"completed\":true},{\"title\":\"Walk dog\",\"completed\":false}]}",
-            "errorExpected": false,
-            "errorCode": ""
+            "kind": "returns",
+            "model": {
+              "value": {
+                "todos": [
+                  {
+                    "title": "Buy milk",
+                    "completed": true
+                  },
+                  {
+                    "title": "Walk dog",
+                    "completed": false
+                  }
+                ]
+              }
+            }
           },
           "probes": []
         },
@@ -941,9 +1106,8 @@
             }
           ],
           "expect": {
-            "result": "",
-            "errorExpected": false,
-            "errorCode": ""
+            "kind": "succeeds",
+            "model": {}
           },
           "probes": [
             {
@@ -963,9 +1127,21 @@
                 }
               ],
               "expect": {
-                "result": "{\"todos\":[{\"title\":\"Buy milk\",\"completed\":true},{\"title\":\"Walk dog\",\"completed\":true}]}",
-                "errorExpected": false,
-                "errorCode": ""
+                "kind": "returns",
+                "model": {
+                  "value": {
+                    "todos": [
+                      {
+                        "title": "Buy milk",
+                        "completed": true
+                      },
+                      {
+                        "title": "Walk dog",
+                        "completed": true
+                      }
+                    ]
+                  }
+                }
               }
             }
           ]
@@ -986,9 +1162,21 @@
             }
           ],
           "expect": {
-            "result": "{\"todos\":[{\"title\":\"Buy milk\",\"completed\":true},{\"title\":\"Walk dog\",\"completed\":true}]}",
-            "errorExpected": false,
-            "errorCode": ""
+            "kind": "returns",
+            "model": {
+              "value": {
+                "todos": [
+                  {
+                    "title": "Buy milk",
+                    "completed": true
+                  },
+                  {
+                    "title": "Walk dog",
+                    "completed": true
+                  }
+                ]
+              }
+            }
           },
           "probes": []
         }
@@ -1034,9 +1222,12 @@
             }
           ],
           "expect": {
-            "result": "{\"todoOnList\":true}",
-            "errorExpected": false,
-            "errorCode": ""
+            "kind": "returns",
+            "model": {
+              "value": {
+                "todoOnList": true
+              }
+            }
           },
           "probes": [
             {
@@ -1056,9 +1247,17 @@
                 }
               ],
               "expect": {
-                "result": "{\"todos\":[{\"title\":\"Walk dog\",\"completed\":false}]}",
-                "errorExpected": false,
-                "errorCode": ""
+                "kind": "returns",
+                "model": {
+                  "value": {
+                    "todos": [
+                      {
+                        "title": "Walk dog",
+                        "completed": false
+                      }
+                    ]
+                  }
+                }
               }
             }
           ]
@@ -1079,9 +1278,17 @@
             }
           ],
           "expect": {
-            "result": "{\"todos\":[{\"title\":\"Walk dog\",\"completed\":false}]}",
-            "errorExpected": false,
-            "errorCode": ""
+            "kind": "returns",
+            "model": {
+              "value": {
+                "todos": [
+                  {
+                    "title": "Walk dog",
+                    "completed": false
+                  }
+                ]
+              }
+            }
           },
           "probes": []
         }
@@ -1107,9 +1314,25 @@
             }
           ],
           "expect": {
-            "result": "{\"todos\":[{\"title\":\"Buy milk\",\"completed\":true},{\"title\":\"Walk dog\",\"completed\":false},{\"title\":\"Feed cat\",\"completed\":false}]}",
-            "errorExpected": false,
-            "errorCode": ""
+            "kind": "returns",
+            "model": {
+              "value": {
+                "todos": [
+                  {
+                    "title": "Buy milk",
+                    "completed": true
+                  },
+                  {
+                    "title": "Walk dog",
+                    "completed": false
+                  },
+                  {
+                    "title": "Feed cat",
+                    "completed": false
+                  }
+                ]
+              }
+            }
           },
           "probes": []
         }
@@ -1145,9 +1368,10 @@
             }
           ],
           "expect": {
-            "result": "2",
-            "errorExpected": false,
-            "errorCode": ""
+            "kind": "returns",
+            "model": {
+              "value": 2
+            }
           },
           "probes": [
             {
@@ -1167,9 +1391,17 @@
                 }
               ],
               "expect": {
-                "result": "{\"todos\":[{\"title\":\"Walk dog\",\"completed\":false}]}",
-                "errorExpected": false,
-                "errorCode": ""
+                "kind": "returns",
+                "model": {
+                  "value": {
+                    "todos": [
+                      {
+                        "title": "Walk dog",
+                        "completed": false
+                      }
+                    ]
+                  }
+                }
               }
             }
           ]
@@ -1190,9 +1422,17 @@
             }
           ],
           "expect": {
-            "result": "{\"todos\":[{\"title\":\"Walk dog\",\"completed\":false}]}",
-            "errorExpected": false,
-            "errorCode": ""
+            "kind": "returns",
+            "model": {
+              "value": {
+                "todos": [
+                  {
+                    "title": "Walk dog",
+                    "completed": false
+                  }
+                ]
+              }
+            }
           },
           "probes": []
         }
@@ -1228,9 +1468,10 @@
             }
           ],
           "expect": {
-            "result": "0",
-            "errorExpected": false,
-            "errorCode": ""
+            "kind": "returns",
+            "model": {
+              "value": 0
+            }
           },
           "probes": [
             {
@@ -1250,9 +1491,21 @@
                 }
               ],
               "expect": {
-                "result": "{\"todos\":[{\"title\":\"Buy milk\",\"completed\":false},{\"title\":\"Walk dog\",\"completed\":false}]}",
-                "errorExpected": false,
-                "errorCode": ""
+                "kind": "returns",
+                "model": {
+                  "value": {
+                    "todos": [
+                      {
+                        "title": "Buy milk",
+                        "completed": false
+                      },
+                      {
+                        "title": "Walk dog",
+                        "completed": false
+                      }
+                    ]
+                  }
+                }
               }
             }
           ]
@@ -1279,9 +1532,25 @@
             }
           ],
           "expect": {
-            "result": "{\"todos\":[{\"title\":\"Buy milk\",\"completed\":true},{\"title\":\"Walk dog\",\"completed\":false},{\"title\":\"Feed cat\",\"completed\":false}]}",
-            "errorExpected": false,
-            "errorCode": ""
+            "kind": "returns",
+            "model": {
+              "value": {
+                "todos": [
+                  {
+                    "title": "Buy milk",
+                    "completed": true
+                  },
+                  {
+                    "title": "Walk dog",
+                    "completed": false
+                  },
+                  {
+                    "title": "Feed cat",
+                    "completed": false
+                  }
+                ]
+              }
+            }
           },
           "probes": []
         }
@@ -1307,9 +1576,21 @@
             }
           ],
           "expect": {
-            "result": "{\"todos\":[{\"title\":\"Buy milk\",\"completed\":true},{\"title\":\"Walk dog\",\"completed\":false}]}",
-            "errorExpected": false,
-            "errorCode": ""
+            "kind": "returns",
+            "model": {
+              "value": {
+                "todos": [
+                  {
+                    "title": "Buy milk",
+                    "completed": true
+                  },
+                  {
+                    "title": "Walk dog",
+                    "completed": false
+                  }
+                ]
+              }
+            }
           },
           "probes": []
         }
@@ -1335,9 +1616,17 @@
             }
           ],
           "expect": {
-            "result": "{\"todos\":[{\"title\":\"Buy milk\",\"completed\":false}]}",
-            "errorExpected": false,
-            "errorCode": ""
+            "kind": "returns",
+            "model": {
+              "value": {
+                "todos": [
+                  {
+                    "title": "Buy milk",
+                    "completed": false
+                  }
+                ]
+              }
+            }
           },
           "probes": []
         }
@@ -1363,9 +1652,12 @@
             }
           ],
           "expect": {
-            "result": "{\"todos\":[]}",
-            "errorExpected": false,
-            "errorCode": ""
+            "kind": "returns",
+            "model": {
+              "value": {
+                "todos": []
+              }
+            }
           },
           "probes": []
         },
@@ -1407,9 +1699,8 @@
             }
           ],
           "expect": {
-            "result": "",
-            "errorExpected": false,
-            "errorCode": ""
+            "kind": "succeeds",
+            "model": {}
           },
           "probes": []
         },
@@ -1459,9 +1750,12 @@
             }
           ],
           "expect": {
-            "result": "{\"todoOnList\":true}",
-            "errorExpected": false,
-            "errorCode": ""
+            "kind": "returns",
+            "model": {
+              "value": {
+                "todoOnList": true
+              }
+            }
           },
           "probes": []
         },
@@ -1511,9 +1805,12 @@
             }
           ],
           "expect": {
-            "result": "{\"todoOnList\":true}",
-            "errorExpected": false,
-            "errorCode": ""
+            "kind": "returns",
+            "model": {
+              "value": {
+                "todoOnList": true
+              }
+            }
           },
           "probes": []
         },
@@ -1553,9 +1850,8 @@
             }
           ],
           "expect": {
-            "result": "",
-            "errorExpected": false,
-            "errorCode": ""
+            "kind": "succeeds",
+            "model": {}
           },
           "probes": []
         },
@@ -1595,9 +1891,12 @@
             }
           ],
           "expect": {
-            "result": "{\"todoOnList\":true}",
-            "errorExpected": false,
-            "errorCode": ""
+            "kind": "returns",
+            "model": {
+              "value": {
+                "todoOnList": true
+              }
+            }
           },
           "probes": []
         },
@@ -1627,9 +1926,10 @@
             }
           ],
           "expect": {
-            "result": "0",
-            "errorExpected": false,
-            "errorCode": ""
+            "kind": "returns",
+            "model": {
+              "value": 0
+            }
           },
           "probes": [
             {
@@ -1649,9 +1949,12 @@
                 }
               ],
               "expect": {
-                "result": "{\"todos\":[]}",
-                "errorExpected": false,
-                "errorCode": ""
+                "kind": "returns",
+                "model": {
+                  "value": {
+                    "todos": []
+                  }
+                }
               }
             }
           ]
@@ -1678,9 +1981,12 @@
             }
           ],
           "expect": {
-            "result": "{\"todos\":[]}",
-            "errorExpected": false,
-            "errorCode": ""
+            "kind": "returns",
+            "model": {
+              "value": {
+                "todos": []
+              }
+            }
           },
           "probes": []
         },
@@ -1722,9 +2028,8 @@
             }
           ],
           "expect": {
-            "result": "",
-            "errorExpected": false,
-            "errorCode": ""
+            "kind": "succeeds",
+            "model": {}
           },
           "probes": []
         },
@@ -1774,9 +2079,12 @@
             }
           ],
           "expect": {
-            "result": "{\"todoOnList\":true}",
-            "errorExpected": false,
-            "errorCode": ""
+            "kind": "returns",
+            "model": {
+              "value": {
+                "todoOnList": true
+              }
+            }
           },
           "probes": []
         },
@@ -1826,9 +2134,12 @@
             }
           ],
           "expect": {
-            "result": "{\"todoOnList\":true}",
-            "errorExpected": false,
-            "errorCode": ""
+            "kind": "returns",
+            "model": {
+              "value": {
+                "todoOnList": true
+              }
+            }
           },
           "probes": []
         },
@@ -1868,9 +2179,8 @@
             }
           ],
           "expect": {
-            "result": "",
-            "errorExpected": false,
-            "errorCode": ""
+            "kind": "succeeds",
+            "model": {}
           },
           "probes": []
         },
@@ -1910,9 +2220,12 @@
             }
           ],
           "expect": {
-            "result": "{\"todoOnList\":true}",
-            "errorExpected": false,
-            "errorCode": ""
+            "kind": "returns",
+            "model": {
+              "value": {
+                "todoOnList": true
+              }
+            }
           },
           "probes": []
         },
@@ -1942,9 +2255,10 @@
             }
           ],
           "expect": {
-            "result": "0",
-            "errorExpected": false,
-            "errorCode": ""
+            "kind": "returns",
+            "model": {
+              "value": 0
+            }
           },
           "probes": [
             {
@@ -1964,9 +2278,12 @@
                 }
               ],
               "expect": {
-                "result": "{\"todos\":[]}",
-                "errorExpected": false,
-                "errorCode": ""
+                "kind": "returns",
+                "model": {
+                  "value": {
+                    "todos": []
+                  }
+                }
               }
             }
           ]
@@ -1987,9 +2304,12 @@
             }
           ],
           "expect": {
-            "result": "{\"todos\":[]}",
-            "errorExpected": false,
-            "errorCode": ""
+            "kind": "returns",
+            "model": {
+              "value": {
+                "todos": []
+              }
+            }
           },
           "probes": []
         }
@@ -2015,9 +2335,12 @@
             }
           ],
           "expect": {
-            "result": "{\"todos\":[]}",
-            "errorExpected": false,
-            "errorCode": ""
+            "kind": "returns",
+            "model": {
+              "value": {
+                "todos": []
+              }
+            }
           },
           "probes": []
         },
@@ -2059,9 +2382,8 @@
             }
           ],
           "expect": {
-            "result": "",
-            "errorExpected": false,
-            "errorCode": ""
+            "kind": "succeeds",
+            "model": {}
           },
           "probes": []
         },
@@ -2111,9 +2433,12 @@
             }
           ],
           "expect": {
-            "result": "{\"todoOnList\":true}",
-            "errorExpected": false,
-            "errorCode": ""
+            "kind": "returns",
+            "model": {
+              "value": {
+                "todoOnList": true
+              }
+            }
           },
           "probes": []
         },
@@ -2163,9 +2488,12 @@
             }
           ],
           "expect": {
-            "result": "{\"todoOnList\":true}",
-            "errorExpected": false,
-            "errorCode": ""
+            "kind": "returns",
+            "model": {
+              "value": {
+                "todoOnList": true
+              }
+            }
           },
           "probes": []
         },
@@ -2205,9 +2533,8 @@
             }
           ],
           "expect": {
-            "result": "",
-            "errorExpected": false,
-            "errorCode": ""
+            "kind": "succeeds",
+            "model": {}
           },
           "probes": []
         },
@@ -2247,9 +2574,12 @@
             }
           ],
           "expect": {
-            "result": "{\"todoOnList\":true}",
-            "errorExpected": false,
-            "errorCode": ""
+            "kind": "returns",
+            "model": {
+              "value": {
+                "todoOnList": true
+              }
+            }
           },
           "probes": []
         },
@@ -2279,9 +2609,10 @@
             }
           ],
           "expect": {
-            "result": "0",
-            "errorExpected": false,
-            "errorCode": ""
+            "kind": "returns",
+            "model": {
+              "value": 0
+            }
           },
           "probes": [
             {
@@ -2301,9 +2632,12 @@
                 }
               ],
               "expect": {
-                "result": "{\"todos\":[]}",
-                "errorExpected": false,
-                "errorCode": ""
+                "kind": "returns",
+                "model": {
+                  "value": {
+                    "todos": []
+                  }
+                }
               }
             }
           ]
@@ -2324,9 +2658,12 @@
             }
           ],
           "expect": {
-            "result": "{\"todos\":[]}",
-            "errorExpected": false,
-            "errorCode": ""
+            "kind": "returns",
+            "model": {
+              "value": {
+                "todos": []
+              }
+            }
           },
           "probes": []
         }
@@ -2352,9 +2689,17 @@
             }
           ],
           "expect": {
-            "result": "{\"todos\":[{\"title\":\"Buy milk\",\"completed\":false}]}",
-            "errorExpected": false,
-            "errorCode": ""
+            "kind": "returns",
+            "model": {
+              "value": {
+                "todos": [
+                  {
+                    "title": "Buy milk",
+                    "completed": false
+                  }
+                ]
+              }
+            }
           },
           "probes": []
         }

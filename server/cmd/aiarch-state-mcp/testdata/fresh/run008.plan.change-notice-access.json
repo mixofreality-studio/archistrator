@@ -30,9 +30,8 @@
             }
           ],
           "expect": {
-            "result": "",
-            "errorExpected": false,
-            "errorCode": ""
+            "kind": "succeeds",
+            "model": {}
           },
           "probes": []
         }
@@ -68,9 +67,8 @@
             }
           ],
           "expect": {
-            "result": "",
-            "errorExpected": false,
-            "errorCode": ""
+            "kind": "succeeds",
+            "model": {}
           },
           "probes": []
         }
@@ -106,9 +104,8 @@
             }
           ],
           "expect": {
-            "result": "",
-            "errorExpected": false,
-            "errorCode": ""
+            "kind": "succeeds",
+            "model": {}
           },
           "probes": []
         }
@@ -144,9 +141,8 @@
             }
           ],
           "expect": {
-            "result": "",
-            "errorExpected": false,
-            "errorCode": ""
+            "kind": "succeeds",
+            "model": {}
           },
           "probes": []
         }
@@ -182,9 +178,8 @@
             }
           ],
           "expect": {
-            "result": "",
-            "errorExpected": false,
-            "errorCode": ""
+            "kind": "succeeds",
+            "model": {}
           },
           "probes": []
         }
@@ -220,9 +215,8 @@
             }
           ],
           "expect": {
-            "result": "",
-            "errorExpected": false,
-            "errorCode": ""
+            "kind": "succeeds",
+            "model": {}
           },
           "probes": []
         }
@@ -258,9 +252,8 @@
             }
           ],
           "expect": {
-            "result": "",
-            "errorExpected": false,
-            "errorCode": ""
+            "kind": "succeeds",
+            "model": {}
           },
           "probes": []
         }
@@ -296,9 +289,8 @@
             }
           ],
           "expect": {
-            "result": "",
-            "errorExpected": false,
-            "errorCode": ""
+            "kind": "succeeds",
+            "model": {}
           },
           "probes": []
         }
@@ -334,9 +326,8 @@
             }
           ],
           "expect": {
-            "result": "",
-            "errorExpected": false,
-            "errorCode": ""
+            "kind": "succeeds",
+            "model": {}
           },
           "probes": []
         }
@@ -372,9 +363,8 @@
             }
           ],
           "expect": {
-            "result": "",
-            "errorExpected": false,
-            "errorCode": ""
+            "kind": "succeeds",
+            "model": {}
           },
           "probes": []
         }
@@ -410,9 +400,8 @@
             }
           ],
           "expect": {
-            "result": "",
-            "errorExpected": false,
-            "errorCode": ""
+            "kind": "succeeds",
+            "model": {}
           },
           "probes": []
         }

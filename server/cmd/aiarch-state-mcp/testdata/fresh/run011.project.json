@@ -7413,9 +7413,14 @@
          }
         ],
         "expect": {
-         "result": "{\"recognized\":true,\"onBehalf\":false,\"refusal\":\"\"}",
-         "errorExpected": false,
-         "errorCode": ""
+          "kind": "returns",
+          "model": {
+            "value": {
+              "recognized": true,
+              "onBehalf": false,
+              "refusal": ""
+            }
+          }
         },
         "probes": []
        }
@@ -7443,9 +7448,14 @@
          }
         ],
         "expect": {
-         "result": "{\"recognized\":true,\"onBehalf\":false,\"refusal\":\"\"}",
-         "errorExpected": false,
-         "errorCode": ""
+          "kind": "returns",
+          "model": {
+            "value": {
+              "recognized": true,
+              "onBehalf": false,
+              "refusal": ""
+            }
+          }
         },
         "probes": []
        }
@@ -7473,9 +7483,14 @@
          }
         ],
         "expect": {
-         "result": "{\"recognized\":true,\"onBehalf\":false,\"refusal\":\"\"}",
-         "errorExpected": false,
-         "errorCode": ""
+          "kind": "returns",
+          "model": {
+            "value": {
+              "recognized": true,
+              "onBehalf": false,
+              "refusal": ""
+            }
+          }
         },
         "probes": []
        }
@@ -7503,9 +7518,14 @@
          }
         ],
         "expect": {
-         "result": "{\"recognized\":true,\"onBehalf\":false,\"refusal\":\"\"}",
-         "errorExpected": false,
-         "errorCode": ""
+          "kind": "returns",
+          "model": {
+            "value": {
+              "recognized": true,
+              "onBehalf": false,
+              "refusal": ""
+            }
+          }
         },
         "probes": []
        }
@@ -7533,9 +7553,14 @@
          }
         ],
         "expect": {
-         "result": "{\"recognized\":true,\"onBehalf\":false,\"refusal\":\"\"}",
-         "errorExpected": false,
-         "errorCode": ""
+          "kind": "returns",
+          "model": {
+            "value": {
+              "recognized": true,
+              "onBehalf": false,
+              "refusal": ""
+            }
+          }
         },
         "probes": []
        }
@@ -7563,9 +7588,14 @@
          }
         ],
         "expect": {
-         "result": "{\"recognized\":true,\"onBehalf\":true,\"refusal\":\"\"}",
-         "errorExpected": false,
-         "errorCode": ""
+          "kind": "returns",
+          "model": {
+            "value": {
+              "recognized": true,
+              "onBehalf": true,
+              "refusal": ""
+            }
+          }
         },
         "probes": []
        }
@@ -7593,9 +7623,14 @@
          }
         ],
         "expect": {
-         "result": "{\"recognized\":true,\"onBehalf\":false,\"refusal\":\"\"}",
-         "errorExpected": false,
-         "errorCode": ""
+          "kind": "returns",
+          "model": {
+            "value": {
+              "recognized": true,
+              "onBehalf": false,
+              "refusal": ""
+            }
+          }
         },
         "probes": []
        }
@@ -7623,9 +7658,14 @@
          }
         ],
         "expect": {
-         "result": "{\"recognized\":true,\"onBehalf\":false,\"refusal\":\"\"}",
-         "errorExpected": false,
-         "errorCode": ""
+          "kind": "returns",
+          "model": {
+            "value": {
+              "recognized": true,
+              "onBehalf": false,
+              "refusal": ""
+            }
+          }
         },
         "probes": []
        }
@@ -7653,9 +7693,14 @@
          }
         ],
         "expect": {
-         "result": "{\"recognized\":true,\"onBehalf\":false,\"refusal\":\"\"}",
-         "errorExpected": false,
-         "errorCode": ""
+          "kind": "returns",
+          "model": {
+            "value": {
+              "recognized": true,
+              "onBehalf": false,
+              "refusal": ""
+            }
+          }
         },
         "probes": []
        }
@@ -7683,9 +7728,14 @@
          }
         ],
         "expect": {
-         "result": "{\"recognized\":true,\"onBehalf\":false,\"refusal\":\"\"}",
-         "errorExpected": false,
-         "errorCode": ""
+          "kind": "returns",
+          "model": {
+            "value": {
+              "recognized": true,
+              "onBehalf": false,
+              "refusal": ""
+            }
+          }
         },
         "probes": []
        }
@@ -7713,9 +7763,14 @@
          }
         ],
         "expect": {
-         "result": "{\"recognized\":true,\"onBehalf\":false,\"refusal\":\"\"}",
-         "errorExpected": false,
-         "errorCode": ""
+          "kind": "returns",
+          "model": {
+            "value": {
+              "recognized": true,
+              "onBehalf": false,
+              "refusal": ""
+            }
+          }
         },
         "probes": []
        }
@@ -7743,9 +7798,14 @@
          }
         ],
         "expect": {
-         "result": "{\"recognized\":true,\"onBehalf\":false,\"refusal\":\"\"}",
-         "errorExpected": false,
-         "errorCode": ""
+          "kind": "returns",
+          "model": {
+            "value": {
+              "recognized": true,
+              "onBehalf": false,
+              "refusal": ""
+            }
+          }
         },
         "probes": []
        }
@@ -7773,9 +7833,14 @@
          }
         ],
         "expect": {
-         "result": "{\"recognized\":true,\"onBehalf\":false,\"refusal\":\"\"}",
-         "errorExpected": false,
-         "errorCode": ""
+          "kind": "returns",
+          "model": {
+            "value": {
+              "recognized": true,
+              "onBehalf": false,
+              "refusal": ""
+            }
+          }
         },
         "probes": []
        }
@@ -7803,9 +7868,14 @@
          }
         ],
         "expect": {
-         "result": "{\"recognized\":true,\"onBehalf\":false,\"refusal\":\"\"}",
-         "errorExpected": false,
-         "errorCode": ""
+          "kind": "returns",
+          "model": {
+            "value": {
+              "recognized": true,
+              "onBehalf": false,
+              "refusal": ""
+            }
+          }
         },
         "probes": []
        }
@@ -7833,9 +7903,14 @@
          }
         ],
         "expect": {
-         "result": "{\"recognized\":true,\"onBehalf\":false,\"refusal\":\"\"}",
-         "errorExpected": false,
-         "errorCode": ""
+          "kind": "returns",
+          "model": {
+            "value": {
+              "recognized": true,
+              "onBehalf": false,
+              "refusal": ""
+            }
+          }
         },
         "probes": []
        }
@@ -7863,9 +7938,14 @@
          }
         ],
         "expect": {
-         "result": "{\"recognized\":true,\"onBehalf\":false,\"refusal\":\"\"}",
-         "errorExpected": false,
-         "errorCode": ""
+          "kind": "returns",
+          "model": {
+            "value": {
+              "recognized": true,
+              "onBehalf": false,
+              "refusal": ""
+            }
+          }
         },
         "probes": []
        }
@@ -7893,9 +7973,14 @@
          }
         ],
         "expect": {
-         "result": "{\"recognized\":true,\"onBehalf\":true,\"refusal\":\"\"}",
-         "errorExpected": false,
-         "errorCode": ""
+          "kind": "returns",
+          "model": {
+            "value": {
+              "recognized": true,
+              "onBehalf": true,
+              "refusal": ""
+            }
+          }
         },
         "probes": []
        }
@@ -7923,9 +8008,14 @@
          }
         ],
         "expect": {
-         "result": "{\"recognized\":true,\"onBehalf\":false,\"refusal\":\"\"}",
-         "errorExpected": false,
-         "errorCode": ""
+          "kind": "returns",
+          "model": {
+            "value": {
+              "recognized": true,
+              "onBehalf": false,
+              "refusal": ""
+            }
+          }
         },
         "probes": []
        }
@@ -7953,9 +8043,14 @@
          }
         ],
         "expect": {
-         "result": "{\"recognized\":true,\"onBehalf\":false,\"refusal\":\"\"}",
-         "errorExpected": false,
-         "errorCode": ""
+          "kind": "returns",
+          "model": {
+            "value": {
+              "recognized": true,
+              "onBehalf": false,
+              "refusal": ""
+            }
+          }
         },
         "probes": []
        }
@@ -7983,9 +8078,14 @@
          }
         ],
         "expect": {
-         "result": "{\"recognized\":true,\"onBehalf\":false,\"refusal\":\"\"}",
-         "errorExpected": false,
-         "errorCode": ""
+          "kind": "returns",
+          "model": {
+            "value": {
+              "recognized": true,
+              "onBehalf": false,
+              "refusal": ""
+            }
+          }
         },
         "probes": []
        }
@@ -8013,9 +8113,14 @@
          }
         ],
         "expect": {
-         "result": "{\"recognized\":true,\"onBehalf\":false,\"refusal\":\"\"}",
-         "errorExpected": false,
-         "errorCode": ""
+          "kind": "returns",
+          "model": {
+            "value": {
+              "recognized": true,
+              "onBehalf": false,
+              "refusal": ""
+            }
+          }
         },
         "probes": []
        }
@@ -8043,9 +8148,14 @@
          }
         ],
         "expect": {
-         "result": "{\"recognized\":true,\"onBehalf\":false,\"refusal\":\"\"}",
-         "errorExpected": false,
-         "errorCode": ""
+          "kind": "returns",
+          "model": {
+            "value": {
+              "recognized": true,
+              "onBehalf": false,
+              "refusal": ""
+            }
+          }
         },
         "probes": []
        }
@@ -8073,9 +8183,14 @@
          }
         ],
         "expect": {
-         "result": "{\"recognized\":true,\"onBehalf\":false,\"refusal\":\"\"}",
-         "errorExpected": false,
-         "errorCode": ""
+          "kind": "returns",
+          "model": {
+            "value": {
+              "recognized": true,
+              "onBehalf": false,
+              "refusal": ""
+            }
+          }
         },
         "probes": []
        }
@@ -8103,9 +8218,14 @@
          }
         ],
         "expect": {
-         "result": "{\"recognized\":true,\"onBehalf\":false,\"refusal\":\"\"}",
-         "errorExpected": false,
-         "errorCode": ""
+          "kind": "returns",
+          "model": {
+            "value": {
+              "recognized": true,
+              "onBehalf": false,
+              "refusal": ""
+            }
+          }
         },
         "probes": []
        }
@@ -8133,9 +8253,14 @@
          }
         ],
         "expect": {
-         "result": "{\"recognized\":true,\"onBehalf\":false,\"refusal\":\"\"}",
-         "errorExpected": false,
-         "errorCode": ""
+          "kind": "returns",
+          "model": {
+            "value": {
+              "recognized": true,
+              "onBehalf": false,
+              "refusal": ""
+            }
+          }
         },
         "probes": []
        }
@@ -8170,9 +8295,8 @@
          }
         ],
         "expect": {
-         "result": "",
-         "errorExpected": false,
-         "errorCode": ""
+          "kind": "succeeds",
+          "model": {}
         },
         "probes": null
        }
@@ -8201,9 +8325,8 @@
          }
         ],
         "expect": {
-         "result": "",
-         "errorExpected": false,
-         "errorCode": ""
+          "kind": "succeeds",
+          "model": {}
         },
         "probes": null
        }
@@ -8232,9 +8355,8 @@
          }
         ],
         "expect": {
-         "result": "",
-         "errorExpected": false,
-         "errorCode": ""
+          "kind": "succeeds",
+          "model": {}
         },
         "probes": null
        }
@@ -8263,9 +8385,8 @@
          }
         ],
         "expect": {
-         "result": "",
-         "errorExpected": false,
-         "errorCode": ""
+          "kind": "succeeds",
+          "model": {}
         },
         "probes": null
        }
@@ -8294,9 +8415,8 @@
          }
         ],
         "expect": {
-         "result": "",
-         "errorExpected": false,
-         "errorCode": ""
+          "kind": "succeeds",
+          "model": {}
         },
         "probes": null
        }
@@ -8325,9 +8445,8 @@
          }
         ],
         "expect": {
-         "result": "",
-         "errorExpected": false,
-         "errorCode": ""
+          "kind": "succeeds",
+          "model": {}
         },
         "probes": null
        }
@@ -8356,9 +8475,8 @@
          }
         ],
         "expect": {
-         "result": "",
-         "errorExpected": false,
-         "errorCode": ""
+          "kind": "succeeds",
+          "model": {}
         },
         "probes": null
        }
@@ -8387,9 +8505,8 @@
          }
         ],
         "expect": {
-         "result": "",
-         "errorExpected": false,
-         "errorCode": ""
+          "kind": "succeeds",
+          "model": {}
         },
         "probes": null
        }
@@ -8418,9 +8535,8 @@
          }
         ],
         "expect": {
-         "result": "",
-         "errorExpected": false,
-         "errorCode": ""
+          "kind": "succeeds",
+          "model": {}
         },
         "probes": null
        }
@@ -8449,9 +8565,8 @@
          }
         ],
         "expect": {
-         "result": "",
-         "errorExpected": false,
-         "errorCode": ""
+          "kind": "succeeds",
+          "model": {}
         },
         "probes": null
        }
@@ -8480,9 +8595,8 @@
          }
         ],
         "expect": {
-         "result": "",
-         "errorExpected": false,
-         "errorCode": ""
+          "kind": "succeeds",
+          "model": {}
         },
         "probes": null
        }
@@ -8511,9 +8625,8 @@
          }
         ],
         "expect": {
-         "result": "",
-         "errorExpected": false,
-         "errorCode": ""
+          "kind": "succeeds",
+          "model": {}
         },
         "probes": null
        }
@@ -8542,9 +8655,8 @@
          }
         ],
         "expect": {
-         "result": "",
-         "errorExpected": false,
-         "errorCode": ""
+          "kind": "succeeds",
+          "model": {}
         },
         "probes": null
        }
@@ -8573,9 +8685,8 @@
          }
         ],
         "expect": {
-         "result": "",
-         "errorExpected": false,
-         "errorCode": ""
+          "kind": "succeeds",
+          "model": {}
         },
         "probes": null
        }
@@ -8604,9 +8715,8 @@
          }
         ],
         "expect": {
-         "result": "",
-         "errorExpected": false,
-         "errorCode": ""
+          "kind": "succeeds",
+          "model": {}
         },
         "probes": null
        }
@@ -8635,9 +8745,8 @@
          }
         ],
         "expect": {
-         "result": "",
-         "errorExpected": false,
-         "errorCode": ""
+          "kind": "succeeds",
+          "model": {}
         },
         "probes": null
        }
@@ -8666,9 +8775,8 @@
          }
         ],
         "expect": {
-         "result": "",
-         "errorExpected": false,
-         "errorCode": ""
+          "kind": "succeeds",
+          "model": {}
         },
         "probes": null
        }
@@ -8697,9 +8805,8 @@
          }
         ],
         "expect": {
-         "result": "",
-         "errorExpected": false,
-         "errorCode": ""
+          "kind": "succeeds",
+          "model": {}
         },
         "probes": null
        }
@@ -8728,9 +8835,8 @@
          }
         ],
         "expect": {
-         "result": "",
-         "errorExpected": false,
-         "errorCode": ""
+          "kind": "succeeds",
+          "model": {}
         },
         "probes": null
        }
@@ -8774,9 +8880,17 @@
          }
         ],
         "expect": {
-         "result": "{\"accepted\":true,\"todo\":{\"title\":\"Buy milk\",\"completed\":false},\"itemsLeft\":1}",
-         "errorExpected": false,
-         "errorCode": ""
+          "kind": "returns",
+          "model": {
+            "value": {
+              "accepted": true,
+              "todo": {
+                "title": "Buy milk",
+                "completed": false
+              },
+              "itemsLeft": 1
+            }
+          }
         },
         "probes": []
        }
@@ -8814,9 +8928,18 @@
          }
         ],
         "expect": {
-         "result": "{\"accepted\":false,\"todo\":{\"id\":\"\",\"title\":\"\",\"completed\":false},\"itemsLeft\":0}",
-         "errorExpected": false,
-         "errorCode": ""
+          "kind": "returns",
+          "model": {
+            "value": {
+              "accepted": false,
+              "todo": {
+                "id": "",
+                "title": "",
+                "completed": false
+              },
+              "itemsLeft": 0
+            }
+          }
         },
         "probes": []
        }
@@ -8854,9 +8977,28 @@
          }
         ],
         "expect": {
-         "result": "{\"view\":\"all\",\"itemsLeft\":2,\"completedCount\":1,\"todos\":[{\"title\":\"Buy milk\",\"completed\":false},{\"title\":\"Pay rent\",\"completed\":true},{\"title\":\"Call Sam\",\"completed\":false}]}",
-         "errorExpected": false,
-         "errorCode": ""
+          "kind": "returns",
+          "model": {
+            "value": {
+              "view": "all",
+              "itemsLeft": 2,
+              "completedCount": 1,
+              "todos": [
+                {
+                  "title": "Buy milk",
+                  "completed": false
+                },
+                {
+                  "title": "Pay rent",
+                  "completed": true
+                },
+                {
+                  "title": "Call Sam",
+                  "completed": false
+                }
+              ]
+            }
+          }
         },
         "probes": []
        }
@@ -8894,9 +9036,24 @@
          }
         ],
         "expect": {
-         "result": "{\"view\":\"active\",\"itemsLeft\":2,\"completedCount\":1,\"todos\":[{\"title\":\"Buy milk\",\"completed\":false},{\"title\":\"Call Sam\",\"completed\":false}]}",
-         "errorExpected": false,
-         "errorCode": ""
+          "kind": "returns",
+          "model": {
+            "value": {
+              "view": "active",
+              "itemsLeft": 2,
+              "completedCount": 1,
+              "todos": [
+                {
+                  "title": "Buy milk",
+                  "completed": false
+                },
+                {
+                  "title": "Call Sam",
+                  "completed": false
+                }
+              ]
+            }
+          }
         },
         "probes": []
        }
@@ -8934,9 +9091,28 @@
          }
         ],
         "expect": {
-         "result": "{\"view\":\"all\",\"itemsLeft\":2,\"completedCount\":1,\"todos\":[{\"title\":\"Buy milk\",\"completed\":false},{\"title\":\"Pay rent\",\"completed\":true},{\"title\":\"Call Sam\",\"completed\":false}]}",
-         "errorExpected": false,
-         "errorCode": ""
+          "kind": "returns",
+          "model": {
+            "value": {
+              "view": "all",
+              "itemsLeft": 2,
+              "completedCount": 1,
+              "todos": [
+                {
+                  "title": "Buy milk",
+                  "completed": false
+                },
+                {
+                  "title": "Pay rent",
+                  "completed": true
+                },
+                {
+                  "title": "Call Sam",
+                  "completed": false
+                }
+              ]
+            }
+          }
         },
         "probes": []
        }
@@ -8974,9 +9150,20 @@
          }
         ],
         "expect": {
-         "result": "{\"view\":\"completed\",\"itemsLeft\":2,\"completedCount\":1,\"todos\":[{\"title\":\"Pay rent\",\"completed\":true}]}",
-         "errorExpected": false,
-         "errorCode": ""
+          "kind": "returns",
+          "model": {
+            "value": {
+              "view": "completed",
+              "itemsLeft": 2,
+              "completedCount": 1,
+              "todos": [
+                {
+                  "title": "Pay rent",
+                  "completed": true
+                }
+              ]
+            }
+          }
         },
         "probes": []
        }
@@ -9014,9 +9201,28 @@
          }
         ],
         "expect": {
-         "result": "{\"view\":\"all\",\"itemsLeft\":2,\"completedCount\":1,\"todos\":[{\"title\":\"Buy milk\",\"completed\":false},{\"title\":\"Pay rent\",\"completed\":true},{\"title\":\"Call Sam\",\"completed\":false}]}",
-         "errorExpected": false,
-         "errorCode": ""
+          "kind": "returns",
+          "model": {
+            "value": {
+              "view": "all",
+              "itemsLeft": 2,
+              "completedCount": 1,
+              "todos": [
+                {
+                  "title": "Buy milk",
+                  "completed": false
+                },
+                {
+                  "title": "Pay rent",
+                  "completed": true
+                },
+                {
+                  "title": "Call Sam",
+                  "completed": false
+                }
+              ]
+            }
+          }
         },
         "probes": []
        }
@@ -9054,9 +9260,28 @@
          }
         ],
         "expect": {
-         "result": "{\"view\":\"all\",\"itemsLeft\":2,\"completedCount\":1,\"todos\":[{\"title\":\"Buy milk\",\"completed\":false},{\"title\":\"Pay rent\",\"completed\":true},{\"title\":\"Call Sam\",\"completed\":false}]}",
-         "errorExpected": false,
-         "errorCode": ""
+          "kind": "returns",
+          "model": {
+            "value": {
+              "view": "all",
+              "itemsLeft": 2,
+              "completedCount": 1,
+              "todos": [
+                {
+                  "title": "Buy milk",
+                  "completed": false
+                },
+                {
+                  "title": "Pay rent",
+                  "completed": true
+                },
+                {
+                  "title": "Call Sam",
+                  "completed": false
+                }
+              ]
+            }
+          }
         },
         "probes": []
        }
@@ -9104,9 +9329,12 @@
          }
         ],
         "expect": {
-         "result": "{\"itemsLeft\":2}",
-         "errorExpected": false,
-         "errorCode": ""
+          "kind": "returns",
+          "model": {
+            "value": {
+              "itemsLeft": 2
+            }
+          }
         },
         "probes": []
        }
@@ -9154,9 +9382,12 @@
          }
         ],
         "expect": {
-         "result": "{\"itemsLeft\":1}",
-         "errorExpected": false,
-         "errorCode": ""
+          "kind": "returns",
+          "model": {
+            "value": {
+              "itemsLeft": 1
+            }
+          }
         },
         "probes": []
        }
@@ -9204,9 +9435,12 @@
          }
         ],
         "expect": {
-         "result": "{\"itemsLeft\":1}",
-         "errorExpected": false,
-         "errorCode": ""
+          "kind": "returns",
+          "model": {
+            "value": {
+              "itemsLeft": 1
+            }
+          }
         },
         "probes": []
        }
@@ -9234,9 +9468,12 @@
          }
         ],
         "expect": {
-         "result": "{\"itemsLeft\":2}",
-         "errorExpected": false,
-         "errorCode": ""
+          "kind": "returns",
+          "model": {
+            "value": {
+              "itemsLeft": 2
+            }
+          }
         },
         "probes": []
        }
@@ -9264,9 +9501,12 @@
          }
         ],
         "expect": {
-         "result": "{\"itemsLeft\":0}",
-         "errorExpected": false,
-         "errorCode": ""
+          "kind": "returns",
+          "model": {
+            "value": {
+              "itemsLeft": 0
+            }
+          }
         },
         "probes": []
        }
@@ -9304,9 +9544,12 @@
          }
         ],
         "expect": {
-         "result": "{\"itemsLeft\":1}",
-         "errorExpected": false,
-         "errorCode": ""
+          "kind": "returns",
+          "model": {
+            "value": {
+              "itemsLeft": 1
+            }
+          }
         },
         "probes": []
        }
@@ -9334,9 +9577,12 @@
          }
         ],
         "expect": {
-         "result": "{\"itemsLeft\":1}",
-         "errorExpected": false,
-         "errorCode": ""
+          "kind": "returns",
+          "model": {
+            "value": {
+              "itemsLeft": 1
+            }
+          }
         },
         "probes": []
        }
@@ -9364,9 +9610,12 @@
          }
         ],
         "expect": {
-         "result": "{\"itemsLeft\":2}",
-         "errorExpected": false,
-         "errorCode": ""
+          "kind": "returns",
+          "model": {
+            "value": {
+              "itemsLeft": 2
+            }
+          }
         },
         "probes": []
        }
@@ -9404,9 +9653,17 @@
          }
         ],
         "expect": {
-         "result": "{\"accepted\":true,\"todo\":{\"title\":\"Write report\",\"completed\":false},\"itemsLeft\":2}",
-         "errorExpected": false,
-         "errorCode": ""
+          "kind": "returns",
+          "model": {
+            "value": {
+              "accepted": true,
+              "todo": {
+                "title": "Write report",
+                "completed": false
+              },
+              "itemsLeft": 2
+            }
+          }
         },
         "probes": []
        },
@@ -9448,9 +9705,12 @@
          }
         ],
         "expect": {
-         "result": "{\"itemsLeft\":2}",
-         "errorExpected": false,
-         "errorCode": ""
+          "kind": "returns",
+          "model": {
+            "value": {
+              "itemsLeft": 2
+            }
+          }
         },
         "probes": []
        },
@@ -9482,9 +9742,12 @@
          }
         ],
         "expect": {
-         "result": "{\"itemsLeft\":1}",
-         "errorExpected": false,
-         "errorCode": ""
+          "kind": "returns",
+          "model": {
+            "value": {
+              "itemsLeft": 1
+            }
+          }
         },
         "probes": []
        },
@@ -9526,9 +9789,12 @@
          }
         ],
         "expect": {
-         "result": "{\"itemsLeft\":0}",
-         "errorExpected": false,
-         "errorCode": ""
+          "kind": "returns",
+          "model": {
+            "value": {
+              "itemsLeft": 0
+            }
+          }
         },
         "probes": []
        },
@@ -9550,9 +9816,12 @@
          }
         ],
         "expect": {
-         "result": "{\"itemsLeft\":1}",
-         "errorExpected": false,
-         "errorCode": ""
+          "kind": "returns",
+          "model": {
+            "value": {
+              "itemsLeft": 1
+            }
+          }
         },
         "probes": []
        },
@@ -9574,9 +9843,12 @@
          }
         ],
         "expect": {
-         "result": "{\"itemsLeft\":1}",
-         "errorExpected": false,
-         "errorCode": ""
+          "kind": "returns",
+          "model": {
+            "value": {
+              "itemsLeft": 1
+            }
+          }
         },
         "probes": []
        }
@@ -9614,9 +9886,17 @@
          }
         ],
         "expect": {
-         "result": "{\"accepted\":true,\"todo\":{\"title\":\"Write report\",\"completed\":false},\"itemsLeft\":2}",
-         "errorExpected": false,
-         "errorCode": ""
+          "kind": "returns",
+          "model": {
+            "value": {
+              "accepted": true,
+              "todo": {
+                "title": "Write report",
+                "completed": false
+              },
+              "itemsLeft": 2
+            }
+          }
         },
         "probes": []
        },
@@ -9658,9 +9938,12 @@
          }
         ],
         "expect": {
-         "result": "{\"itemsLeft\":2}",
-         "errorExpected": false,
-         "errorCode": ""
+          "kind": "returns",
+          "model": {
+            "value": {
+              "itemsLeft": 2
+            }
+          }
         },
         "probes": []
        },
@@ -9692,9 +9975,12 @@
          }
         ],
         "expect": {
-         "result": "{\"itemsLeft\":1}",
-         "errorExpected": false,
-         "errorCode": ""
+          "kind": "returns",
+          "model": {
+            "value": {
+              "itemsLeft": 1
+            }
+          }
         },
         "probes": []
        },
@@ -9736,9 +10022,12 @@
          }
         ],
         "expect": {
-         "result": "{\"itemsLeft\":0}",
-         "errorExpected": false,
-         "errorCode": ""
+          "kind": "returns",
+          "model": {
+            "value": {
+              "itemsLeft": 0
+            }
+          }
         },
         "probes": []
        },
@@ -9760,9 +10049,12 @@
          }
         ],
         "expect": {
-         "result": "{\"itemsLeft\":1}",
-         "errorExpected": false,
-         "errorCode": ""
+          "kind": "returns",
+          "model": {
+            "value": {
+              "itemsLeft": 1
+            }
+          }
         },
         "probes": []
        },
@@ -9784,9 +10076,12 @@
          }
         ],
         "expect": {
-         "result": "{\"itemsLeft\":1}",
-         "errorExpected": false,
-         "errorCode": ""
+          "kind": "returns",
+          "model": {
+            "value": {
+              "itemsLeft": 1
+            }
+          }
         },
         "probes": []
        }
@@ -9824,9 +10119,17 @@
          }
         ],
         "expect": {
-         "result": "{\"accepted\":true,\"todo\":{\"title\":\"Write report\",\"completed\":false},\"itemsLeft\":2}",
-         "errorExpected": false,
-         "errorCode": ""
+          "kind": "returns",
+          "model": {
+            "value": {
+              "accepted": true,
+              "todo": {
+                "title": "Write report",
+                "completed": false
+              },
+              "itemsLeft": 2
+            }
+          }
         },
         "probes": []
        },
@@ -9868,9 +10171,12 @@
          }
         ],
         "expect": {
-         "result": "{\"itemsLeft\":2}",
-         "errorExpected": false,
-         "errorCode": ""
+          "kind": "returns",
+          "model": {
+            "value": {
+              "itemsLeft": 2
+            }
+          }
         },
         "probes": []
        },
@@ -9902,9 +10208,12 @@
          }
         ],
         "expect": {
-         "result": "{\"itemsLeft\":1}",
-         "errorExpected": false,
-         "errorCode": ""
+          "kind": "returns",
+          "model": {
+            "value": {
+              "itemsLeft": 1
+            }
+          }
         },
         "probes": []
        },
@@ -9946,9 +10255,12 @@
          }
         ],
         "expect": {
-         "result": "{\"itemsLeft\":0}",
-         "errorExpected": false,
-         "errorCode": ""
+          "kind": "returns",
+          "model": {
+            "value": {
+              "itemsLeft": 0
+            }
+          }
         },
         "probes": []
        },
@@ -9970,9 +10282,12 @@
          }
         ],
         "expect": {
-         "result": "{\"itemsLeft\":1}",
-         "errorExpected": false,
-         "errorCode": ""
+          "kind": "returns",
+          "model": {
+            "value": {
+              "itemsLeft": 1
+            }
+          }
         },
         "probes": []
        },
@@ -9994,9 +10309,12 @@
          }
         ],
         "expect": {
-         "result": "{\"itemsLeft\":1}",
-         "errorExpected": false,
-         "errorCode": ""
+          "kind": "returns",
+          "model": {
+            "value": {
+              "itemsLeft": 1
+            }
+          }
         },
         "probes": []
        }
@@ -10034,9 +10352,17 @@
          }
         ],
         "expect": {
-         "result": "{\"accepted\":true,\"todo\":{\"title\":\"Write report\",\"completed\":false},\"itemsLeft\":2}",
-         "errorExpected": false,
-         "errorCode": ""
+          "kind": "returns",
+          "model": {
+            "value": {
+              "accepted": true,
+              "todo": {
+                "title": "Write report",
+                "completed": false
+              },
+              "itemsLeft": 2
+            }
+          }
         },
         "probes": []
        },
@@ -10078,9 +10404,12 @@
          }
         ],
         "expect": {
-         "result": "{\"itemsLeft\":2}",
-         "errorExpected": false,
-         "errorCode": ""
+          "kind": "returns",
+          "model": {
+            "value": {
+              "itemsLeft": 2
+            }
+          }
         },
         "probes": []
        },
@@ -10112,9 +10441,12 @@
          }
         ],
         "expect": {
-         "result": "{\"itemsLeft\":1}",
-         "errorExpected": false,
-         "errorCode": ""
+          "kind": "returns",
+          "model": {
+            "value": {
+              "itemsLeft": 1
+            }
+          }
         },
         "probes": []
        },
@@ -10156,9 +10488,12 @@
          }
         ],
         "expect": {
-         "result": "{\"itemsLeft\":0}",
-         "errorExpected": false,
-         "errorCode": ""
+          "kind": "returns",
+          "model": {
+            "value": {
+              "itemsLeft": 0
+            }
+          }
         },
         "probes": []
        },
@@ -10180,9 +10515,12 @@
          }
         ],
         "expect": {
-         "result": "{\"itemsLeft\":1}",
-         "errorExpected": false,
-         "errorCode": ""
+          "kind": "returns",
+          "model": {
+            "value": {
+              "itemsLeft": 1
+            }
+          }
         },
         "probes": []
        },
@@ -10204,9 +10542,12 @@
          }
         ],
         "expect": {
-         "result": "{\"itemsLeft\":1}",
-         "errorExpected": false,
-         "errorCode": ""
+          "kind": "returns",
+          "model": {
+            "value": {
+              "itemsLeft": 1
+            }
+          }
         },
         "probes": []
        }
@@ -10244,9 +10585,17 @@
          }
         ],
         "expect": {
-         "result": "{\"accepted\":true,\"todo\":{\"title\":\"Write report\",\"completed\":false},\"itemsLeft\":2}",
-         "errorExpected": false,
-         "errorCode": ""
+          "kind": "returns",
+          "model": {
+            "value": {
+              "accepted": true,
+              "todo": {
+                "title": "Write report",
+                "completed": false
+              },
+              "itemsLeft": 2
+            }
+          }
         },
         "probes": []
        },
@@ -10288,9 +10637,12 @@
          }
         ],
         "expect": {
-         "result": "{\"itemsLeft\":2}",
-         "errorExpected": false,
-         "errorCode": ""
+          "kind": "returns",
+          "model": {
+            "value": {
+              "itemsLeft": 2
+            }
+          }
         },
         "probes": []
        },
@@ -10322,9 +10674,12 @@
          }
         ],
         "expect": {
-         "result": "{\"itemsLeft\":1}",
-         "errorExpected": false,
-         "errorCode": ""
+          "kind": "returns",
+          "model": {
+            "value": {
+              "itemsLeft": 1
+            }
+          }
         },
         "probes": []
        },
@@ -10366,9 +10721,12 @@
          }
         ],
         "expect": {
-         "result": "{\"itemsLeft\":0}",
-         "errorExpected": false,
-         "errorCode": ""
+          "kind": "returns",
+          "model": {
+            "value": {
+              "itemsLeft": 0
+            }
+          }
         },
         "probes": []
        },
@@ -10390,9 +10748,12 @@
          }
         ],
         "expect": {
-         "result": "{\"itemsLeft\":1}",
-         "errorExpected": false,
-         "errorCode": ""
+          "kind": "returns",
+          "model": {
+            "value": {
+              "itemsLeft": 1
+            }
+          }
         },
         "probes": []
        },
@@ -10414,9 +10775,12 @@
          }
         ],
         "expect": {
-         "result": "{\"itemsLeft\":1}",
-         "errorExpected": false,
-         "errorCode": ""
+          "kind": "returns",
+          "model": {
+            "value": {
+              "itemsLeft": 1
+            }
+          }
         },
         "probes": []
        }
@@ -10454,9 +10818,17 @@
          }
         ],
         "expect": {
-         "result": "{\"accepted\":true,\"todo\":{\"title\":\"Write report\",\"completed\":false},\"itemsLeft\":2}",
-         "errorExpected": false,
-         "errorCode": ""
+          "kind": "returns",
+          "model": {
+            "value": {
+              "accepted": true,
+              "todo": {
+                "title": "Write report",
+                "completed": false
+              },
+              "itemsLeft": 2
+            }
+          }
         },
         "probes": []
        },
@@ -10498,9 +10870,12 @@
          }
         ],
         "expect": {
-         "result": "{\"itemsLeft\":2}",
-         "errorExpected": false,
-         "errorCode": ""
+          "kind": "returns",
+          "model": {
+            "value": {
+              "itemsLeft": 2
+            }
+          }
         },
         "probes": []
        },
@@ -10532,9 +10907,12 @@
          }
         ],
         "expect": {
-         "result": "{\"itemsLeft\":1}",
-         "errorExpected": false,
-         "errorCode": ""
+          "kind": "returns",
+          "model": {
+            "value": {
+              "itemsLeft": 1
+            }
+          }
         },
         "probes": []
        },
@@ -10576,9 +10954,12 @@
          }
         ],
         "expect": {
-         "result": "{\"itemsLeft\":0}",
-         "errorExpected": false,
-         "errorCode": ""
+          "kind": "returns",
+          "model": {
+            "value": {
+              "itemsLeft": 0
+            }
+          }
         },
         "probes": []
        },
@@ -10600,9 +10981,12 @@
          }
         ],
         "expect": {
-         "result": "{\"itemsLeft\":1}",
-         "errorExpected": false,
-         "errorCode": ""
+          "kind": "returns",
+          "model": {
+            "value": {
+              "itemsLeft": 1
+            }
+          }
         },
         "probes": []
        },
@@ -10624,9 +11008,12 @@
          }
         ],
         "expect": {
-         "result": "{\"itemsLeft\":1}",
-         "errorExpected": false,
-         "errorCode": ""
+          "kind": "returns",
+          "model": {
+            "value": {
+              "itemsLeft": 1
+            }
+          }
         },
         "probes": []
        }
@@ -10664,9 +11051,17 @@
          }
         ],
         "expect": {
-         "result": "{\"accepted\":true,\"todo\":{\"title\":\"Write report\",\"completed\":false},\"itemsLeft\":2}",
-         "errorExpected": false,
-         "errorCode": ""
+          "kind": "returns",
+          "model": {
+            "value": {
+              "accepted": true,
+              "todo": {
+                "title": "Write report",
+                "completed": false
+              },
+              "itemsLeft": 2
+            }
+          }
         },
         "probes": []
        },
@@ -10708,9 +11103,12 @@
          }
         ],
         "expect": {
-         "result": "{\"itemsLeft\":2}",
-         "errorExpected": false,
-         "errorCode": ""
+          "kind": "returns",
+          "model": {
+            "value": {
+              "itemsLeft": 2
+            }
+          }
         },
         "probes": []
        },
@@ -10742,9 +11140,12 @@
          }
         ],
         "expect": {
-         "result": "{\"itemsLeft\":1}",
-         "errorExpected": false,
-         "errorCode": ""
+          "kind": "returns",
+          "model": {
+            "value": {
+              "itemsLeft": 1
+            }
+          }
         },
         "probes": []
        },
@@ -10786,9 +11187,12 @@
          }
         ],
         "expect": {
-         "result": "{\"itemsLeft\":0}",
-         "errorExpected": false,
-         "errorCode": ""
+          "kind": "returns",
+          "model": {
+            "value": {
+              "itemsLeft": 0
+            }
+          }
         },
         "probes": []
        },
@@ -10810,9 +11214,12 @@
          }
         ],
         "expect": {
-         "result": "{\"itemsLeft\":1}",
-         "errorExpected": false,
-         "errorCode": ""
+          "kind": "returns",
+          "model": {
+            "value": {
+              "itemsLeft": 1
+            }
+          }
         },
         "probes": []
        },
@@ -10834,9 +11241,12 @@
          }
         ],
         "expect": {
-         "result": "{\"itemsLeft\":1}",
-         "errorExpected": false,
-         "errorCode": ""
+          "kind": "returns",
+          "model": {
+            "value": {
+              "itemsLeft": 1
+            }
+          }
         },
         "probes": []
        }
@@ -10874,9 +11284,17 @@
          }
         ],
         "expect": {
-         "result": "{\"accepted\":true,\"todo\":{\"title\":\"Write report\",\"completed\":false},\"itemsLeft\":2}",
-         "errorExpected": false,
-         "errorCode": ""
+          "kind": "returns",
+          "model": {
+            "value": {
+              "accepted": true,
+              "todo": {
+                "title": "Write report",
+                "completed": false
+              },
+              "itemsLeft": 2
+            }
+          }
         },
         "probes": []
        },
@@ -10918,9 +11336,12 @@
          }
         ],
         "expect": {
-         "result": "{\"itemsLeft\":2}",
-         "errorExpected": false,
-         "errorCode": ""
+          "kind": "returns",
+          "model": {
+            "value": {
+              "itemsLeft": 2
+            }
+          }
         },
         "probes": []
        },
@@ -10952,9 +11373,12 @@
          }
         ],
         "expect": {
-         "result": "{\"itemsLeft\":1}",
-         "errorExpected": false,
-         "errorCode": ""
+          "kind": "returns",
+          "model": {
+            "value": {
+              "itemsLeft": 1
+            }
+          }
         },
         "probes": []
        },
@@ -10996,9 +11420,12 @@
          }
         ],
         "expect": {
-         "result": "{\"itemsLeft\":0}",
-         "errorExpected": false,
-         "errorCode": ""
+          "kind": "returns",
+          "model": {
+            "value": {
+              "itemsLeft": 0
+            }
+          }
         },
         "probes": []
        },
@@ -11020,9 +11447,12 @@
          }
         ],
         "expect": {
-         "result": "{\"itemsLeft\":1}",
-         "errorExpected": false,
-         "errorCode": ""
+          "kind": "returns",
+          "model": {
+            "value": {
+              "itemsLeft": 1
+            }
+          }
         },
         "probes": []
        },
@@ -11044,9 +11474,12 @@
          }
         ],
         "expect": {
-         "result": "{\"itemsLeft\":1}",
-         "errorExpected": false,
-         "errorCode": ""
+          "kind": "returns",
+          "model": {
+            "value": {
+              "itemsLeft": 1
+            }
+          }
         },
         "probes": []
        }
@@ -11084,9 +11517,18 @@
          }
         ],
         "expect": {
-         "result": "{\"accepted\":false,\"todo\":{\"id\":\"\",\"title\":\"\",\"completed\":false},\"itemsLeft\":2}",
-         "errorExpected": false,
-         "errorCode": ""
+          "kind": "returns",
+          "model": {
+            "value": {
+              "accepted": false,
+              "todo": {
+                "id": "",
+                "title": "",
+                "completed": false
+              },
+              "itemsLeft": 2
+            }
+          }
         },
         "probes": []
        },
@@ -11128,9 +11570,12 @@
          }
         ],
         "expect": {
-         "result": "{\"itemsLeft\":2}",
-         "errorExpected": false,
-         "errorCode": ""
+          "kind": "returns",
+          "model": {
+            "value": {
+              "itemsLeft": 2
+            }
+          }
         },
         "probes": []
        },
@@ -11162,9 +11607,12 @@
          }
         ],
         "expect": {
-         "result": "{\"itemsLeft\":1}",
-         "errorExpected": false,
-         "errorCode": ""
+          "kind": "returns",
+          "model": {
+            "value": {
+              "itemsLeft": 1
+            }
+          }
         },
         "probes": []
        },
@@ -11206,9 +11654,12 @@
          }
         ],
         "expect": {
-         "result": "{\"itemsLeft\":0}",
-         "errorExpected": false,
-         "errorCode": ""
+          "kind": "returns",
+          "model": {
+            "value": {
+              "itemsLeft": 0
+            }
+          }
         },
         "probes": []
        },
@@ -11230,9 +11681,12 @@
          }
         ],
         "expect": {
-         "result": "{\"itemsLeft\":1}",
-         "errorExpected": false,
-         "errorCode": ""
+          "kind": "returns",
+          "model": {
+            "value": {
+              "itemsLeft": 1
+            }
+          }
         },
         "probes": []
        },
@@ -11254,9 +11708,12 @@
          }
         ],
         "expect": {
-         "result": "{\"itemsLeft\":1}",
-         "errorExpected": false,
-         "errorCode": ""
+          "kind": "returns",
+          "model": {
+            "value": {
+              "itemsLeft": 1
+            }
+          }
         },
         "probes": []
        }
@@ -11298,9 +11755,13 @@
          }
         ],
         "expect": {
-         "result": "{\"title\":\"Buy oat milk\",\"completed\":false}",
-         "errorExpected": false,
-         "errorCode": ""
+          "kind": "returns",
+          "model": {
+            "value": {
+              "title": "Buy oat milk",
+              "completed": false
+            }
+          }
         },
         "probes": [
          {
@@ -11320,9 +11781,17 @@
            }
           ],
           "expect": {
-           "result": "{\"todos\":[{\"title\":\"Buy oat milk\",\"completed\":false}]}",
-           "errorExpected": false,
-           "errorCode": ""
+            "kind": "returns",
+            "model": {
+              "value": {
+                "todos": [
+                  {
+                    "title": "Buy oat milk",
+                    "completed": false
+                  }
+                ]
+              }
+            }
           }
          }
         ]
@@ -11343,9 +11812,12 @@
          }
         ],
         "expect": {
-         "result": "{\"count\":1}",
-         "errorExpected": false,
-         "errorCode": ""
+          "kind": "returns",
+          "model": {
+            "value": {
+              "count": 1
+            }
+          }
         },
         "probes": []
        }
@@ -11371,9 +11843,12 @@
          }
         ],
         "expect": {
-         "result": "{\"count\":0}",
-         "errorExpected": false,
-         "errorCode": ""
+          "kind": "returns",
+          "model": {
+            "value": {
+              "count": 0
+            }
+          }
         },
         "probes": []
        }
@@ -11399,9 +11874,25 @@
          }
         ],
         "expect": {
-         "result": "{\"todos\":[{\"title\":\"Pay rent\",\"completed\":false},{\"title\":\"Call mum\",\"completed\":true},{\"title\":\"Book flights\",\"completed\":false}]}",
-         "errorExpected": false,
-         "errorCode": ""
+          "kind": "returns",
+          "model": {
+            "value": {
+              "todos": [
+                {
+                  "title": "Pay rent",
+                  "completed": false
+                },
+                {
+                  "title": "Call mum",
+                  "completed": true
+                },
+                {
+                  "title": "Book flights",
+                  "completed": false
+                }
+              ]
+            }
+          }
         },
         "probes": []
        },
@@ -11431,9 +11922,25 @@
          }
         ],
         "expect": {
-         "result": "{\"todos\":[{\"title\":\"Pay rent\",\"completed\":false},{\"title\":\"Call mum\",\"completed\":true},{\"title\":\"Book flights\",\"completed\":false}]}",
-         "errorExpected": false,
-         "errorCode": ""
+          "kind": "returns",
+          "model": {
+            "value": {
+              "todos": [
+                {
+                  "title": "Pay rent",
+                  "completed": false
+                },
+                {
+                  "title": "Call mum",
+                  "completed": true
+                },
+                {
+                  "title": "Book flights",
+                  "completed": false
+                }
+              ]
+            }
+          }
         },
         "probes": []
        },
@@ -11453,9 +11960,12 @@
          }
         ],
         "expect": {
-         "result": "{\"count\":2}",
-         "errorExpected": false,
-         "errorCode": ""
+          "kind": "returns",
+          "model": {
+            "value": {
+              "count": 2
+            }
+          }
         },
         "probes": []
        }
@@ -11501,9 +12011,8 @@
          }
         ],
         "expect": {
-         "result": "",
-         "errorExpected": false,
-         "errorCode": ""
+          "kind": "succeeds",
+          "model": {}
         },
         "probes": [
          {
@@ -11523,9 +12032,17 @@
            }
           ],
           "expect": {
-           "result": "{\"todos\":[{\"title\":\"Draft final agenda\",\"completed\":false}]}",
-           "errorExpected": false,
-           "errorCode": ""
+            "kind": "returns",
+            "model": {
+              "value": {
+                "todos": [
+                  {
+                    "title": "Draft final agenda",
+                    "completed": false
+                  }
+                ]
+              }
+            }
           }
          }
         ]
@@ -11546,9 +12063,12 @@
          }
         ],
         "expect": {
-         "result": "{\"count\":1}",
-         "errorExpected": false,
-         "errorCode": ""
+          "kind": "returns",
+          "model": {
+            "value": {
+              "count": 1
+            }
+          }
         },
         "probes": []
        }
@@ -11584,9 +12104,8 @@
          }
         ],
         "expect": {
-         "result": "",
-         "errorExpected": false,
-         "errorCode": ""
+          "kind": "succeeds",
+          "model": {}
         },
         "probes": [
          {
@@ -11606,9 +12125,12 @@
            }
           ],
           "expect": {
-           "result": "{\"todos\":[]}",
-           "errorExpected": false,
-           "errorCode": ""
+            "kind": "returns",
+            "model": {
+              "value": {
+                "todos": []
+              }
+            }
           }
          }
         ]
@@ -11629,9 +12151,12 @@
          }
         ],
         "expect": {
-         "result": "{\"count\":0}",
-         "errorExpected": false,
-         "errorCode": ""
+          "kind": "returns",
+          "model": {
+            "value": {
+              "count": 0
+            }
+          }
         },
         "probes": []
        }
@@ -11667,9 +12192,13 @@
          }
         ],
         "expect": {
-         "result": "{\"title\":\"Draft agenda\",\"completed\":false}",
-         "errorExpected": false,
-         "errorCode": ""
+          "kind": "returns",
+          "model": {
+            "value": {
+              "title": "Draft agenda",
+              "completed": false
+            }
+          }
         },
         "probes": null
        },
@@ -11709,9 +12238,8 @@
          }
         ],
         "expect": {
-         "result": "",
-         "errorExpected": false,
-         "errorCode": ""
+          "kind": "succeeds",
+          "model": {}
         },
         "probes": null
        },
@@ -11741,9 +12269,8 @@
          }
         ],
         "expect": {
-         "result": "",
-         "errorExpected": false,
-         "errorCode": ""
+          "kind": "succeeds",
+          "model": {}
         },
         "probes": null
        },
@@ -11783,9 +12310,8 @@
          }
         ],
         "expect": {
-         "result": "",
-         "errorExpected": false,
-         "errorCode": ""
+          "kind": "succeeds",
+          "model": {}
         },
         "probes": null
        },
@@ -11815,9 +12341,8 @@
          }
         ],
         "expect": {
-         "result": "",
-         "errorExpected": false,
-         "errorCode": ""
+          "kind": "succeeds",
+          "model": {}
         },
         "probes": null
        },
@@ -11837,9 +12362,8 @@
          }
         ],
         "expect": {
-         "result": "",
-         "errorExpected": false,
-         "errorCode": ""
+          "kind": "succeeds",
+          "model": {}
         },
         "probes": [
          {
@@ -11859,9 +12383,12 @@
            }
           ],
           "expect": {
-           "result": "{\"todos\":[]}",
-           "errorExpected": false,
-           "errorCode": ""
+            "kind": "returns",
+            "model": {
+              "value": {
+                "todos": []
+              }
+            }
           }
          }
         ]
@@ -11882,9 +12409,12 @@
          }
         ],
         "expect": {
-         "result": "{\"count\":0}",
-         "errorExpected": false,
-         "errorCode": ""
+          "kind": "returns",
+          "model": {
+            "value": {
+              "count": 0
+            }
+          }
         },
         "probes": []
        }
@@ -11930,9 +12460,8 @@
          }
         ],
         "expect": {
-         "result": "",
-         "errorExpected": false,
-         "errorCode": ""
+          "kind": "succeeds",
+          "model": {}
         },
         "probes": [
          {
@@ -11952,9 +12481,21 @@
            }
           ],
           "expect": {
-           "result": "{\"todos\":[{\"title\":\"Draft agenda\",\"completed\":true},{\"title\":\"Book room\",\"completed\":false}]}",
-           "errorExpected": false,
-           "errorCode": ""
+            "kind": "returns",
+            "model": {
+              "value": {
+                "todos": [
+                  {
+                    "title": "Draft agenda",
+                    "completed": true
+                  },
+                  {
+                    "title": "Book room",
+                    "completed": false
+                  }
+                ]
+              }
+            }
           }
          }
         ]
@@ -11975,9 +12516,12 @@
          }
         ],
         "expect": {
-         "result": "{\"count\":1}",
-         "errorExpected": false,
-         "errorCode": ""
+          "kind": "returns",
+          "model": {
+            "value": {
+              "count": 1
+            }
+          }
         },
         "probes": []
        }
@@ -12003,9 +12547,12 @@
          }
         ],
         "expect": {
-         "result": "{\"count\":0}",
-         "errorExpected": false,
-         "errorCode": ""
+          "kind": "returns",
+          "model": {
+            "value": {
+              "count": 0
+            }
+          }
         },
         "probes": null
        },
@@ -12035,9 +12582,8 @@
          }
         ],
         "expect": {
-         "result": "",
-         "errorExpected": false,
-         "errorCode": ""
+          "kind": "succeeds",
+          "model": {}
         },
         "probes": [
          {
@@ -12057,9 +12603,21 @@
            }
           ],
           "expect": {
-           "result": "{\"todos\":[{\"title\":\"Draft agenda\",\"completed\":false},{\"title\":\"Book room\",\"completed\":false}]}",
-           "errorExpected": false,
-           "errorCode": ""
+            "kind": "returns",
+            "model": {
+              "value": {
+                "todos": [
+                  {
+                    "title": "Draft agenda",
+                    "completed": false
+                  },
+                  {
+                    "title": "Book room",
+                    "completed": false
+                  }
+                ]
+              }
+            }
           }
          }
         ]
@@ -12080,9 +12638,12 @@
          }
         ],
         "expect": {
-         "result": "{\"count\":2}",
-         "errorExpected": false,
-         "errorCode": ""
+          "kind": "returns",
+          "model": {
+            "value": {
+              "count": 2
+            }
+          }
         },
         "probes": []
        }
@@ -12108,9 +12669,12 @@
          }
         ],
         "expect": {
-         "result": "{\"count\":1}",
-         "errorExpected": false,
-         "errorCode": ""
+          "kind": "returns",
+          "model": {
+            "value": {
+              "count": 1
+            }
+          }
         },
         "probes": null
        },
@@ -12140,9 +12704,8 @@
          }
         ],
         "expect": {
-         "result": "",
-         "errorExpected": false,
-         "errorCode": ""
+          "kind": "succeeds",
+          "model": {}
         },
         "probes": [
          {
@@ -12162,9 +12725,21 @@
            }
           ],
           "expect": {
-           "result": "{\"todos\":[{\"title\":\"Draft agenda\",\"completed\":true},{\"title\":\"Book room\",\"completed\":true}]}",
-           "errorExpected": false,
-           "errorCode": ""
+            "kind": "returns",
+            "model": {
+              "value": {
+                "todos": [
+                  {
+                    "title": "Draft agenda",
+                    "completed": true
+                  },
+                  {
+                    "title": "Book room",
+                    "completed": true
+                  }
+                ]
+              }
+            }
           }
          }
         ]
@@ -12185,9 +12760,12 @@
          }
         ],
         "expect": {
-         "result": "{\"count\":0}",
-         "errorExpected": false,
-         "errorCode": ""
+          "kind": "returns",
+          "model": {
+            "value": {
+              "count": 0
+            }
+          }
         },
         "probes": []
        }
@@ -12223,9 +12801,8 @@
          }
         ],
         "expect": {
-         "result": "",
-         "errorExpected": false,
-         "errorCode": ""
+          "kind": "succeeds",
+          "model": {}
         },
         "probes": [
          {
@@ -12245,9 +12822,17 @@
            }
           ],
           "expect": {
-           "result": "{\"todos\":[{\"title\":\"Book room\",\"completed\":false}]}",
-           "errorExpected": false,
-           "errorCode": ""
+            "kind": "returns",
+            "model": {
+              "value": {
+                "todos": [
+                  {
+                    "title": "Book room",
+                    "completed": false
+                  }
+                ]
+              }
+            }
           }
          }
         ]
@@ -12268,9 +12853,12 @@
          }
         ],
         "expect": {
-         "result": "{\"count\":1}",
-         "errorExpected": false,
-         "errorCode": ""
+          "kind": "returns",
+          "model": {
+            "value": {
+              "count": 1
+            }
+          }
         },
         "probes": []
        }
@@ -12296,9 +12884,25 @@
          }
         ],
         "expect": {
-         "result": "{\"todos\":[{\"title\":\"Pay rent\",\"completed\":false},{\"title\":\"Call mum\",\"completed\":true},{\"title\":\"Book flights\",\"completed\":false}]}",
-         "errorExpected": false,
-         "errorCode": ""
+          "kind": "returns",
+          "model": {
+            "value": {
+              "todos": [
+                {
+                  "title": "Pay rent",
+                  "completed": false
+                },
+                {
+                  "title": "Call mum",
+                  "completed": true
+                },
+                {
+                  "title": "Book flights",
+                  "completed": false
+                }
+              ]
+            }
+          }
         },
         "probes": []
        },
@@ -12328,9 +12932,21 @@
          }
         ],
         "expect": {
-         "result": "{\"todos\":[{\"title\":\"Pay rent\",\"completed\":false},{\"title\":\"Book flights\",\"completed\":false}]}",
-         "errorExpected": false,
-         "errorCode": ""
+          "kind": "returns",
+          "model": {
+            "value": {
+              "todos": [
+                {
+                  "title": "Pay rent",
+                  "completed": false
+                },
+                {
+                  "title": "Book flights",
+                  "completed": false
+                }
+              ]
+            }
+          }
         },
         "probes": []
        }
@@ -12356,9 +12972,25 @@
          }
         ],
         "expect": {
-         "result": "{\"todos\":[{\"title\":\"Pay rent\",\"completed\":false},{\"title\":\"Call mum\",\"completed\":true},{\"title\":\"Book flights\",\"completed\":false}]}",
-         "errorExpected": false,
-         "errorCode": ""
+          "kind": "returns",
+          "model": {
+            "value": {
+              "todos": [
+                {
+                  "title": "Pay rent",
+                  "completed": false
+                },
+                {
+                  "title": "Call mum",
+                  "completed": true
+                },
+                {
+                  "title": "Book flights",
+                  "completed": false
+                }
+              ]
+            }
+          }
         },
         "probes": []
        },
@@ -12378,9 +13010,12 @@
          }
         ],
         "expect": {
-         "result": "{\"count\":2}",
-         "errorExpected": false,
-         "errorCode": ""
+          "kind": "returns",
+          "model": {
+            "value": {
+              "count": 2
+            }
+          }
         },
         "probes": []
        }
@@ -12406,9 +13041,25 @@
          }
         ],
         "expect": {
-         "result": "{\"todos\":[{\"title\":\"Water plants\",\"completed\":false},{\"title\":\"Send invoice\",\"completed\":true},{\"title\":\"Renew passport\",\"completed\":false}]}",
-         "errorExpected": false,
-         "errorCode": ""
+          "kind": "returns",
+          "model": {
+            "value": {
+              "todos": [
+                {
+                  "title": "Water plants",
+                  "completed": false
+                },
+                {
+                  "title": "Send invoice",
+                  "completed": true
+                },
+                {
+                  "title": "Renew passport",
+                  "completed": false
+                }
+              ]
+            }
+          }
         },
         "probes": []
        },
@@ -12428,9 +13079,12 @@
          }
         ],
         "expect": {
-         "result": "{\"count\":2}",
-         "errorExpected": false,
-         "errorCode": ""
+          "kind": "returns",
+          "model": {
+            "value": {
+              "count": 2
+            }
+          }
         },
         "probes": []
        }
@@ -12456,9 +13110,8 @@
          }
         ],
         "expect": {
-         "result": "",
-         "errorExpected": false,
-         "errorCode": ""
+          "kind": "succeeds",
+          "model": {}
         },
         "probes": [
          {
@@ -12478,9 +13131,17 @@
            }
           ],
           "expect": {
-           "result": "{\"todos\":[{\"title\":\"Water plants\",\"completed\":false}]}",
-           "errorExpected": false,
-           "errorCode": ""
+            "kind": "returns",
+            "model": {
+              "value": {
+                "todos": [
+                  {
+                    "title": "Water plants",
+                    "completed": false
+                  }
+                ]
+              }
+            }
           }
          }
         ]
@@ -12501,9 +13162,12 @@
          }
         ],
         "expect": {
-         "result": "{\"count\":1}",
-         "errorExpected": false,
-         "errorCode": ""
+          "kind": "returns",
+          "model": {
+            "value": {
+              "count": 1
+            }
+          }
         },
         "probes": []
        }
@@ -12529,9 +13193,12 @@
          }
         ],
         "expect": {
-         "result": "{\"count\":2}",
-         "errorExpected": false,
-         "errorCode": ""
+          "kind": "returns",
+          "model": {
+            "value": {
+              "count": 2
+            }
+          }
         },
         "probes": []
        }
@@ -12557,9 +13224,25 @@
          }
         ],
         "expect": {
-         "result": "{\"todos\":[{\"title\":\"Pay rent\",\"completed\":false},{\"title\":\"Call mum\",\"completed\":true},{\"title\":\"Book flights\",\"completed\":false}]}",
-         "errorExpected": false,
-         "errorCode": ""
+          "kind": "returns",
+          "model": {
+            "value": {
+              "todos": [
+                {
+                  "title": "Pay rent",
+                  "completed": false
+                },
+                {
+                  "title": "Call mum",
+                  "completed": true
+                },
+                {
+                  "title": "Book flights",
+                  "completed": false
+                }
+              ]
+            }
+          }
         },
         "probes": []
        },
@@ -12589,9 +13272,17 @@
          }
         ],
         "expect": {
-         "result": "{\"todos\":[{\"title\":\"Call mum\",\"completed\":true}]}",
-         "errorExpected": false,
-         "errorCode": ""
+          "kind": "returns",
+          "model": {
+            "value": {
+              "todos": [
+                {
+                  "title": "Call mum",
+                  "completed": true
+                }
+              ]
+            }
+          }
         },
         "probes": []
        },
@@ -12611,9 +13302,12 @@
          }
         ],
         "expect": {
-         "result": "{\"count\":2}",
-         "errorExpected": false,
-         "errorCode": ""
+          "kind": "returns",
+          "model": {
+            "value": {
+              "count": 2
+            }
+          }
         },
         "probes": []
        }
@@ -12639,9 +13333,25 @@
          }
         ],
         "expect": {
-         "result": "{\"todos\":[{\"title\":\"Pay rent\",\"completed\":false},{\"title\":\"Call mum\",\"completed\":true},{\"title\":\"Book flights\",\"completed\":false}]}",
-         "errorExpected": false,
-         "errorCode": ""
+          "kind": "returns",
+          "model": {
+            "value": {
+              "todos": [
+                {
+                  "title": "Pay rent",
+                  "completed": false
+                },
+                {
+                  "title": "Call mum",
+                  "completed": true
+                },
+                {
+                  "title": "Book flights",
+                  "completed": false
+                }
+              ]
+            }
+          }
         },
         "probes": []
        },
@@ -12671,9 +13381,21 @@
          }
         ],
         "expect": {
-         "result": "{\"todos\":[{\"title\":\"Pay rent\",\"completed\":false},{\"title\":\"Book flights\",\"completed\":false}]}",
-         "errorExpected": false,
-         "errorCode": ""
+          "kind": "returns",
+          "model": {
+            "value": {
+              "todos": [
+                {
+                  "title": "Pay rent",
+                  "completed": false
+                },
+                {
+                  "title": "Book flights",
+                  "completed": false
+                }
+              ]
+            }
+          }
         },
         "probes": []
        },
@@ -12693,9 +13415,12 @@
          }
         ],
         "expect": {
-         "result": "{\"count\":2}",
-         "errorExpected": false,
-         "errorCode": ""
+          "kind": "returns",
+          "model": {
+            "value": {
+              "count": 2
+            }
+          }
         },
         "probes": []
        }
@@ -12741,9 +13466,8 @@
          }
         ],
         "expect": {
-         "result": "",
-         "errorExpected": false,
-         "errorCode": ""
+          "kind": "succeeds",
+          "model": {}
         },
         "probes": [
          {
@@ -12763,9 +13487,17 @@
            }
           ],
           "expect": {
-           "result": "{\"todos\":[{\"title\":\"Draft final agenda\",\"completed\":false}]}",
-           "errorExpected": false,
-           "errorCode": ""
+            "kind": "returns",
+            "model": {
+              "value": {
+                "todos": [
+                  {
+                    "title": "Draft final agenda",
+                    "completed": false
+                  }
+                ]
+              }
+            }
           }
          }
         ]
@@ -12786,9 +13518,12 @@
          }
         ],
         "expect": {
-         "result": "{\"count\":1}",
-         "errorExpected": false,
-         "errorCode": ""
+          "kind": "returns",
+          "model": {
+            "value": {
+              "count": 1
+            }
+          }
         },
         "probes": []
        }
@@ -12824,9 +13559,8 @@
          }
         ],
         "expect": {
-         "result": "",
-         "errorExpected": false,
-         "errorCode": ""
+          "kind": "succeeds",
+          "model": {}
         },
         "probes": [
          {
@@ -12846,9 +13580,12 @@
            }
           ],
           "expect": {
-           "result": "{\"todos\":[]}",
-           "errorExpected": false,
-           "errorCode": ""
+            "kind": "returns",
+            "model": {
+              "value": {
+                "todos": []
+              }
+            }
           }
          }
         ]
@@ -12869,9 +13606,12 @@
          }
         ],
         "expect": {
-         "result": "{\"count\":0}",
-         "errorExpected": false,
-         "errorCode": ""
+          "kind": "returns",
+          "model": {
+            "value": {
+              "count": 0
+            }
+          }
         },
         "probes": []
        }
@@ -12907,9 +13647,8 @@
          }
         ],
         "expect": {
-         "result": "",
-         "errorExpected": false,
-         "errorCode": ""
+          "kind": "succeeds",
+          "model": {}
         },
         "probes": [
          {
@@ -12929,9 +13668,17 @@
            }
           ],
           "expect": {
-           "result": "{\"todos\":[{\"title\":\"Book room\",\"completed\":false}]}",
-           "errorExpected": false,
-           "errorCode": ""
+            "kind": "returns",
+            "model": {
+              "value": {
+                "todos": [
+                  {
+                    "title": "Book room",
+                    "completed": false
+                  }
+                ]
+              }
+            }
           }
          }
         ]
@@ -12952,9 +13699,12 @@
          }
         ],
         "expect": {
-         "result": "{\"count\":1}",
-         "errorExpected": false,
-         "errorCode": ""
+          "kind": "returns",
+          "model": {
+            "value": {
+              "count": 1
+            }
+          }
         },
         "probes": []
        }
@@ -13000,9 +13750,8 @@
          }
         ],
         "expect": {
-         "result": "",
-         "errorExpected": false,
-         "errorCode": ""
+          "kind": "succeeds",
+          "model": {}
         },
         "probes": [
          {
@@ -13022,9 +13771,17 @@
            }
           ],
           "expect": {
-           "result": "{\"todos\":[{\"title\":\"Draft agenda\",\"completed\":false}]}",
-           "errorExpected": false,
-           "errorCode": ""
+            "kind": "returns",
+            "model": {
+              "value": {
+                "todos": [
+                  {
+                    "title": "Draft agenda",
+                    "completed": false
+                  }
+                ]
+              }
+            }
           }
          }
         ]
@@ -13045,9 +13802,12 @@
          }
         ],
         "expect": {
-         "result": "{\"count\":1}",
-         "errorExpected": false,
-         "errorCode": ""
+          "kind": "returns",
+          "model": {
+            "value": {
+              "count": 1
+            }
+          }
         },
         "probes": []
        }
@@ -13083,9 +13843,8 @@
          }
         ],
         "expect": {
-         "result": "",
-         "errorExpected": false,
-         "errorCode": ""
+          "kind": "succeeds",
+          "model": {}
         },
         "probes": [
          {
@@ -13105,9 +13864,21 @@
            }
           ],
           "expect": {
-           "result": "{\"todos\":[{\"title\":\"Draft agenda\",\"completed\":true},{\"title\":\"Book room\",\"completed\":true}]}",
-           "errorExpected": false,
-           "errorCode": ""
+            "kind": "returns",
+            "model": {
+              "value": {
+                "todos": [
+                  {
+                    "title": "Draft agenda",
+                    "completed": true
+                  },
+                  {
+                    "title": "Book room",
+                    "completed": true
+                  }
+                ]
+              }
+            }
           }
          }
         ]
@@ -13128,9 +13899,12 @@
          }
         ],
         "expect": {
-         "result": "{\"count\":0}",
-         "errorExpected": false,
-         "errorCode": ""
+          "kind": "returns",
+          "model": {
+            "value": {
+              "count": 0
+            }
+          }
         },
         "probes": []
        }
@@ -13156,9 +13930,8 @@
          }
         ],
         "expect": {
-         "result": "",
-         "errorExpected": false,
-         "errorCode": ""
+          "kind": "succeeds",
+          "model": {}
         },
         "probes": [
          {
@@ -13178,9 +13951,17 @@
            }
           ],
           "expect": {
-           "result": "{\"todos\":[{\"title\":\"Book room\",\"completed\":false}]}",
-           "errorExpected": false,
-           "errorCode": ""
+            "kind": "returns",
+            "model": {
+              "value": {
+                "todos": [
+                  {
+                    "title": "Book room",
+                    "completed": false
+                  }
+                ]
+              }
+            }
           }
          }
         ]
@@ -13201,9 +13982,12 @@
          }
         ],
         "expect": {
-         "result": "{\"count\":1}",
-         "errorExpected": false,
-         "errorCode": ""
+          "kind": "returns",
+          "model": {
+            "value": {
+              "count": 1
+            }
+          }
         },
         "probes": []
        }
@@ -13239,9 +14023,13 @@
          }
         ],
         "expect": {
-         "result": "{\"title\":\"Order stickers\",\"completed\":false}",
-         "errorExpected": false,
-         "errorCode": ""
+          "kind": "returns",
+          "model": {
+            "value": {
+              "title": "Order stickers",
+              "completed": false
+            }
+          }
         },
         "probes": [
          {
@@ -13261,9 +14049,17 @@
            }
           ],
           "expect": {
-           "result": "{\"todos\":[{\"title\":\"Order stickers\",\"completed\":false}]}",
-           "errorExpected": false,
-           "errorCode": ""
+            "kind": "returns",
+            "model": {
+              "value": {
+                "todos": [
+                  {
+                    "title": "Order stickers",
+                    "completed": false
+                  }
+                ]
+              }
+            }
           }
          }
         ]
@@ -13284,9 +14080,12 @@
          }
         ],
         "expect": {
-         "result": "{\"count\":1}",
-         "errorExpected": false,
-         "errorCode": ""
+          "kind": "returns",
+          "model": {
+            "value": {
+              "count": 1
+            }
+          }
         },
         "probes": []
        }
@@ -13312,9 +14111,12 @@
          }
         ],
         "expect": {
-         "result": "{\"count\":0}",
-         "errorExpected": false,
-         "errorCode": ""
+          "kind": "returns",
+          "model": {
+            "value": {
+              "count": 0
+            }
+          }
         },
         "probes": []
        }

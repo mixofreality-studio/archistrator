@@ -31,6 +31,7 @@ import type {
 } from '../../../contracts/adapters';
 import type {
   ActivityDiagram,
+  ExpectView,
   ActivityNode,
   Layer,
   ProbeView,
@@ -47,6 +48,7 @@ import type {
 import type { StepDetail, StepStatus } from '../../flow/DynamicViewFlow';
 import { valueSummary } from '../primitives/valueTree.ts';
 import { altLabelsForStep } from '../../../contracts/realization.ts';
+import { assertNever } from '../../../contracts/exhaustive.ts';
 
 /** The committed models the reading joins against (any may be absent). */
 export interface ScenarioContext {
@@ -117,11 +119,27 @@ export interface InputRow {
 }
 
 export type ExpectRow =
-  | { kind: 'result'; text: string }
-  | { kind: 'error'; text: string }
-  /** bound with no stated result (a void op, or a gap the gate reads). */
-  | { kind: 'none' }
+  | ExpectView
+  /** the step is not bound at all. */
   | { kind: 'missing' };
+
+/**
+ * An expectation as a reader says it: the value a `returns` expects, `fails with <code>` ('any
+ * error' while the contract names no code), or `succeeds`. A closed switch, so a new variant fails
+ * the typecheck here.
+ */
+export function expectText(e: ExpectView): string {
+  switch (e.kind) {
+    case 'returns':
+      return e.value;
+    case 'fails':
+      return `fails with ${e.code.length > 0 ? e.code : 'any error'}`;
+    case 'succeeds':
+      return 'succeeds';
+    default:
+      return assertNever(e);
+  }
+}
 
 export interface StimulusRow {
   seq: number;
@@ -349,12 +367,7 @@ function argList(args: readonly TestArgView[]): string {
 }
 
 function probeText(p: ProbeView): string {
-  const outcome = p.expect.errorExpected
-    ? ` → error ${p.expect.errorCode}`
-    : p.expect.result.length > 0
-      ? ` → ${p.expect.result}`
-      : '';
-  return `${p.component}.${p.operation}(${argList(p.inputs)})${outcome}`;
+  return `${p.component}.${p.operation}(${argList(p.inputs)}) → ${expectText(p.expect)}`;
 }
 
 function proofFor(node: string, step: StepBindingView | undefined): Proof {
@@ -412,15 +425,7 @@ function stimulusRow(
     named(a.name, a.schemaRef.replace(/^#\/\$defs\//, ''));
   }
 
-  let expect: ExpectRow;
-  if (step === undefined) expect = { kind: 'missing' };
-  else if (step.expect.errorExpected)
-    expect = {
-      kind: 'error',
-      text: step.expect.errorCode.length > 0 ? step.expect.errorCode : 'any error',
-    };
-  else if (step.expect.result.length > 0) expect = { kind: 'result', text: step.expect.result };
-  else expect = { kind: 'none' };
+  const expect: ExpectRow = step === undefined ? { kind: 'missing' } : step.expect;
 
   const outputs: Expectation[] = st.outcome.expectedOutputs.map((o) => ({
     node: o.node,
@@ -469,7 +474,8 @@ function stimulusRow(
     } else {
       if (op.length === 0) missing.push('operation');
       for (const i of inputs) if (i.value === undefined) missing.push(`input ${i.name}`);
-      if (expect.kind === 'none' && (sig?.result ?? '').length > 0) missing.push('expected result');
+      if (expect.kind === 'succeeds' && (sig?.result ?? '').length > 0)
+        missing.push('expected result');
       for (const e of [...outputs, ...states]) {
         if (e.proof.kind === 'missing') missing.push(`proof for “${e.text}”`);
       }
@@ -516,6 +522,19 @@ interface Pending {
 
 const TIMER_PERSON: PersonView = { id: 'time-event', role: 'Timer' };
 
+/** The step caption's plain reading of an expectation: a returns value said as one line. */
+function summarizeExpect(e: ExpectView): ExpectView {
+  switch (e.kind) {
+    case 'returns':
+      return { kind: 'returns', value: valueSummary(e.value) };
+    case 'fails':
+    case 'succeeds':
+      return e;
+    default:
+      return assertNever(e);
+  }
+}
+
 function stepDetail(row: StimulusRow, step: StepBindingView | undefined): StepDetail {
   const proves = [
     ...row.outputs.map((o) => `output ${o.text}${o.to.length > 0 ? ` → ${o.to}` : ''}`),
@@ -534,11 +553,7 @@ function stepDetail(row: StimulusRow, step: StepBindingView | undefined): StepDe
           : a.name,
       value: valueSummary(a.value),
     })),
-    ...(expect !== undefined && expect.result.length > 0
-      ? { result: valueSummary(expect.result) }
-      : {}),
-    errorExpected: expect?.errorExpected ?? false,
-    ...(expect !== undefined && expect.errorCode.length > 0 ? { errorCode: expect.errorCode } : {}),
+    ...(expect !== undefined ? { expect: summarizeExpect(expect) } : {}),
     ...(proves.length > 0 ? { assertion: proves.join(' · ') } : {}),
   };
 }

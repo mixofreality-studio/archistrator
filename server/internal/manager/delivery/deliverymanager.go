@@ -15152,8 +15152,100 @@ func argValueText(v projectstate.TestArgValue) string {
 	return ""
 }
 
-func expectToContract(e projectstate.TestExpect) TestExpectView {
-	return TestExpectView{Result: e.Result, ErrorExpected: e.ErrorExpected, ErrorCode: e.ErrorCode}
+// expectToContract carries a recorded expectation onto the view as the same closed sum: a returns
+// keeps its value as JSON text, a fails its error code, a succeeds nothing.
+func expectToContract(e projectstate.Expect) ExpectView {
+	switch t := e.(type) {
+	case *projectstate.Returns:
+		var b bytes.Buffer
+		if json.Compact(&b, t.Value) != nil {
+			return &ReturnsView{Value: string(t.Value)}
+		}
+		return &ReturnsView{Value: b.String()}
+	case *projectstate.Fails:
+		return &FailsView{Code: t.Code}
+	case *projectstate.Succeeds:
+		return &SucceedsView{}
+	case nil:
+		return nil
+	}
+	return nil
+}
+
+// MarshalJSON writes the step with its expect as the {"kind","model"} envelope the wire contract
+// declares: a sum held in an interface field would otherwise encode as the bare variant.
+func (s StepBindingView) MarshalJSON() ([]byte, error) {
+	expect, err := MarshalExpectView(s.Expect)
+	if err != nil {
+		return nil, err
+	}
+	return json.Marshal(struct {
+		Seq          int64           `json:"seq"`
+		Operation    string          `json:"operation"`
+		Inputs       []TestArgView   `json:"inputs"`
+		Expect       json.RawMessage `json:"expect"`
+		Probes       []ProbeView     `json:"probes"`
+		Unobservable []string        `json:"unobservable"`
+		Hook         bool            `json:"hook"`
+	}{s.Seq, s.Operation, s.Inputs, expect, s.Probes, s.Unobservable, s.Hook})
+}
+
+// UnmarshalJSON is MarshalJSON's inverse (a view crosses a Temporal boundary as JSON).
+func (s *StepBindingView) UnmarshalJSON(raw []byte) error {
+	var aux struct {
+		Seq          int64           `json:"seq"`
+		Operation    string          `json:"operation"`
+		Inputs       []TestArgView   `json:"inputs"`
+		Expect       json.RawMessage `json:"expect"`
+		Probes       []ProbeView     `json:"probes"`
+		Unobservable []string        `json:"unobservable"`
+		Hook         bool            `json:"hook"`
+	}
+	if err := json.Unmarshal(raw, &aux); err != nil {
+		return err
+	}
+	expect, err := UnmarshalExpectView(aux.Expect)
+	if err != nil {
+		return fmt.Errorf("step %d expect: %w", aux.Seq, err)
+	}
+	*s = StepBindingView{Seq: aux.Seq, Operation: aux.Operation, Inputs: aux.Inputs, Expect: expect,
+		Probes: aux.Probes, Unobservable: aux.Unobservable, Hook: aux.Hook}
+	return nil
+}
+
+// MarshalJSON writes the probe with its expect as the {"kind","model"} envelope.
+func (p ProbeView) MarshalJSON() ([]byte, error) {
+	expect, err := MarshalExpectView(p.Expect)
+	if err != nil {
+		return nil, err
+	}
+	return json.Marshal(struct {
+		For       string          `json:"for"`
+		Component string          `json:"component"`
+		Operation string          `json:"operation"`
+		Inputs    []TestArgView   `json:"inputs"`
+		Expect    json.RawMessage `json:"expect"`
+	}{p.For, p.Component, p.Operation, p.Inputs, expect})
+}
+
+// UnmarshalJSON is MarshalJSON's inverse.
+func (p *ProbeView) UnmarshalJSON(raw []byte) error {
+	var aux struct {
+		For       string          `json:"for"`
+		Component string          `json:"component"`
+		Operation string          `json:"operation"`
+		Inputs    []TestArgView   `json:"inputs"`
+		Expect    json.RawMessage `json:"expect"`
+	}
+	if err := json.Unmarshal(raw, &aux); err != nil {
+		return err
+	}
+	expect, err := UnmarshalExpectView(aux.Expect)
+	if err != nil {
+		return fmt.Errorf("probe %s.%s expect: %w", aux.Component, aux.Operation, err)
+	}
+	*p = ProbeView{For: aux.For, Component: aux.Component, Operation: aux.Operation, Inputs: aux.Inputs, Expect: expect}
+	return nil
 }
 
 func nonNilStrings(s []string) []string {

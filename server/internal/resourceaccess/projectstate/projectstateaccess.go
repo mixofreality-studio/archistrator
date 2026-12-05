@@ -6198,7 +6198,7 @@ type DefectRecord struct {
 	Note       string     `json:"note,omitempty"`
 }
 
-// CheckRun, CheckResult, TestArg, TestExpect, Probe, StepBinding, SkipReason and
+// CheckRun, CheckResult, TestArg, Expect, Probe, StepBinding, SkipReason and
 // ScenarioBinding are GENERATED from $defs (contract.gen.go): a CheckRun is one venue
 // run of a task's computed checks (agent task spec; it replaces the deterministic
 // component testing wave's TestRun), recorded by the venue; a
@@ -14706,6 +14706,135 @@ func (a *TestArg) UnmarshalJSON(raw []byte) error {
 		return err
 	}
 	*a = TestArg{Name: aux.Name, Value: v, SchemaRef: aux.SchemaRef}
+	return nil
+}
+
+// decodeExpect strictly decodes an expect's {"kind","model"} envelope into one of the Expect variants.
+func decodeExpect(raw []byte, what string) (Expect, error) {
+	return decodeSum(raw, what, newExpectForKind)
+}
+
+// MarshalJSON writes the step with its expect (and before) as {"kind","model"} envelopes.
+func (b StepBinding) MarshalJSON() ([]byte, error) {
+	expect, err := MarshalExpect(b.Expect)
+	if err != nil {
+		return nil, err
+	}
+	var before json.RawMessage
+	if b.Before != nil {
+		if before, err = MarshalExpect(*b.Before); err != nil {
+			return nil, err
+		}
+	}
+	return json.Marshal(struct {
+		Seq       int             `json:"seq"`
+		Operation string          `json:"operation"`
+		Inputs    []TestArg       `json:"inputs"`
+		Expect    json.RawMessage `json:"expect"`
+		Probes    []Probe         `json:"probes"`
+		Before    json.RawMessage `json:"before,omitempty"`
+	}{b.Seq, b.Operation, b.Inputs, expect, b.Probes, before})
+}
+
+// UnmarshalJSON strictly decodes a step, its expect and before each through the Expect envelope.
+func (b *StepBinding) UnmarshalJSON(raw []byte) error {
+	var aux struct {
+		Seq       int             `json:"seq"`
+		Operation string          `json:"operation"`
+		Inputs    []TestArg       `json:"inputs"`
+		Expect    json.RawMessage `json:"expect"`
+		Probes    []Probe         `json:"probes"`
+		Before    json.RawMessage `json:"before"`
+	}
+	if err := decodeStrictJSON(raw, &aux); err != nil {
+		return err
+	}
+	what := fmt.Sprintf("step %d (%s)", aux.Seq, aux.Operation)
+	expect, err := decodeExpect(aux.Expect, what+" expect")
+	if err != nil {
+		return err
+	}
+	var before *Expect
+	if len(aux.Before) > 0 {
+		v, err := decodeExpect(aux.Before, what+" before")
+		if err != nil {
+			return err
+		}
+		before = &v
+	}
+	*b = StepBinding{Seq: aux.Seq, Operation: aux.Operation, Inputs: aux.Inputs, Expect: expect, Probes: aux.Probes, Before: before}
+	return nil
+}
+
+// MarshalJSON writes the probe with its expect as a {"kind","model"} envelope.
+func (p Probe) MarshalJSON() ([]byte, error) {
+	expect, err := MarshalExpect(p.Expect)
+	if err != nil {
+		return nil, err
+	}
+	return json.Marshal(struct {
+		For       string          `json:"for"`
+		Component string          `json:"component"`
+		Operation string          `json:"operation"`
+		Inputs    []TestArg       `json:"inputs"`
+		Expect    json.RawMessage `json:"expect"`
+		As        *string         `json:"as,omitempty"`
+	}{p.For, p.Component, p.Operation, p.Inputs, expect, p.As})
+}
+
+// UnmarshalJSON strictly decodes a probe, its expect through the Expect envelope.
+func (p *Probe) UnmarshalJSON(raw []byte) error {
+	var aux struct {
+		For       string          `json:"for"`
+		Component string          `json:"component"`
+		Operation string          `json:"operation"`
+		Inputs    []TestArg       `json:"inputs"`
+		Expect    json.RawMessage `json:"expect"`
+		As        *string         `json:"as"`
+	}
+	if err := decodeStrictJSON(raw, &aux); err != nil {
+		return err
+	}
+	expect, err := decodeExpect(aux.Expect, fmt.Sprintf("probe %s.%s expect", aux.Component, aux.Operation))
+	if err != nil {
+		return err
+	}
+	*p = Probe{For: aux.For, Component: aux.Component, Operation: aux.Operation, Inputs: aux.Inputs, Expect: expect, As: aux.As}
+	return nil
+}
+
+// MarshalJSON writes the arrange call with its expect as a {"kind","model"} envelope.
+func (c ContractCall) MarshalJSON() ([]byte, error) {
+	expect, err := MarshalExpect(c.Expect)
+	if err != nil {
+		return nil, err
+	}
+	return json.Marshal(struct {
+		Component string          `json:"component"`
+		Operation string          `json:"operation"`
+		Inputs    []TestArg       `json:"inputs"`
+		Expect    json.RawMessage `json:"expect"`
+		As        *string         `json:"as,omitempty"`
+	}{c.Component, c.Operation, c.Inputs, expect, c.As})
+}
+
+// UnmarshalJSON strictly decodes an arrange call, its expect through the Expect envelope.
+func (c *ContractCall) UnmarshalJSON(raw []byte) error {
+	var aux struct {
+		Component string          `json:"component"`
+		Operation string          `json:"operation"`
+		Inputs    []TestArg       `json:"inputs"`
+		Expect    json.RawMessage `json:"expect"`
+		As        *string         `json:"as"`
+	}
+	if err := decodeStrictJSON(raw, &aux); err != nil {
+		return err
+	}
+	expect, err := decodeExpect(aux.Expect, fmt.Sprintf("arrange call %s.%s expect", aux.Component, aux.Operation))
+	if err != nil {
+		return err
+	}
+	*c = ContractCall{Component: aux.Component, Operation: aux.Operation, Inputs: aux.Inputs, Expect: expect, As: aux.As}
 	return nil
 }
 

@@ -88,7 +88,8 @@ import ChevronLeftIcon from '@mui/icons-material/ChevronLeft';
 import ChevronRightIcon from '@mui/icons-material/ChevronRight';
 import ChatBubbleOutlineIcon from '@mui/icons-material/ChatBubbleOutline';
 import type { DynamicViewModel, SequencedCall } from '../../contracts/adapters';
-import type { ActivityNodeKind } from '../../contracts/types';
+import type { ActivityNodeKind, ExpectView } from '../../contracts/types';
+import { assertNever } from '../../contracts/exhaustive.ts';
 import { UI_IDENTIFIERS } from '../../utilities/constants/UIIdentifiers';
 import { useTokens } from '../../utilities/theme/ThemeContext';
 import type { Tokens } from '../../utilities/theme/themes';
@@ -348,13 +349,38 @@ function build(
   return { nodes, edges, colors, usedLayers, placed };
 }
 
+/** One step's expectation as a caption field, a closed switch over the Expect kinds. */
+function ExpectDetail({ e, t }: { e: ExpectView; t: Tokens }): ReactNode {
+  switch (e.kind) {
+    case 'returns':
+      return (
+        <DetailField c={t.committedText} label="Returns" t={t}>
+          {e.value}
+        </DetailField>
+      );
+    case 'fails':
+      return (
+        <DetailField c={t.dangerFg} label="Expected to fail with" t={t}>
+          {e.code.length > 0 ? e.code : 'an error (no specific code)'}
+        </DetailField>
+      );
+    case 'succeeds':
+      return (
+        <DetailField label="Expected to" t={t}>
+          succeed
+        </DetailField>
+      );
+    default:
+      return assertNever(e);
+  }
+}
+
 /** The controls + caption for the current call in the sequence. */
 /** Per-step concrete detail for the caption (test views): inputs → expected. */
 export interface StepDetail {
   inputs: { name: string; value: string }[];
-  result?: string;
-  errorExpected: boolean;
-  errorCode?: string;
+  /** The step's expectation (a returns value already summarised); absent when the step is unbound. */
+  expect?: ExpectView;
   assertion?: string;
 }
 
@@ -593,17 +619,7 @@ function StepBar({
                 </Box>
               </DetailField>
             ) : null}
-            {detail.errorExpected ? (
-              <DetailField c={t.dangerFg} label="Expected to fail with" t={t}>
-                {detail.errorCode !== undefined && detail.errorCode.length > 0
-                  ? detail.errorCode
-                  : 'an error (no specific code)'}
-              </DetailField>
-            ) : detail.result !== undefined && detail.result.length > 0 ? (
-              <DetailField c={t.committedText} label="Returns" t={t}>
-                {detail.result}
-              </DetailField>
-            ) : null}
+            {detail.expect !== undefined ? <ExpectDetail e={detail.expect} t={t} /> : null}
             {detail.assertion !== undefined && detail.assertion.length > 0 ? (
               <DetailField label="Checks that" t={t}>
                 {detail.assertion}

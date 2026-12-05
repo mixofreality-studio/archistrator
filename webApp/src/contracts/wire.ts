@@ -111,7 +111,7 @@ import type {
   ScenarioView,
   StepBindingView,
   TestArgView,
-  TestExpectView,
+  ExpectView,
   TestRunPanelView,
   TestRunPanelMember,
   TaskSpecView,
@@ -827,8 +827,17 @@ function mapTestArg(w: Schemas['DeliveryTestArgView']): TestArgView {
   return { name: w.name, value: w.value, schemaRef: w.schemaRef };
 }
 
-function mapTestExpect(w: Schemas['DeliveryTestExpectView']): TestExpectView {
-  return { result: w.result, errorExpected: w.errorExpected, errorCode: w.errorCode };
+function mapExpect(w: Schemas['DeliveryExpectView']): ExpectView {
+  switch (w.kind) {
+    case 'returns':
+      return { kind: 'returns', value: w.model.value };
+    case 'fails':
+      return { kind: 'fails', code: w.model.code };
+    case 'succeeds':
+      return { kind: 'succeeds' };
+    default:
+      return assertNever(w);
+  }
 }
 
 function mapProbe(w: Schemas['DeliveryProbeView']): ProbeView {
@@ -837,7 +846,7 @@ function mapProbe(w: Schemas['DeliveryProbeView']): ProbeView {
     component: w.component,
     operation: w.operation,
     inputs: arr(w.inputs).map(mapTestArg),
-    expect: mapTestExpect(w.expect),
+    expect: mapExpect(w.expect),
   };
 }
 
@@ -846,7 +855,7 @@ function mapStepBinding(w: Schemas['DeliveryStepBindingView']): StepBindingView 
     seq: w.seq,
     operation: w.operation,
     inputs: arr(w.inputs).map(mapTestArg),
-    expect: mapTestExpect(w.expect),
+    expect: mapExpect(w.expect),
     probes: arr(w.probes).map(mapProbe),
     unobservable: arr(w.unobservable),
     hook: w.hook,

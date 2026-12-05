@@ -833,6 +833,28 @@ export interface components {
       policy?: components['schemas']['DeliveryReviewPolicyInput'];
       preset: string;
     };
+    /** @description The outcome a step, probe or arrange call asserts, as a {kind, model} envelope: returns (the operation's result contains the value, a subset match), fails (the operation fails with the error code; an empty code is legal only while the contract declares no error model) or succeeds (a void operation returns without error). */
+    DeliveryExpectView:
+      | {
+          /** @constant */
+          kind: 'returns';
+          model: components['schemas']['DeliveryReturnsView'];
+        }
+      | {
+          /** @constant */
+          kind: 'fails';
+          model: components['schemas']['DeliveryFailsView'];
+        }
+      | {
+          /** @constant */
+          kind: 'succeeds';
+          model: components['schemas']['DeliverySucceedsView'];
+        };
+    /** @enum {string} */
+    DeliveryExpectViewKind: 'returns' | 'fails' | 'succeeds';
+    DeliveryFailsView: {
+      code: string;
+    };
     /** @enum {integer} */
     DeliveryFailureReason: 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11;
     DeliveryFinding: {
@@ -940,7 +962,7 @@ export interface components {
     DeliveryPipelinePhase: 0 | 1 | 2 | 3 | 4 | 5;
     DeliveryProbeView: {
       component: string;
-      expect: components['schemas']['DeliveryTestExpectView'];
+      expect: components['schemas']['DeliveryExpectView'];
       for: string;
       inputs: null | components['schemas']['DeliveryTestArgView'][];
       operation: string;
@@ -1078,6 +1100,10 @@ export interface components {
       content: string;
       contentBytes?: number;
       title: string;
+    };
+    DeliveryReturnsView: {
+      /** @description The expected result value as JSON text. */
+      value: string;
     };
     DeliveryReviewCommentReply: {
       at: string;
@@ -1286,7 +1312,7 @@ export interface components {
       version: components['schemas']['DeliveryVersion'];
     };
     DeliveryStepBindingView: {
-      expect: components['schemas']['DeliveryTestExpectView'];
+      expect: components['schemas']['DeliveryExpectView'];
       hook: boolean;
       inputs: null | components['schemas']['DeliveryTestArgView'][];
       operation: string;
@@ -1301,6 +1327,7 @@ export interface components {
       startedAt?: string;
       toolUseId: string;
     };
+    DeliverySucceedsView: Record<string, never>;
     DeliveryTaskAttempt: {
       actor?: string;
       attempt: number;
@@ -1445,11 +1472,6 @@ export interface components {
       name: string;
       schemaRef: string;
       value: string;
-    };
-    DeliveryTestExpectView: {
-      errorCode: string;
-      errorExpected: boolean;
-      result: string;
     };
     /** @description One projected scenario joined with its result in a test run: the title and guards from the projection, the status/duration/refs from results.json, and the artifact path of the go test -json stream (outputRef) its output is filtered from. */
     DeliveryTestRunScenarioView: {

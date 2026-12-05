@@ -99,6 +99,8 @@ const OUTPUT_NAMES = {
   // the PM coverage view's door cell, a sealed sum {kind, model}; string-valued, so the wire
   // value IS the discriminant the webApp switches on.
   DeliveryCoverageDoorKind: 'CoverageDoorKind',
+  // a step's expectation, a sealed sum {kind, model} (returns | fails | succeeds); string-valued.
+  DeliveryExpectViewKind: 'ExpectViewKind',
 };
 
 /** Groups of OAS schema names known (verified by one-off comparison against
@@ -191,6 +193,8 @@ const UNVERIFIED_MECHANICAL = new Set([
   'RoutingDirective',
   // the coverage view's door discriminant (client | none | pendingArchitecture): new, no hand table.
   'CoverageDoorKind',
+  // the expectation's discriminant (returns | fails | succeeds): new, no hand table.
+  'ExpectViewKind',
 ]);
 
 function splitWords(name) {

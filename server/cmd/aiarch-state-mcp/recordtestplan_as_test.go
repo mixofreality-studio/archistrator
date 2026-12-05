@@ -15,7 +15,7 @@ import (
 
 const arrangeAsRecord = `{"component":"todoListManager","principals":{"owner":{"subject":"u1","roles":["member"]}},` +
 	`"bindings":[{"scenario":"s1","arrange":[{"kind":"contractCall","model":{"component":"todoListManager",` +
-	`"operation":"CreateList","inputs":[],"expect":{"result":"","errorExpected":false,"errorCode":""},"as":"owner"}}],"steps":[]}]}`
+	`"operation":"CreateList","inputs":[],"expect":{"kind":"succeeds","model":{}},"as":"owner"}}],"steps":[]}]}`
 
 // arrangeAs returns the `as` of the first binding's first arrange call.
 func arrangeAs(t *testing.T, plan *projectstate.TestPlanRecord) *string {

@@ -476,6 +476,9 @@ var contractFieldDescriptions = map[reflect.Type]map[string]string{
 		"open":         "True iff the project's one construction pump ({projectId}:nextActivity) has a RUNNING execution now. A pump cascading between activities reads as open (it continues as new under the same id). False when no pump has run for the project, or the last one closed (it drained quiet, was paused, or failed).",
 		"runStartedAt": "When the pump's CURRENT run started. A cascading pump starts a new run for every activity it dispatches, so this is the current run's start, not the cascade's. Omitted when the pump is not open.",
 	},
+	reflect.TypeFor[mgr.ReturnsView](): {
+		"value": "The expected result value as JSON text.",
+	},
 	reflect.TypeFor[mgr.ReviewRosterSeat](): {
 		"actor":    "The agent or person filling that role for this round.",
 		"required": "Whether the round could not be decided passed without this reviewer's verdict.",

@@ -8,7 +8,8 @@ import FormControl from '@mui/material/FormControl';
 import Select from '@mui/material/Select';
 import MenuItem from '@mui/material/MenuItem';
 import { UI_IDENTIFIERS } from '../../../utilities/constants/UIIdentifiers';
-import type { ScenarioView } from '../../../contracts/types';
+import type { ExpectView, ScenarioView } from '../../../contracts/types';
+import { assertNever } from '../../../contracts/exhaustive.ts';
 import type { SequencedCall } from '../../../contracts/adapters';
 import { toUseCaseView } from '../../../contracts/useCaseViews';
 import type { Tokens } from '../../../utilities/theme/themes';
@@ -29,6 +30,7 @@ import { StimulusDiagram } from './StimulusDiagram';
 import { ScenarioLinkContext } from './scenarioLink';
 import { activeScenarioId } from './scenarioSelection.ts';
 import {
+  expectText,
   presentScenario,
   type Expectation,
   type Party,
@@ -279,18 +281,8 @@ function ProofBlock({ e, t }: { e: Expectation; t: Tokens }): ReactNode {
                 </Box>
               )}
             </Field>
-            <Field label={ex.errorExpected ? 'Must fail with' : 'Must answer'} t={t}>
-              {ex.errorExpected ? (
-                <Typography sx={{ fontFamily: t.body, fontSize: 12.5, color: t.dangerFg }}>
-                  {ex.errorCode.length > 0 ? ex.errorCode : 'any error'}
-                </Typography>
-              ) : ex.result.length > 0 ? (
-                <StructuredValue raw={ex.result} t={t} />
-              ) : (
-                <Typography sx={{ fontFamily: t.body, fontSize: 12.5, color: t.muted }}>
-                  any answer without an error
-                </Typography>
-              )}
+            <Field label={ex.kind === 'fails' ? 'Must fail with' : 'Must answer'} t={t}>
+              <ProbeAnswer e={ex} t={t} />
             </Field>
           </Box>
         </Box>
@@ -381,21 +373,44 @@ function ExpectationList({
   );
 }
 
-/** What the stimulus must return, as a reader says it. */
-function ExpectedResult({ row, t }: { row: StimulusRow; t: Tokens }): ReactNode {
-  switch (row.expect.kind) {
-    case 'result':
-      return <StructuredValue raw={row.expect.text} t={t} />;
-    case 'error':
+/** What a probe must read back, as a reader says it: a closed switch over the Expect kinds. */
+function ProbeAnswer({ e, t }: { e: ExpectView; t: Tokens }): ReactNode {
+  switch (e.kind) {
+    case 'returns':
+      return <StructuredValue raw={e.value} t={t} />;
+    case 'fails':
       return (
         <Typography sx={{ fontFamily: t.body, fontSize: 12.5, color: t.dangerFg }}>
-          {`fails with ${row.expect.text}`}
+          {e.code.length > 0 ? e.code : 'any error'}
         </Typography>
       );
-    case 'none':
+    case 'succeeds':
       return (
         <Typography sx={{ fontFamily: t.body, fontSize: 12.5, color: t.muted }}>
-          No result stated — it must return without an error.
+          succeeds, without an error
+        </Typography>
+      );
+    default:
+      return assertNever(e);
+  }
+}
+
+/** What the stimulus must return, as a reader says it. */
+function ExpectedResult({ row, t }: { row: StimulusRow; t: Tokens }): ReactNode {
+  const e = row.expect;
+  switch (e.kind) {
+    case 'returns':
+      return <StructuredValue raw={e.value} t={t} />;
+    case 'fails':
+      return (
+        <Typography sx={{ fontFamily: t.body, fontSize: 12.5, color: t.dangerFg }}>
+          {expectText(e)}
+        </Typography>
+      );
+    case 'succeeds':
+      return (
+        <Typography sx={{ fontFamily: t.body, fontSize: 12.5, color: t.muted }}>
+          {expectText(e)}: it must return without an error.
         </Typography>
       );
     case 'missing':
@@ -404,6 +419,8 @@ function ExpectedResult({ row, t }: { row: StimulusRow; t: Tokens }): ReactNode 
           Owed: a result or an expected error.
         </Typography>
       );
+    default:
+      return assertNever(e);
   }
 }
 

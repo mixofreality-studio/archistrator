@@ -5842,9 +5842,21 @@
          }
         ],
         "expect": {
-         "result": "[{\"todoId\":\"t1\",\"wording\":\"A\",\"done\":false},{\"todoId\":\"t2\",\"wording\":\"B\",\"done\":true}]",
-         "errorExpected": false,
-         "errorCode": ""
+          "kind": "returns",
+          "model": {
+            "value": [
+              {
+                "todoId": "t1",
+                "wording": "A",
+                "done": false
+              },
+              {
+                "todoId": "t2",
+                "wording": "B",
+                "done": true
+              }
+            ]
+          }
         },
         "probes": []
        },
@@ -5866,9 +5878,10 @@
          }
         ],
         "expect": {
-         "result": "1",
-         "errorExpected": false,
-         "errorCode": ""
+          "kind": "returns",
+          "model": {
+            "value": 1
+          }
         },
         "probes": []
        }
@@ -5916,9 +5929,8 @@
          }
         ],
         "expect": {
-         "result": "",
-         "errorExpected": false,
-         "errorCode": ""
+          "kind": "succeeds",
+          "model": {}
         },
         "probes": [
          {
@@ -5940,9 +5952,21 @@
            }
           ],
           "expect": {
-           "result": "[{\"todoId\":\"t1\",\"wording\":\"A2\",\"done\":false},{\"todoId\":\"t2\",\"wording\":\"B\",\"done\":true}]",
-           "errorExpected": false,
-           "errorCode": ""
+            "kind": "returns",
+            "model": {
+              "value": [
+                {
+                  "todoId": "t1",
+                  "wording": "A2",
+                  "done": false
+                },
+                {
+                  "todoId": "t2",
+                  "wording": "B",
+                  "done": true
+                }
+              ]
+            }
           }
          }
         ]
@@ -5965,9 +5989,10 @@
          }
         ],
         "expect": {
-         "result": "1",
-         "errorExpected": false,
-         "errorCode": ""
+          "kind": "returns",
+          "model": {
+            "value": 1
+          }
         },
         "probes": []
        }
@@ -6005,9 +6030,8 @@
          }
         ],
         "expect": {
-         "result": "",
-         "errorExpected": false,
-         "errorCode": ""
+          "kind": "succeeds",
+          "model": {}
         },
         "probes": [
          {
@@ -6029,9 +6053,16 @@
            }
           ],
           "expect": {
-           "result": "[{\"todoId\":\"t2\",\"wording\":\"B\",\"done\":true}]",
-           "errorExpected": false,
-           "errorCode": ""
+            "kind": "returns",
+            "model": {
+              "value": [
+                {
+                  "todoId": "t2",
+                  "wording": "B",
+                  "done": true
+                }
+              ]
+            }
           }
          }
         ]
@@ -6054,9 +6085,10 @@
          }
         ],
         "expect": {
-         "result": "0",
-         "errorExpected": false,
-         "errorCode": ""
+          "kind": "returns",
+          "model": {
+            "value": 0
+          }
         },
         "probes": []
        }
@@ -6104,9 +6136,14 @@
          }
         ],
         "expect": {
-         "result": "{\"todoId\":\"t4\",\"wording\":\"C\",\"done\":false}",
-         "errorExpected": false,
-         "errorCode": ""
+          "kind": "returns",
+          "model": {
+            "value": {
+              "todoId": "t4",
+              "wording": "C",
+              "done": false
+            }
+          }
         },
         "probes": null
        },
@@ -6148,9 +6185,8 @@
          }
         ],
         "expect": {
-         "result": "",
-         "errorExpected": false,
-         "errorCode": ""
+          "kind": "succeeds",
+          "model": {}
         },
         "probes": null
        },
@@ -6182,9 +6218,8 @@
          }
         ],
         "expect": {
-         "result": "",
-         "errorExpected": false,
-         "errorCode": ""
+          "kind": "succeeds",
+          "model": {}
         },
         "probes": null
        },
@@ -6226,9 +6261,8 @@
          }
         ],
         "expect": {
-         "result": "",
-         "errorExpected": false,
-         "errorCode": ""
+          "kind": "succeeds",
+          "model": {}
         },
         "probes": null
        },
@@ -6260,9 +6294,8 @@
          }
         ],
         "expect": {
-         "result": "",
-         "errorExpected": false,
-         "errorCode": ""
+          "kind": "succeeds",
+          "model": {}
         },
         "probes": null
        },
@@ -6284,9 +6317,8 @@
          }
         ],
         "expect": {
-         "result": "",
-         "errorExpected": false,
-         "errorCode": ""
+          "kind": "succeeds",
+          "model": {}
         },
         "probes": [
          {
@@ -6308,9 +6340,10 @@
            }
           ],
           "expect": {
-           "result": "[]",
-           "errorExpected": false,
-           "errorCode": ""
+            "kind": "returns",
+            "model": {
+              "value": []
+            }
           }
          }
         ]
@@ -6333,9 +6366,10 @@
          }
         ],
         "expect": {
-         "result": "0",
-         "errorExpected": false,
-         "errorCode": ""
+          "kind": "returns",
+          "model": {
+            "value": 0
+          }
         },
         "probes": []
        }
@@ -6383,9 +6417,8 @@
          }
         ],
         "expect": {
-         "result": "",
-         "errorExpected": false,
-         "errorCode": ""
+          "kind": "succeeds",
+          "model": {}
         },
         "probes": [
          {
@@ -6407,9 +6440,21 @@
            }
           ],
           "expect": {
-           "result": "[{\"todoId\":\"t1\",\"wording\":\"A\",\"done\":true},{\"todoId\":\"t2\",\"wording\":\"B\",\"done\":true}]",
-           "errorExpected": false,
-           "errorCode": ""
+            "kind": "returns",
+            "model": {
+              "value": [
+                {
+                  "todoId": "t1",
+                  "wording": "A",
+                  "done": true
+                },
+                {
+                  "todoId": "t2",
+                  "wording": "B",
+                  "done": true
+                }
+              ]
+            }
           }
          }
         ]
@@ -6432,9 +6477,10 @@
          }
         ],
         "expect": {
-         "result": "0",
-         "errorExpected": false,
-         "errorCode": ""
+          "kind": "returns",
+          "model": {
+            "value": 0
+          }
         },
         "probes": []
        }
@@ -6462,9 +6508,21 @@
          }
         ],
         "expect": {
-         "result": "[{\"todoId\":\"t1\",\"wording\":\"A\",\"done\":false},{\"todoId\":\"t2\",\"wording\":\"B\",\"done\":true}]",
-         "errorExpected": false,
-         "errorCode": ""
+          "kind": "returns",
+          "model": {
+            "value": [
+              {
+                "todoId": "t1",
+                "wording": "A",
+                "done": false
+              },
+              {
+                "todoId": "t2",
+                "wording": "B",
+                "done": true
+              }
+            ]
+          }
         },
         "probes": null
        },
@@ -6496,9 +6554,8 @@
          }
         ],
         "expect": {
-         "result": "",
-         "errorExpected": false,
-         "errorCode": ""
+          "kind": "succeeds",
+          "model": {}
         },
         "probes": [
          {
@@ -6520,9 +6577,21 @@
            }
           ],
           "expect": {
-           "result": "[{\"todoId\":\"t1\",\"wording\":\"A\",\"done\":true},{\"todoId\":\"t2\",\"wording\":\"B\",\"done\":true}]",
-           "errorExpected": false,
-           "errorCode": ""
+            "kind": "returns",
+            "model": {
+              "value": [
+                {
+                  "todoId": "t1",
+                  "wording": "A",
+                  "done": true
+                },
+                {
+                  "todoId": "t2",
+                  "wording": "B",
+                  "done": true
+                }
+              ]
+            }
           }
          }
         ]
@@ -6545,9 +6614,10 @@
          }
         ],
         "expect": {
-         "result": "0",
-         "errorExpected": false,
-         "errorCode": ""
+          "kind": "returns",
+          "model": {
+            "value": 0
+          }
         },
         "probes": []
        }
@@ -6575,9 +6645,21 @@
          }
         ],
         "expect": {
-         "result": "[{\"todoId\":\"t1\",\"wording\":\"A\",\"done\":false},{\"todoId\":\"t2\",\"wording\":\"B\",\"done\":true}]",
-         "errorExpected": false,
-         "errorCode": ""
+          "kind": "returns",
+          "model": {
+            "value": [
+              {
+                "todoId": "t1",
+                "wording": "A",
+                "done": false
+              },
+              {
+                "todoId": "t2",
+                "wording": "B",
+                "done": true
+              }
+            ]
+          }
         },
         "probes": null
        },
@@ -6609,9 +6691,8 @@
          }
         ],
         "expect": {
-         "result": "",
-         "errorExpected": false,
-         "errorCode": ""
+          "kind": "succeeds",
+          "model": {}
         },
         "probes": [
          {
@@ -6633,9 +6714,21 @@
            }
           ],
           "expect": {
-           "result": "[{\"todoId\":\"t1\",\"wording\":\"A\",\"done\":false},{\"todoId\":\"t2\",\"wording\":\"B\",\"done\":false}]",
-           "errorExpected": false,
-           "errorCode": ""
+            "kind": "returns",
+            "model": {
+              "value": [
+                {
+                  "todoId": "t1",
+                  "wording": "A",
+                  "done": false
+                },
+                {
+                  "todoId": "t2",
+                  "wording": "B",
+                  "done": false
+                }
+              ]
+            }
           }
          }
         ]
@@ -6658,9 +6751,10 @@
          }
         ],
         "expect": {
-         "result": "2",
-         "errorExpected": false,
-         "errorCode": ""
+          "kind": "returns",
+          "model": {
+            "value": 2
+          }
         },
         "probes": []
        }
@@ -6698,9 +6792,8 @@
          }
         ],
         "expect": {
-         "result": "",
-         "errorExpected": false,
-         "errorCode": ""
+          "kind": "succeeds",
+          "model": {}
         },
         "probes": [
          {
@@ -6722,9 +6815,16 @@
            }
           ],
           "expect": {
-           "result": "[{\"todoId\":\"t2\",\"wording\":\"B\",\"done\":true}]",
-           "errorExpected": false,
-           "errorCode": ""
+            "kind": "returns",
+            "model": {
+              "value": [
+                {
+                  "todoId": "t2",
+                  "wording": "B",
+                  "done": true
+                }
+              ]
+            }
           }
          }
         ]
@@ -6747,9 +6847,10 @@
          }
         ],
         "expect": {
-         "result": "0",
-         "errorExpected": false,
-         "errorCode": ""
+          "kind": "returns",
+          "model": {
+            "value": 0
+          }
         },
         "probes": []
        }
@@ -6777,9 +6878,21 @@
          }
         ],
         "expect": {
-         "result": "[{\"todoId\":\"t1\",\"wording\":\"A\",\"done\":false},{\"todoId\":\"t2\",\"wording\":\"B\",\"done\":true}]",
-         "errorExpected": false,
-         "errorCode": ""
+          "kind": "returns",
+          "model": {
+            "value": [
+              {
+                "todoId": "t1",
+                "wording": "A",
+                "done": false
+              },
+              {
+                "todoId": "t2",
+                "wording": "B",
+                "done": true
+              }
+            ]
+          }
         },
         "probes": []
        },
@@ -6801,9 +6914,10 @@
          }
         ],
         "expect": {
-         "result": "1",
-         "errorExpected": false,
-         "errorCode": ""
+          "kind": "returns",
+          "model": {
+            "value": 1
+          }
         },
         "probes": []
        }
@@ -6831,9 +6945,21 @@
          }
         ],
         "expect": {
-         "result": "[{\"todoId\":\"t1\",\"wording\":\"A\",\"done\":false},{\"todoId\":\"t2\",\"wording\":\"B\",\"done\":true}]",
-         "errorExpected": false,
-         "errorCode": ""
+          "kind": "returns",
+          "model": {
+            "value": [
+              {
+                "todoId": "t1",
+                "wording": "A",
+                "done": false
+              },
+              {
+                "todoId": "t2",
+                "wording": "B",
+                "done": true
+              }
+            ]
+          }
         },
         "probes": []
        },
@@ -6855,9 +6981,10 @@
          }
         ],
         "expect": {
-         "result": "1",
-         "errorExpected": false,
-         "errorCode": ""
+          "kind": "returns",
+          "model": {
+            "value": 1
+          }
         },
         "probes": []
        }
@@ -6885,9 +7012,10 @@
          }
         ],
         "expect": {
-         "result": "1",
-         "errorExpected": false,
-         "errorCode": ""
+          "kind": "returns",
+          "model": {
+            "value": 1
+          }
         },
         "probes": []
        }
@@ -6915,9 +7043,21 @@
          }
         ],
         "expect": {
-         "result": "[{\"todoId\":\"t1\",\"wording\":\"A\",\"done\":false},{\"todoId\":\"t2\",\"wording\":\"B\",\"done\":true}]",
-         "errorExpected": false,
-         "errorCode": ""
+          "kind": "returns",
+          "model": {
+            "value": [
+              {
+                "todoId": "t1",
+                "wording": "A",
+                "done": false
+              },
+              {
+                "todoId": "t2",
+                "wording": "B",
+                "done": true
+              }
+            ]
+          }
         },
         "probes": null
        },
@@ -6939,9 +7079,8 @@
          }
         ],
         "expect": {
-         "result": "",
-         "errorExpected": false,
-         "errorCode": ""
+          "kind": "succeeds",
+          "model": {}
         },
         "probes": [
          {
@@ -6963,9 +7102,16 @@
            }
           ],
           "expect": {
-           "result": "[{\"todoId\":\"t1\",\"wording\":\"A\",\"done\":false}]",
-           "errorExpected": false,
-           "errorCode": ""
+            "kind": "returns",
+            "model": {
+              "value": [
+                {
+                  "todoId": "t1",
+                  "wording": "A",
+                  "done": false
+                }
+              ]
+            }
           }
          }
         ]
@@ -6988,9 +7134,10 @@
          }
         ],
         "expect": {
-         "result": "1",
-         "errorExpected": false,
-         "errorCode": ""
+          "kind": "returns",
+          "model": {
+            "value": 1
+          }
         },
         "probes": []
        }
@@ -7018,9 +7165,10 @@
          }
         ],
         "expect": {
-         "result": "[]",
-         "errorExpected": false,
-         "errorCode": ""
+          "kind": "returns",
+          "model": {
+            "value": []
+          }
         },
         "probes": null
        },
@@ -7042,9 +7190,10 @@
          }
         ],
         "expect": {
-         "result": "0",
-         "errorExpected": false,
-         "errorCode": ""
+          "kind": "returns",
+          "model": {
+            "value": 0
+          }
         },
         "probes": []
        }
@@ -7072,9 +7221,21 @@
          }
         ],
         "expect": {
-         "result": "[{\"todoId\":\"t1\",\"wording\":\"A\",\"done\":false},{\"todoId\":\"t2\",\"wording\":\"B\",\"done\":true}]",
-         "errorExpected": false,
-         "errorCode": ""
+          "kind": "returns",
+          "model": {
+            "value": [
+              {
+                "todoId": "t1",
+                "wording": "A",
+                "done": false
+              },
+              {
+                "todoId": "t2",
+                "wording": "B",
+                "done": true
+              }
+            ]
+          }
         },
         "probes": []
        },
@@ -7096,9 +7257,10 @@
          }
         ],
         "expect": {
-         "result": "1",
-         "errorExpected": false,
-         "errorCode": ""
+          "kind": "returns",
+          "model": {
+            "value": 1
+          }
         },
         "probes": []
        }
@@ -7146,9 +7308,14 @@
          }
         ],
         "expect": {
-         "result": "{\"todoId\":\"t4\",\"wording\":\"C\",\"done\":false}",
-         "errorExpected": false,
-         "errorCode": ""
+          "kind": "returns",
+          "model": {
+            "value": {
+              "todoId": "t4",
+              "wording": "C",
+              "done": false
+            }
+          }
         },
         "probes": [
          {
@@ -7170,9 +7337,16 @@
            }
           ],
           "expect": {
-           "result": "[{\"todoId\":\"t4\",\"wording\":\"C\",\"done\":false}]",
-           "errorExpected": false,
-           "errorCode": ""
+            "kind": "returns",
+            "model": {
+              "value": [
+                {
+                  "todoId": "t4",
+                  "wording": "C",
+                  "done": false
+                }
+              ]
+            }
           }
          }
         ]
@@ -7195,9 +7369,10 @@
          }
         ],
         "expect": {
-         "result": "1",
-         "errorExpected": false,
-         "errorCode": ""
+          "kind": "returns",
+          "model": {
+            "value": 1
+          }
         },
         "probes": []
        }
@@ -7225,9 +7400,10 @@
          }
         ],
         "expect": {
-         "result": "0",
-         "errorExpected": false,
-         "errorCode": ""
+          "kind": "returns",
+          "model": {
+            "value": 0
+          }
         },
         "probes": []
        }
@@ -7255,9 +7431,21 @@
          }
         ],
         "expect": {
-         "result": "[{\"todoId\":\"t1\",\"wording\":\"A\",\"done\":false},{\"todoId\":\"t2\",\"wording\":\"B\",\"done\":true}]",
-         "errorExpected": false,
-         "errorCode": ""
+          "kind": "returns",
+          "model": {
+            "value": [
+              {
+                "todoId": "t1",
+                "wording": "A",
+                "done": false
+              },
+              {
+                "todoId": "t2",
+                "wording": "B",
+                "done": true
+              }
+            ]
+          }
         },
         "probes": []
        },
@@ -7279,9 +7467,10 @@
          }
         ],
         "expect": {
-         "result": "1",
-         "errorExpected": false,
-         "errorCode": ""
+          "kind": "returns",
+          "model": {
+            "value": 1
+          }
         },
         "probes": []
        }
@@ -7319,9 +7508,8 @@
          }
         ],
         "expect": {
-         "result": "",
-         "errorExpected": false,
-         "errorCode": ""
+          "kind": "succeeds",
+          "model": {}
         },
         "probes": [
          {
@@ -7343,9 +7531,16 @@
            }
           ],
           "expect": {
-           "result": "[{\"todoId\":\"t2\",\"wording\":\"B\",\"done\":true}]",
-           "errorExpected": false,
-           "errorCode": ""
+            "kind": "returns",
+            "model": {
+              "value": [
+                {
+                  "todoId": "t2",
+                  "wording": "B",
+                  "done": true
+                }
+              ]
+            }
           }
          }
         ]
@@ -7368,9 +7563,10 @@
          }
         ],
         "expect": {
-         "result": "0",
-         "errorExpected": false,
-         "errorCode": ""
+          "kind": "returns",
+          "model": {
+            "value": 0
+          }
         },
         "probes": []
        }
@@ -7418,9 +7614,8 @@
          }
         ],
         "expect": {
-         "result": "",
-         "errorExpected": false,
-         "errorCode": ""
+          "kind": "succeeds",
+          "model": {}
         },
         "probes": [
          {
@@ -7442,9 +7637,21 @@
            }
           ],
           "expect": {
-           "result": "[{\"todoId\":\"t1\",\"wording\":\"A2\",\"done\":false},{\"todoId\":\"t2\",\"wording\":\"B\",\"done\":true}]",
-           "errorExpected": false,
-           "errorCode": ""
+            "kind": "returns",
+            "model": {
+              "value": [
+                {
+                  "todoId": "t1",
+                  "wording": "A2",
+                  "done": false
+                },
+                {
+                  "todoId": "t2",
+                  "wording": "B",
+                  "done": true
+                }
+              ]
+            }
           }
          }
         ]
@@ -7467,9 +7674,10 @@
          }
         ],
         "expect": {
-         "result": "1",
-         "errorExpected": false,
-         "errorCode": ""
+          "kind": "returns",
+          "model": {
+            "value": 1
+          }
         },
         "probes": []
        }
@@ -7507,9 +7715,8 @@
          }
         ],
         "expect": {
-         "result": "",
-         "errorExpected": false,
-         "errorCode": ""
+          "kind": "succeeds",
+          "model": {}
         },
         "probes": [
          {
@@ -7531,9 +7738,16 @@
            }
           ],
           "expect": {
-           "result": "[{\"todoId\":\"t2\",\"wording\":\"B\",\"done\":true}]",
-           "errorExpected": false,
-           "errorCode": ""
+            "kind": "returns",
+            "model": {
+              "value": [
+                {
+                  "todoId": "t2",
+                  "wording": "B",
+                  "done": true
+                }
+              ]
+            }
           }
          }
         ]
@@ -7556,9 +7770,10 @@
          }
         ],
         "expect": {
-         "result": "0",
-         "errorExpected": false,
-         "errorCode": ""
+          "kind": "returns",
+          "model": {
+            "value": 0
+          }
         },
         "probes": []
        }
@@ -7596,9 +7811,8 @@
          }
         ],
         "expect": {
-         "result": "",
-         "errorExpected": false,
-         "errorCode": ""
+          "kind": "succeeds",
+          "model": {}
         },
         "probes": [
          {
@@ -7620,9 +7834,16 @@
            }
           ],
           "expect": {
-           "result": "[{\"todoId\":\"t2\",\"wording\":\"B\",\"done\":true}]",
-           "errorExpected": false,
-           "errorCode": ""
+            "kind": "returns",
+            "model": {
+              "value": [
+                {
+                  "todoId": "t2",
+                  "wording": "B",
+                  "done": true
+                }
+              ]
+            }
           }
          }
         ]
@@ -7645,9 +7866,10 @@
          }
         ],
         "expect": {
-         "result": "0",
-         "errorExpected": false,
-         "errorCode": ""
+          "kind": "returns",
+          "model": {
+            "value": 0
+          }
         },
         "probes": []
        }
@@ -7675,9 +7897,21 @@
          }
         ],
         "expect": {
-         "result": "[{\"todoId\":\"t1\",\"wording\":\"A\",\"done\":false},{\"todoId\":\"t2\",\"wording\":\"B\",\"done\":true}]",
-         "errorExpected": false,
-         "errorCode": ""
+          "kind": "returns",
+          "model": {
+            "value": [
+              {
+                "todoId": "t1",
+                "wording": "A",
+                "done": false
+              },
+              {
+                "todoId": "t2",
+                "wording": "B",
+                "done": true
+              }
+            ]
+          }
         },
         "probes": null
        },
@@ -7709,9 +7943,8 @@
          }
         ],
         "expect": {
-         "result": "",
-         "errorExpected": false,
-         "errorCode": ""
+          "kind": "succeeds",
+          "model": {}
         },
         "probes": [
          {
@@ -7733,9 +7966,21 @@
            }
           ],
           "expect": {
-           "result": "[{\"todoId\":\"t1\",\"wording\":\"A\",\"done\":true},{\"todoId\":\"t2\",\"wording\":\"B\",\"done\":true}]",
-           "errorExpected": false,
-           "errorCode": ""
+            "kind": "returns",
+            "model": {
+              "value": [
+                {
+                  "todoId": "t1",
+                  "wording": "A",
+                  "done": true
+                },
+                {
+                  "todoId": "t2",
+                  "wording": "B",
+                  "done": true
+                }
+              ]
+            }
           }
          }
         ]
@@ -7758,9 +8003,10 @@
          }
         ],
         "expect": {
-         "result": "0",
-         "errorExpected": false,
-         "errorCode": ""
+          "kind": "returns",
+          "model": {
+            "value": 0
+          }
         },
         "probes": []
        }
@@ -7788,9 +8034,21 @@
          }
         ],
         "expect": {
-         "result": "[{\"todoId\":\"t1\",\"wording\":\"A\",\"done\":false},{\"todoId\":\"t2\",\"wording\":\"B\",\"done\":true}]",
-         "errorExpected": false,
-         "errorCode": ""
+          "kind": "returns",
+          "model": {
+            "value": [
+              {
+                "todoId": "t1",
+                "wording": "A",
+                "done": false
+              },
+              {
+                "todoId": "t2",
+                "wording": "B",
+                "done": true
+              }
+            ]
+          }
         },
         "probes": null
        },
@@ -7822,9 +8080,8 @@
          }
         ],
         "expect": {
-         "result": "",
-         "errorExpected": false,
-         "errorCode": ""
+          "kind": "succeeds",
+          "model": {}
         },
         "probes": [
          {
@@ -7846,9 +8103,21 @@
            }
           ],
           "expect": {
-           "result": "[{\"todoId\":\"t1\",\"wording\":\"A\",\"done\":true},{\"todoId\":\"t2\",\"wording\":\"B\",\"done\":true}]",
-           "errorExpected": false,
-           "errorCode": ""
+            "kind": "returns",
+            "model": {
+              "value": [
+                {
+                  "todoId": "t1",
+                  "wording": "A",
+                  "done": true
+                },
+                {
+                  "todoId": "t2",
+                  "wording": "B",
+                  "done": true
+                }
+              ]
+            }
           }
          }
         ]
@@ -7871,9 +8140,10 @@
          }
         ],
         "expect": {
-         "result": "0",
-         "errorExpected": false,
-         "errorCode": ""
+          "kind": "returns",
+          "model": {
+            "value": 0
+          }
         },
         "probes": []
        }
@@ -7901,9 +8171,21 @@
          }
         ],
         "expect": {
-         "result": "[{\"todoId\":\"t1\",\"wording\":\"A\",\"done\":false},{\"todoId\":\"t2\",\"wording\":\"B\",\"done\":true}]",
-         "errorExpected": false,
-         "errorCode": ""
+          "kind": "returns",
+          "model": {
+            "value": [
+              {
+                "todoId": "t1",
+                "wording": "A",
+                "done": false
+              },
+              {
+                "todoId": "t2",
+                "wording": "B",
+                "done": true
+              }
+            ]
+          }
         },
         "probes": null
        },
@@ -7935,9 +8217,8 @@
          }
         ],
         "expect": {
-         "result": "",
-         "errorExpected": false,
-         "errorCode": ""
+          "kind": "succeeds",
+          "model": {}
         },
         "probes": [
          {
@@ -7959,9 +8240,21 @@
            }
           ],
           "expect": {
-           "result": "[{\"todoId\":\"t1\",\"wording\":\"A\",\"done\":false},{\"todoId\":\"t2\",\"wording\":\"B\",\"done\":false}]",
-           "errorExpected": false,
-           "errorCode": ""
+            "kind": "returns",
+            "model": {
+              "value": [
+                {
+                  "todoId": "t1",
+                  "wording": "A",
+                  "done": false
+                },
+                {
+                  "todoId": "t2",
+                  "wording": "B",
+                  "done": false
+                }
+              ]
+            }
           }
          }
         ]
@@ -7984,9 +8277,10 @@
          }
         ],
         "expect": {
-         "result": "2",
-         "errorExpected": false,
-         "errorCode": ""
+          "kind": "returns",
+          "model": {
+            "value": 2
+          }
         },
         "probes": []
        }
@@ -8014,9 +8308,21 @@
          }
         ],
         "expect": {
-         "result": "[{\"todoId\":\"t1\",\"wording\":\"A\",\"done\":false},{\"todoId\":\"t2\",\"wording\":\"B\",\"done\":true}]",
-         "errorExpected": false,
-         "errorCode": ""
+          "kind": "returns",
+          "model": {
+            "value": [
+              {
+                "todoId": "t1",
+                "wording": "A",
+                "done": false
+              },
+              {
+                "todoId": "t2",
+                "wording": "B",
+                "done": true
+              }
+            ]
+          }
         },
         "probes": null
        },
@@ -8048,9 +8354,8 @@
          }
         ],
         "expect": {
-         "result": "",
-         "errorExpected": false,
-         "errorCode": ""
+          "kind": "succeeds",
+          "model": {}
         },
         "probes": [
          {
@@ -8072,9 +8377,21 @@
            }
           ],
           "expect": {
-           "result": "[{\"todoId\":\"t1\",\"wording\":\"A\",\"done\":false},{\"todoId\":\"t2\",\"wording\":\"B\",\"done\":false}]",
-           "errorExpected": false,
-           "errorCode": ""
+            "kind": "returns",
+            "model": {
+              "value": [
+                {
+                  "todoId": "t1",
+                  "wording": "A",
+                  "done": false
+                },
+                {
+                  "todoId": "t2",
+                  "wording": "B",
+                  "done": false
+                }
+              ]
+            }
           }
          }
         ]
@@ -8097,9 +8414,10 @@
          }
         ],
         "expect": {
-         "result": "2",
-         "errorExpected": false,
-         "errorCode": ""
+          "kind": "returns",
+          "model": {
+            "value": 2
+          }
         },
         "probes": []
        }
@@ -8127,9 +8445,21 @@
          }
         ],
         "expect": {
-         "result": "[{\"todoId\":\"t1\",\"wording\":\"A\",\"done\":false},{\"todoId\":\"t2\",\"wording\":\"B\",\"done\":true}]",
-         "errorExpected": false,
-         "errorCode": ""
+          "kind": "returns",
+          "model": {
+            "value": [
+              {
+                "todoId": "t1",
+                "wording": "A",
+                "done": false
+              },
+              {
+                "todoId": "t2",
+                "wording": "B",
+                "done": true
+              }
+            ]
+          }
         },
         "probes": null
        },
@@ -8151,9 +8481,8 @@
          }
         ],
         "expect": {
-         "result": "",
-         "errorExpected": false,
-         "errorCode": ""
+          "kind": "succeeds",
+          "model": {}
         },
         "probes": [
          {
@@ -8175,9 +8504,16 @@
            }
           ],
           "expect": {
-           "result": "[{\"todoId\":\"t1\",\"wording\":\"A\",\"done\":false}]",
-           "errorExpected": false,
-           "errorCode": ""
+            "kind": "returns",
+            "model": {
+              "value": [
+                {
+                  "todoId": "t1",
+                  "wording": "A",
+                  "done": false
+                }
+              ]
+            }
           }
          }
         ]
@@ -8200,9 +8536,10 @@
          }
         ],
         "expect": {
-         "result": "1",
-         "errorExpected": false,
-         "errorCode": ""
+          "kind": "returns",
+          "model": {
+            "value": 1
+          }
         },
         "probes": []
        }
@@ -8230,9 +8567,21 @@
          }
         ],
         "expect": {
-         "result": "[{\"todoId\":\"t1\",\"wording\":\"A\",\"done\":false},{\"todoId\":\"t2\",\"wording\":\"B\",\"done\":true}]",
-         "errorExpected": false,
-         "errorCode": ""
+          "kind": "returns",
+          "model": {
+            "value": [
+              {
+                "todoId": "t1",
+                "wording": "A",
+                "done": false
+              },
+              {
+                "todoId": "t2",
+                "wording": "B",
+                "done": true
+              }
+            ]
+          }
         },
         "probes": null
        },
@@ -8254,9 +8603,8 @@
          }
         ],
         "expect": {
-         "result": "",
-         "errorExpected": false,
-         "errorCode": ""
+          "kind": "succeeds",
+          "model": {}
         },
         "probes": [
          {
@@ -8278,9 +8626,16 @@
            }
           ],
           "expect": {
-           "result": "[{\"todoId\":\"t1\",\"wording\":\"A\",\"done\":false}]",
-           "errorExpected": false,
-           "errorCode": ""
+            "kind": "returns",
+            "model": {
+              "value": [
+                {
+                  "todoId": "t1",
+                  "wording": "A",
+                  "done": false
+                }
+              ]
+            }
           }
          }
         ]
@@ -8303,9 +8658,10 @@
          }
         ],
         "expect": {
-         "result": "1",
-         "errorExpected": false,
-         "errorCode": ""
+          "kind": "returns",
+          "model": {
+            "value": 1
+          }
         },
         "probes": []
        }
@@ -8333,9 +8689,10 @@
          }
         ],
         "expect": {
-         "result": "[]",
-         "errorExpected": false,
-         "errorCode": ""
+          "kind": "returns",
+          "model": {
+            "value": []
+          }
         },
         "probes": null
        },
@@ -8357,9 +8714,10 @@
          }
         ],
         "expect": {
-         "result": "0",
-         "errorExpected": false,
-         "errorCode": ""
+          "kind": "returns",
+          "model": {
+            "value": 0
+          }
         },
         "probes": []
        }
@@ -8397,9 +8755,8 @@
          }
         ],
         "expect": {
-         "result": "",
-         "errorExpected": false,
-         "errorCode": ""
+          "kind": "succeeds",
+          "model": {}
         },
         "probes": [
          {
@@ -8421,9 +8778,16 @@
            }
           ],
           "expect": {
-           "result": "[{\"todoId\":\"t2\",\"wording\":\"B\",\"done\":true}]",
-           "errorExpected": false,
-           "errorCode": ""
+            "kind": "returns",
+            "model": {
+              "value": [
+                {
+                  "todoId": "t2",
+                  "wording": "B",
+                  "done": true
+                }
+              ]
+            }
           }
          }
         ]
@@ -8446,9 +8810,10 @@
          }
         ],
         "expect": {
-         "result": "0",
-         "errorExpected": false,
-         "errorCode": ""
+          "kind": "returns",
+          "model": {
+            "value": 0
+          }
         },
         "probes": []
        }
@@ -8476,9 +8841,10 @@
          }
         ],
         "expect": {
-         "result": "[]",
-         "errorExpected": false,
-         "errorCode": ""
+          "kind": "returns",
+          "model": {
+            "value": []
+          }
         },
         "probes": null
        },
@@ -8500,9 +8866,10 @@
          }
         ],
         "expect": {
-         "result": "0",
-         "errorExpected": false,
-         "errorCode": ""
+          "kind": "returns",
+          "model": {
+            "value": 0
+          }
         },
         "probes": []
        }
@@ -8540,9 +8907,8 @@
          }
         ],
         "expect": {
-         "result": "",
-         "errorExpected": false,
-         "errorCode": ""
+          "kind": "succeeds",
+          "model": {}
         },
         "probes": [
          {
@@ -8564,9 +8930,16 @@
            }
           ],
           "expect": {
-           "result": "[{\"todoId\":\"t2\",\"wording\":\"B\",\"done\":true}]",
-           "errorExpected": false,
-           "errorCode": ""
+            "kind": "returns",
+            "model": {
+              "value": [
+                {
+                  "todoId": "t2",
+                  "wording": "B",
+                  "done": true
+                }
+              ]
+            }
           }
          }
         ]
@@ -8589,9 +8962,10 @@
          }
         ],
         "expect": {
-         "result": "0",
-         "errorExpected": false,
-         "errorCode": ""
+          "kind": "returns",
+          "model": {
+            "value": 0
+          }
         },
         "probes": []
        }
@@ -8629,9 +9003,8 @@
          }
         ],
         "expect": {
-         "result": "",
-         "errorExpected": false,
-         "errorCode": ""
+          "kind": "succeeds",
+          "model": {}
         },
         "probes": [
          {
@@ -8653,9 +9026,16 @@
            }
           ],
           "expect": {
-           "result": "[{\"todoId\":\"t2\",\"wording\":\"B\",\"done\":true}]",
-           "errorExpected": false,
-           "errorCode": ""
+            "kind": "returns",
+            "model": {
+              "value": [
+                {
+                  "todoId": "t2",
+                  "wording": "B",
+                  "done": true
+                }
+              ]
+            }
           }
          }
         ]
@@ -8678,9 +9058,10 @@
          }
         ],
         "expect": {
-         "result": "0",
-         "errorExpected": false,
-         "errorCode": ""
+          "kind": "returns",
+          "model": {
+            "value": 0
+          }
         },
         "probes": []
        }
@@ -8728,9 +9109,8 @@
          }
         ],
         "expect": {
-         "result": "",
-         "errorExpected": false,
-         "errorCode": ""
+          "kind": "succeeds",
+          "model": {}
         },
         "probes": [
          {
@@ -8752,9 +9132,21 @@
            }
           ],
           "expect": {
-           "result": "[{\"todoId\":\"t1\",\"wording\":\"A\",\"done\":true},{\"todoId\":\"t2\",\"wording\":\"B\",\"done\":true}]",
-           "errorExpected": false,
-           "errorCode": ""
+            "kind": "returns",
+            "model": {
+              "value": [
+                {
+                  "todoId": "t1",
+                  "wording": "A",
+                  "done": true
+                },
+                {
+                  "todoId": "t2",
+                  "wording": "B",
+                  "done": true
+                }
+              ]
+            }
           }
          }
         ]
@@ -8777,9 +9169,10 @@
          }
         ],
         "expect": {
-         "result": "0",
-         "errorExpected": false,
-         "errorCode": ""
+          "kind": "returns",
+          "model": {
+            "value": 0
+          }
         },
         "probes": []
        }
@@ -8827,9 +9220,8 @@
          }
         ],
         "expect": {
-         "result": "",
-         "errorExpected": false,
-         "errorCode": ""
+          "kind": "succeeds",
+          "model": {}
         },
         "probes": [
          {
@@ -8851,9 +9243,21 @@
            }
           ],
           "expect": {
-           "result": "[{\"todoId\":\"t1\",\"wording\":\"A\",\"done\":false},{\"todoId\":\"t2\",\"wording\":\"B\",\"done\":false}]",
-           "errorExpected": false,
-           "errorCode": ""
+            "kind": "returns",
+            "model": {
+              "value": [
+                {
+                  "todoId": "t1",
+                  "wording": "A",
+                  "done": false
+                },
+                {
+                  "todoId": "t2",
+                  "wording": "B",
+                  "done": false
+                }
+              ]
+            }
           }
          }
         ]
@@ -8876,9 +9280,10 @@
          }
         ],
         "expect": {
-         "result": "2",
-         "errorExpected": false,
-         "errorCode": ""
+          "kind": "returns",
+          "model": {
+            "value": 2
+          }
         },
         "probes": []
        }
@@ -8926,9 +9331,14 @@
          }
         ],
         "expect": {
-         "result": "{\"todoId\":\"t4\",\"wording\":\"C\",\"done\":false}",
-         "errorExpected": false,
-         "errorCode": ""
+          "kind": "returns",
+          "model": {
+            "value": {
+              "todoId": "t4",
+              "wording": "C",
+              "done": false
+            }
+          }
         },
         "probes": [
          {
@@ -8950,9 +9360,16 @@
            }
           ],
           "expect": {
-           "result": "[{\"todoId\":\"t4\",\"wording\":\"C\",\"done\":false}]",
-           "errorExpected": false,
-           "errorCode": ""
+            "kind": "returns",
+            "model": {
+              "value": [
+                {
+                  "todoId": "t4",
+                  "wording": "C",
+                  "done": false
+                }
+              ]
+            }
           }
          }
         ]
@@ -8975,9 +9392,10 @@
          }
         ],
         "expect": {
-         "result": "1",
-         "errorExpected": false,
-         "errorCode": ""
+          "kind": "returns",
+          "model": {
+            "value": 1
+          }
         },
         "probes": []
        }
@@ -9025,9 +9443,14 @@
          }
         ],
         "expect": {
-         "result": "{\"todoId\":\"t4\",\"wording\":\"C\",\"done\":false}",
-         "errorExpected": false,
-         "errorCode": ""
+          "kind": "returns",
+          "model": {
+            "value": {
+              "todoId": "t4",
+              "wording": "C",
+              "done": false
+            }
+          }
         },
         "probes": [
          {
@@ -9049,9 +9472,16 @@
            }
           ],
           "expect": {
-           "result": "[{\"todoId\":\"t4\",\"wording\":\"C\",\"done\":false}]",
-           "errorExpected": false,
-           "errorCode": ""
+            "kind": "returns",
+            "model": {
+              "value": [
+                {
+                  "todoId": "t4",
+                  "wording": "C",
+                  "done": false
+                }
+              ]
+            }
           }
          }
         ]
@@ -9074,9 +9504,10 @@
          }
         ],
         "expect": {
-         "result": "1",
-         "errorExpected": false,
-         "errorCode": ""
+          "kind": "returns",
+          "model": {
+            "value": 1
+          }
         },
         "probes": []
        }
@@ -9104,9 +9535,10 @@
          }
         ],
         "expect": {
-         "result": "0",
-         "errorExpected": false,
-         "errorCode": ""
+          "kind": "returns",
+          "model": {
+            "value": 0
+          }
         },
         "probes": []
        }
@@ -9134,9 +9566,10 @@
          }
         ],
         "expect": {
-         "result": "0",
-         "errorExpected": false,
-         "errorCode": ""
+          "kind": "returns",
+          "model": {
+            "value": 0
+          }
         },
         "probes": []
        }
@@ -9184,9 +9617,8 @@
          }
         ],
         "expect": {
-         "result": "",
-         "errorExpected": false,
-         "errorCode": ""
+          "kind": "succeeds",
+          "model": {}
         },
         "probes": [
          {
@@ -9208,9 +9640,21 @@
            }
           ],
           "expect": {
-           "result": "[{\"todoId\":\"t1\",\"wording\":\"A2\",\"done\":false},{\"todoId\":\"t2\",\"wording\":\"B\",\"done\":true}]",
-           "errorExpected": false,
-           "errorCode": ""
+            "kind": "returns",
+            "model": {
+              "value": [
+                {
+                  "todoId": "t1",
+                  "wording": "A2",
+                  "done": false
+                },
+                {
+                  "todoId": "t2",
+                  "wording": "B",
+                  "done": true
+                }
+              ]
+            }
           }
          }
         ]
@@ -9233,9 +9677,10 @@
          }
         ],
         "expect": {
-         "result": "1",
-         "errorExpected": false,
-         "errorCode": ""
+          "kind": "returns",
+          "model": {
+            "value": 1
+          }
         },
         "probes": []
        }
@@ -9283,9 +9728,8 @@
          }
         ],
         "expect": {
-         "result": "",
-         "errorExpected": false,
-         "errorCode": ""
+          "kind": "succeeds",
+          "model": {}
         },
         "probes": [
          {
@@ -9307,9 +9751,21 @@
            }
           ],
           "expect": {
-           "result": "[{\"todoId\":\"t1\",\"wording\":\"A\",\"done\":true},{\"todoId\":\"t2\",\"wording\":\"B\",\"done\":true}]",
-           "errorExpected": false,
-           "errorCode": ""
+            "kind": "returns",
+            "model": {
+              "value": [
+                {
+                  "todoId": "t1",
+                  "wording": "A",
+                  "done": true
+                },
+                {
+                  "todoId": "t2",
+                  "wording": "B",
+                  "done": true
+                }
+              ]
+            }
           }
          }
         ]
@@ -9332,9 +9788,10 @@
          }
         ],
         "expect": {
-         "result": "0",
-         "errorExpected": false,
-         "errorCode": ""
+          "kind": "returns",
+          "model": {
+            "value": 0
+          }
         },
         "probes": []
        }
@@ -9382,9 +9839,8 @@
          }
         ],
         "expect": {
-         "result": "",
-         "errorExpected": false,
-         "errorCode": ""
+          "kind": "succeeds",
+          "model": {}
         },
         "probes": [
          {
@@ -9406,9 +9862,21 @@
            }
           ],
           "expect": {
-           "result": "[{\"todoId\":\"t1\",\"wording\":\"A2\",\"done\":false},{\"todoId\":\"t2\",\"wording\":\"B\",\"done\":true}]",
-           "errorExpected": false,
-           "errorCode": ""
+            "kind": "returns",
+            "model": {
+              "value": [
+                {
+                  "todoId": "t1",
+                  "wording": "A2",
+                  "done": false
+                },
+                {
+                  "todoId": "t2",
+                  "wording": "B",
+                  "done": true
+                }
+              ]
+            }
           }
          }
         ]
@@ -9431,9 +9899,10 @@
          }
         ],
         "expect": {
-         "result": "1",
-         "errorExpected": false,
-         "errorCode": ""
+          "kind": "returns",
+          "model": {
+            "value": 1
+          }
         },
         "probes": []
        }
@@ -9471,9 +9940,8 @@
          }
         ],
         "expect": {
-         "result": "",
-         "errorExpected": false,
-         "errorCode": ""
+          "kind": "succeeds",
+          "model": {}
         },
         "probes": [
          {
@@ -9495,9 +9963,16 @@
            }
           ],
           "expect": {
-           "result": "[{\"todoId\":\"t2\",\"wording\":\"B\",\"done\":true}]",
-           "errorExpected": false,
-           "errorCode": ""
+            "kind": "returns",
+            "model": {
+              "value": [
+                {
+                  "todoId": "t2",
+                  "wording": "B",
+                  "done": true
+                }
+              ]
+            }
           }
          }
         ]
@@ -9520,9 +9995,10 @@
          }
         ],
         "expect": {
-         "result": "0",
-         "errorExpected": false,
-         "errorCode": ""
+          "kind": "returns",
+          "model": {
+            "value": 0
+          }
         },
         "probes": []
        }
@@ -9560,9 +10036,8 @@
          }
         ],
         "expect": {
-         "result": "",
-         "errorExpected": false,
-         "errorCode": ""
+          "kind": "succeeds",
+          "model": {}
         },
         "probes": [
          {
@@ -9584,9 +10059,16 @@
            }
           ],
           "expect": {
-           "result": "[{\"todoId\":\"t2\",\"wording\":\"B\",\"done\":true}]",
-           "errorExpected": false,
-           "errorCode": ""
+            "kind": "returns",
+            "model": {
+              "value": [
+                {
+                  "todoId": "t2",
+                  "wording": "B",
+                  "done": true
+                }
+              ]
+            }
           }
          }
         ]
@@ -9609,9 +10091,10 @@
          }
         ],
         "expect": {
-         "result": "0",
-         "errorExpected": false,
-         "errorCode": ""
+          "kind": "returns",
+          "model": {
+            "value": 0
+          }
         },
         "probes": []
        }
@@ -9639,9 +10122,21 @@
          }
         ],
         "expect": {
-         "result": "[{\"todoId\":\"t1\",\"wording\":\"A\",\"done\":false},{\"todoId\":\"t2\",\"wording\":\"B\",\"done\":true}]",
-         "errorExpected": false,
-         "errorCode": ""
+          "kind": "returns",
+          "model": {
+            "value": [
+              {
+                "todoId": "t1",
+                "wording": "A",
+                "done": false
+              },
+              {
+                "todoId": "t2",
+                "wording": "B",
+                "done": true
+              }
+            ]
+          }
         },
         "probes": null
        },
@@ -9673,9 +10168,8 @@
          }
         ],
         "expect": {
-         "result": "",
-         "errorExpected": false,
-         "errorCode": ""
+          "kind": "succeeds",
+          "model": {}
         },
         "probes": [
          {
@@ -9697,9 +10191,21 @@
            }
           ],
           "expect": {
-           "result": "[{\"todoId\":\"t1\",\"wording\":\"A\",\"done\":true},{\"todoId\":\"t2\",\"wording\":\"B\",\"done\":true}]",
-           "errorExpected": false,
-           "errorCode": ""
+            "kind": "returns",
+            "model": {
+              "value": [
+                {
+                  "todoId": "t1",
+                  "wording": "A",
+                  "done": true
+                },
+                {
+                  "todoId": "t2",
+                  "wording": "B",
+                  "done": true
+                }
+              ]
+            }
           }
          }
         ]
@@ -9722,9 +10228,10 @@
          }
         ],
         "expect": {
-         "result": "0",
-         "errorExpected": false,
-         "errorCode": ""
+          "kind": "returns",
+          "model": {
+            "value": 0
+          }
         },
         "probes": []
        }
@@ -9752,9 +10259,21 @@
          }
         ],
         "expect": {
-         "result": "[{\"todoId\":\"t1\",\"wording\":\"A\",\"done\":false},{\"todoId\":\"t2\",\"wording\":\"B\",\"done\":true}]",
-         "errorExpected": false,
-         "errorCode": ""
+          "kind": "returns",
+          "model": {
+            "value": [
+              {
+                "todoId": "t1",
+                "wording": "A",
+                "done": false
+              },
+              {
+                "todoId": "t2",
+                "wording": "B",
+                "done": true
+              }
+            ]
+          }
         },
         "probes": null
        },
@@ -9786,9 +10305,8 @@
          }
         ],
         "expect": {
-         "result": "",
-         "errorExpected": false,
-         "errorCode": ""
+          "kind": "succeeds",
+          "model": {}
         },
         "probes": [
          {
@@ -9810,9 +10328,21 @@
            }
           ],
           "expect": {
-           "result": "[{\"todoId\":\"t1\",\"wording\":\"A\",\"done\":true},{\"todoId\":\"t2\",\"wording\":\"B\",\"done\":true}]",
-           "errorExpected": false,
-           "errorCode": ""
+            "kind": "returns",
+            "model": {
+              "value": [
+                {
+                  "todoId": "t1",
+                  "wording": "A",
+                  "done": true
+                },
+                {
+                  "todoId": "t2",
+                  "wording": "B",
+                  "done": true
+                }
+              ]
+            }
           }
          }
         ]
@@ -9835,9 +10365,10 @@
          }
         ],
         "expect": {
-         "result": "0",
-         "errorExpected": false,
-         "errorCode": ""
+          "kind": "returns",
+          "model": {
+            "value": 0
+          }
         },
         "probes": []
        }
@@ -9865,9 +10396,21 @@
          }
         ],
         "expect": {
-         "result": "[{\"todoId\":\"t1\",\"wording\":\"A\",\"done\":false},{\"todoId\":\"t2\",\"wording\":\"B\",\"done\":true}]",
-         "errorExpected": false,
-         "errorCode": ""
+          "kind": "returns",
+          "model": {
+            "value": [
+              {
+                "todoId": "t1",
+                "wording": "A",
+                "done": false
+              },
+              {
+                "todoId": "t2",
+                "wording": "B",
+                "done": true
+              }
+            ]
+          }
         },
         "probes": null
        },
@@ -9899,9 +10442,8 @@
          }
         ],
         "expect": {
-         "result": "",
-         "errorExpected": false,
-         "errorCode": ""
+          "kind": "succeeds",
+          "model": {}
         },
         "probes": [
          {
@@ -9923,9 +10465,21 @@
            }
           ],
           "expect": {
-           "result": "[{\"todoId\":\"t1\",\"wording\":\"A\",\"done\":false},{\"todoId\":\"t2\",\"wording\":\"B\",\"done\":false}]",
-           "errorExpected": false,
-           "errorCode": ""
+            "kind": "returns",
+            "model": {
+              "value": [
+                {
+                  "todoId": "t1",
+                  "wording": "A",
+                  "done": false
+                },
+                {
+                  "todoId": "t2",
+                  "wording": "B",
+                  "done": false
+                }
+              ]
+            }
           }
          }
         ]
@@ -9948,9 +10502,10 @@
          }
         ],
         "expect": {
-         "result": "2",
-         "errorExpected": false,
-         "errorCode": ""
+          "kind": "returns",
+          "model": {
+            "value": 2
+          }
         },
         "probes": []
        }
@@ -9978,9 +10533,21 @@
          }
         ],
         "expect": {
-         "result": "[{\"todoId\":\"t1\",\"wording\":\"A\",\"done\":false},{\"todoId\":\"t2\",\"wording\":\"B\",\"done\":true}]",
-         "errorExpected": false,
-         "errorCode": ""
+          "kind": "returns",
+          "model": {
+            "value": [
+              {
+                "todoId": "t1",
+                "wording": "A",
+                "done": false
+              },
+              {
+                "todoId": "t2",
+                "wording": "B",
+                "done": true
+              }
+            ]
+          }
         },
         "probes": null
        },
@@ -10012,9 +10579,8 @@
          }
         ],
         "expect": {
-         "result": "",
-         "errorExpected": false,
-         "errorCode": ""
+          "kind": "succeeds",
+          "model": {}
         },
         "probes": [
          {
@@ -10036,9 +10602,21 @@
            }
           ],
           "expect": {
-           "result": "[{\"todoId\":\"t1\",\"wording\":\"A\",\"done\":false},{\"todoId\":\"t2\",\"wording\":\"B\",\"done\":false}]",
-           "errorExpected": false,
-           "errorCode": ""
+            "kind": "returns",
+            "model": {
+              "value": [
+                {
+                  "todoId": "t1",
+                  "wording": "A",
+                  "done": false
+                },
+                {
+                  "todoId": "t2",
+                  "wording": "B",
+                  "done": false
+                }
+              ]
+            }
           }
          }
         ]
@@ -10061,9 +10639,10 @@
          }
         ],
         "expect": {
-         "result": "2",
-         "errorExpected": false,
-         "errorCode": ""
+          "kind": "returns",
+          "model": {
+            "value": 2
+          }
         },
         "probes": []
        }
@@ -10091,9 +10670,21 @@
          }
         ],
         "expect": {
-         "result": "[{\"todoId\":\"t1\",\"wording\":\"A\",\"done\":false},{\"todoId\":\"t2\",\"wording\":\"B\",\"done\":true}]",
-         "errorExpected": false,
-         "errorCode": ""
+          "kind": "returns",
+          "model": {
+            "value": [
+              {
+                "todoId": "t1",
+                "wording": "A",
+                "done": false
+              },
+              {
+                "todoId": "t2",
+                "wording": "B",
+                "done": true
+              }
+            ]
+          }
         },
         "probes": null
        },
@@ -10115,9 +10706,8 @@
          }
         ],
         "expect": {
-         "result": "",
-         "errorExpected": false,
-         "errorCode": ""
+          "kind": "succeeds",
+          "model": {}
         },
         "probes": [
          {
@@ -10139,9 +10729,16 @@
            }
           ],
           "expect": {
-           "result": "[{\"todoId\":\"t1\",\"wording\":\"A\",\"done\":false}]",
-           "errorExpected": false,
-           "errorCode": ""
+            "kind": "returns",
+            "model": {
+              "value": [
+                {
+                  "todoId": "t1",
+                  "wording": "A",
+                  "done": false
+                }
+              ]
+            }
           }
          }
         ]
@@ -10164,9 +10761,10 @@
          }
         ],
         "expect": {
-         "result": "1",
-         "errorExpected": false,
-         "errorCode": ""
+          "kind": "returns",
+          "model": {
+            "value": 1
+          }
         },
         "probes": []
        }
@@ -10194,9 +10792,21 @@
          }
         ],
         "expect": {
-         "result": "[{\"todoId\":\"t1\",\"wording\":\"A\",\"done\":false},{\"todoId\":\"t2\",\"wording\":\"B\",\"done\":true}]",
-         "errorExpected": false,
-         "errorCode": ""
+          "kind": "returns",
+          "model": {
+            "value": [
+              {
+                "todoId": "t1",
+                "wording": "A",
+                "done": false
+              },
+              {
+                "todoId": "t2",
+                "wording": "B",
+                "done": true
+              }
+            ]
+          }
         },
         "probes": null
        },
@@ -10218,9 +10828,8 @@
          }
         ],
         "expect": {
-         "result": "",
-         "errorExpected": false,
-         "errorCode": ""
+          "kind": "succeeds",
+          "model": {}
         },
         "probes": [
          {
@@ -10242,9 +10851,16 @@
            }
           ],
           "expect": {
-           "result": "[{\"todoId\":\"t1\",\"wording\":\"A\",\"done\":false}]",
-           "errorExpected": false,
-           "errorCode": ""
+            "kind": "returns",
+            "model": {
+              "value": [
+                {
+                  "todoId": "t1",
+                  "wording": "A",
+                  "done": false
+                }
+              ]
+            }
           }
          }
         ]
@@ -10267,9 +10883,10 @@
          }
         ],
         "expect": {
-         "result": "1",
-         "errorExpected": false,
-         "errorCode": ""
+          "kind": "returns",
+          "model": {
+            "value": 1
+          }
         },
         "probes": []
        }
@@ -10297,9 +10914,10 @@
          }
         ],
         "expect": {
-         "result": "[]",
-         "errorExpected": false,
-         "errorCode": ""
+          "kind": "returns",
+          "model": {
+            "value": []
+          }
         },
         "probes": null
        },
@@ -10321,9 +10939,10 @@
          }
         ],
         "expect": {
-         "result": "0",
-         "errorExpected": false,
-         "errorCode": ""
+          "kind": "returns",
+          "model": {
+            "value": 0
+          }
         },
         "probes": []
        }
@@ -10371,9 +10990,8 @@
          }
         ],
         "expect": {
-         "result": "",
-         "errorExpected": false,
-         "errorCode": ""
+          "kind": "succeeds",
+          "model": {}
         },
         "probes": [
          {
@@ -10395,9 +11013,21 @@
            }
           ],
           "expect": {
-           "result": "[{\"todoId\":\"t1\",\"wording\":\"A\",\"done\":false},{\"todoId\":\"t2\",\"wording\":\"B\",\"done\":false}]",
-           "errorExpected": false,
-           "errorCode": ""
+            "kind": "returns",
+            "model": {
+              "value": [
+                {
+                  "todoId": "t1",
+                  "wording": "A",
+                  "done": false
+                },
+                {
+                  "todoId": "t2",
+                  "wording": "B",
+                  "done": false
+                }
+              ]
+            }
           }
          }
         ]
@@ -10420,9 +11050,10 @@
          }
         ],
         "expect": {
-         "result": "2",
-         "errorExpected": false,
-         "errorCode": ""
+          "kind": "returns",
+          "model": {
+            "value": 2
+          }
         },
         "probes": []
        }
@@ -10450,9 +11081,10 @@
          }
         ],
         "expect": {
-         "result": "[]",
-         "errorExpected": false,
-         "errorCode": ""
+          "kind": "returns",
+          "model": {
+            "value": []
+          }
         },
         "probes": null
        },
@@ -10474,9 +11106,10 @@
          }
         ],
         "expect": {
-         "result": "0",
-         "errorExpected": false,
-         "errorCode": ""
+          "kind": "returns",
+          "model": {
+            "value": 0
+          }
         },
         "probes": []
        }
@@ -10524,9 +11157,14 @@
          }
         ],
         "expect": {
-         "result": "{\"todoId\":\"t4\",\"wording\":\"C\",\"done\":false}",
-         "errorExpected": false,
-         "errorCode": ""
+          "kind": "returns",
+          "model": {
+            "value": {
+              "todoId": "t4",
+              "wording": "C",
+              "done": false
+            }
+          }
         },
         "probes": [
          {
@@ -10548,9 +11186,16 @@
            }
           ],
           "expect": {
-           "result": "[{\"todoId\":\"t4\",\"wording\":\"C\",\"done\":false}]",
-           "errorExpected": false,
-           "errorCode": ""
+            "kind": "returns",
+            "model": {
+              "value": [
+                {
+                  "todoId": "t4",
+                  "wording": "C",
+                  "done": false
+                }
+              ]
+            }
           }
          }
         ]
@@ -10573,9 +11218,10 @@
          }
         ],
         "expect": {
-         "result": "1",
-         "errorExpected": false,
-         "errorCode": ""
+          "kind": "returns",
+          "model": {
+            "value": 1
+          }
         },
         "probes": []
        }
@@ -10623,9 +11269,14 @@
          }
         ],
         "expect": {
-         "result": "{\"todoId\":\"t4\",\"wording\":\"C\",\"done\":false}",
-         "errorExpected": false,
-         "errorCode": ""
+          "kind": "returns",
+          "model": {
+            "value": {
+              "todoId": "t4",
+              "wording": "C",
+              "done": false
+            }
+          }
         },
         "probes": [
          {
@@ -10647,9 +11298,16 @@
            }
           ],
           "expect": {
-           "result": "[{\"todoId\":\"t4\",\"wording\":\"C\",\"done\":false}]",
-           "errorExpected": false,
-           "errorCode": ""
+            "kind": "returns",
+            "model": {
+              "value": [
+                {
+                  "todoId": "t4",
+                  "wording": "C",
+                  "done": false
+                }
+              ]
+            }
           }
          }
         ]
@@ -10672,9 +11330,10 @@
          }
         ],
         "expect": {
-         "result": "1",
-         "errorExpected": false,
-         "errorCode": ""
+          "kind": "returns",
+          "model": {
+            "value": 1
+          }
         },
         "probes": []
        }
@@ -10702,9 +11361,10 @@
          }
         ],
         "expect": {
-         "result": "0",
-         "errorExpected": false,
-         "errorCode": ""
+          "kind": "returns",
+          "model": {
+            "value": 0
+          }
         },
         "probes": []
        }
@@ -10732,9 +11392,10 @@
          }
         ],
         "expect": {
-         "result": "0",
-         "errorExpected": false,
-         "errorCode": ""
+          "kind": "returns",
+          "model": {
+            "value": 0
+          }
         },
         "probes": []
        }
@@ -10782,9 +11443,8 @@
          }
         ],
         "expect": {
-         "result": "",
-         "errorExpected": false,
-         "errorCode": ""
+          "kind": "succeeds",
+          "model": {}
         },
         "probes": [
          {
@@ -10806,9 +11466,21 @@
            }
           ],
           "expect": {
-           "result": "[{\"todoId\":\"t1\",\"wording\":\"A2\",\"done\":false},{\"todoId\":\"t2\",\"wording\":\"B\",\"done\":true}]",
-           "errorExpected": false,
-           "errorCode": ""
+            "kind": "returns",
+            "model": {
+              "value": [
+                {
+                  "todoId": "t1",
+                  "wording": "A2",
+                  "done": false
+                },
+                {
+                  "todoId": "t2",
+                  "wording": "B",
+                  "done": true
+                }
+              ]
+            }
           }
          }
         ]
@@ -10831,9 +11503,10 @@
          }
         ],
         "expect": {
-         "result": "1",
-         "errorExpected": false,
-         "errorCode": ""
+          "kind": "returns",
+          "model": {
+            "value": 1
+          }
         },
         "probes": []
        }

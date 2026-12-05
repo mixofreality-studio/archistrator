@@ -42,7 +42,7 @@ func TestTestArgValueArrangeRefRefusesAnUnknownModelField(t *testing.T) {
 
 func TestRecordTestPlan_ArrangeRefInputRoundTrips(t *testing.T) {
 	rec := strings.Replace(arrangeAsRecord, `"steps":[]`,
-		`"steps":[{"seq":1,"operation":"GetList","inputs":[`+arrangeRefArg+`],"expect":{"result":"","errorExpected":false,"errorCode":""},"probes":[]}]`, 1)
+		`"steps":[{"seq":1,"operation":"GetList","inputs":[`+arrangeRefArg+`],"expect":{"kind":"succeeds","model":{}},"probes":[]}]`, 1)
 	var pl projectstate.PhaseArtifactPayload
 	if err := decodeDraftStrict([]byte(`{"testPlan":`+rec+`}`), &pl); err != nil {
 		t.Fatalf("strict decode refused an arrangeRef input: %v", err)
