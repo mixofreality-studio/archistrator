@@ -93,3 +93,22 @@ draw, so the declaration was dropped (the rule's own remedy) and its note `n7` (
 shows the updated list and items left"), drawn in the dropped actor's lane, was redrawn in the
 assistant's lane (the acting channel is the assistant's). That edit was made by hand before the
 script ran.
+
+## OBS-E (S5 design ∃): the remedy fixpoint, not yet applied
+
+`../../designremedies_test.go` (`TestFixtureDesignsAreAtTheirFixpoint`) is the OBS-E migration and its
+drift gate. For each fixture it applies, round by round (at most 5, as framework-go's gate 3), the first
+typed remedy of every OBS-E finding with `testplan.ApplyRemedy`. It judges each fixture together with the
+contracts its tests record onto it (`run0NN.contract.*.json`). It refuses a result that leaves a finding
+or that makes the gate raise an Error it did not raise before. Run with `AIARCH_MIGRATE_FIXTURES=1`, it
+writes the fixture and those contracts back as text splices (only the added calls, ops and flags).
+
+No fixture converges yet, so none has been written:
+
+- run008, run011 and run013 reach no OBS-E. But every contract OBS-E offers only `AddReadOp`, and the
+  op it adds is called by no dynamic view, so `CONTRACT-OP-REACHED` (an Error) fires on it.
+- run010 and run016 do not converge. `DrawRead{Into: <the Manager>}` is applied every round and its
+  finding stays.
+
+These are framework-go remedy defects (Task 5.6b report). Once PLAT fixes them, run it with
+`AIARCH_MIGRATE_FIXTURES=1` and document here what it changed per fixture.
