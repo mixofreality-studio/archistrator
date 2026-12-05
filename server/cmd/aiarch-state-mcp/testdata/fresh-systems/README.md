@@ -29,6 +29,8 @@ The `.predecessors.json` files (committed slots, not the agent's System) were mi
 framework-go v0.27.0's `UC-ACTOR-DOOR` / `UC-LANE-RESOLVES` by
 `../fresh/migrate_actor_door.py` (see `../fresh/README.md`); a new run's predecessors need the same:
 `../fresh/migrate_actor_door.py <name>.predecessors.json <name>.json`. The System files stay verbatim.
+They were then migrated onto `UC-ACTOR-UNSERVED` (every declared actor is shown an outcome) by
+`../fresh/migrate_actor_outcome.py <name>.predecessors.json`; a new run's predecessors need it too.
 
 Keep it verbatim: do not add `contractKey` or any other server-derived field —
 the point of the corpus is what the agent writes, not what the server stores. These runs

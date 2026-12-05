@@ -62,3 +62,34 @@ has nothing to link. The rules applied, per use case:
   the actor the call names (else the first declared actor) and gets `linkedActorId` = that actor's
   id. (The recorded diagrams put a check or a lookup there; the step is where the actor's request
   enters, which is what the door rule asks the diagram to show.)
+
+## run008, run010, run011, run013, run016 and the fresh-systems predecessors: actor-outcome migration
+
+framework-go's `UC-ACTOR-UNSERVED` (PLAT 333f0612) asks EACH declared actor of a use case somebody
+initiates for a door (a node it performs or decides; an agent actor acts through its principal and
+is exempt) and an outcome: a `sendSignal` linked to it. None of these recordings draws a
+`sendSignal` (the caller's outcome is a note in its lane, or nothing), so every declared actor was
+"shown no outcome". The fixture data was migrated, not waived, by `migrate_actor_outcome.py`
+(`./migrate_actor_outcome.py run013.project.json`; a `../fresh-systems/<name>.predecessors.json` takes
+the same call, its System file is untouched). Per use case the rule judges, for each declared actor
+(kind other than `system`) linked to no `sendSignal`:
+
+- a `sendSignal` node `out-<actor id>` is drawn in the actor's lane, linked to it, labelled with
+  what it is told (the list as its request left it);
+- it is chained in right before the end node: every edge into the end now enters the first new
+  `sendSignal`, they follow one another in the actors' declaration order, and the last flows into
+  the end. A diagram with several end nodes (run016 `work-the-kept-list`) gets the chain before
+  each, its ids suffixed `-<end id>`.
+
+Every path still runs start to end through the nodes it did, now passing the outcomes on the way
+out, so no branch, dynamic view, contract or plan changes. It edits the file as text at the parsed
+positions (only the inserted nodes and edges and the `to` of each edge into an end). Re-running it
+is a no-op.
+
+One use case needed more than an outcome. run011 `let-the-team-s-agent-tooling-drive-the-list`
+declared `team-member` beside `team-assistant`, but only the assistant acts (it acts for the
+member). `UC-ACTOR-UNSERVED` asks a human actor for a door of its own, which this diagram does not
+draw, so the declaration was dropped (the rule's own remedy) and its note `n7` ("The acting channel
+shows the updated list and items left"), drawn in the dropped actor's lane, was redrawn in the
+assistant's lane (the acting channel is the assistant's). That edit was made by hand before the
+script ran.

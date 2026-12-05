@@ -639,6 +639,20 @@
                     "label": "Cancelling an edit in a surface discards the change there; the record is never touched",
                     "roleName": "User",
                     "linkedActorId": null
+                  },
+                  {
+                    "id": "out-user",
+                    "kind": "sendSignal",
+                    "label": "Told how its request ended: the list as the request left it",
+                    "roleName": "User",
+                    "linkedActorId": "user"
+                  },
+                  {
+                    "id": "out-team-agent",
+                    "kind": "sendSignal",
+                    "label": "Told how its request ended: the list as the request left it",
+                    "roleName": "Team Agent",
+                    "linkedActorId": "team-agent"
                   }
                 ],
                 "edges": [
@@ -872,6 +886,18 @@
                   },
                   {
                     "from": "j1",
+                    "to": "out-user",
+                    "kind": "controlFlow",
+                    "guard": ""
+                  },
+                  {
+                    "from": "out-user",
+                    "to": "out-team-agent",
+                    "kind": "controlFlow",
+                    "guard": ""
+                  },
+                  {
+                    "from": "out-team-agent",
                     "to": "end",
                     "kind": "controlFlow",
                     "guard": ""
@@ -956,6 +982,20 @@
                     "label": "A surface notified that the list changed elsewhere reviews it again through this same flow",
                     "roleName": "ListKeepingManager",
                     "linkedActorId": null
+                  },
+                  {
+                    "id": "out-user",
+                    "kind": "sendSignal",
+                    "label": "Told how its request ended: the list as the request left it",
+                    "roleName": "User",
+                    "linkedActorId": "user"
+                  },
+                  {
+                    "id": "out-team-agent",
+                    "kind": "sendSignal",
+                    "label": "Told how its request ended: the list as the request left it",
+                    "roleName": "Team Agent",
+                    "linkedActorId": "team-agent"
                   }
                 ],
                 "edges": [
@@ -991,6 +1031,18 @@
                   },
                   {
                     "from": "x1",
+                    "to": "out-user",
+                    "kind": "controlFlow",
+                    "guard": ""
+                  },
+                  {
+                    "from": "out-user",
+                    "to": "out-team-agent",
+                    "kind": "controlFlow",
+                    "guard": ""
+                  },
+                  {
+                    "from": "out-team-agent",
                     "to": "end",
                     "kind": "controlFlow",
                     "guard": ""
@@ -1064,6 +1116,13 @@
                     "label": "",
                     "roleName": "ListKeepingManager",
                     "linkedActorId": null
+                  },
+                  {
+                    "id": "out-user",
+                    "kind": "sendSignal",
+                    "label": "Told how its request ended: the list as the request left it",
+                    "roleName": "User",
+                    "linkedActorId": "user"
                   }
                 ],
                 "edges": [
@@ -1105,6 +1164,12 @@
                   },
                   {
                     "from": "m1",
+                    "to": "out-user",
+                    "kind": "controlFlow",
+                    "guard": ""
+                  },
+                  {
+                    "from": "out-user",
                     "to": "end",
                     "kind": "controlFlow",
                     "guard": ""
@@ -1177,6 +1242,13 @@
                     "label": "",
                     "roleName": "ListKeepingManager",
                     "linkedActorId": null
+                  },
+                  {
+                    "id": "out-user",
+                    "kind": "sendSignal",
+                    "label": "Told how its request ended: the list as the request left it",
+                    "roleName": "User",
+                    "linkedActorId": "user"
                   }
                 ],
                 "edges": [
@@ -1218,6 +1290,12 @@
                   },
                   {
                     "from": "m1",
+                    "to": "out-user",
+                    "kind": "controlFlow",
+                    "guard": ""
+                  },
+                  {
+                    "from": "out-user",
                     "to": "end",
                     "kind": "controlFlow",
                     "guard": ""
@@ -1269,6 +1347,13 @@
                     "label": "",
                     "roleName": "ListKeepingManager",
                     "linkedActorId": null
+                  },
+                  {
+                    "id": "out-user",
+                    "kind": "sendSignal",
+                    "label": "Told how its request ended: the list as the request left it",
+                    "roleName": "User",
+                    "linkedActorId": "user"
                   }
                 ],
                 "edges": [
@@ -1286,6 +1371,12 @@
                   },
                   {
                     "from": "a2",
+                    "to": "out-user",
+                    "kind": "controlFlow",
+                    "guard": ""
+                  },
+                  {
+                    "from": "out-user",
                     "to": "end",
                     "kind": "controlFlow",
                     "guard": ""
@@ -1337,6 +1428,13 @@
                     "label": "",
                     "roleName": "ListKeepingManager",
                     "linkedActorId": null
+                  },
+                  {
+                    "id": "out-user",
+                    "kind": "sendSignal",
+                    "label": "Told how its request ended: the list as the request left it",
+                    "roleName": "User",
+                    "linkedActorId": "user"
                   }
                 ],
                 "edges": [
@@ -1354,6 +1452,12 @@
                   },
                   {
                     "from": "a2",
+                    "to": "out-user",
+                    "kind": "controlFlow",
+                    "guard": ""
+                  },
+                  {
+                    "from": "out-user",
                     "to": "end",
                     "kind": "controlFlow",
                     "guard": ""
@@ -1426,6 +1530,13 @@
                     "label": "",
                     "roleName": "ListKeepingManager",
                     "linkedActorId": null
+                  },
+                  {
+                    "id": "out-user",
+                    "kind": "sendSignal",
+                    "label": "Told how its request ended: the list as the request left it",
+                    "roleName": "User",
+                    "linkedActorId": "user"
                   }
                 ],
                 "edges": [
@@ -1467,6 +1578,12 @@
                   },
                   {
                     "from": "m1",
+                    "to": "out-user",
+                    "kind": "controlFlow",
+                    "guard": ""
+                  },
+                  {
+                    "from": "out-user",
                     "to": "end",
                     "kind": "controlFlow",
                     "guard": ""
@@ -1539,6 +1656,13 @@
                     "label": "",
                     "roleName": "ListKeepingManager",
                     "linkedActorId": null
+                  },
+                  {
+                    "id": "out-user",
+                    "kind": "sendSignal",
+                    "label": "Told how its request ended: the list as the request left it",
+                    "roleName": "User",
+                    "linkedActorId": "user"
                   }
                 ],
                 "edges": [
@@ -1580,6 +1704,12 @@
                   },
                   {
                     "from": "m1",
+                    "to": "out-user",
+                    "kind": "controlFlow",
+                    "guard": ""
+                  },
+                  {
+                    "from": "out-user",
                     "to": "end",
                     "kind": "controlFlow",
                     "guard": ""
@@ -1638,6 +1768,13 @@
                     "label": "",
                     "roleName": "ListKeepingManager",
                     "linkedActorId": null
+                  },
+                  {
+                    "id": "out-user",
+                    "kind": "sendSignal",
+                    "label": "Told how its request ended: the list as the request left it",
+                    "roleName": "User",
+                    "linkedActorId": "user"
                   }
                 ],
                 "edges": [
@@ -1661,6 +1798,12 @@
                   },
                   {
                     "from": "a3",
+                    "to": "out-user",
+                    "kind": "controlFlow",
+                    "guard": ""
+                  },
+                  {
+                    "from": "out-user",
                     "to": "end",
                     "kind": "controlFlow",
                     "guard": ""
@@ -1719,6 +1862,13 @@
                     "label": "",
                     "roleName": "ListKeepingManager",
                     "linkedActorId": null
+                  },
+                  {
+                    "id": "out-user",
+                    "kind": "sendSignal",
+                    "label": "Told how its request ended: the list as the request left it",
+                    "roleName": "User",
+                    "linkedActorId": "user"
                   }
                 ],
                 "edges": [
@@ -1742,6 +1892,12 @@
                   },
                   {
                     "from": "a3",
+                    "to": "out-user",
+                    "kind": "controlFlow",
+                    "guard": ""
+                  },
+                  {
+                    "from": "out-user",
                     "to": "end",
                     "kind": "controlFlow",
                     "guard": ""
@@ -1793,6 +1949,13 @@
                     "label": "",
                     "roleName": "ListKeepingManager",
                     "linkedActorId": null
+                  },
+                  {
+                    "id": "out-user",
+                    "kind": "sendSignal",
+                    "label": "Told how its request ended: the list as the request left it",
+                    "roleName": "User",
+                    "linkedActorId": "user"
                   }
                 ],
                 "edges": [
@@ -1810,6 +1973,12 @@
                   },
                   {
                     "from": "a2",
+                    "to": "out-user",
+                    "kind": "controlFlow",
+                    "guard": ""
+                  },
+                  {
+                    "from": "out-user",
                     "to": "end",
                     "kind": "controlFlow",
                     "guard": ""
@@ -1868,6 +2037,13 @@
                     "label": "",
                     "roleName": "ListKeepingManager",
                     "linkedActorId": null
+                  },
+                  {
+                    "id": "out-team-agent",
+                    "kind": "sendSignal",
+                    "label": "Told how its request ended: the list as the request left it",
+                    "roleName": "Team Agent",
+                    "linkedActorId": "team-agent"
                   }
                 ],
                 "edges": [
@@ -1891,6 +2067,12 @@
                   },
                   {
                     "from": "a3",
+                    "to": "out-team-agent",
+                    "kind": "controlFlow",
+                    "guard": ""
+                  },
+                  {
+                    "from": "out-team-agent",
                     "to": "end",
                     "kind": "controlFlow",
                     "guard": ""
@@ -1949,6 +2131,13 @@
                     "label": "",
                     "roleName": "ListKeepingManager",
                     "linkedActorId": null
+                  },
+                  {
+                    "id": "out-user",
+                    "kind": "sendSignal",
+                    "label": "Told how its request ended: the list as the request left it",
+                    "roleName": "User",
+                    "linkedActorId": "user"
                   }
                 ],
                 "edges": [
@@ -1972,6 +2161,12 @@
                   },
                   {
                     "from": "a3",
+                    "to": "out-user",
+                    "kind": "controlFlow",
+                    "guard": ""
+                  },
+                  {
+                    "from": "out-user",
                     "to": "end",
                     "kind": "controlFlow",
                     "guard": ""

@@ -952,6 +952,48 @@
                     "label": "",
                     "roleName": "Team Member",
                     "linkedActorId": null
+                  },
+                  {
+                    "id": "out-team-member-e1",
+                    "kind": "sendSignal",
+                    "label": "Told how its request ended: the list as the request left it",
+                    "roleName": "Team Member",
+                    "linkedActorId": "team-member"
+                  },
+                  {
+                    "id": "out-automated-assistant-e1",
+                    "kind": "sendSignal",
+                    "label": "Told how its request ended: the list as the request left it",
+                    "roleName": "Automated Assistant",
+                    "linkedActorId": "automated-assistant"
+                  },
+                  {
+                    "id": "out-team-member-e2",
+                    "kind": "sendSignal",
+                    "label": "Told how its request ended: the list as the request left it",
+                    "roleName": "Team Member",
+                    "linkedActorId": "team-member"
+                  },
+                  {
+                    "id": "out-automated-assistant-e2",
+                    "kind": "sendSignal",
+                    "label": "Told how its request ended: the list as the request left it",
+                    "roleName": "Automated Assistant",
+                    "linkedActorId": "automated-assistant"
+                  },
+                  {
+                    "id": "out-team-member-e3",
+                    "kind": "sendSignal",
+                    "label": "Told how its request ended: the list as the request left it",
+                    "roleName": "Team Member",
+                    "linkedActorId": "team-member"
+                  },
+                  {
+                    "id": "out-automated-assistant-e3",
+                    "kind": "sendSignal",
+                    "label": "Told how its request ended: the list as the request left it",
+                    "roleName": "Automated Assistant",
+                    "linkedActorId": "automated-assistant"
                   }
                 ],
                 "edges": [
@@ -975,7 +1017,7 @@
                   },
                   {
                     "from": "x1",
-                    "to": "e1",
+                    "to": "out-team-member-e1",
                     "kind": "controlFlow",
                     "guard": ""
                   },
@@ -1011,7 +1053,7 @@
                   },
                   {
                     "from": "x2",
-                    "to": "e2",
+                    "to": "out-team-member-e2",
                     "kind": "controlFlow",
                     "guard": ""
                   },
@@ -1101,6 +1143,42 @@
                   },
                   {
                     "from": "m2",
+                    "to": "out-team-member-e3",
+                    "kind": "controlFlow",
+                    "guard": ""
+                  },
+                  {
+                    "from": "out-team-member-e1",
+                    "to": "out-automated-assistant-e1",
+                    "kind": "controlFlow",
+                    "guard": ""
+                  },
+                  {
+                    "from": "out-automated-assistant-e1",
+                    "to": "e1",
+                    "kind": "controlFlow",
+                    "guard": ""
+                  },
+                  {
+                    "from": "out-team-member-e2",
+                    "to": "out-automated-assistant-e2",
+                    "kind": "controlFlow",
+                    "guard": ""
+                  },
+                  {
+                    "from": "out-automated-assistant-e2",
+                    "to": "e2",
+                    "kind": "controlFlow",
+                    "guard": ""
+                  },
+                  {
+                    "from": "out-team-member-e3",
+                    "to": "out-automated-assistant-e3",
+                    "kind": "controlFlow",
+                    "guard": ""
+                  },
+                  {
+                    "from": "out-automated-assistant-e3",
                     "to": "e3",
                     "kind": "controlFlow",
                     "guard": ""
@@ -1199,6 +1277,20 @@
                     "label": "Re-run whenever an open view is told the list changed elsewhere (Work the Kept List), so the view and count stay true",
                     "roleName": "KeptListManager",
                     "linkedActorId": null
+                  },
+                  {
+                    "id": "out-team-member",
+                    "kind": "sendSignal",
+                    "label": "Told how its request ended: the list as the request left it",
+                    "roleName": "Team Member",
+                    "linkedActorId": "team-member"
+                  },
+                  {
+                    "id": "out-automated-assistant",
+                    "kind": "sendSignal",
+                    "label": "Told how its request ended: the list as the request left it",
+                    "roleName": "Automated Assistant",
+                    "linkedActorId": "automated-assistant"
                   }
                 ],
                 "edges": [
@@ -1252,6 +1344,18 @@
                   },
                   {
                     "from": "m1",
+                    "to": "out-team-member",
+                    "kind": "controlFlow",
+                    "guard": ""
+                  },
+                  {
+                    "from": "out-team-member",
+                    "to": "out-automated-assistant",
+                    "kind": "controlFlow",
+                    "guard": ""
+                  },
+                  {
+                    "from": "out-automated-assistant",
                     "to": "e1",
                     "kind": "controlFlow",
                     "guard": ""
@@ -1350,6 +1454,20 @@
                     "label": "",
                     "roleName": "Team Member",
                     "linkedActorId": null
+                  },
+                  {
+                    "id": "out-team-member",
+                    "kind": "sendSignal",
+                    "label": "Told how its request ended: the list as the request left it",
+                    "roleName": "Team Member",
+                    "linkedActorId": "team-member"
+                  },
+                  {
+                    "id": "out-automated-assistant",
+                    "kind": "sendSignal",
+                    "label": "Told how its request ended: the list as the request left it",
+                    "roleName": "Automated Assistant",
+                    "linkedActorId": "automated-assistant"
                   }
                 ],
                 "edges": [
@@ -1409,6 +1527,18 @@
                   },
                   {
                     "from": "m",
+                    "to": "out-team-member",
+                    "kind": "controlFlow",
+                    "guard": ""
+                  },
+                  {
+                    "from": "out-team-member",
+                    "to": "out-automated-assistant",
+                    "kind": "controlFlow",
+                    "guard": ""
+                  },
+                  {
+                    "from": "out-automated-assistant",
                     "to": "e",
                     "kind": "controlFlow",
                     "guard": ""
@@ -1499,6 +1629,20 @@
                     "label": "",
                     "roleName": "Team Member",
                     "linkedActorId": null
+                  },
+                  {
+                    "id": "out-team-member",
+                    "kind": "sendSignal",
+                    "label": "Told how its request ended: the list as the request left it",
+                    "roleName": "Team Member",
+                    "linkedActorId": "team-member"
+                  },
+                  {
+                    "id": "out-automated-assistant",
+                    "kind": "sendSignal",
+                    "label": "Told how its request ended: the list as the request left it",
+                    "roleName": "Automated Assistant",
+                    "linkedActorId": "automated-assistant"
                   }
                 ],
                 "edges": [
@@ -1552,6 +1696,18 @@
                   },
                   {
                     "from": "n5",
+                    "to": "out-team-member",
+                    "kind": "controlFlow",
+                    "guard": ""
+                  },
+                  {
+                    "from": "out-team-member",
+                    "to": "out-automated-assistant",
+                    "kind": "controlFlow",
+                    "guard": ""
+                  },
+                  {
+                    "from": "out-automated-assistant",
                     "to": "e",
                     "kind": "controlFlow",
                     "guard": ""
@@ -1603,6 +1759,13 @@
                     "label": "",
                     "roleName": "Team Member",
                     "linkedActorId": null
+                  },
+                  {
+                    "id": "out-team-member",
+                    "kind": "sendSignal",
+                    "label": "Told how its request ended: the list as the request left it",
+                    "roleName": "Team Member",
+                    "linkedActorId": "team-member"
                   }
                 ],
                 "edges": [
@@ -1620,6 +1783,12 @@
                   },
                   {
                     "from": "x",
+                    "to": "out-team-member",
+                    "kind": "controlFlow",
+                    "guard": ""
+                  },
+                  {
+                    "from": "out-team-member",
                     "to": "e",
                     "kind": "controlFlow",
                     "guard": ""
@@ -1689,6 +1858,20 @@
                     "label": "",
                     "roleName": "Team Member",
                     "linkedActorId": null
+                  },
+                  {
+                    "id": "out-team-member",
+                    "kind": "sendSignal",
+                    "label": "Told how its request ended: the list as the request left it",
+                    "roleName": "Team Member",
+                    "linkedActorId": "team-member"
+                  },
+                  {
+                    "id": "out-automated-assistant",
+                    "kind": "sendSignal",
+                    "label": "Told how its request ended: the list as the request left it",
+                    "roleName": "Automated Assistant",
+                    "linkedActorId": "automated-assistant"
                   }
                 ],
                 "edges": [
@@ -1718,6 +1901,18 @@
                   },
                   {
                     "from": "x",
+                    "to": "out-team-member",
+                    "kind": "controlFlow",
+                    "guard": ""
+                  },
+                  {
+                    "from": "out-team-member",
+                    "to": "out-automated-assistant",
+                    "kind": "controlFlow",
+                    "guard": ""
+                  },
+                  {
+                    "from": "out-automated-assistant",
                     "to": "e",
                     "kind": "controlFlow",
                     "guard": ""
@@ -1787,6 +1982,20 @@
                     "label": "",
                     "roleName": "Team Member",
                     "linkedActorId": null
+                  },
+                  {
+                    "id": "out-team-member",
+                    "kind": "sendSignal",
+                    "label": "Told how its request ended: the list as the request left it",
+                    "roleName": "Team Member",
+                    "linkedActorId": "team-member"
+                  },
+                  {
+                    "id": "out-automated-assistant",
+                    "kind": "sendSignal",
+                    "label": "Told how its request ended: the list as the request left it",
+                    "roleName": "Automated Assistant",
+                    "linkedActorId": "automated-assistant"
                   }
                 ],
                 "edges": [
@@ -1816,6 +2025,18 @@
                   },
                   {
                     "from": "x",
+                    "to": "out-team-member",
+                    "kind": "controlFlow",
+                    "guard": ""
+                  },
+                  {
+                    "from": "out-team-member",
+                    "to": "out-automated-assistant",
+                    "kind": "controlFlow",
+                    "guard": ""
+                  },
+                  {
+                    "from": "out-automated-assistant",
                     "to": "e",
                     "kind": "controlFlow",
                     "guard": ""
@@ -1892,6 +2113,20 @@
                     "label": "",
                     "roleName": "Team Member",
                     "linkedActorId": null
+                  },
+                  {
+                    "id": "out-team-member",
+                    "kind": "sendSignal",
+                    "label": "Told how its request ended: the list as the request left it",
+                    "roleName": "Team Member",
+                    "linkedActorId": "team-member"
+                  },
+                  {
+                    "id": "out-automated-assistant",
+                    "kind": "sendSignal",
+                    "label": "Told how its request ended: the list as the request left it",
+                    "roleName": "Automated Assistant",
+                    "linkedActorId": "automated-assistant"
                   }
                 ],
                 "edges": [
@@ -1927,6 +2162,18 @@
                   },
                   {
                     "from": "n5",
+                    "to": "out-team-member",
+                    "kind": "controlFlow",
+                    "guard": ""
+                  },
+                  {
+                    "from": "out-team-member",
+                    "to": "out-automated-assistant",
+                    "kind": "controlFlow",
+                    "guard": ""
+                  },
+                  {
+                    "from": "out-automated-assistant",
                     "to": "e",
                     "kind": "controlFlow",
                     "guard": ""
@@ -2010,6 +2257,20 @@
                     "label": "",
                     "roleName": "Team Member",
                     "linkedActorId": null
+                  },
+                  {
+                    "id": "out-team-member",
+                    "kind": "sendSignal",
+                    "label": "Told how its request ended: the list as the request left it",
+                    "roleName": "Team Member",
+                    "linkedActorId": "team-member"
+                  },
+                  {
+                    "id": "out-automated-assistant",
+                    "kind": "sendSignal",
+                    "label": "Told how its request ended: the list as the request left it",
+                    "roleName": "Automated Assistant",
+                    "linkedActorId": "automated-assistant"
                   }
                 ],
                 "edges": [
@@ -2057,6 +2318,18 @@
                   },
                   {
                     "from": "m",
+                    "to": "out-team-member",
+                    "kind": "controlFlow",
+                    "guard": ""
+                  },
+                  {
+                    "from": "out-team-member",
+                    "to": "out-automated-assistant",
+                    "kind": "controlFlow",
+                    "guard": ""
+                  },
+                  {
+                    "from": "out-automated-assistant",
                     "to": "e",
                     "kind": "controlFlow",
                     "guard": ""
@@ -2122,6 +2395,13 @@
                     "label": "",
                     "roleName": "Automated Assistant",
                     "linkedActorId": null
+                  },
+                  {
+                    "id": "out-automated-assistant",
+                    "kind": "sendSignal",
+                    "label": "Told how its request ended: the list as the request left it",
+                    "roleName": "Automated Assistant",
+                    "linkedActorId": "automated-assistant"
                   }
                 ],
                 "edges": [
@@ -2151,6 +2431,12 @@
                   },
                   {
                     "from": "x",
+                    "to": "out-automated-assistant",
+                    "kind": "controlFlow",
+                    "guard": ""
+                  },
+                  {
+                    "from": "out-automated-assistant",
                     "to": "e",
                     "kind": "controlFlow",
                     "guard": ""
@@ -2206,6 +2492,20 @@
                     "label": "",
                     "roleName": "Team Member",
                     "linkedActorId": null
+                  },
+                  {
+                    "id": "out-team-member",
+                    "kind": "sendSignal",
+                    "label": "Told how its request ended: the list as the request left it",
+                    "roleName": "Team Member",
+                    "linkedActorId": "team-member"
+                  },
+                  {
+                    "id": "out-automated-assistant",
+                    "kind": "sendSignal",
+                    "label": "Told how its request ended: the list as the request left it",
+                    "roleName": "Automated Assistant",
+                    "linkedActorId": "automated-assistant"
                   }
                 ],
                 "edges": [
@@ -2223,6 +2523,18 @@
                   },
                   {
                     "from": "x",
+                    "to": "out-team-member",
+                    "kind": "controlFlow",
+                    "guard": ""
+                  },
+                  {
+                    "from": "out-team-member",
+                    "to": "out-automated-assistant",
+                    "kind": "controlFlow",
+                    "guard": ""
+                  },
+                  {
+                    "from": "out-automated-assistant",
                     "to": "e",
                     "kind": "controlFlow",
                     "guard": ""
@@ -2285,6 +2597,20 @@
                     "label": "",
                     "roleName": "Team Member",
                     "linkedActorId": null
+                  },
+                  {
+                    "id": "out-team-member",
+                    "kind": "sendSignal",
+                    "label": "Told how its request ended: the list as the request left it",
+                    "roleName": "Team Member",
+                    "linkedActorId": "team-member"
+                  },
+                  {
+                    "id": "out-automated-assistant",
+                    "kind": "sendSignal",
+                    "label": "Told how its request ended: the list as the request left it",
+                    "roleName": "Automated Assistant",
+                    "linkedActorId": "automated-assistant"
                   }
                 ],
                 "edges": [
@@ -2308,6 +2634,18 @@
                   },
                   {
                     "from": "x",
+                    "to": "out-team-member",
+                    "kind": "controlFlow",
+                    "guard": ""
+                  },
+                  {
+                    "from": "out-team-member",
+                    "to": "out-automated-assistant",
+                    "kind": "controlFlow",
+                    "guard": ""
+                  },
+                  {
+                    "from": "out-automated-assistant",
                     "to": "e",
                     "kind": "controlFlow",
                     "guard": ""
@@ -2366,6 +2704,13 @@
                     "label": "",
                     "roleName": "Team Member",
                     "linkedActorId": null
+                  },
+                  {
+                    "id": "out-team-member",
+                    "kind": "sendSignal",
+                    "label": "Told how its request ended: the list as the request left it",
+                    "roleName": "Team Member",
+                    "linkedActorId": "team-member"
                   }
                 ],
                 "edges": [
@@ -2389,6 +2734,12 @@
                   },
                   {
                     "from": "x",
+                    "to": "out-team-member",
+                    "kind": "controlFlow",
+                    "guard": ""
+                  },
+                  {
+                    "from": "out-team-member",
                     "to": "e",
                     "kind": "controlFlow",
                     "guard": ""
@@ -2447,6 +2798,13 @@
                     "label": "",
                     "roleName": "Team Member",
                     "linkedActorId": null
+                  },
+                  {
+                    "id": "out-team-member",
+                    "kind": "sendSignal",
+                    "label": "Told how its request ended: the list as the request left it",
+                    "roleName": "Team Member",
+                    "linkedActorId": "team-member"
                   }
                 ],
                 "edges": [
@@ -2470,6 +2828,12 @@
                   },
                   {
                     "from": "x",
+                    "to": "out-team-member",
+                    "kind": "controlFlow",
+                    "guard": ""
+                  },
+                  {
+                    "from": "out-team-member",
                     "to": "e",
                     "kind": "controlFlow",
                     "guard": ""

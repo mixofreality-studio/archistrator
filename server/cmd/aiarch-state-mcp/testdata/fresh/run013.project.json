@@ -910,6 +910,20 @@
                     "label": "Abandoning a reword happens wholly in the host: nothing is sent, and the original title stays untouched",
                     "roleName": "Team Member",
                     "linkedActorId": null
+                  },
+                  {
+                    "id": "out-team-member",
+                    "kind": "sendSignal",
+                    "label": "Told how its request ended: the list as the request left it",
+                    "roleName": "Team Member",
+                    "linkedActorId": "team-member"
+                  },
+                  {
+                    "id": "out-agent-tooling",
+                    "kind": "sendSignal",
+                    "label": "Told how its request ended: the list as the request left it",
+                    "roleName": "Agent Tooling",
+                    "linkedActorId": "agent-tooling"
                   }
                 ],
                 "edges": [
@@ -1047,6 +1061,18 @@
                   },
                   {
                     "from": "r",
+                    "to": "out-team-member",
+                    "kind": "controlFlow",
+                    "guard": ""
+                  },
+                  {
+                    "from": "out-team-member",
+                    "to": "out-agent-tooling",
+                    "kind": "controlFlow",
+                    "guard": ""
+                  },
+                  {
+                    "from": "out-agent-tooling",
                     "to": "e",
                     "kind": "controlFlow",
                     "guard": ""
@@ -1195,6 +1221,20 @@
                     "label": "",
                     "roleName": "Team Member",
                     "linkedActorId": null
+                  },
+                  {
+                    "id": "out-team-member",
+                    "kind": "sendSignal",
+                    "label": "Told how its request ended: the list as the request left it",
+                    "roleName": "Team Member",
+                    "linkedActorId": "team-member"
+                  },
+                  {
+                    "id": "out-agent-tooling",
+                    "kind": "sendSignal",
+                    "label": "Told how its request ended: the list as the request left it",
+                    "roleName": "Agent Tooling",
+                    "linkedActorId": "agent-tooling"
                   }
                 ],
                 "edges": [
@@ -1314,6 +1354,18 @@
                   },
                   {
                     "from": "r",
+                    "to": "out-team-member",
+                    "kind": "controlFlow",
+                    "guard": ""
+                  },
+                  {
+                    "from": "out-team-member",
+                    "to": "out-agent-tooling",
+                    "kind": "controlFlow",
+                    "guard": ""
+                  },
+                  {
+                    "from": "out-agent-tooling",
                     "to": "e",
                     "kind": "controlFlow",
                     "guard": ""
@@ -1433,6 +1485,20 @@
                     "label": "The list is held in the team-held Todo Store, so it is the same after closing the tab, restarting the device, or restarting the service",
                     "roleName": "TodoListManager",
                     "linkedActorId": null
+                  },
+                  {
+                    "id": "out-team-member",
+                    "kind": "sendSignal",
+                    "label": "Told how its request ended: the list as the request left it",
+                    "roleName": "Team Member",
+                    "linkedActorId": "team-member"
+                  },
+                  {
+                    "id": "out-agent-tooling",
+                    "kind": "sendSignal",
+                    "label": "Told how its request ended: the list as the request left it",
+                    "roleName": "Agent Tooling",
+                    "linkedActorId": "agent-tooling"
                   }
                 ],
                 "edges": [
@@ -1510,6 +1576,18 @@
                   },
                   {
                     "from": "r",
+                    "to": "out-team-member",
+                    "kind": "controlFlow",
+                    "guard": ""
+                  },
+                  {
+                    "from": "out-team-member",
+                    "to": "out-agent-tooling",
+                    "kind": "controlFlow",
+                    "guard": ""
+                  },
+                  {
+                    "from": "out-agent-tooling",
                     "to": "e",
                     "kind": "controlFlow",
                     "guard": ""
@@ -1601,6 +1679,20 @@
                     "label": "",
                     "roleName": "Team Member",
                     "linkedActorId": null
+                  },
+                  {
+                    "id": "out-team-member",
+                    "kind": "sendSignal",
+                    "label": "Told how its request ended: the list as the request left it",
+                    "roleName": "Team Member",
+                    "linkedActorId": "team-member"
+                  },
+                  {
+                    "id": "out-agent-tooling",
+                    "kind": "sendSignal",
+                    "label": "Told how its request ended: the list as the request left it",
+                    "roleName": "Agent Tooling",
+                    "linkedActorId": "agent-tooling"
                   }
                 ],
                 "edges": [
@@ -1654,6 +1746,18 @@
                   },
                   {
                     "from": "m",
+                    "to": "out-team-member",
+                    "kind": "controlFlow",
+                    "guard": ""
+                  },
+                  {
+                    "from": "out-team-member",
+                    "to": "out-agent-tooling",
+                    "kind": "controlFlow",
+                    "guard": ""
+                  },
+                  {
+                    "from": "out-agent-tooling",
                     "to": "e",
                     "kind": "controlFlow",
                     "guard": ""
@@ -1744,6 +1848,20 @@
                     "label": "",
                     "roleName": "Team Member",
                     "linkedActorId": null
+                  },
+                  {
+                    "id": "out-team-member",
+                    "kind": "sendSignal",
+                    "label": "Told how its request ended: the list as the request left it",
+                    "roleName": "Team Member",
+                    "linkedActorId": "team-member"
+                  },
+                  {
+                    "id": "out-agent-tooling",
+                    "kind": "sendSignal",
+                    "label": "Told how its request ended: the list as the request left it",
+                    "roleName": "Agent Tooling",
+                    "linkedActorId": "agent-tooling"
                   }
                 ],
                 "edges": [
@@ -1797,6 +1915,18 @@
                   },
                   {
                     "from": "t1",
+                    "to": "out-team-member",
+                    "kind": "controlFlow",
+                    "guard": ""
+                  },
+                  {
+                    "from": "out-team-member",
+                    "to": "out-agent-tooling",
+                    "kind": "controlFlow",
+                    "guard": ""
+                  },
+                  {
+                    "from": "out-agent-tooling",
                     "to": "e",
                     "kind": "controlFlow",
                     "guard": ""
@@ -1866,6 +1996,20 @@
                     "label": "",
                     "roleName": "Team Member",
                     "linkedActorId": null
+                  },
+                  {
+                    "id": "out-team-member",
+                    "kind": "sendSignal",
+                    "label": "Told how its request ended: the list as the request left it",
+                    "roleName": "Team Member",
+                    "linkedActorId": "team-member"
+                  },
+                  {
+                    "id": "out-agent-tooling",
+                    "kind": "sendSignal",
+                    "label": "Told how its request ended: the list as the request left it",
+                    "roleName": "Agent Tooling",
+                    "linkedActorId": "agent-tooling"
                   }
                 ],
                 "edges": [
@@ -1895,6 +2039,18 @@
                   },
                   {
                     "from": "a3",
+                    "to": "out-team-member",
+                    "kind": "controlFlow",
+                    "guard": ""
+                  },
+                  {
+                    "from": "out-team-member",
+                    "to": "out-agent-tooling",
+                    "kind": "controlFlow",
+                    "guard": ""
+                  },
+                  {
+                    "from": "out-agent-tooling",
                     "to": "e",
                     "kind": "controlFlow",
                     "guard": ""
@@ -1964,6 +2120,20 @@
                     "label": "",
                     "roleName": "Team Member",
                     "linkedActorId": null
+                  },
+                  {
+                    "id": "out-team-member",
+                    "kind": "sendSignal",
+                    "label": "Told how its request ended: the list as the request left it",
+                    "roleName": "Team Member",
+                    "linkedActorId": "team-member"
+                  },
+                  {
+                    "id": "out-agent-tooling",
+                    "kind": "sendSignal",
+                    "label": "Told how its request ended: the list as the request left it",
+                    "roleName": "Agent Tooling",
+                    "linkedActorId": "agent-tooling"
                   }
                 ],
                 "edges": [
@@ -1993,6 +2163,18 @@
                   },
                   {
                     "from": "a3",
+                    "to": "out-team-member",
+                    "kind": "controlFlow",
+                    "guard": ""
+                  },
+                  {
+                    "from": "out-team-member",
+                    "to": "out-agent-tooling",
+                    "kind": "controlFlow",
+                    "guard": ""
+                  },
+                  {
+                    "from": "out-agent-tooling",
                     "to": "e",
                     "kind": "controlFlow",
                     "guard": ""
@@ -2062,6 +2244,20 @@
                     "label": "",
                     "roleName": "Team Member",
                     "linkedActorId": null
+                  },
+                  {
+                    "id": "out-team-member",
+                    "kind": "sendSignal",
+                    "label": "Told how its request ended: the list as the request left it",
+                    "roleName": "Team Member",
+                    "linkedActorId": "team-member"
+                  },
+                  {
+                    "id": "out-agent-tooling",
+                    "kind": "sendSignal",
+                    "label": "Told how its request ended: the list as the request left it",
+                    "roleName": "Agent Tooling",
+                    "linkedActorId": "agent-tooling"
                   }
                 ],
                 "edges": [
@@ -2091,6 +2287,18 @@
                   },
                   {
                     "from": "a3",
+                    "to": "out-team-member",
+                    "kind": "controlFlow",
+                    "guard": ""
+                  },
+                  {
+                    "from": "out-team-member",
+                    "to": "out-agent-tooling",
+                    "kind": "controlFlow",
+                    "guard": ""
+                  },
+                  {
+                    "from": "out-agent-tooling",
                     "to": "e",
                     "kind": "controlFlow",
                     "guard": ""
@@ -2160,6 +2368,20 @@
                     "label": "",
                     "roleName": "Team Member",
                     "linkedActorId": null
+                  },
+                  {
+                    "id": "out-team-member",
+                    "kind": "sendSignal",
+                    "label": "Told how its request ended: the list as the request left it",
+                    "roleName": "Team Member",
+                    "linkedActorId": "team-member"
+                  },
+                  {
+                    "id": "out-agent-tooling",
+                    "kind": "sendSignal",
+                    "label": "Told how its request ended: the list as the request left it",
+                    "roleName": "Agent Tooling",
+                    "linkedActorId": "agent-tooling"
                   }
                 ],
                 "edges": [
@@ -2189,6 +2411,18 @@
                   },
                   {
                     "from": "a3",
+                    "to": "out-team-member",
+                    "kind": "controlFlow",
+                    "guard": ""
+                  },
+                  {
+                    "from": "out-team-member",
+                    "to": "out-agent-tooling",
+                    "kind": "controlFlow",
+                    "guard": ""
+                  },
+                  {
+                    "from": "out-agent-tooling",
                     "to": "e",
                     "kind": "controlFlow",
                     "guard": ""
@@ -2247,6 +2481,13 @@
                     "label": "",
                     "roleName": "Team Member",
                     "linkedActorId": null
+                  },
+                  {
+                    "id": "out-team-member",
+                    "kind": "sendSignal",
+                    "label": "Told how its request ended: the list as the request left it",
+                    "roleName": "Team Member",
+                    "linkedActorId": "team-member"
                   }
                 ],
                 "edges": [
@@ -2270,6 +2511,12 @@
                   },
                   {
                     "from": "r",
+                    "to": "out-team-member",
+                    "kind": "controlFlow",
+                    "guard": ""
+                  },
+                  {
+                    "from": "out-team-member",
                     "to": "e",
                     "kind": "controlFlow",
                     "guard": ""
@@ -2332,6 +2579,20 @@
                     "label": "",
                     "roleName": "Team Member",
                     "linkedActorId": null
+                  },
+                  {
+                    "id": "out-team-member",
+                    "kind": "sendSignal",
+                    "label": "Told how its request ended: the list as the request left it",
+                    "roleName": "Team Member",
+                    "linkedActorId": "team-member"
+                  },
+                  {
+                    "id": "out-agent-tooling",
+                    "kind": "sendSignal",
+                    "label": "Told how its request ended: the list as the request left it",
+                    "roleName": "Agent Tooling",
+                    "linkedActorId": "agent-tooling"
                   }
                 ],
                 "edges": [
@@ -2355,6 +2616,18 @@
                   },
                   {
                     "from": "r",
+                    "to": "out-team-member",
+                    "kind": "controlFlow",
+                    "guard": ""
+                  },
+                  {
+                    "from": "out-team-member",
+                    "to": "out-agent-tooling",
+                    "kind": "controlFlow",
+                    "guard": ""
+                  },
+                  {
+                    "from": "out-agent-tooling",
                     "to": "e",
                     "kind": "controlFlow",
                     "guard": ""
@@ -2413,6 +2686,13 @@
                     "label": "",
                     "roleName": "Team Member",
                     "linkedActorId": null
+                  },
+                  {
+                    "id": "out-team-member",
+                    "kind": "sendSignal",
+                    "label": "Told how its request ended: the list as the request left it",
+                    "roleName": "Team Member",
+                    "linkedActorId": "team-member"
                   }
                 ],
                 "edges": [
@@ -2436,6 +2716,12 @@
                   },
                   {
                     "from": "r",
+                    "to": "out-team-member",
+                    "kind": "controlFlow",
+                    "guard": ""
+                  },
+                  {
+                    "from": "out-team-member",
                     "to": "e",
                     "kind": "controlFlow",
                     "guard": ""
@@ -2494,6 +2780,13 @@
                     "label": "",
                     "roleName": "Agent Tooling",
                     "linkedActorId": null
+                  },
+                  {
+                    "id": "out-agent-tooling",
+                    "kind": "sendSignal",
+                    "label": "Told how its request ended: the list as the request left it",
+                    "roleName": "Agent Tooling",
+                    "linkedActorId": "agent-tooling"
                   }
                 ],
                 "edges": [
@@ -2517,6 +2810,12 @@
                   },
                   {
                     "from": "a2",
+                    "to": "out-agent-tooling",
+                    "kind": "controlFlow",
+                    "guard": ""
+                  },
+                  {
+                    "from": "out-agent-tooling",
                     "to": "e",
                     "kind": "controlFlow",
                     "guard": ""
@@ -2582,6 +2881,13 @@
                     "label": "",
                     "roleName": "Team Member",
                     "linkedActorId": null
+                  },
+                  {
+                    "id": "out-team-member",
+                    "kind": "sendSignal",
+                    "label": "Told how its request ended: the list as the request left it",
+                    "roleName": "Team Member",
+                    "linkedActorId": "team-member"
                   }
                 ],
                 "edges": [
@@ -2611,6 +2917,12 @@
                   },
                   {
                     "from": "r",
+                    "to": "out-team-member",
+                    "kind": "controlFlow",
+                    "guard": ""
+                  },
+                  {
+                    "from": "out-team-member",
                     "to": "e",
                     "kind": "controlFlow",
                     "guard": ""
