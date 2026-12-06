@@ -6597,14 +6597,26 @@ func routeSelf(o testplan.Owner, own []string, reported string) string {
 // admits a plan blocker over: the reporting job may write its branch copy of anything, so a finding a
 // peer's or an upstream artifact owns must be raised by the committed artifact, not by an edit on the
 // branch, while the component's own design is judged as the job left it. main is not modified.
+//
+// What is "own" is main's word alone: main's System key for the component and the facets main files
+// under it. The branch can re-file a peer's contract as its facet or change the component's
+// contractKey in its System copy, and neither may widen the set. A key comes from the branch only when
+// main holds no contract under it at all and the branch files it under this component (a genuinely
+// new facet of its own); a key main holds under another owner never does.
 func OverlayOwn(main, branch Project, componentID string) Project {
 	out := main
 	own := map[string]bool{}
 	for _, k := range ComponentContracts(&main, componentID) {
 		own[k] = true
 	}
-	for _, k := range ComponentContracts(&branch, componentID) {
-		own[k] = true
+	mainKey, keyed := ContractKeyOf(&main, componentID)
+	for k, sc := range branch.ServiceContracts {
+		if _, onMain := main.ServiceContracts[k]; onMain || own[k] {
+			continue
+		}
+		if sc.Component == componentID || (keyed && sc.Component == mainKey) {
+			own[k] = true
+		}
 	}
 	out.ServiceContracts = overlayKeys(main.ServiceContracts, branch.ServiceContracts, own)
 	if main.PhaseArtifacts != nil || branch.PhaseArtifacts != nil {
