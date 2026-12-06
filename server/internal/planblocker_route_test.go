@@ -3,12 +3,10 @@ package internal_test
 import (
 	"context"
 	"encoding/json"
-	"os"
-	"os/exec"
-	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"go.temporal.io/sdk/converter"
 	"go.temporal.io/sdk/workflow"
@@ -20,101 +18,78 @@ import (
 )
 
 // SPEC §9: an admitted plan blocker (reportPlanBlocker) is routed by its findings' owner instead of
-// spending the variance budget. The REAL walk of the todomvc fixture's todo-list-access service
-// activity runs from past its design review; the stp's job fails and its branch holds the report the
-// verb admitted, with the route the verb stamped.
+// spending the variance budget. The REAL walk of a todomvc fixture service activity runs from past its
+// design review; the stp's job fails and its branch holds a report. The Manager does not trust the
+// branch (the job may write it): it re-admits every report over the branch document, so each case puts
+// a REAL design finding there (planblocker_fixture_test.go) and acts on the route the finding's owner
+// earns, whatever the report stamped.
 
 const pbStpAttempt = varActivity + ":stp:1"
 
-// pbRepo is the variance repo with the activity branch holding the plan blockers given.
-func pbRepo(t *testing.T, blockers ...map[string]any) string {
-	t.Helper()
-	return branchTestingRepo(t, map[string]any{"planBlockers": blockers})
-}
-
-// branchTestingRepo is the variance repo with the activity branch holding testingState: the venue's
-// check runs and the reports the verbs filed.
-func branchTestingRepo(t *testing.T, testingState map[string]any) string {
-	t.Helper()
-	url := varianceRepo(t, nil)
-	dir := strings.TrimPrefix(url, "file://")
-	path := filepath.Join(dir, ".aiarch", "state", "project.json")
-	git := func(args ...string) {
-		t.Helper()
-		cmd := exec.Command("git", append([]string{"-c", "user.name=seed", "-c", "user.email=seed@aiarch.local"}, args...)...)
-		cmd.Dir = dir
-		if out, err := cmd.CombinedOutput(); err != nil {
-			t.Fatalf("git %v: %v\n%s", args, err, out)
-		}
-	}
-	raw, err := os.ReadFile(path) //nolint:gosec // a repo file
-	if err != nil {
-		t.Fatal(err)
-	}
-	var top map[string]json.RawMessage
-	if err := json.Unmarshal(raw, &top); err != nil {
-		t.Fatal(err)
-	}
-	if top["testingState"], err = json.Marshal(testingState); err != nil {
-		t.Fatal(err)
-	}
-	out, err := json.MarshalIndent(top, "", "  ")
-	if err != nil {
-		t.Fatal(err)
-	}
-	git("checkout", "-q", "main")
-	git("checkout", "-q", "-b", "activity/"+varActivity)
-	if err := os.WriteFile(path, out, 0o644); err != nil { //nolint:gosec // a repo file
-		t.Fatal(err)
-	}
-	git("commit", "-q", "-am", "the venue's runs and the verbs' reports")
-	git("checkout", "-q", "checkout")
-	return url
-}
-
-// pbReport is the stp's admitted report naming one finding routed as route ({kind, model}).
-func pbReport(kind string, model map[string]any) map[string]any {
+// pbReportOf is an stp's report as the branch holds it, naming one finding by ref under the route
+// stamped as {kind, model}.
+func pbReportOf(activity, contract, ref, kind string, model map[string]any) map[string]any {
+	revision := activity + ":stp:1"
 	return map[string]any{
-		"id": pbStpAttempt + ":todoListAccess", "activity": varActivity, "task": "stp", "revision": pbStpAttempt,
-		"contract": "todoListAccess", "rationale": "no step can observe the write",
+		"id": revision + ":" + contract, "activity": activity, "task": "stp", "revision": revision,
+		"contract": contract, "rationale": "no step can observe the write",
 		"findings": []map[string]any{{
-			"ref": "OBS-E/no-reader@contract x op Y", "message": "OBS-E/no-reader at contract x op Y: nothing reads it (owner: ...; remedies: AddReadOp)",
+			"ref": ref, "message": ref + ": as the report stamped it",
 			"route": map[string]any{"kind": kind, "model": model},
 		}},
 	}
 }
 
-// newPlanBlockerRun is a variance run over a repo whose branch holds blockers, the stp failing once.
-func newPlanBlockerRun(t *testing.T, blockers ...map[string]any) *varianceRun {
+// pbReport is the todo-list-access stp's report.
+func pbReport(ref, kind string, model map[string]any) map[string]any {
+	return pbReportOf(varActivity, "todoListAccess", ref, kind, model)
+}
+
+// stpRed is the stp's job failing once (then passing).
+func stpRed() map[string][]agenticjob.PipelineObservation {
+	return map[string][]agenticjob.PipelineObservation{"stp": {failure(&agenticjob.GateRed{Checks: []string{"rule:tp:todoListAccess"}}, true)}}
+}
+
+// newPlanBlockerRun is a variance run whose todo-list-access branch holds the fixture mutated by mutate
+// and the blockers, the stp failing once.
+func newPlanBlockerRun(t *testing.T, mutate func(map[string]any), blockers ...map[string]any) *varianceRun {
 	t.Helper()
-	r := newVarianceRunOn(t, pbRepo(t, blockers...), nil, map[string][]agenticjob.PipelineObservation{
-		"stp": {failure(&agenticjob.GateRed{Checks: []string{"rule:tp:todoListAccess"}}, true)},
-	})
-	return r
+	return newVarianceRunOn(t, branchRepo(t, varActivity, mutate, map[string]any{"planBlockers": blockers}), nil, stpRed())
 }
 
 // pastDesignReview is the service activity's walk input, resumed with its design review passed.
 func pastDesignReview(t *testing.T) (activity, resume map[string]any) {
 	t.Helper()
 	activity, _ = serviceActivityInput(t)
+	return activity, pastDesignReviewOf(varActivity)
+}
+
+// pastDesignReviewOf is a service activity's resume snapshot with its design review passed.
+func pastDesignReviewOf(activity string) map[string]any {
 	passed := map[string]int{}
 	for _, id := range []string{"srs", "srsReview", "detailedDesign", "designReview"} {
 		passed[id] = 2
 	}
-	return activity, map[string]any{"byTask": passed, "produced": map[string]any{
-		"detailedDesign": map[string]any{"AttemptID": varActivity + ":detailedDesign:1"},
+	return map[string]any{"byTask": passed, "produced": map[string]any{
+		"detailedDesign": map[string]any{"AttemptID": activity + ":detailedDesign:1"},
 	}}
+}
+
+// rowOf is an activity's row.
+func rowOf(t *testing.T, r *varianceRun, activity string) projectstate.ActivityExecution {
+	t.Helper()
+	row, err := r.ae.ReadActivityExecution(fwra.Context{Context: context.Background()}, varProject, activity)
+	if err != nil {
+		return projectstate.ActivityExecution{}
+	}
+	return row
 }
 
 // systemSendBacks is how many system-authored send-back rounds the activity holds on gate.
 func systemSendBacks(t *testing.T, r *varianceRun, gate string) int {
 	t.Helper()
-	row, err := r.ae.ReadActivityExecution(fwra.Context{Context: context.Background()}, varProject, varActivity)
-	if err != nil {
-		return 0
-	}
 	n := 0
-	for _, rd := range row.Reviews {
+	for _, rd := range rowOf(t, r, varActivity).Reviews {
 		if string(rd.TaskID) == gate && rd.Outcome == projectstate.RoundSentBack &&
 			slices.ContainsFunc(rd.Verdicts, func(v projectstate.ReviewVerdict) bool { return v.ReviewerRole == "plan-defect-route" }) {
 			n++
@@ -123,13 +98,58 @@ func systemSendBacks(t *testing.T, r *varianceRun, gate string) int {
 	return n
 }
 
+// sendBackSteer is every verdict summary of the send-back rounds on gate.
+func sendBackSteer(t *testing.T, r *varianceRun, gate string) string {
+	t.Helper()
+	var steer string
+	for _, rd := range rowOf(t, r, varActivity).Reviews {
+		if string(rd.TaskID) == gate && rd.Outcome == projectstate.RoundSentBack {
+			for _, v := range rd.Verdicts {
+				steer += v.Summary
+			}
+		}
+	}
+	return steer
+}
+
+// childStarts records the inputs of every child walk started under id.
+func childStarts(t *testing.T, r *varianceRun, id string) *[]map[string]any {
+	t.Helper()
+	var got []map[string]any
+	r.env.SetOnChildWorkflowStartedListener(func(info *workflow.Info, _ workflow.Context, args converter.EncodedValues) {
+		var in map[string]any
+		if err := args.Get(&in); err == nil && info.WorkflowExecution.ID == id {
+			got = append(got, in)
+		}
+	})
+	return &got
+}
+
 // A finding the reporting component's own detailed design owns goes back through the stp's own
-// send-back route: a system round on designReview carrying the finding, the stp's one red attempt and
-// no failed activity (the stp is held for the redraft, not failed).
+// send-back route: a system round on designReview carrying the finding as the gates word it, the stp's
+// red attempt and no failed activity (the stp is held for the redraft, not failed).
 func TestPlanBlocker_OwnDesignIsSentBackToTheDesignReview(t *testing.T) {
-	r := newPlanBlockerRun(t, pbReport("sendBackToDesign", map[string]any{"component": "todoListAccess"}))
+	ref := pbRef(t, pbBlockingRecall, "todo-list-access", isOwnDesign)
+	r := newPlanBlockerRun(t, pbBlockingRecall, pbReport(ref, "sendBackToDesign", map[string]any{"component": "todoListAccess"}))
 	activity, resume := pastDesignReview(t)
 	r.runActivity(t, varActivity, activity, resume, func() bool { return r.rowFailureOK() || systemSendBacks(t, r, "designReview") >= 1 })
+	assertSentBackToDesign(t, r)
+	steer := sendBackSteer(t, r, "designReview")
+	for _, want := range []string{"AddReadOp", "[plan blocker " + pbStpAttempt + "]", "no step can observe the write", "the detailed design of todoListAccess"} {
+		if !strings.Contains(steer, want) {
+			t.Errorf("the design's send-back does not carry %q: %s", want, steer)
+		}
+	}
+	// The change request is the gates' own wording of the re-derived finding, never the branch's text.
+	if strings.Contains(steer, "as the report stamped it") {
+		t.Errorf("the send-back carries the branch's stamped text, not the re-derived finding: %s", steer)
+	}
+}
+
+// assertSentBackToDesign checks the own-design route: one system round on designReview, the stp's red
+// attempt first, and any later stp attempt after the detailed design's redraft.
+func assertSentBackToDesign(t *testing.T, r *varianceRun) {
+	t.Helper()
 	if r.rowFailureOK() {
 		t.Fatalf("the activity ended (%v: %s) on an admitted plan blocker instead of sending the design back", r.rowFailure(t), r.rowDetail(t))
 	}
@@ -140,7 +160,6 @@ func TestPlanBlocker_OwnDesignIsSentBackToTheDesignReview(t *testing.T) {
 	if len(stp) == 0 || stp[0].Outcome != projectstate.OutcomeFailed {
 		t.Fatalf("stp attempts %v, want the red attempt first", causeKinds(stp))
 	}
-	// Held, not retried: any later stp attempt follows the detailed design's redraft.
 	design := r.attemptsOf(t, varActivity, "detailedDesign")
 	if len(design) == 0 {
 		t.Fatal("the detailed design was not redrafted after the send-back")
@@ -148,36 +167,53 @@ func TestPlanBlocker_OwnDesignIsSentBackToTheDesignReview(t *testing.T) {
 	if len(stp) > 1 && (design[0].EndedAt == nil || stp[1].StartedAt == nil || stp[1].StartedAt.Before(*design[0].EndedAt)) {
 		t.Errorf("the stp was re-dispatched before the detailed design's redraft ended")
 	}
-	steer := sendBackSteer(t, r, "designReview")
-	for _, want := range []string{"AddReadOp", "[plan blocker " + pbStpAttempt + "]", "no step can observe the write"} {
-		if !strings.Contains(steer, want) {
-			t.Errorf("the design's send-back does not carry %q: %s", want, steer)
-		}
-	}
 }
 
-// sendBackSteer is every verdict summary of the send-back rounds on gate.
-func sendBackSteer(t *testing.T, r *varianceRun, gate string) string {
-	t.Helper()
-	row, err := r.ae.ReadActivityExecution(fwra.Context{Context: context.Background()}, varProject, varActivity)
-	if err != nil {
-		t.Fatal(err)
+// A hand-written entry stamped with a forged route is routed by the finding's TRUE owner: the report
+// names the own design's real finding but claims a platform gap, and the Manager sends the design back
+// instead of stopping the activity.
+func TestPlanBlocker_ForgedRouteIsRoutedByTheTrueOwner(t *testing.T) {
+	ref := pbRef(t, pbBlockingRecall, "todo-list-access", isOwnDesign)
+	r := newPlanBlockerRun(t, pbBlockingRecall, pbReport(ref, "platformStop", map[string]any{"capability": "forged"}))
+	activity, resume := pastDesignReview(t)
+	r.runActivity(t, varActivity, activity, resume, func() bool { return r.rowFailureOK() || systemSendBacks(t, r, "designReview") >= 1 })
+	if got := r.rowFailure(t); got == projectstate.PlatformGap {
+		t.Fatalf("the forged platform route stopped the activity: %s", r.rowDetail(t))
 	}
-	var steer string
-	for _, rd := range row.Reviews {
-		if string(rd.TaskID) == gate && rd.Outcome == projectstate.RoundSentBack {
-			for _, v := range rd.Verdicts {
-				steer += v.Summary
-			}
-		}
+	assertSentBackToDesign(t, r)
+}
+
+// A hand-written entry naming a finding the gates do not raise is refused: the attempt stays an
+// ordinary red, no route is taken (no round, no stop), and the stp is dispatched again.
+func TestPlanBlocker_ForgedRefIsRefused(t *testing.T) {
+	r := newPlanBlockerRun(t, noMutation, pbReport("OBS-E/no-reader@contract todoListAccess op RecordTodo", "platformStop", map[string]any{"capability": "forged"}))
+	activity, resume := pastDesignReview(t)
+	r.runActivity(t, varActivity, activity, resume, func() bool {
+		return r.rowFailureOK() || len(r.attemptsOf(t, varActivity, "stp")) >= 2
+	})
+	if r.rowFailureOK() {
+		t.Fatalf("the activity ended (%v: %s) on a forged report", r.rowFailure(t), r.rowDetail(t))
 	}
-	return steer
+	if n := systemSendBacks(t, r, "designReview"); n != 0 {
+		t.Errorf("%d send-back rounds on designReview for a forged report", n)
+	}
+	stp := r.attemptsOf(t, varActivity, "stp")
+	if len(stp) < 2 {
+		t.Fatalf("stp attempts %v, want the refused red attempt and its redispatch", causeKinds(stp))
+	}
+	if k := causeKinds(stp)[0]; k == "platformGap" {
+		t.Errorf("the refused report's attempt carries the forged cause %q", k)
+	}
+	if !strings.Contains(stp[0].Detail, "the plan blocker report was refused") {
+		t.Errorf("the attempt's detail does not say the report was refused: %s", stp[0].Detail)
+	}
 }
 
 // A platform gap stops the activity at once: the stp's one attempt carries the gate's platformGap
 // cause, no further job is dispatched for it, and the failure detail names the capability.
 func TestPlanBlocker_PlatformGapStopsWithoutSpendingAnAttempt(t *testing.T) {
-	r := newPlanBlockerRun(t, pbReport("platformStop", map[string]any{"capability": "witness-value"}))
+	ref := pbRef(t, pbRecursiveDef, "todo-list-access", isPlatform)
+	r := newPlanBlockerRun(t, pbRecursiveDef, pbReport(ref, "platformStop", map[string]any{"capability": "recursive-schema"}))
 	activity, resume := pastDesignReview(t)
 	r.runActivity(t, varActivity, activity, resume, r.rowFailureOK)
 	stp := r.attemptsOf(t, varActivity, "stp")
@@ -196,59 +232,60 @@ func TestPlanBlocker_PlatformGapStopsWithoutSpendingAnAttempt(t *testing.T) {
 	if got := r.rowFailure(t); got != projectstate.PlatformGap {
 		t.Errorf("the activity's failure = %v, want PlatformGap", got)
 	}
-	if d := r.rowDetail(t); !strings.Contains(d, "platform gap") || !strings.Contains(d, "witness-value") {
+	if d := r.rowDetail(t); !strings.Contains(d, "platform gap") || !strings.Contains(d, "recursive-schema") {
 		t.Errorf("the failure detail %q does not name the platform gap", d)
 	}
 }
 
+// listManagerInput is the list-manager service activity's walk input (it calls the bus).
+func listManagerInput(t *testing.T) map[string]any {
+	t.Helper()
+	activity, _ := serviceActivityInput(t)
+	activity["ActivityID"], activity["ComponentID"], activity["Layer"] = "C-list-manager", "list-manager", "Manager"
+	return activity
+}
+
 // Another component's detailed design is re-opened at its design review on its own activity, and the
-// stp is parked behind it, not failed: the peer's walk starts with designReview re-armed and the note.
+// stp is parked behind it, not failed: list-manager's stp reports the bus's OBS-E (it calls the bus),
+// and the bus's walk starts with designReview re-armed and the note.
 func TestPlanBlocker_PeerDesignIsReopenedAndTheStpParked(t *testing.T) {
-	r := newPlanBlockerRun(t, pbReport("reopenPeerDesign", map[string]any{"component": "messageBus", "park": "designReview"}))
-	var reopened []map[string]any
-	r.env.SetOnChildWorkflowStartedListener(func(info *workflow.Info, _ workflow.Context, args converter.EncodedValues) {
-		var in map[string]any
-		if err := args.Get(&in); err != nil {
-			t.Errorf("the child's input could not be read: %v", err)
-			return
-		}
-		if info.WorkflowExecution.ID == varProject+":activity:C-message-bus" {
-			reopened = append(reopened, in)
-		}
+	const reporter = "C-list-manager"
+	ref := pbRef(t, pbBlockingBus, "list-manager", isBusDesign)
+	url := branchRepo(t, reporter, pbBlockingBus, map[string]any{"planBlockers": []map[string]any{
+		pbReportOf(reporter, "listManager", ref, "reopenPeerDesign", map[string]any{"component": "messageBus", "park": "designReview"}),
+	}})
+	r := newVarianceRunOn(t, url, nil, stpRed())
+	reopened := childStarts(t, r, varProject+":activity:C-message-bus")
+	r.runActivity(t, reporter, listManagerInput(t), pastDesignReviewOf(reporter), func() bool {
+		return len(*reopened) > 0 || rowOf(t, r, reporter).FailureReason != projectstate.FailureReasonUnknown || r.env.Now().Sub(r.started) > 5*time.Minute
 	})
-	activity, resume := pastDesignReview(t)
-	r.runActivity(t, varActivity, activity, resume, func() bool { return r.settled() || len(reopened) > 0 })
-	if got := r.rowFailure(t); got == projectstate.UpstreamDesignDefect {
-		t.Fatalf("the activity ended UpstreamDesignDefect, so the blocker was not routed: %s", r.rowDetail(t))
+	if got := rowOf(t, r, reporter).FailureReason; got != projectstate.FailureReasonUnknown {
+		t.Fatalf("the activity ended %v, so the blocker was not routed: %s", got, rowOf(t, r, reporter).FailureDetail)
 	}
-	if len(reopened) != 1 {
-		t.Fatalf("%d walks of C-message-bus were started, want the one re-open", len(reopened))
+	if len(*reopened) != 1 {
+		t.Fatalf("%d walks of C-message-bus were started, want the one re-open", len(*reopened))
 	}
-	reopen, _ := reopened[0]["Reopen"].(map[string]any)
+	reopen, _ := (*reopened)[0]["Reopen"].(map[string]any)
 	if reopen == nil || reopen["TaskID"] != "designReview" {
-		t.Errorf("the re-open = %v, want the peer's designReview re-armed", reopened[0]["Reopen"])
+		t.Errorf("the re-open = %v, want the peer's designReview re-armed", (*reopened)[0]["Reopen"])
 	}
-	if fb, _ := reopen["Feedback"].(map[string]any); fb == nil || !strings.Contains(fmtAny(fb["notes"]), "[plan blocker "+pbStpAttempt+"]") {
+	if fb, _ := reopen["Feedback"].(map[string]any); fb == nil || !strings.Contains(fmtAny(fb["notes"]), "[plan blocker "+reporter+":stp:1]") {
 		t.Errorf("the re-open's feedback does not carry the blocker's note: %v", reopen["Feedback"])
 	}
-	if n := len(r.attemptsOf(t, varActivity, "stp")); n != 1 {
+	if n := len(r.attemptsOf(t, reporter, "stp")); n != 1 {
 		t.Errorf("%d stp attempts, want the one red attempt while it is parked", n)
 	}
 }
 
-// A finding the use cases own re-opens the core use cases' gate on the design rail: the change request
-// is seeded on their thread under the blocker's marker and the requirements walk is re-opened there.
-func TestPlanBlocker_UseCasesAreSentBackOnTheDesignRail(t *testing.T) {
-	r := newPlanBlockerRun(t, pbReport("upstreamDefect", map[string]any{"gate": "coreUseCasesReview"}))
-	var reopened []map[string]any
-	r.env.SetOnChildWorkflowStartedListener(func(info *workflow.Info, _ workflow.Context, args converter.EncodedValues) {
-		var in map[string]any
-		if err := args.Get(&in); err == nil && info.WorkflowExecution.ID == varProject+":activity:requirements" {
-			reopened = append(reopened, in)
-		}
-	})
+// A finding the architecture owns re-opens the System's gate on the design rail (architectureReview):
+// the change request is seeded on the System's thread under the blocker's marker and the architecture
+// walk is re-opened there.
+func TestPlanBlocker_ArchitectureIsSentBackOnTheDesignRail(t *testing.T) {
+	ref := pbRef(t, pbProseLabel, "todo-list-access", isArchitecture)
+	r := newPlanBlockerRun(t, pbProseLabel, pbReport(ref, "upstreamDefect", map[string]any{"gate": "architectureReview"}))
+	reopened := childStarts(t, r, varProject+":activity:architecture")
 	activity, resume := pastDesignReview(t)
-	r.runActivity(t, varActivity, activity, resume, func() bool { return r.settled() || len(reopened) > 0 })
+	r.runActivity(t, varActivity, activity, resume, func() bool { return r.settled() || len(*reopened) > 0 })
 	if got := r.rowFailure(t); got == projectstate.UpstreamDesignDefect {
 		t.Fatalf("the activity ended UpstreamDesignDefect, so the blocker was not routed: %s", r.rowDetail(t))
 	}
@@ -257,16 +294,16 @@ func TestPlanBlocker_UseCasesAreSentBackOnTheDesignRail(t *testing.T) {
 		t.Fatal(err)
 	}
 	seeded := 0
-	for _, c := range main.CoreUseCases.ReviewThread {
+	for _, c := range main.SystemDesign.ReviewThread {
 		if strings.Contains(c.Text, "[plan blocker "+pbStpAttempt+"]") {
 			seeded++
 		}
 	}
-	if seeded != 1 || len(reopened) != 1 {
-		t.Fatalf("%d change requests seeded and %d requirements walks started, want one of each", seeded, len(reopened))
+	if seeded != 1 || len(*reopened) != 1 {
+		t.Fatalf("%d change requests seeded and %d architecture walks started, want one of each", seeded, len(*reopened))
 	}
-	if reopen, _ := reopened[0]["Reopen"].(map[string]any); reopen == nil || reopen["TaskID"] != "coreUseCasesReview" {
-		t.Errorf("the re-open = %v, want coreUseCasesReview re-armed", reopened[0]["Reopen"])
+	if reopen, _ := (*reopened)[0]["Reopen"].(map[string]any); reopen == nil || reopen["TaskID"] != "architectureReview" {
+		t.Errorf("the re-open = %v, want architectureReview re-armed", (*reopened)[0]["Reopen"])
 	}
 }
 

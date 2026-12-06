@@ -30,10 +30,6 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
-	"github.com/mixofreality-studio/archistrator-platform/framework-go/methodcheck"
-	"github.com/mixofreality-studio/archistrator-platform/framework-go/testplan"
-	"github.com/mixofreality-studio/archistrator-platform/framework-go/validate"
-
 	"github.com/mixofreality-studio/archistrator/server/internal/resourceaccess/projectstate"
 )
 
@@ -46,9 +42,6 @@ const reportPlanBlockerDescription = "Report that THIS task's test plan is block
 	"(e.g. OBS-E/no-reader@contract messageBus op Publish), and why the plan cannot be written honestly until they clear. " +
 	"The server re-runs the gates and admits the report only if every named finding exists and no finding is the plan's own; the system then routes each finding to its owner and re-dispatches this task once it is fixed. " +
 	"Call publishDraft after it, and finish without recording a plan."
-
-// maxRefsListed caps the run's finding references a refusal lists.
-const maxRefsListed = 20
 
 // reportPlanBlockerInput is the stp's report. The attempt and the routes are not inputs: the verb
 // stamps them.
@@ -129,18 +122,13 @@ func (s *Session) reportPlanBlocker(in reportPlanBlockerInput) (string, error) {
 	if !slices.Contains(own, in.Contract) {
 		return "", fmt.Errorf("contract %q is not one of this activity's contracts: %s", in.Contract, strings.Join(own, ", "))
 	}
-	named, err := admitPlanBlockerOn(raw, in)
+	named, err := s.admitPlanBlockerOn(raw, in)
 	if err != nil {
 		return "", err
 	}
 	report := projectstate.PlanBlockerReport{
 		ID: projectstate.PlanBlockerID(revision, in.Contract), Activity: s.ActivityID, Task: s.TaskID, Revision: revision,
-		Contract: in.Contract, Rationale: in.Rationale,
-	}
-	for _, f := range named {
-		report.Findings = append(report.Findings, projectstate.PlanBlockerFinding{
-			Ref: f.ref, Message: f.text, Route: projectstate.RouteByOwner(routeSelf(f.owner, own, in.Contract), f.owner),
-		})
+		Contract: in.Contract, Rationale: in.Rationale, Findings: named,
 	}
 	if err := s.applyEvidenceMutation("plan blocker report", func(p *projectstate.Project) error {
 		projectstate.UpsertPlanBlocker(p, report)
@@ -168,9 +156,10 @@ func (s *Session) refuseNonPlanTask(p *projectstate.Project) error {
 }
 
 // admitPlanBlockerOn holds the report to the gates over raw, the committed document: the plan the
-// report offers must pass its own plan gate, and the named findings are admitted over a fresh
-// whole-document run with that plan in it.
-func admitPlanBlockerOn(raw []byte, in reportPlanBlockerInput) ([]blockerFinding, error) {
+// report offers must pass its own plan gate, and the named findings are admitted and routed over a
+// fresh whole-document run with that plan in it (projectstate.AdmitPlanBlocker, which the delivery
+// Manager runs again over the attempt's branch before it acts on the report).
+func (s *Session) admitPlanBlockerOn(raw []byte, in reportPlanBlockerInput) ([]projectstate.PlanBlockerFinding, error) {
 	_, _, candidate, planErrs, err := gatePlanDoc(raw, in.Contract, in.Plan)
 	if err != nil {
 		return nil, err
@@ -179,108 +168,7 @@ func admitPlanBlockerOn(raw []byte, in reportPlanBlockerInput) ([]blockerFinding
 		return nil, fmt.Errorf("the plan has %d finding(s) of its own, which only the plan can clear: a plan finding is never a blocker. Fix them (checkTestPlan) and report again only if design findings remain:\n%s",
 			len(planErrs), renderPlanFindings(planErrs))
 	}
-	r, err := validate.Run(candidate, validateOptions())
-	if err != nil {
-		return nil, fmt.Errorf("the Method coherence check failed: %w", err)
-	}
-	return admitPlanBlocker(blockerFindings(r.Plan), in.FindingRefs)
-}
-
-// blockerFinding is a typed finding as the admission reads it.
-type blockerFinding struct {
-	// ref is "<code>@<locus>".
-	ref   string
-	owner testplan.Owner
-	// isError is whether the finding fails the gate (every testplan finding but STALE-EXTRA).
-	isError bool
-	// text is the finding's message with its owner and typed remedies: the change request.
-	text string
-}
-
-// blockerFindings is each typed finding of a run as the admission reads it.
-func blockerFindings(fs []testplan.Finding) []blockerFinding {
-	out := make([]blockerFinding, 0, len(fs))
-	for _, f := range fs {
-		m := f.ToMethodcheck()
-		out = append(out, blockerFinding{
-			ref: findingRef(f.Code, m), owner: f.Owner(), isError: m.Severity == methodcheck.SeverityError,
-			text: f.Code + " at " + sectionOf(m) + ": " + f.Message() + " (" + typedText(f) + ")",
-		})
-	}
-	return out
-}
-
-// findingRef is the reference a report names a finding by: its code, then its location section.
-func findingRef(code string, m methodcheck.Finding) string {
-	return code + "@" + sectionOf(m)
-}
-
-// admitPlanBlocker admits a report iff no Error finding of the run is the plan's own and every named
-// reference is an Error finding of the run; it returns the named findings, once each, in the order
-// they were named.
-func admitPlanBlocker(run []blockerFinding, refs []string) ([]blockerFinding, error) {
-	var planOwned []string
-	byRef := make(map[string]blockerFinding, len(run))
-	for _, f := range run {
-		if _, mine := f.owner.(testplan.ThisPlan); mine && f.isError {
-			planOwned = append(planOwned, f.ref)
-		}
-		if _, seen := byRef[f.ref]; !seen {
-			byRef[f.ref] = f
-		}
-	}
-	if len(planOwned) > 0 {
-		return nil, fmt.Errorf("the plan owns %d finding(s), which only the plan can clear, so it is not blocked: %s",
-			len(planOwned), strings.Join(planOwned, "; "))
-	}
-	var named []blockerFinding
-	seen := map[string]bool{}
-	for _, raw := range refs {
-		ref := strings.TrimSpace(raw)
-		if ref == "" || seen[ref] {
-			continue
-		}
-		seen[ref] = true
-		f, ok := byRef[ref]
-		if !ok {
-			return nil, fmt.Errorf("no finding of the current run is %q; the run's findings are: %s", ref, refList(run))
-		}
-		if !f.isError {
-			return nil, fmt.Errorf("%q is a warning, which blocks nothing", ref)
-		}
-		named = append(named, f)
-	}
-	if len(named) == 0 {
-		return nil, fmt.Errorf("the report names no finding; name each blocking finding as <code>@<locus>")
-	}
-	return named, nil
-}
-
-// refList is the run's Error finding references, capped at maxRefsListed, or "none".
-func refList(run []blockerFinding) string {
-	var refs []string
-	for _, f := range run {
-		if f.isError && !slices.Contains(refs, f.ref) {
-			refs = append(refs, f.ref)
-		}
-	}
-	if len(refs) == 0 {
-		return "none"
-	}
-	if n := len(refs); n > maxRefsListed {
-		return strings.Join(refs[:maxRefsListed], "; ") + fmt.Sprintf("; and %d more", n-maxRefsListed)
-	}
-	return strings.Join(refs, "; ")
-}
-
-// routeSelf is the contract RouteByOwner compares a detailed-design owner with: the owner's own
-// contract when it is one of the reporting component's facets (its own design), else the reported
-// contract.
-func routeSelf(o testplan.Owner, own []string, reported string) string {
-	if d, ok := o.(testplan.DetailedDesign); ok && slices.Contains(own, d.Component) {
-		return d.Component
-	}
-	return reported
+	return projectstate.AdmitPlanBlocker(candidate, validateOptions(), s.ComponentID, in.Contract, in.FindingRefs)
 }
 
 // filePlatformDefects files a platform defect for every platform gap the report routes: no artifact of

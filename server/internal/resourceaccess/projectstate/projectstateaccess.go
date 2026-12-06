@@ -61,6 +61,7 @@ import (
 	fwra "github.com/mixofreality-studio/archistrator-platform/framework-go/resourceaccess"
 	"github.com/mixofreality-studio/archistrator-platform/framework-go/scenario"
 	"github.com/mixofreality-studio/archistrator-platform/framework-go/testplan"
+	"github.com/mixofreality-studio/archistrator-platform/framework-go/validate"
 	methodassets "github.com/mixofreality-studio/archistrator-platform/method-assets"
 )
 
@@ -6343,6 +6344,275 @@ const (
 	lifecycleArtifactCoreUseCases   = "CoreUseCases"
 	lifecycleArtifactSTP            = "STP"
 )
+
+// FindingOwnerText names who must act on a typed finding.
+func FindingOwnerText(o testplan.Owner) string {
+	switch v := o.(type) {
+	case testplan.ThisPlan:
+		return "this test plan"
+	case testplan.DetailedDesign:
+		return "the detailed design of " + v.Component
+	case testplan.Architecture:
+		return "the architecture (the System's dynamic views)"
+	case testplan.UseCases:
+		return "the core use cases"
+	case testplan.Platform:
+		return "the platform (it lacks " + v.Capability + ")"
+	}
+	return fmt.Sprintf("%T", o) // unreachable: the switch is exhaustive over the sealed sum
+}
+
+// RemedyText names one typed remedy, the change by its type name (AddReadOp, DrawRead, ...).
+func RemedyText(r testplan.Remedy) string {
+	switch v := r.(type) {
+	case testplan.FillHole:
+		return fmt.Sprintf("fill hole %s (%s)", v.Hole, v.Constraint)
+	case testplan.PickOption:
+		return fmt.Sprintf("pick one of %v for hole %s", v.Options, v.Hole)
+	case testplan.AmendContract:
+		return fmt.Sprintf("amend contract %s op %s: %s", v.Contract, v.Op, changeText(v.Change))
+	case testplan.AmendView:
+		return fmt.Sprintf("amend view %s node %s: %s", v.UseCase, v.Node, changeText(v.Change))
+	case testplan.AmendUseCase:
+		return fmt.Sprintf("amend use case %s node %s: %s", v.UseCase, v.Node, changeText(v.Change))
+	case testplan.PlatformGap:
+		return "platform gap: " + v.Capability
+	}
+	return fmt.Sprintf("%T", r) // unreachable: the switch is exhaustive over the sealed sum
+}
+
+// changeText is a typed change as its type name and fields: AddReadOp{Over:message-bus}.
+func changeText(c any) string {
+	return strings.TrimPrefix(fmt.Sprintf("%T", c), "testplan.") + fmt.Sprintf("%+v", c)
+}
+
+// TypedFindingText is a typed finding's owner and remedies, as a refusal states them.
+func TypedFindingText(t testplan.Finding) string {
+	rs := t.Remedies()
+	names := make([]string, 0, len(rs))
+	for _, r := range rs {
+		names = append(names, RemedyText(r))
+	}
+	return "owner: " + FindingOwnerText(t.Owner()) + "; remedies: " + strings.Join(names, " | ")
+}
+
+// BlockerCandidate is one typed finding of a run as a plan blocker's admission reads it.
+type BlockerCandidate struct {
+	// Ref is "<code>@<location section>", what a report names the finding by (preflight F-14).
+	Ref   string
+	Owner testplan.Owner
+	// IsError is whether the finding fails the gate (every testplan finding but STALE-EXTRA).
+	IsError bool
+	// InScope is whether the finding sits where the reported plan reads: on one of the reporting
+	// component's contracts or a contract it calls, or in a use case its component takes part in, or
+	// in the plan itself. One stp cannot reopen a design its plan never touches.
+	InScope bool
+	// Text is the finding's message with its owner and typed remedies: the change request.
+	Text string
+}
+
+// blockerScope is where a component's plan reads: its own contracts and those of the components it
+// calls (System relationships), and the use cases whose dynamic views draw a call from or to it.
+type blockerScope struct {
+	contracts map[string]bool
+	useCases  map[string]bool
+}
+
+// scopeOf is componentID's blockerScope over p.
+func scopeOf(p *Project, componentID string, own []string) blockerScope {
+	s := blockerScope{contracts: map[string]bool{}, useCases: map[string]bool{}}
+	for _, c := range own {
+		s.contracts[c] = true
+	}
+	sys, ok := scenarioCommittedModel[*System](p, KindSystem)
+	if !ok {
+		return s
+	}
+	for _, r := range sys.Relationships {
+		if r.From != componentID {
+			continue
+		}
+		for _, c := range ComponentContracts(p, r.To) {
+			s.contracts[c] = true
+		}
+	}
+	for _, v := range sys.DynamicViews {
+		for _, st := range v.Steps {
+			if slices.ContainsFunc(st.Calls, func(c TraceCall) bool { return c.From == componentID || c.To == componentID }) {
+				s.useCases[v.UseCaseID] = true
+			}
+		}
+	}
+	return s
+}
+
+// holds reports whether the locus sits in the scope.
+func (s blockerScope) holds(at testplan.Locus) bool {
+	switch v := at.(type) {
+	case testplan.HoleLocus:
+		return true
+	case testplan.ContractLocus:
+		return s.contracts[v.Contract]
+	case testplan.ViewLocus:
+		return s.useCases[v.UseCase]
+	case testplan.UseCaseLocus:
+		return s.useCases[v.UseCase]
+	}
+	return false // unreachable: the switch is exhaustive over the sealed sum
+}
+
+// ComponentContracts is the contract keys componentID files its contracts under: its own key and
+// every facet filed as its. None for a component the committed System gives no key.
+func ComponentContracts(p *Project, componentID string) []string {
+	key, ok := ContractKeyOf(p, componentID)
+	if !ok {
+		return nil
+	}
+	out := []string{key}
+	for k, sc := range p.ServiceContracts {
+		if k != key && (sc.Component == key || sc.Component == componentID) {
+			out = append(out, k)
+		}
+	}
+	slices.Sort(out)
+	return out
+}
+
+// BlockerCandidates is every typed finding of a run as the admission of componentID's plan blocker
+// reads it.
+func BlockerCandidates(p *Project, componentID string, fs []testplan.Finding) []BlockerCandidate {
+	scope := scopeOf(p, componentID, ComponentContracts(p, componentID))
+	out := make([]BlockerCandidate, 0, len(fs))
+	for _, f := range fs {
+		m := f.ToMethodcheck()
+		section := ""
+		if m.Location != nil {
+			section = m.Location.Section
+		}
+		out = append(out, BlockerCandidate{
+			Ref: f.Code + "@" + section, Owner: f.Owner(), IsError: m.Severity == methodcheck.SeverityError,
+			InScope: scope.holds(f.At()),
+			Text:    f.Code + " at " + section + ": " + f.Message() + " (" + TypedFindingText(f) + ")",
+		})
+	}
+	return out
+}
+
+// maxBlockerRefsListed caps the run's finding references a refusal lists.
+const maxBlockerRefsListed = 20
+
+// AdmitBlockerRefs admits a plan blocker over a run's candidates, and routes each named finding by its
+// owner (RouteByOwner): it refuses while any Error candidate is the plan's own; a reference no
+// candidate holds; a reference that names findings of different owners (no first match decides); a
+// warning; and a finding outside the reported plan's scope. own is the reporting component's
+// contracts and contract the reported one. The named findings come back once each, in the order named.
+func AdmitBlockerRefs(run []BlockerCandidate, refs, own []string, contract string) ([]PlanBlockerFinding, error) {
+	var planOwned []string
+	byRef := map[string][]BlockerCandidate{}
+	for _, f := range run {
+		if _, mine := f.Owner.(testplan.ThisPlan); mine && f.IsError {
+			planOwned = append(planOwned, f.Ref)
+		}
+		byRef[f.Ref] = append(byRef[f.Ref], f)
+	}
+	if len(planOwned) > 0 {
+		return nil, fmt.Errorf("the plan owns %d finding(s), which only the plan can clear, so it is not blocked: %s",
+			len(planOwned), strings.Join(planOwned, "; "))
+	}
+	var named []PlanBlockerFinding
+	seen := map[string]bool{}
+	for _, raw := range refs {
+		ref := strings.TrimSpace(raw)
+		if ref == "" || seen[ref] {
+			continue
+		}
+		seen[ref] = true
+		f, err := oneCandidate(byRef[ref], ref, run)
+		if err != nil {
+			return nil, err
+		}
+		named = append(named, PlanBlockerFinding{Ref: ref, Message: f.Text, Route: RouteByOwner(routeSelf(f.Owner, own, contract), f.Owner)})
+	}
+	if len(named) == 0 {
+		return nil, fmt.Errorf("the report names no finding; name each blocking finding as <code>@<locus>")
+	}
+	return named, nil
+}
+
+// oneCandidate is the one admissible candidate a reference names, or why there is none.
+func oneCandidate(matches []BlockerCandidate, ref string, run []BlockerCandidate) (BlockerCandidate, error) {
+	if len(matches) == 0 {
+		return BlockerCandidate{}, fmt.Errorf("no finding of the current run is %q; the run's findings are: %s", ref, blockerRefList(run))
+	}
+	f := matches[0]
+	for _, o := range matches[1:] {
+		if FindingOwnerText(o.Owner) != FindingOwnerText(f.Owner) {
+			return BlockerCandidate{}, fmt.Errorf("%q names findings of different owners (%s; %s), so it cannot say whose design to re-open",
+				ref, FindingOwnerText(f.Owner), FindingOwnerText(o.Owner))
+		}
+		f.IsError, f.InScope = f.IsError || o.IsError, f.InScope && o.InScope
+	}
+	if !f.IsError {
+		return BlockerCandidate{}, fmt.Errorf("%q is a warning, which blocks nothing", ref)
+	}
+	if !f.InScope {
+		return BlockerCandidate{}, fmt.Errorf("%q is outside this plan's scope: it is on no contract this component owns or calls, and in no use case it takes part in", ref)
+	}
+	if _, mine := f.Owner.(testplan.ThisPlan); mine {
+		return BlockerCandidate{}, fmt.Errorf("%q is the plan's own finding, which only the plan can clear", ref)
+	}
+	return f, nil
+}
+
+// blockerRefList is the run's Error finding references, capped at maxBlockerRefsListed, or "none".
+func blockerRefList(run []BlockerCandidate) string {
+	var refs []string
+	for _, f := range run {
+		if f.IsError && f.InScope && !slices.Contains(refs, f.Ref) {
+			refs = append(refs, f.Ref)
+		}
+	}
+	if len(refs) == 0 {
+		return "none"
+	}
+	if n := len(refs); n > maxBlockerRefsListed {
+		return strings.Join(refs[:maxBlockerRefsListed], "; ") + fmt.Sprintf("; and %d more", n-maxBlockerRefsListed)
+	}
+	return strings.Join(refs, "; ")
+}
+
+// routeSelf is the contract RouteByOwner compares a detailed-design owner with: the owner's own
+// contract when it is one of the reporting component's facets (its own design), else the reported
+// contract.
+func routeSelf(o testplan.Owner, own []string, reported string) string {
+	if d, ok := o.(testplan.DetailedDesign); ok && slices.Contains(own, d.Component) {
+		return d.Component
+	}
+	return reported
+}
+
+// AdmitPlanBlocker re-derives a plan blocker over raw, the whole document (with the offered plan in it,
+// for the verb; the reporting attempt's branch, for the delivery Manager): validate.Run's typed
+// findings, admitted and routed by AdmitBlockerRefs. The verb and the Manager both call it, so a report
+// the Manager acts on is one the gates admit now, whatever the branch document claims its route is.
+func AdmitPlanBlocker(raw []byte, o validate.Options, componentID, contract string, refs []string) ([]PlanBlockerFinding, error) {
+	p, ok, err := DecodeProjectJSON(raw, "")
+	if err != nil {
+		return nil, fmt.Errorf("the document does not decode: %w", err)
+	}
+	if !ok {
+		return nil, fmt.Errorf("no project document")
+	}
+	own := ComponentContracts(&p, componentID)
+	if !slices.Contains(own, contract) {
+		return nil, fmt.Errorf("contract %q is not one of component %s's contracts: %s", contract, componentID, strings.Join(own, ", "))
+	}
+	r, err := validate.Run(raw, o)
+	if err != nil {
+		return nil, fmt.Errorf("the Method coherence check failed: %w", err)
+	}
+	return AdmitBlockerRefs(BlockerCandidates(&p, componentID, r.Plan), refs, own, contract)
+}
 
 // ReviewGateOf is the review task of lc that judges a dispatch producing artifactKind, "" when lc
 // has none.

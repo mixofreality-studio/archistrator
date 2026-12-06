@@ -8,7 +8,6 @@ package main
 // attributes a design finding to the slot its owner names rather than guessing from the rule id.
 
 import (
-	"fmt"
 	"strings"
 
 	"github.com/mixofreality-studio/archistrator-platform/framework-go/methodcheck"
@@ -109,56 +108,12 @@ func ownerSlot(o testplan.Owner) string {
 	return ""
 }
 
-// ownerText names who must act on a finding.
-func ownerText(o testplan.Owner) string {
-	switch v := o.(type) {
-	case testplan.ThisPlan:
-		return "this test plan"
-	case testplan.DetailedDesign:
-		return "the detailed design of " + v.Component
-	case testplan.Architecture:
-		return "the architecture (the System's dynamic views)"
-	case testplan.UseCases:
-		return "the core use cases"
-	case testplan.Platform:
-		return "the platform (it lacks " + v.Capability + ")"
-	}
-	return fmt.Sprintf("%T", o)
-}
-
-// remedyText names one typed remedy, the change by its type name (AddReadOp, DrawRead, ...).
-func remedyText(r testplan.Remedy) string {
-	switch v := r.(type) {
-	case testplan.FillHole:
-		return fmt.Sprintf("fill hole %s (%s)", v.Hole, v.Constraint)
-	case testplan.PickOption:
-		return fmt.Sprintf("pick one of %v for hole %s", v.Options, v.Hole)
-	case testplan.AmendContract:
-		return fmt.Sprintf("amend contract %s op %s: %s", v.Contract, v.Op, changeText(v.Change))
-	case testplan.AmendView:
-		return fmt.Sprintf("amend view %s node %s: %s", v.UseCase, v.Node, changeText(v.Change))
-	case testplan.AmendUseCase:
-		return fmt.Sprintf("amend use case %s node %s: %s", v.UseCase, v.Node, changeText(v.Change))
-	case testplan.PlatformGap:
-		return "platform gap: " + v.Capability
-	}
-	return fmt.Sprintf("%T", r)
-}
-
-// changeText is a typed change as its type name and fields: AddReadOp{Over:message-bus}.
-func changeText(c any) string {
-	return strings.TrimPrefix(fmt.Sprintf("%T", c), "testplan.") + fmt.Sprintf("%+v", c)
-}
+// remedyText names one typed remedy (projectstate.RemedyText: the plan blocker's admission, in the
+// delivery Manager too, renders a finding the same way).
+func remedyText(r testplan.Remedy) string { return projectstate.RemedyText(r) }
 
 // typedText is a typed finding's owner and remedies, as a refusal states them.
-func typedText(t testplan.Finding) string {
-	rs := t.Remedies()
-	names := make([]string, 0, len(rs))
-	for _, r := range rs {
-		names = append(names, remedyText(r))
-	}
-	return "owner: " + ownerText(t.Owner()) + "; remedies: " + strings.Join(names, " | ")
-}
+func typedText(t testplan.Finding) string { return projectstate.TypedFindingText(t) }
 
 // formatTypedFindings is formatFindings with each typed finding's owner and remedies under it.
 func formatTypedFindings(findings []methodcheck.Finding, typed typedIndex) string {

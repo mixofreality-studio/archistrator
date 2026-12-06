@@ -169,9 +169,10 @@ func chainedRepo(t *testing.T) string {
 	if err != nil || len(baseline) == 0 {
 		t.Fatalf("the fixture's plan of %s has no bindings to digest: %v", pdContract, err)
 	}
-	return branchTestingRepo(t, map[string]any{
+	ref := pbRef(t, pbBlockingRecall, "todo-list-access", isOwnDesign)
+	return branchRepo(t, varActivity, pbBlockingRecall, map[string]any{
 		"checkRuns":    []map[string]any{pdRun(1)},
 		"planDefects":  []map[string]any{pdReport(1, baseline)},
-		"planBlockers": []map[string]any{pbReport("sendBackToDesign", map[string]any{"component": "todoListAccess"})},
+		"planBlockers": []map[string]any{pbReport(ref, "sendBackToDesign", map[string]any{"component": "todoListAccess"})},
 	})
 }

@@ -601,6 +601,19 @@ AttribContract
 # plan. aiarch-state-mcp's reportPlanDefect admission and the delivery Manager's GenerationRefused
 # route are keyed by it, so the verb and the Manager cannot key the route differently.
 ReopensTestPlan
+# AdmitPlanBlocker / AdmitBlockerRefs / BlockerCandidates / BlockerCandidate / ComponentContracts and
+# the finding renderers (Task 5.7 fix round 1): the plan blocker's ONE admission, which the verb runs
+# over the document with the offered plan in it and the delivery Manager runs again over the attempt's
+# branch (a local activity), so a hand-written branch entry is never acted on and the two cannot admit or
+# route a finding differently. Same category as AdmitPlanDefects / AdmitUpstreamDefects.
+AdmitPlanBlocker
+AdmitBlockerRefs
+BlockerCandidates
+BlockerCandidate
+ComponentContracts
+FindingOwnerText
+RemedyText
+TypedFindingText
 StampUpstreamRuleRefs
 UpstreamDefect
 UnrealizableNode

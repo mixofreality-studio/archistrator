@@ -19,6 +19,7 @@ import (
 	fweng "github.com/mixofreality-studio/archistrator-platform/framework-go/engine"
 	fwmanager "github.com/mixofreality-studio/archistrator-platform/framework-go/manager"
 	"github.com/mixofreality-studio/archistrator-platform/framework-go/testplan"
+	"github.com/mixofreality-studio/archistrator-platform/framework-go/validate"
 	methodassets "github.com/mixofreality-studio/archistrator-platform/method-assets"
 
 	"github.com/mixofreality-studio/archistrator/server/internal/engine/intervention"
@@ -4711,6 +4712,9 @@ func (wf *csWorkflows) seedWalkFromLedger(
 	if workflow.GetVersion(ctx, changePlanDefectRoute, workflow.DefaultVersion, 1) >= 1 {
 		seedSentBackRounds(lc, row, ws, restageOnReopen(ctx))
 	}
+	if workflow.GetVersion(ctx, changeRestageAtSeed, workflow.DefaultVersion, 1) >= 1 {
+		restageStalePasses(lc, row, ws)
+	}
 	reopenAtSeed(ctx, in, lc, ws)
 	return ws
 }
@@ -4750,6 +4754,55 @@ func seedSentBackRounds(lc methodassets.Lifecycle, row projectstate.ActivityExec
 			ws.byTask[t.ID] = walkTaskHeld
 		}
 	}
+}
+
+// changeRestageAtSeed fences restageStalePasses: a history recorded before it seeded every
+// ledger pass as passed.
+const changeRestageAtSeed = "tpr57-restage-at-seed"
+
+// restageStalePasses is the restage a live re-open does (restageDownstream), recovered from the
+// ledger for a fresh run: the walk's own restage lives in workflow memory, so an activity that exits
+// after a review was sent back and re-passed, but before a task consuming it ran again, would otherwise
+// seed that task's old pass as current. Every task seeded PASSED whose latest passed attempt ended
+// before the latest send-back round of a review it is input-downstream of (dependsOn, transitively, of
+// the review or the dispatch it judges) is seeded pending at its ledger revision. A pass the ledger
+// holds no attempt for (a committed slot) is left as seeded: there is no time to compare.
+func restageStalePasses(lc methodassets.Lifecycle, row projectstate.ActivityExecution, ws *walkState) {
+	for _, review := range lc.Tasks {
+		if review.Kind != methodassets.LifecycleTaskReview || review.Reviews == "" {
+			continue
+		}
+		sentBack, ok := latestSentBackDecision(row, review.ID)
+		if !ok {
+			continue
+		}
+		stale := map[string]bool{review.ID: true, review.Reviews: true}
+		for _, t := range lc.Tasks { // declaration order is topological (ValidateLifecycle)
+			if slices.ContainsFunc(t.DependsOn, func(dep string) bool { return stale[dep] }) {
+				stale[t.ID] = true
+			}
+		}
+		for _, t := range lc.Tasks {
+			if t.ID == review.ID || t.ID == review.Reviews || !stale[t.ID] || ws.byTask[t.ID] != walkTaskPassed {
+				continue
+			}
+			if a, passed := latestPassedAttempt(row, projectstate.MethodTask(t.ID)); passed && a.EndedAt != nil && a.EndedAt.Before(sentBack) {
+				ws.byTask[t.ID] = walkTaskPending
+			}
+		}
+	}
+}
+
+// latestSentBackDecision is when the gate's latest sent-back round was decided.
+func latestSentBackDecision(row projectstate.ActivityExecution, gate string) (time.Time, bool) {
+	var last time.Time
+	for _, r := range row.Reviews {
+		decided, err := time.Parse(time.RFC3339Nano, r.DecidedAt)
+		if string(r.TaskID) == gate && r.Outcome == projectstate.RoundSentBack && err == nil && decided.After(last) {
+			last = decided
+		}
+	}
+	return last, !last.IsZero()
 }
 
 // latestRound is the highest-numbered round a task holds.
@@ -8642,6 +8695,14 @@ func admitWriteRefusal(
 	if contract, isContract := strings.CutPrefix(wire, contractOwnerPrefix); isContract {
 		// Another component's detailed design owns the refusal (Task 5.6 ends it "not routed"; SPEC
 		// §9 routes it): RouteByOwner re-opens that component's design review and parks this task.
+		//
+		// The activity's OWN contract is never routed here. aiarch-state-mcp's refusalOwner leaves the
+		// writer's own contracts unowned, so such a refusal is the agent's to cure and its retry spends
+		// the budget (upstreamDesignDefectOf is nil for it). Should a refusal ever name a contract the
+		// committed activity list says this activity builds (the two disagree on a facet's owner),
+		// peerDesignAdmission refuses it ("this activity's own") and the activity ends
+		// UpstreamDesignDefect naming the contract: the walk cannot park on a re-open of its own
+		// design review, which only it could run.
 		peer, ok := projectstate.RouteByOwner("", testplan.DetailedDesign{Component: contract}).(*projectstate.ReopenPeerDesign)
 		if !ok {
 			return nil, "the owner of " + wire + " routes nowhere"
@@ -8713,6 +8774,10 @@ func peerDesignAdmission(
 	}
 	if string(target) == activity {
 		return nil, "contract " + contract + " is this activity's own"
+	}
+	network, list, _ := committedPlanInputs(*main)
+	if reason := stalePassBehind(main, list, networkPredecessors(network), activity, string(target)); reason != "" {
+		return nil, reason
 	}
 	lc, err := projectstate.ActivityLifecycle(main, string(target))
 	if err != nil {
@@ -8900,15 +8965,25 @@ func upstreamTarget(main *projectstate.Project, reporter string, route methodass
 		return "", fmt.Sprintf("%d activities of type %s precede %s in the network, want exactly one", len(targets), route.ActivityType, reporter)
 	}
 	target := targets[0]
+	if reason := stalePassBehind(main, list, preds, reporter, target); reason != "" {
+		return "", reason
+	}
+	return ActivityID(target), ""
+}
+
+// stalePassBehind is why re-opening target for reporter would leave a pass stale, or "": an activity
+// that depends on target (in the network, transitively) and not on reporter, and has already passed,
+// would keep a pass built on what the re-open changes, with nothing to re-run it.
+func stalePassBehind(main *projectstate.Project, list *projectstate.ActivityList, preds map[string]map[string]bool, reporter, target string) string {
 	for _, a := range list.Activities {
 		if a.Name == reporter || a.Name == target || !preds[a.Name][target] || preds[a.Name][reporter] {
 			continue
 		}
 		if row, held := main.ActivityExecution[a.Name]; held && projectstate.CoarsePhaseFor(row, nil) == projectstate.ActivityConstructionDone {
-			return "", "activity " + a.Name + " already passed behind " + target + " without depending on " + reporter + ", so re-opening " + target + " would leave its pass stale"
+			return "activity " + a.Name + " already passed behind " + target + " without depending on " + reporter + ", so re-opening " + target + " would leave its pass stale"
 		}
 	}
-	return ActivityID(target), ""
+	return ""
 }
 
 // networkPredecessors is, per activity, every activity it transitively depends on, through
@@ -9275,6 +9350,15 @@ func (wf *csWorkflows) judgePlanBlocker(
 	if len(reports) == 0 {
 		return obs
 	}
+	if workflow.GetVersion(ctx, changePlanBlockerReadmit, workflow.DefaultVersion, 1) >= 1 {
+		var refusal string
+		if reports, refusal = wf.readmitPlanBlockers(ctx, tc, proj, reports); refusal != "" {
+			workflow.GetLogger(ctx).Warn("delivery.planBlocker.refused", "activityId", tc.In.ActivityID,
+				"taskId", tc.Task.ID, "attemptId", attemptID, "reason", refusal)
+			obs.Diagnostic += " (the plan blocker report was refused: " + refusal + ")"
+			return obs
+		}
+	}
 	route, ok := primaryBlockerRoute(reports)
 	if !ok {
 		obs.Diagnostic += " (the plan blocker report was refused: a finding it names carries no route)"
@@ -9290,6 +9374,66 @@ func (wf *csWorkflows) judgePlanBlocker(
 	}
 	obs.Diagnostic += " (" + note + ")"
 	return obs
+}
+
+// changePlanBlockerReadmit fences the Manager's own admission of a plan blocker: a history recorded
+// before it acted on the route the branch document stamped.
+const changePlanBlockerReadmit = "tpr57-plan-blocker-readmit"
+
+// planBlockerReadmission is the local activity's answer: the reports as the gates admit them now, or
+// why they are refused. A refusal is a result, never the activity's error, so it is not retried.
+type planBlockerReadmission struct {
+	Reports []projectstate.PlanBlockerReport
+	Refusal string
+}
+
+// readmitPlanBlockers holds the reports the branch carries to the gates again, the way
+// AdmitPlanDefects and AdmitUpstreamDefects re-admit theirs: the branch document is the job's to
+// write (its edit scope reaches .aiarch/state), so an entry the verb never admitted, or a route it never
+// stamped, must not steer the walk. Every named finding is re-derived from validate.Run over the
+// branch document and routed again by its owner (projectstate.AdmitPlanBlocker, the verb's own
+// admission); a finding that is not a current in-scope Error finding refuses the report. The run is
+// heavy, so it is a LOCAL activity (the workflow's own seam, as Tier 1 admission is), over the
+// document the recorded read returned.
+func (wf *csWorkflows) readmitPlanBlockers(
+	ctx workflow.Context, tc taskContext, branch projectstate.Project, reports []projectstate.PlanBlockerReport,
+) ([]projectstate.PlanBlockerReport, string) {
+	raw, err := projectstate.EncodeProjectJSON(branch)
+	if err != nil {
+		return nil, "the branch document does not encode: " + err.Error()
+	}
+	lctx := workflow.WithLocalActivityOptions(ctx, workflow.LocalActivityOptions{
+		StartToCloseTimeout: tier1AdmissionTimeout,
+		RetryPolicy:         &temporal.RetryPolicy{InitialInterval: time.Second, BackoffCoefficient: 2, MaximumAttempts: 3},
+	})
+	var got planBlockerReadmission
+	if err := workflow.ExecuteLocalActivity(lctx, wf.readmitPlanBlockersLocal, raw, tc.In.Activity.ComponentID, reports).Get(ctx, &got); err != nil {
+		return nil, "the gates could not be run over the branch: " + err.Error()
+	}
+	return got.Reports, got.Refusal
+}
+
+// readmitPlanBlockersLocal is readmitPlanBlockers' local activity: each report's findings replaced by
+// the ones the gates admit over raw, with the routes their owners earn. The method options are left
+// empty: they steer the methodcheck rules alone, and the plan blocker reads only the typed design
+// findings.
+func (wf *csWorkflows) readmitPlanBlockersLocal(
+	_ context.Context, raw []byte, componentID string, reports []projectstate.PlanBlockerReport,
+) (planBlockerReadmission, error) {
+	out := make([]projectstate.PlanBlockerReport, 0, len(reports))
+	for _, r := range reports {
+		refs := make([]string, 0, len(r.Findings))
+		for _, f := range r.Findings {
+			refs = append(refs, f.Ref)
+		}
+		admitted, err := projectstate.AdmitPlanBlocker(raw, validate.Options{}, componentID, r.Contract, refs)
+		if err != nil {
+			return planBlockerReadmission{Refusal: r.Contract + ": " + err.Error()}, nil
+		}
+		r.Findings = admitted
+		out = append(out, r)
+	}
+	return planBlockerReadmission{Reports: out}, nil
 }
 
 // planBlockersAt is the reports the activity's attempt filed, in the order they were filed.
@@ -9341,7 +9485,7 @@ func blockerRouteRank(r projectstate.OwnerRoute) int {
 	case *projectstate.SendBackToDesign:
 		return 4
 	}
-	return 5
+	return 5 // unreachable: the switch is exhaustive over the sealed sum (gochecksumtype)
 }
 
 // mustLifecycle is the method assets' lifecycle of an activity type with no variant, or an empty one.
@@ -9365,7 +9509,7 @@ func sameRoute(a, b projectstate.OwnerRoute) bool {
 	case *projectstate.PlatformStop:
 		return v.Capability == b.(*projectstate.PlatformStop).Capability
 	}
-	return false
+	return false // unreachable: the switch is exhaustive over the sealed sum (gochecksumtype)
 }
 
 // planBlockerNote is what the owner's amendment is sent back with: the findings it owns, each with
