@@ -12,6 +12,8 @@ import (
 
 	fwra "github.com/mixofreality-studio/archistrator-platform/framework-go/resourceaccess"
 
+	"go.temporal.io/sdk/client"
+
 	"github.com/mixofreality-studio/archistrator/server/internal/resourceaccess/agenticjob"
 	"github.com/mixofreality-studio/archistrator/server/internal/resourceaccess/projectstate"
 )
@@ -116,9 +118,14 @@ func fullPass(t *testing.T, url string, byTask map[string][]agenticjob.PipelineO
 	r.runActivity(t, varActivity, activity, nil, func() bool { return done(r) })
 }
 
-// runWith starts the walk with the raw input in and stops it when done first holds.
-func runWith(t *testing.T, r *varianceRun, in map[string]any, done func() bool) {
+// runWith starts the walk with the raw input in, under its own workflow id, and stops it when done
+// first holds. A second walk of the same activity in a fresh environment must not reuse the first
+// one's (default) workflow and run ids: the facets key their idempotency on them, so the second walk's
+// writes would be absorbed as replays of the first's.
+func runWith(t *testing.T, r *varianceRun, id string, in map[string]any, done func() bool) {
 	t.Helper()
+	r.env.SetStartWorkflowOptions(client.StartWorkflowOptions{ID: id})
+	r.started = r.env.Now()
 	var poll func()
 	poll = func() {
 		if done() {
@@ -129,6 +136,33 @@ func runWith(t *testing.T, r *varianceRun, in map[string]any, done func() bool) 
 	}
 	r.env.RegisterDelayedCallback(poll, time.Minute)
 	r.env.ExecuteWorkflow("deliveryActivity", in)
+}
+
+// A re-open input (a peer's or an upstream round's re-open of this activity) restages what consumes the
+// re-opened gate: after a full pass, a second walk started with designReview re-opened runs construction
+// again, not only the judged pair.
+func TestRestage_ReopenInputRestagesThePassedConsumers(t *testing.T) {
+	url := varianceRepo(t, nil)
+	fullPass(t, url, nil, func(r *varianceRun) bool {
+		return slices.ContainsFunc(rowOf(t, r, varActivity).Reviews, func(rd projectstate.ReviewRound) bool { return string(rd.TaskID) == "testing" })
+	})
+	r := newVarianceRunOn(t, url, nil, nil)
+	before := r.attemptsOf(t, varActivity, "construction")
+	if len(before) != 1 {
+		t.Fatalf("the first walk left %d construction attempts, want its one pass", len(before))
+	}
+	activity, _ := serviceActivityInput(t)
+	in := map[string]any{"ProjectID": varProject, "ActivityID": varActivity, "Activity": activity,
+		"Reopen": map[string]any{"TaskID": "designReview", "Feedback": map[string]any{"notes": "the contract changed"}}}
+	runWith(t, r, varProject+":activity:"+varActivity+":reopen-walk", in, func() bool {
+		return len(r.attemptsOf(t, varActivity, "construction")) > 1 || r.rowFailureOK() || r.env.Now().Sub(r.started) > 6*time.Hour
+	})
+	if r.rowFailureOK() {
+		t.Fatalf("the re-opened walk ended (%v: %s)", r.rowFailure(t), r.rowDetail(t))
+	}
+	if got := len(r.attemptsOf(t, varActivity, "construction")); got < 2 {
+		t.Fatalf("construction has %d attempts after the re-open: its pass against the old design was not restaged", got)
+	}
 }
 
 // A fresh run seeds from the ledger, and the ledger must not resurrect a stale pass: the first walk
@@ -164,8 +198,15 @@ func TestRestage_FreshRunRestagesAPassThatPredatesTheDesignsReopen(t *testing.T)
 		t.Fatalf("the first walk did not leave a construction pass behind the design's re-open (construction %v, re-open %v): the case proves nothing",
 			causeKinds(construction), designBack)
 	}
+	// The exited row is re-armed the way an operator's requeue re-arms it (OverrideActivity's note).
+	row := rowOf(t, r, varActivity)
+	if _, err := r.ae.RecordOperatorNote(fwra.Context{Context: context.Background()}, varProject, row.Version, varActivity,
+		projectstate.OperatorNoteInput{NoteID: varActivity + ":note:reopen:test", Kind: projectstate.NoteRequeue, Gate: "reopen", Text: "run it again"},
+		"", projectstate.RepoCredential{}, "seed-requeue"); err != nil {
+		t.Fatal(err)
+	}
 	activity, _ := serviceActivityInput(t)
-	runWith(t, r, map[string]any{"ProjectID": varProject, "ActivityID": varActivity, "Activity": activity}, func() bool {
+	runWith(t, r, varProject+":activity:"+varActivity+":second-walk", map[string]any{"ProjectID": varProject, "ActivityID": varActivity, "Activity": activity}, func() bool {
 		return len(r.attemptsOf(t, varActivity, "construction")) > 1 || r.env.Now().Sub(r.started) > 2*time.Hour
 	})
 	if got := r.attemptsOf(t, varActivity, "construction"); len(got) < 2 || slices.ContainsFunc(got[1:], func(a projectstate.TaskAttempt) bool {

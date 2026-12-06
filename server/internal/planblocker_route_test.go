@@ -12,6 +12,7 @@ import (
 	"go.temporal.io/sdk/workflow"
 
 	fwra "github.com/mixofreality-studio/archistrator-platform/framework-go/resourceaccess"
+	"github.com/mixofreality-studio/archistrator-platform/framework-go/testplan"
 
 	"github.com/mixofreality-studio/archistrator/server/internal/resourceaccess/agenticjob"
 	"github.com/mixofreality-studio/archistrator/server/internal/resourceaccess/projectstate"
@@ -247,11 +248,12 @@ func listManagerInput(t *testing.T) map[string]any {
 
 // Another component's detailed design is re-opened at its design review on its own activity, and the
 // stp is parked behind it, not failed: list-manager's stp reports the bus's OBS-E (it calls the bus),
-// and the bus's walk starts with designReview re-armed and the note.
+// raised by the bus's COMMITTED contract, and the bus's walk starts with designReview re-armed and the
+// note.
 func TestPlanBlocker_PeerDesignIsReopenedAndTheStpParked(t *testing.T) {
 	const reporter = "C-list-manager"
 	ref := pbRef(t, pbBlockingBus, "list-manager", isBusDesign)
-	url := branchRepo(t, reporter, pbBlockingBus, map[string]any{"planBlockers": []map[string]any{
+	url := committedRepo(t, reporter, pbBlockingBus, map[string]any{"planBlockers": []map[string]any{
 		pbReportOf(reporter, "listManager", ref, "reopenPeerDesign", map[string]any{"component": "messageBus", "park": "designReview"}),
 	}})
 	r := newVarianceRunOn(t, url, nil, stpRed())
@@ -278,11 +280,13 @@ func TestPlanBlocker_PeerDesignIsReopenedAndTheStpParked(t *testing.T) {
 }
 
 // A finding the architecture owns re-opens the System's gate on the design rail (architectureReview):
-// the change request is seeded on the System's thread under the blocker's marker and the architecture
-// walk is re-opened there.
+// the defect is the COMMITTED System's, the change request is seeded on the System's thread under the
+// blocker's marker and the architecture walk is re-opened there.
 func TestPlanBlocker_ArchitectureIsSentBackOnTheDesignRail(t *testing.T) {
 	ref := pbRef(t, pbProseLabel, "todo-list-access", isArchitecture)
-	r := newPlanBlockerRun(t, pbProseLabel, pbReport(ref, "upstreamDefect", map[string]any{"gate": "architectureReview"}))
+	r := newVarianceRunOn(t, committedRepo(t, varActivity, pbProseLabel, map[string]any{"planBlockers": []map[string]any{
+		pbReport(ref, "upstreamDefect", map[string]any{"gate": "architectureReview"}),
+	}}), nil, stpRed())
 	reopened := childStarts(t, r, varProject+":activity:architecture")
 	activity, resume := pastDesignReview(t)
 	r.runActivity(t, varActivity, activity, resume, func() bool { return r.settled() || len(*reopened) > 0 })
@@ -305,6 +309,56 @@ func TestPlanBlocker_ArchitectureIsSentBackOnTheDesignRail(t *testing.T) {
 	if reopen, _ := (*reopened)[0]["Reopen"].(map[string]any); reopen == nil || reopen["TaskID"] != "architectureReview" {
 		t.Errorf("the re-open = %v, want architectureReview re-armed", (*reopened)[0]["Reopen"])
 	}
+}
+
+// The job may edit its branch copy of a peer's contract or of the System, but a defect only that edit
+// raises re-opens nothing: the Manager admits a peer's or an upstream finding over main, with only the
+// component's own work taken from the branch. Each report names a finding the branch alone raises; it is
+// refused (an ordinary red: no re-open, the stp dispatched again). The committed twins of both are
+// admitted (TestPlanBlocker_PeerDesignIsReopenedAndTheStpParked, TestPlanBlocker_ArchitectureIsSentBackOnTheDesignRail).
+func TestPlanBlocker_BranchOnlyUpstreamDefectsAreRefused(t *testing.T) {
+	for _, tc := range []struct {
+		name, reporter, component, contract, child string
+		mutate                                     func(map[string]any)
+		owner                                      func(o testplan.Owner) bool
+		input                                      func(*testing.T) map[string]any
+		kind                                       string
+		model                                      map[string]any
+	}{
+		{"peer contract", "C-list-manager", "list-manager", "listManager", "C-message-bus", pbBlockingBus, isBusDesign, listManagerInput,
+			"reopenPeerDesign", map[string]any{"component": "messageBus", "park": "designReview"}},
+		{"System", varActivity, "todo-list-access", "todoListAccess", "architecture", pbProseLabel, isArchitecture,
+			func(t *testing.T) map[string]any { a, _ := serviceActivityInput(t); return a },
+			"upstreamDefect", map[string]any{"gate": "architectureReview"}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			ref := pbRef(t, tc.mutate, tc.component, tc.owner)
+			url := branchRepo(t, tc.reporter, tc.mutate, map[string]any{"planBlockers": []map[string]any{
+				pbReportOf(tc.reporter, tc.contract, ref, tc.kind, tc.model),
+			}})
+			r := newVarianceRunOn(t, url, nil, stpRed())
+			reopened := childStarts(t, r, varProject+":activity:"+tc.child)
+			r.runActivity(t, tc.reporter, tc.input(t), pastDesignReviewOf(tc.reporter), func() bool {
+				return len(*reopened) > 0 || len(r.attemptsOf(t, tc.reporter, "stp")) >= 2 ||
+					rowOf(t, r, tc.reporter).FailureReason != projectstate.FailureReasonUnknown || r.env.Now().Sub(r.started) > 30*time.Minute
+			})
+			if len(*reopened) != 0 {
+				t.Fatalf("a defect raised only by the branch's edit re-opened %s", tc.child)
+			}
+			stp := r.attemptsOf(t, tc.reporter, "stp")
+			if len(stp) < 2 || !strings.Contains(stp[0].Detail, "the plan blocker report was refused") {
+				t.Fatalf("stp attempts %v (first detail %q), want the refused red attempt and its redispatch", causeKinds(stp), firstDetail(stp))
+			}
+		})
+	}
+}
+
+// firstDetail is the first attempt's detail, "" when there is none.
+func firstDetail(as []projectstate.TaskAttempt) string {
+	if len(as) == 0 {
+		return ""
+	}
+	return as[0].Detail
 }
 
 // fmtAny is v as text.

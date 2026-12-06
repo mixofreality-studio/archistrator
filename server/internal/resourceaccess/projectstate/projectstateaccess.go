@@ -6591,8 +6591,60 @@ func routeSelf(o testplan.Owner, own []string, reported string) string {
 	return reported
 }
 
+// OverlayOwn is main with only componentID's own work taken from branch: its contracts (its key and
+// every facet filed as its), and its test plans and UI designs under those keys. Every other slot — a
+// peer's contract, the System, the use cases — stays main's. It is the document the delivery Manager
+// admits a plan blocker over: the reporting job may write its branch copy of anything, so a finding a
+// peer's or an upstream artifact owns must be raised by the committed artifact, not by an edit on the
+// branch, while the component's own design is judged as the job left it. main is not modified.
+func OverlayOwn(main, branch Project, componentID string) Project {
+	out := main
+	own := map[string]bool{}
+	for _, k := range ComponentContracts(&main, componentID) {
+		own[k] = true
+	}
+	for _, k := range ComponentContracts(&branch, componentID) {
+		own[k] = true
+	}
+	out.ServiceContracts = overlayKeys(main.ServiceContracts, branch.ServiceContracts, own)
+	if main.PhaseArtifacts != nil || branch.PhaseArtifacts != nil {
+		var mainPA, branchPA PhaseArtifacts
+		if main.PhaseArtifacts != nil {
+			mainPA = *main.PhaseArtifacts
+		}
+		if branch.PhaseArtifacts != nil {
+			branchPA = *branch.PhaseArtifacts
+		}
+		pa := mainPA
+		pa.TestPlan = overlayKeys(mainPA.TestPlan, branchPA.TestPlan, own)
+		pa.UIDesign = overlayKeys(mainPA.UIDesign, branchPA.UIDesign, own)
+		out.PhaseArtifacts = &pa
+	}
+	return out
+}
+
+// overlayKeys is a copy of base whose own keys take over's value (or are absent when over has none).
+func overlayKeys[V any](base, over map[string]V, own map[string]bool) map[string]V {
+	if base == nil && over == nil {
+		return nil
+	}
+	out := make(map[string]V, len(base))
+	for k, v := range base {
+		if !own[k] {
+			out[k] = v
+		}
+	}
+	for k, v := range over {
+		if own[k] {
+			out[k] = v
+		}
+	}
+	return out
+}
+
 // AdmitPlanBlocker re-derives a plan blocker over raw, the whole document (with the offered plan in it,
-// for the verb; the reporting attempt's branch, for the delivery Manager): validate.Run's typed
+// for the verb; main overlaid with the reporting component's own work from its branch, OverlayOwn, for
+// the delivery Manager): validate.Run's typed
 // findings, admitted and routed by AdmitBlockerRefs. The verb and the Manager both call it, so a report
 // the Manager acts on is one the gates admit now, whatever the branch document claims its route is.
 func AdmitPlanBlocker(raw []byte, o validate.Options, componentID, contract string, refs []string) ([]PlanBlockerFinding, error) {

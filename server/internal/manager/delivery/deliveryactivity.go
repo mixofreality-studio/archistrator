@@ -9350,9 +9350,9 @@ func (wf *csWorkflows) judgePlanBlocker(
 	if len(reports) == 0 {
 		return obs
 	}
-	if workflow.GetVersion(ctx, changePlanBlockerReadmit, workflow.DefaultVersion, 1) >= 1 {
+	if v := workflow.GetVersion(ctx, changePlanBlockerReadmit, workflow.DefaultVersion, 2); v >= 1 {
 		var refusal string
-		if reports, refusal = wf.readmitPlanBlockers(ctx, tc, proj, reports); refusal != "" {
+		if reports, refusal = wf.readmitPlanBlockers(ctx, tc, proj, reports, v >= 2); refusal != "" {
 			workflow.GetLogger(ctx).Warn("delivery.planBlocker.refused", "activityId", tc.In.ActivityID,
 				"taskId", tc.Task.ID, "attemptId", attemptID, "reason", refusal)
 			obs.Diagnostic += " (the plan blocker report was refused: " + refusal + ")"
@@ -9377,7 +9377,8 @@ func (wf *csWorkflows) judgePlanBlocker(
 }
 
 // changePlanBlockerReadmit fences the Manager's own admission of a plan blocker: a history recorded
-// before it acted on the route the branch document stamped.
+// before it acted on the route the branch document stamped. Version 2 admits over main overlaid with
+// the component's own work (projectstate.OverlayOwn) instead of over the branch document whole.
 const changePlanBlockerReadmit = "tpr57-plan-blocker-readmit"
 
 // planBlockerReadmission is the local activity's answer: the reports as the gates admit them now, or
@@ -9391,16 +9392,29 @@ type planBlockerReadmission struct {
 // AdmitPlanDefects and AdmitUpstreamDefects re-admit theirs: the branch document is the job's to
 // write (its edit scope reaches .aiarch/state), so an entry the verb never admitted, or a route it never
 // stamped, must not steer the walk. Every named finding is re-derived from validate.Run over the
-// branch document and routed again by its owner (projectstate.AdmitPlanBlocker, the verb's own
-// admission); a finding that is not a current in-scope Error finding refuses the report. The run is
-// heavy, so it is a LOCAL activity (the workflow's own seam, as Tier 1 admission is), over the
-// document the recorded read returned.
+// document and routed again by its owner (projectstate.AdmitPlanBlocker, the verb's own admission); a
+// finding that is not a current in-scope Error finding refuses the report.
+//
+// The document is MAIN overlaid with only this component's own contracts, plans and UI designs from
+// the branch (overlay; projectstate.OverlayOwn): the job may edit its branch copy of a peer's contract,
+// the System or the use cases, and a finding raised only by such an edit must not re-open the clean
+// artifact on main. The component's own design is judged as the branch holds it (SendBackToDesign
+// re-opens the job's own activity). The run is heavy, so it is a LOCAL activity (the workflow's own
+// seam, as Tier 1 admission is), over the documents the recorded reads returned.
 func (wf *csWorkflows) readmitPlanBlockers(
-	ctx workflow.Context, tc taskContext, branch projectstate.Project, reports []projectstate.PlanBlockerReport,
+	ctx workflow.Context, tc taskContext, branch projectstate.Project, reports []projectstate.PlanBlockerReport, overlay bool,
 ) ([]projectstate.PlanBlockerReport, string) {
-	raw, err := projectstate.EncodeProjectJSON(branch)
+	doc := branch
+	if overlay {
+		main, err := wf.readProject(ctx, tc.In.ProjectID)
+		if err != nil {
+			return nil, "the committed project could not be read: " + err.Error()
+		}
+		doc = projectstate.OverlayOwn(main, branch, tc.In.Activity.ComponentID)
+	}
+	raw, err := projectstate.EncodeProjectJSON(doc)
 	if err != nil {
-		return nil, "the branch document does not encode: " + err.Error()
+		return nil, "the admission document does not encode: " + err.Error()
 	}
 	lctx := workflow.WithLocalActivityOptions(ctx, workflow.LocalActivityOptions{
 		StartToCloseTimeout: tier1AdmissionTimeout,
@@ -9408,7 +9422,7 @@ func (wf *csWorkflows) readmitPlanBlockers(
 	})
 	var got planBlockerReadmission
 	if err := workflow.ExecuteLocalActivity(lctx, wf.readmitPlanBlockersLocal, raw, tc.In.Activity.ComponentID, reports).Get(ctx, &got); err != nil {
-		return nil, "the gates could not be run over the branch: " + err.Error()
+		return nil, "the gates could not be run: " + err.Error()
 	}
 	return got.Reports, got.Refusal
 }

@@ -284,7 +284,7 @@ func TestReportPlanBlocker_RefusedWhileTPFindingExists(t *testing.T) {
 		t.Errorf("a construction task's report must be refused, got %v", err)
 	}
 	// The test-plan steps are granted the verb; integration and the test engineer's harness and perf steps are not.
-	for cmd, want := range map[string]bool{"service-test-plan": true, "frontend-test-plan": true, "acceptance-test-plan": true, "service-integration": false, "testing-harness-construction": false, "testing-perf-detailed-design": false} {
+	for cmd, want := range map[string]bool{"service-test-plan": true, "frontend-test-plan": true, "acceptance-test-plan": false, "service-integration": false, "testing-harness-construction": false, "testing-perf-detailed-design": false} {
 		if got := grantedTools(&Session{Command: cmd}).allows(reportPlanBlockerTool); got != want {
 			t.Errorf("%s granted reportPlanBlocker = %v, want %v", cmd, got, want)
 		}

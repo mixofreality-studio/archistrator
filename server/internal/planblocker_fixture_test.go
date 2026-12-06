@@ -107,11 +107,25 @@ func pbRef(t *testing.T, mutate func(map[string]any), componentID string, want f
 // testingState given (the venue's check runs and the reports the verbs filed).
 func branchRepo(t *testing.T, activity string, mutate func(map[string]any), testingState map[string]any) string {
 	t.Helper()
-	url := varianceRepo(t, nil)
+	return repoWith(t, activity, noMutation, mutate, testingState)
+}
+
+// committedRepo is branchRepo with the mutation committed on main as well: the defect is the
+// committed artifact's, not an edit on the reporting branch.
+func committedRepo(t *testing.T, activity string, mutate func(map[string]any), testingState map[string]any) string {
+	t.Helper()
+	return repoWith(t, activity, mutate, mutate, testingState)
+}
+
+// repoWith is the variance repo whose main holds the fixture mutated by onMain and whose activity branch
+// holds it mutated by onBranch, with testingState.
+func repoWith(t *testing.T, activity string, onMain, onBranch func(map[string]any), testingState map[string]any) string {
+	t.Helper()
+	url := mainRepo(t, onMain)
 	dir := strings.TrimPrefix(url, "file://")
 	path := filepath.Join(dir, ".aiarch", "state", "project.json")
 	var top map[string]any
-	if err := json.Unmarshal(pbDoc(t, mutate), &top); err != nil {
+	if err := json.Unmarshal(pbDoc(t, onBranch), &top); err != nil {
 		t.Fatal(err)
 	}
 	top["testingState"] = testingState
