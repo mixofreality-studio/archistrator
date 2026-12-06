@@ -3264,6 +3264,18 @@
                     "to": "message-bus",
                     "mode": "sync",
                     "label": "publish(ListChanged[owner]) — to every other consumer of this list"
+                  },
+                  {
+                    "from": "todo-list-manager",
+                    "to": "member-identity-access",
+                    "mode": "sync",
+                    "label": "ReadTeamIdentityProvider"
+                  },
+                  {
+                    "from": "todo-web-app",
+                    "to": "todo-list-manager",
+                    "mode": "sync",
+                    "label": "ReadTeamIdentityProvider"
                   }
                 ]
               }
@@ -3630,6 +3642,12 @@
                     "label": "RecognizeMember(proof) → member | refused"
                   },
                   {
+                    "from": "todo-list-manager",
+                    "to": "member-identity-access",
+                    "mode": "sync",
+                    "label": "ReadTeamIdentityProvider"
+                  },
+                  {
                     "from": "member-identity-access",
                     "to": "team-identity-provider",
                     "mode": "sync",
@@ -3679,6 +3697,12 @@
                     "to": "message-bus",
                     "mode": "sync",
                     "label": "publish(ListChanged[owner]) — to every other consumer of this list"
+                  },
+                  {
+                    "from": "todo-list-manager",
+                    "to": "message-bus",
+                    "mode": "sync",
+                    "label": "ReadPublished"
                   }
                 ]
               }

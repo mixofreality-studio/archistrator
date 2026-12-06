@@ -106,6 +106,15 @@
           "$ref": "#/$defs/Delivery"
         },
         "error": true
+      },
+      {
+        "name": "ReadPublished",
+        "params": [],
+        "result": {
+          "$ref": "#/$defs/Published"
+        },
+        "error": false,
+        "readOnly": true
       }
     ]
   },

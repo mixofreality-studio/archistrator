@@ -80,14 +80,16 @@ func uiDesignSession(t *testing.T) *Session {
 	top["serviceContracts"] = raw
 	// The surface has neither a design nor a plan yet: the fixture's plan targets the fixture's
 	// own design's elements, which the minimal designs below do not have, and so does the
-	// acceptance plan, whose browser steps and probes are the surface's.
+	// acceptance plan, whose browser steps and probes are the surface's. The mcpApp surface keeps its
+	// design: a browser surface with none has no entry route, which the S5 design gate refuses
+	// (OBS-E/no-ui-entry) at every record.
 	var artifacts map[string]map[string]json.RawMessage
 	if err := json.Unmarshal(top["phaseArtifacts"], &artifacts); err != nil {
 		t.Fatal(err)
 	}
 	delete(artifacts["testPlan"], "todoWebApp")
 	delete(artifacts["testPlan"], "todoMcpApp")
-	delete(artifacts, "uiDesign")
+	delete(artifacts["uiDesign"], "todo-web-app")
 	delete(artifacts, "acceptancePlan")
 	if top["phaseArtifacts"], err = json.Marshal(artifacts); err != nil {
 		t.Fatal(err)

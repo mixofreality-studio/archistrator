@@ -68,7 +68,7 @@ func TestRun013ContractWithOpsKeyIsRefused(t *testing.T) {
 			t.Fatal("a refused contract must write nothing")
 		}
 	})
-	t.Run("the corrected contract is accepted with both operations", func(t *testing.T) {
+	t.Run("the corrected contract is accepted with every operation", func(t *testing.T) {
 		s := run013Session(t)
 		c := run013Contract(t)
 		iface := c["interface"].(map[string]any)
@@ -85,8 +85,9 @@ func TestRun013ContractWithOpsKeyIsRefused(t *testing.T) {
 		for _, op := range proj.ServiceContracts["messageBus"].Interface.Operations {
 			names = append(names, op.Name)
 		}
-		if strings.Join(names, ",") != "Publish,Subscribe" {
-			t.Fatalf("stored operations = %v, want Publish, Subscribe", names)
+		// RUN-013's two operations, and the read OBS-E's remedy added to the fixture (README.md).
+		if strings.Join(names, ",") != "Publish,Subscribe,ReadPublished" {
+			t.Fatalf("stored operations = %v, want Publish, Subscribe, ReadPublished", names)
 		}
 	})
 	t.Run("a contract with no operations is refused", func(t *testing.T) {

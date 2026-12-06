@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"context"
 	"encoding/json"
+	"go/token"
 	"maps"
 	"os"
 	"os/exec"
@@ -13,6 +14,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/mixofreality-studio/archistrator-platform/framework-go/methodcheck"
 	"github.com/mixofreality-studio/archistrator-platform/framework-go/validate"
 	"github.com/mixofreality-studio/archistrator/server/internal/resourceaccess/projectstate"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
@@ -436,7 +438,7 @@ func TestRig_FreshSystemReachesRecordServiceContract(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			const draftBranch = "aiarch-design/rigproj/5"
 			repo := initGitRepoWithProject(t, fx.base, draftBranch)
-			published := rigDraftSystem(t, bin, repo, draftBranch, statingClientSurfaces(t, fx.system))
+			published := rigDraftSystem(t, bin, repo, draftBranch, drawingObservedReads(t, fx, statingClientSurfaces(t, fx.system)))
 
 			sys, ok := published.SystemDesign.Model.(*projectstate.System)
 			if !ok || sys == nil {
@@ -577,6 +579,32 @@ func statingClientSurfaces(t *testing.T, system json.RawMessage) json.RawMessage
 		t.Fatal(err)
 	}
 	return out
+}
+
+// drawingObservedReads is a corpus System brought to its OBS-E fixpoint (designremedies_test.go's
+// obsFixpoint over the run's predecessors with the System committed), as the S5 design gate now makes
+// an architecture agent draw it: each write drawn into a component is observed by a read drawn there
+// too. The corpus stays verbatim: no run recorded those reads, which is the defect the gate closes.
+func drawingObservedReads(t *testing.T, fx freshSystem, system json.RawMessage) json.RawMessage {
+	t.Helper()
+	base, err := projectstate.EncodeProjectJSON(fx.base)
+	if err != nil {
+		t.Fatal(err)
+	}
+	p, ok, err := methodcheck.DecodeProject(base)
+	if err != nil || !ok {
+		t.Fatalf("the predecessors do not decode for the gate: ok=%v err=%v", ok, err)
+	}
+	p.Slots = maps.Clone(p.Slots)
+	p.Slots["5"] = methodcheck.Slot{Status: 2, Kind: 5, Model: system}
+	q, log, err := obsFixpoint(p)
+	for _, l := range log {
+		t.Log(l)
+	}
+	if err != nil {
+		t.Fatalf("the corpus System reaches no OBS-E fixpoint: %v", err)
+	}
+	return q.Slots["5"].Model
 }
 
 // A System whose Clients leave surface out is refused, naming the rule: it decides whether
@@ -753,21 +781,37 @@ func rigOpsOf(t *testing.T, repo, branch, componentID string) []map[string]any {
 				if call.To != componentID {
 					continue
 				}
-				clause, _, _ := strings.Cut(strings.ReplaceAll(call.Label, "→", "—"), "—")
-				// A label names its operations as "|" alternatives, or as one call: "op(args) → …".
-				if first, _, _ := strings.Cut(strings.TrimSpace(clause), " "); !strings.Contains(clause, "|") && !strings.Contains(first, "(") {
-					continue
-				}
-				for alt := range strings.SplitSeq(clause, "|") {
-					name, _, _ := strings.Cut(strings.TrimSpace(alt), "(")
-					name, _, _ = strings.Cut(name, " ")
-					if name == "" || seen[strings.ToLower(name)] {
-						continue
+				for _, op := range labelOps(call.Label) {
+					if name := op["name"].(string); !seen[strings.ToLower(name)] {
+						seen[strings.ToLower(name)] = true
+						ops = append(ops, op)
 					}
-					seen[strings.ToLower(name)] = true
-					ops = append(ops, map[string]any{"name": strings.ToUpper(name[:1]) + name[1:], "params": []any{}, "error": true})
 				}
 			}
+		}
+	}
+	return ops
+}
+
+// labelOps is the operations one call label names, as the agent designing the callee's contract
+// records them.
+func labelOps(label string) []map[string]any {
+	clause, _, _ := strings.Cut(strings.ReplaceAll(label, "→", "—"), "—")
+	// A read drawn to observe a write (drawingObservedReads) is labelled by its operation alone,
+	// "Read<State>": the agent records it as the read-only operation it is.
+	if name := strings.TrimSpace(clause); token.IsExported(name) && token.IsIdentifier(name) && strings.HasPrefix(name, "Read") {
+		return []map[string]any{{"name": name, "params": []any{}, "error": true, "readOnly": true}}
+	}
+	// A label names its operations as "|" alternatives, or as one call: "op(args) → …".
+	if first, _, _ := strings.Cut(strings.TrimSpace(clause), " "); !strings.Contains(clause, "|") && !strings.Contains(first, "(") {
+		return nil
+	}
+	var ops []map[string]any
+	for alt := range strings.SplitSeq(clause, "|") {
+		name, _, _ := strings.Cut(strings.TrimSpace(alt), "(")
+		name, _, _ = strings.Cut(name, " ")
+		if name != "" {
+			ops = append(ops, map[string]any{"name": strings.ToUpper(name[:1]) + name[1:], "params": []any{}, "error": true})
 		}
 	}
 	return ops

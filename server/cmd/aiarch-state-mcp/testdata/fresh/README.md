@@ -94,7 +94,7 @@ shows the updated list and items left"), drawn in the dropped actor's lane, was 
 assistant's lane (the acting channel is the assistant's). That edit was made by hand before the
 script ran.
 
-## OBS-E (S5 design ∃): the remedy fixpoint, not yet applied
+## OBS-E (S5 design ∃): the remedy fixpoint
 
 `../../designremedies_test.go` (`TestFixtureDesignsAreAtTheirFixpoint`) is the OBS-E migration and its
 drift gate. For each fixture it applies, round by round (at most 5, as framework-go's gate 3), the first
@@ -102,13 +102,24 @@ typed remedy of every OBS-E finding with `testplan.ApplyRemedy`. It judges each 
 contracts its tests record onto it (`run0NN.contract.*.json`). It refuses a result that leaves a finding
 or that makes the gate raise an Error it did not raise before. Run with `AIARCH_MIGRATE_FIXTURES=1`, it
 writes the fixture and those contracts back as text splices (only the added calls, ops and flags).
+Re-running it changes nothing.
 
-No fixture converges yet, so none has been written:
+Migrated (framework-go at PLAT 2d9251ee, after Task 5.3c fixed the remedies):
 
-- run008, run011 and run013 reach no OBS-E. But every contract OBS-E offers only `AddReadOp`, and the
-  op it adds is called by no dynamic view, so `CONTRACT-OP-REACHED` (an Error) fires on it.
-- run010 and run016 do not converge. `DrawRead{Into: <the Manager>}` is applied every round and its
-  finding stays.
+- **run013**:
+  - `capture-a-todo` node id draws `todo-list-manager → member-identity-access` `ReadTeamIdentityProvider`.
+  - `capture-a-todo` t1 draws `todo-list-manager → message-bus` `ReadPublished`.
+  - `curate-the-list` zb draws `todo-web-app → todo-list-manager` and
+    `todo-list-manager → member-identity-access` `ReadTeamIdentityProvider`.
+  - The recorded `run013.contract.message-bus.json` gains the read-only op `ReadPublished`.
 
-These are framework-go remedy defects (Task 5.6b report). Once PLAT fixes them, run it with
-`AIARCH_MIGRATE_FIXTURES=1` and document here what it changed per fixture.
+Owed to S6: run008, run010, run011 and run016 (`s6OwedFixtures`).
+- Their OBS-E remedies draw reads on paths that their recorded old-format test plans bind, so every such
+  plan goes stale (`TP-STEP`: fewer steps bound than stimuli projected).
+- For run008 the plans are the two that its tests record onto it (`run008.plan.*.json`). The
+  change-notice-access plan goes stale on `add-a-todo`, where the remedy draws
+  `ReadChangeNoticeChannel` at n8.
+- S6 converts those plans to fills, which are derived from the remedied design. Then move these fixtures
+  to `migratedFixtures` and run the migration.
+- Until then, `TestFixtureDesignsOwedToS6FailOnlyOnStalePlans` holds that `TP-STEP` is the only thing
+  stopping them.

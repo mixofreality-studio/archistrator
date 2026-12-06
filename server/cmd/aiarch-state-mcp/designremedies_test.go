@@ -15,11 +15,13 @@ package main
 // Re-running it changes nothing (idempotent). The write-back edits the file as text at the parsed
 // positions (spliceJSON): only the members and elements the remedies add or change are written,
 // so the fixtures keep their own formatting and escapes. testdata/fresh/README.md lists what it
-// changed per fixture.
+// changed per fixture. The fixtures whose recorded test plans the remedies would leave stale are
+// owed to S6 (s6OwedFixtures), held by TestFixtureDesignsOwedToS6FailOnlyOnStalePlans.
 
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"maps"
 	"os"
@@ -40,19 +42,77 @@ import (
 const designRemedyRounds = 5
 
 // fixtureDesign is a recorded run document the fresh-project tests record over, with the contracts
-// those tests record onto it (contract key -> testdata file): the fixpoint is judged on the document
-// as the tests' records see it, since a contract recorded later changes which reads exist.
+// and the test plans those tests record onto it (contract key -> testdata file): the fixpoint is
+// judged on the document as the tests' records see it, since a contract recorded later changes which
+// reads exist, and a recorded plan goes stale when a remedy draws on a path it binds. The plans are
+// judged, never written: a plan the remedies leave stale is S6's to convert.
 type fixtureDesign struct {
 	path       string
 	companions map[string]string
+	plans      map[string]string
 }
 
+// migratedFixtures are the fixtures that reach their OBS-E fixpoint: migrated, and held there.
 var migratedFixtures = []fixtureDesign{
-	{"fresh/run008.project.json", map[string]string{"listRecordAccess": "fresh/run008.contract.list-record-access.json"}},
-	{"fresh/run010.project.json", nil},
-	{"fresh/run011.project.json", map[string]string{"todoKeepingManager": "fresh/run011.contract.todo-keeping-manager.json"}},
-	{"fresh/run013.project.json", map[string]string{"messageBus": "fresh/run013.contract.message-bus.json"}},
-	{"fresh/run016.project.json", map[string]string{"messageBus": "fresh/run016.contract.message-bus.json"}},
+	{"fresh/run013.project.json", map[string]string{"messageBus": "fresh/run013.contract.message-bus.json"}, nil},
+}
+
+// s6OwedFixtures cannot be migrated until S6 converts their test plans: each records old-format test
+// plans (step bindings), and the remedies their OBS-E findings need draw reads on the paths those
+// plans bind, so the remedied design leaves every such plan stale (TP-STEP: fewer steps bound than
+// stimuli projected). S6 turns the plans into fills, which are re-derived from the remedied design;
+// then move each fixture to migratedFixtures and run the migration. Until then the gate holds that
+// TP-STEP is ALL that stops them: a fixture that converges, or that fails for anything else, fails here.
+var s6OwedFixtures = []fixtureDesign{
+	// run008's own document carries no plan, but its tests record RUN-008's two plans onto it
+	// (freshplankey_test.go), and the remedies leave the change-notice-access one stale.
+	{"fresh/run008.project.json", map[string]string{"listRecordAccess": "fresh/run008.contract.list-record-access.json"}, map[string]string{
+		"changeNoticeAccess": "fresh/run008.plan.change-notice-access.json",
+		"listRecordAccess":   "fresh/run008.plan.list-record-access.json",
+	}},
+	{"fresh/run010.project.json", nil, nil},
+	{"fresh/run011.project.json", map[string]string{"todoKeepingManager": "fresh/run011.contract.todo-keeping-manager.json"}, nil},
+	{"fresh/run016.project.json", map[string]string{"messageBus": "fresh/run016.contract.message-bus.json"}, nil},
+}
+
+// readFixture is fx's document, its companion contracts and its plans.
+func readFixture(t *testing.T, fx fixtureDesign) ([]byte, map[string][]byte, map[string][]byte) {
+	t.Helper()
+	raw, err := os.ReadFile(filepath.Join("testdata", fx.path)) //nolint:gosec // a fixed testdata path
+	if err != nil {
+		t.Fatal(err)
+	}
+	read := func(files map[string]string) map[string][]byte {
+		out := map[string][]byte{}
+		for key, rel := range files {
+			c, err := os.ReadFile(filepath.Join("testdata", rel)) //nolint:gosec // a fixed testdata path
+			if err != nil {
+				t.Fatal(err)
+			}
+			out[key] = c
+		}
+		return out
+	}
+	return raw, read(fx.companions), read(fx.plans)
+}
+
+// The S6-owed fixtures fail the migration on TP-STEP over their recorded plans, and on nothing else.
+func TestFixtureDesignsOwedToS6FailOnlyOnStalePlans(t *testing.T) {
+	for _, fx := range s6OwedFixtures {
+		t.Run(fx.path, func(t *testing.T) {
+			raw, companions, plans := readFixture(t, fx)
+			_, _, _, err := migrateDesign(raw, companions, plans)
+			var stale newErrorsError
+			if !errors.As(err, &stale) {
+				t.Fatalf("%s must fail the migration only on stale plans, got %v (converged? move it to migratedFixtures)", fx.path, err)
+			}
+			for _, f := range stale.added {
+				if !strings.HasPrefix(f, "[TP-STEP]") {
+					t.Errorf("%s: a remedy raises %s, which is not a stale plan", fx.path, f)
+				}
+			}
+		})
+	}
 }
 
 func TestFixtureDesignsAreAtTheirFixpoint(t *testing.T) {
@@ -60,19 +120,8 @@ func TestFixtureDesignsAreAtTheirFixpoint(t *testing.T) {
 	for _, fx := range migratedFixtures {
 		t.Run(fx.path, func(t *testing.T) {
 			path := filepath.Join("testdata", fx.path)
-			raw, err := os.ReadFile(path) //nolint:gosec // a fixed testdata path
-			if err != nil {
-				t.Fatal(err)
-			}
-			companions := map[string][]byte{}
-			for key, rel := range fx.companions {
-				c, err := os.ReadFile(filepath.Join("testdata", rel)) //nolint:gosec // a fixed testdata path
-				if err != nil {
-					t.Fatal(err)
-				}
-				companions[key] = c
-			}
-			out, outCompanions, log, err := migrateDesign(raw, companions)
+			raw, companions, plans := readFixture(t, fx)
+			out, outCompanions, log, err := migrateDesign(raw, companions, plans)
 			for _, l := range log {
 				t.Log(l)
 			}
@@ -104,12 +153,15 @@ func TestFixtureDesignsAreAtTheirFixpoint(t *testing.T) {
 // error when a finding is left after designRemedyRounds rounds, or when the remedied design raises an
 // Error the gate did not raise before (a remedy that clears OBS-E by breaking another rule is no
 // migration).
-func migrateDesign(raw []byte, companions map[string][]byte) ([]byte, map[string][]byte, []string, error) {
+func migrateDesign(raw []byte, companions, plans map[string][]byte) ([]byte, map[string][]byte, []string, error) {
 	p0, ok, err := methodcheck.DecodeProject(raw)
 	if err != nil || !ok {
 		return nil, nil, nil, fmt.Errorf("decode: ok=%v %w", ok, err)
 	}
 	if p0, err = withCompanions(p0, companions); err != nil {
+		return nil, nil, nil, err
+	}
+	if p0, err = withPlans(p0, plans); err != nil {
 		return nil, nil, nil, err
 	}
 	p, log, err := obsFixpoint(p0)
@@ -124,7 +176,7 @@ func migrateDesign(raw []byte, companions map[string][]byte) ([]byte, map[string
 		return nil, nil, log, err
 	}
 	if len(added) > 0 {
-		return nil, nil, log, fmt.Errorf("the remedied design raises Errors the gate did not raise before:\n  %s", strings.Join(added, "\n  "))
+		return nil, nil, log, newErrorsError{added: added}
 	}
 	target, err := remediedDocument(raw, p0, p, companions)
 	if err != nil {
@@ -149,6 +201,39 @@ func migrateDesign(raw []byte, companions map[string][]byte) ([]byte, map[string
 		}
 	}
 	return out, outCompanions, log, nil
+}
+
+// newErrorsError is migrateDesign's refusal of a remedied design that raises Errors the gate did not
+// raise before: added holds each one as findingKey renders it ("[RULE] (section) message").
+type newErrorsError struct{ added []string }
+
+func (e newErrorsError) Error() string {
+	return "the remedied design raises Errors the gate did not raise before:\n  " + strings.Join(e.added, "\n  ")
+}
+
+// withPlans is p with each recorded plan filed under its contract key, as the record verb files it.
+func withPlans(p methodcheck.Project, plans map[string][]byte) (methodcheck.Project, error) {
+	if len(plans) == 0 {
+		return p, nil
+	}
+	pa := methodcheck.PhaseArtifacts{}
+	if p.PhaseArtifacts != nil {
+		pa = *p.PhaseArtifacts
+	}
+	pa.TestPlan = maps.Clone(pa.TestPlan)
+	if pa.TestPlan == nil {
+		pa.TestPlan = map[string]methodcheck.TestPlanRecord{}
+	}
+	for key, raw := range plans {
+		var rec methodcheck.TestPlanRecord
+		if err := json.Unmarshal(raw, &rec); err != nil {
+			return p, fmt.Errorf("plan %s: %w", key, err)
+		}
+		rec.Component = key
+		pa.TestPlan[key] = rec
+	}
+	p.PhaseArtifacts = &pa
+	return p, nil
 }
 
 // withCompanions is p with each companion contract recorded under its key (an agent's interface.ops,
