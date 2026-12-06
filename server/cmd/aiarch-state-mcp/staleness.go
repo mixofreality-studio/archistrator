@@ -223,8 +223,9 @@ func applySlotScopeDowngradesTyped(ambient projectstate.ArtifactKind, findings [
 		case projectstate.AttribActivityExecution:
 			out[i].Severity = methodcheck.SeverityWarning
 			out[i].Message += slotScopeDowngradeNote("activityExecution")
-		case projectstate.AttribNone:
-			// structural / unknown — full severity.
+		case projectstate.AttribNone, projectstate.AttribContract:
+			// structural / unknown — full severity. AttributeRule never answers AttribContract: a
+			// contract owner is a typed finding's, scoped by ownerScope above.
 		}
 	}
 	return out

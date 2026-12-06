@@ -73,6 +73,7 @@ export const FAILURE_REASON_LABEL: Record<FailureReason, string> = {
   activityUnclassifiable: 'Activity unclassifiable',
   noProgress: 'No progress',
   upstreamDesignDefect: 'Upstream design defect',
+  platformGap: 'Platform gap',
 };
 
 /**

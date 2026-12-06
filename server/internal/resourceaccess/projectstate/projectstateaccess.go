@@ -60,6 +60,7 @@ import (
 	"github.com/mixofreality-studio/archistrator-platform/framework-go/methodcheck"
 	fwra "github.com/mixofreality-studio/archistrator-platform/framework-go/resourceaccess"
 	"github.com/mixofreality-studio/archistrator-platform/framework-go/scenario"
+	"github.com/mixofreality-studio/archistrator-platform/framework-go/testplan"
 	methodassets "github.com/mixofreality-studio/archistrator-platform/method-assets"
 )
 
@@ -6249,6 +6250,9 @@ type TestingState struct {
 	// PlanDefects are integration's allegations that a scenario's binding is wrong. Each
 	// carries an id, so sibling activities' records merge as a set.
 	PlanDefects []PlanDefectReport `json:"planDefects,omitempty"`
+	// PlanBlockers are test-plan tasks' admitted reports that a plan is blocked only by design
+	// findings the plan cannot clear (reportPlanBlocker, SPEC §9). Keyed by id like PlanDefects.
+	PlanBlockers []PlanBlockerReport `json:"planBlockers,omitempty"`
 }
 
 // PlanDefectReport is one integration attempt's allegation against one contract's test plan.
@@ -6269,6 +6273,137 @@ type PlanDefectReport struct {
 	// Baseline digests every binding of every contract of the component when the report was
 	// made, keyed "<contract>:<scenario>".
 	Baseline map[string]string `json:"baseline"`
+}
+
+// ---------------------------------------------------------------------------------
+// THE PLAN BLOCKER AND ITS ROUTE BY OWNER (SPEC §9). A test-plan task whose plan is blocked only
+// by design findings files a PlanBlockerReport (the generated $defs type); the verb admits it and
+// stamps each finding's OwnerRoute, and the delivery Manager routes by it. RouteByOwner replaces
+// only the routing guess on this path: AttributeRule's slot attribution is unchanged.
+// ---------------------------------------------------------------------------------
+
+// planBlockerFindingFields is PlanBlockerFinding without its sum-typed member's codec.
+type planBlockerFindingFields PlanBlockerFinding
+
+// planBlockerFindingWire is PlanBlockerFinding's wire form: the route is the sum's envelope.
+type planBlockerFindingWire struct {
+	planBlockerFindingFields
+	Route json.RawMessage `json:"route"`
+}
+
+// MarshalJSON writes the finding with its route as the sum's {"kind","model"} envelope.
+func (f PlanBlockerFinding) MarshalJSON() ([]byte, error) {
+	if f.Route == nil {
+		return nil, fmt.Errorf("plan blocker finding %s: no route", f.Ref)
+	}
+	raw, err := MarshalOwnerRoute(f.Route)
+	if err != nil {
+		return nil, err
+	}
+	w := planBlockerFindingWire{planBlockerFindingFields: planBlockerFindingFields(f), Route: raw}
+	w.planBlockerFindingFields.Route = nil
+	return json.Marshal(w)
+}
+
+// UnmarshalJSON strictly decodes a finding: its route must be one of the sum's kinds.
+func (f *PlanBlockerFinding) UnmarshalJSON(raw []byte) error {
+	var w planBlockerFindingWire
+	if err := decodeStrictJSON(raw, &w); err != nil {
+		return err
+	}
+	route, err := decodeSum(w.Route, "plan blocker route", newOwnerRouteForKind)
+	if err != nil {
+		return err
+	}
+	*f = PlanBlockerFinding(w.planBlockerFindingFields)
+	f.Route = route
+	return nil
+}
+
+// PlanBlockerID is the id a report made under revision against contract's plan is filed under.
+func PlanBlockerID(revision, contract string) string { return revision + ":" + contract }
+
+// UpsertPlanBlocker files r under its id in the testing state: a repeat under one attempt replaces.
+func UpsertPlanBlocker(p *Project, r PlanBlockerReport) {
+	if p.TestingState == nil {
+		p.TestingState = &TestingState{}
+	}
+	ts := p.TestingState
+	if i := slices.IndexFunc(ts.PlanBlockers, func(o PlanBlockerReport) bool { return o.ID == r.ID }); i >= 0 {
+		ts.PlanBlockers[i] = r
+		return
+	}
+	ts.PlanBlockers = append(ts.PlanBlockers, r)
+}
+
+// lifecycle artifact kinds the owner routes judge (method-assets lifecycles.json).
+const (
+	lifecycleArtifactDetailedDesign = "DetailedDesign"
+	lifecycleArtifactSystem         = "System"
+	lifecycleArtifactCoreUseCases   = "CoreUseCases"
+	lifecycleArtifactSTP            = "STP"
+)
+
+// ReviewGateOf is the review task of lc that judges a dispatch producing artifactKind, "" when lc
+// has none.
+func ReviewGateOf(lc methodassets.Lifecycle, artifactKind string) string {
+	for _, d := range lc.Tasks {
+		if d.Kind != methodassets.LifecycleTaskDispatch || d.ArtifactKind != artifactKind {
+			continue
+		}
+		for _, r := range lc.Tasks {
+			if r.Kind == methodassets.LifecycleTaskReview && r.Reviews == d.ID {
+				return r.ID
+			}
+		}
+	}
+	return ""
+}
+
+// firstReviewGateOf is ReviewGateOf over every lifecycle of the method assets, in their order.
+func firstReviewGateOf(artifactKind string) string {
+	for _, lc := range methodassets.Lifecycles() {
+		if g := ReviewGateOf(lc, artifactKind); g != "" {
+			return g
+		}
+	}
+	return ""
+}
+
+// IsTestPlanTask reports whether the lifecycle task drafts a test plan (an stp).
+func IsTestPlanTask(t methodassets.LifecycleTask) bool {
+	return t.Kind == methodassets.LifecycleTaskDispatch && t.ArtifactKind == lifecycleArtifactSTP
+}
+
+// RouteByOwner is where a finding owned by o is routed when the test plan of the contract self
+// reports it as a blocker (SPEC §9):
+//
+//   - DetailedDesign{self}: SendBackToDesign — the stp's own send-back route (stp.sendsBackTo);
+//   - DetailedDesign{c′}: ReopenPeerDesign — c′'s design review re-opens and the stp is parked
+//     behind that gate until it passes again;
+//   - Architecture / UseCases: UpstreamDefectRoute naming the design-rail gate that judges the
+//     System / the core use cases;
+//   - Platform{cap}: PlatformStop — the task stops, no attempt is consumed.
+//
+// ThisPlan has no route: the plan's own fill clears it, and a blocker naming one is never admitted,
+// so RouteByOwner returns nil for it.
+func RouteByOwner(self string, o testplan.Owner) OwnerRoute {
+	switch v := o.(type) {
+	case testplan.DetailedDesign:
+		if v.Component == self {
+			return &SendBackToDesign{Component: v.Component}
+		}
+		return &ReopenPeerDesign{Component: v.Component, Park: firstReviewGateOf(lifecycleArtifactDetailedDesign)}
+	case testplan.Architecture:
+		return &UpstreamDefectRoute{Gate: firstReviewGateOf(lifecycleArtifactSystem)}
+	case testplan.UseCases:
+		return &UpstreamDefectRoute{Gate: firstReviewGateOf(lifecycleArtifactCoreUseCases)}
+	case testplan.Platform:
+		return &PlatformStop{Capability: v.Capability}
+	case testplan.ThisPlan:
+		return nil
+	}
+	return nil
 }
 
 // UpstreamDefectReport is one design draft's report that an UPSTREAM artifact is defective:
@@ -8903,6 +9038,12 @@ func (p ActivityConstructionPhase) String() string {
 // re-run. Appended, because stored values are integers. Same terminal/non-intervention treatment
 // as ComponentUnresolved.
 //
+// PlatformGap — a test-plan task's admitted plan blocker named a platform gap (reportPlanBlocker,
+// SPEC §9): the harness lacks a capability, so neither an attempt nor any design amendment can
+// clear the finding. The activity stops at once, no attempt is spent, and the verb has filed a
+// platform defect. Repair: the platform supplies the capability, then re-run. Appended, because
+// stored values are integers.
+//
 // ActivityUnclassifiable — an eligible activity could not be dispatched because its
 // authored (workerClass, coding) pair matches no ClassifyActivity rule, so no
 // ActivityType — and therefore no phase profile and no slash command — can be
@@ -8936,6 +9077,8 @@ func (r FailureReason) String() string {
 		return "activityUnclassifiable"
 	case UpstreamDesignDefect:
 		return "upstreamDesignDefect"
+	case PlatformGap:
+		return "platformGap"
 	case FailureReasonUnknown:
 		return "unknown"
 	}
@@ -13548,7 +13691,33 @@ const (
 	// the construction venue write, never a design-slot session. For any design ambient
 	// slot it is therefore always an OTHER-owner finding.
 	AttribActivityExecution
+	// AttribContract — the finding is owned by a component's detailed design (a
+	// serviceContracts entry), which no design-slot session writes. Only AttributeOwned
+	// answers it: the contract is the typed owner's, and a rule id alone cannot name it.
+	AttribContract
 )
+
+// ruleExactAttributions is consulted BEFORE the prefix table, by exact id. The test-plan
+// families (framework-go/testplan) break the prefix table's assumption that families are
+// disjoint dash-terminated prefixes: OBS and OBS-E, PRE and PRE-E, RUNAS and RUNAS-E, DISC and
+// DISC-E share their stems. The plan families (∀) are the testing state's; the design twins (∃)
+// are their typed owner's slot, which an id alone cannot name, so they attribute to nothing here
+// (full severity) and AttributeOwned resolves them from the finding's owner.
+var ruleExactAttributions = map[string]struct {
+	kind  ArtifactKind
+	class RuleAttribution
+}{
+	string(testplan.OBS):    {0, AttribTesting},
+	string(testplan.PRE):    {0, AttribTesting},
+	string(testplan.RUNAS):  {0, AttribTesting},
+	string(testplan.DISC):   {0, AttribTesting},
+	string(testplan.VALUE):  {0, AttribTesting},
+	string(testplan.STALE):  {0, AttribTesting},
+	string(testplan.OBSE):   {0, AttribNone},
+	string(testplan.PREE):   {0, AttribNone},
+	string(testplan.RUNASE): {0, AttribNone},
+	string(testplan.DISCE):  {0, AttribNone},
+}
 
 // ruleSlotAttributionPrefixes is the FALLBACK attribution, consulted only for a rule id
 // methodcheck does not know (its prerequisite registry has no entry) or whose latest
@@ -13653,8 +13822,12 @@ func ruleOwnerFromPrerequisites(ruleID string) (ArtifactKind, bool) {
 // AttributeRule resolves a rule id to its owning slot (AttribSlot + kind), the testing
 // state (AttribTesting), the activity ledger (AttribActivityExecution), or no
 // attribution (AttribNone — full severity always). A rule methodcheck knows is owned by the
-// slot that records its LATEST prerequisite; the prefix table answers for the rest.
+// slot that records its LATEST prerequisite; the prefix table answers for the rest. The test-plan
+// families are answered first, by exact id (ruleExactAttributions).
 func AttributeRule(ruleID string) (ArtifactKind, RuleAttribution) {
+	if e, ok := ruleExactAttributions[ruleID]; ok {
+		return e.kind, e.class
+	}
 	if kind, ok := ruleOwnerFromPrerequisites(ruleID); ok {
 		return kind, AttribSlot
 	}
@@ -13666,9 +13839,31 @@ func AttributeRule(ruleID string) (ArtifactKind, RuleAttribution) {
 	return 0, AttribNone
 }
 
+// AttributeOwned is AttributeRule for a caller holding a typed finding (validate.Run's Plan): the
+// owner names the slot, which a design twin's id cannot. The architecture's finding is the System's
+// slot, the use cases' the core use cases' slot, a detailed design's the contract it names
+// (AttribContract), the plan's the testing state, and a platform gap is no artifact's (AttribNone,
+// full severity). ruleID is kept for symmetry with AttributeRule and for an owner that is unknown.
+func AttributeOwned(ruleID string, o testplan.Owner) (ArtifactKind, RuleAttribution) {
+	switch o.(type) {
+	case testplan.Architecture:
+		return KindSystem, AttribSlot
+	case testplan.UseCases:
+		return KindCoreUseCases, AttribSlot
+	case testplan.DetailedDesign:
+		return 0, AttribContract
+	case testplan.ThisPlan:
+		return 0, AttribTesting
+	case testplan.Platform:
+		return 0, AttribNone
+	}
+	return AttributeRule(ruleID)
+}
+
 // RulePrefixesFor is the sorted set of rule-id prefixes AttributeRule attributes to the
 // slot kind: the rule families a slot's own amendment owns. Empty for a slot no family
-// is attributed to (mission: ALIGN-* is unattributed).
+// is attributed to (mission: ALIGN-* is unattributed). The exact-id test-plan families are not
+// prefixes and attribute to no slot by id, so they never appear here.
 func RulePrefixesFor(kind ArtifactKind) []string {
 	var out []string
 	for _, e := range ruleSlotAttributionPrefixes {

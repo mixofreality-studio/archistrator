@@ -766,6 +766,9 @@ func (*WriteRefused) Kind() FailureCauseKind { return FailureWriteRefused }
 func (*GenerationRefused) isFailureCause()        {}
 func (*GenerationRefused) Kind() FailureCauseKind { return FailureGenerationRefused }
 
+func (*PlatformGapCause) isFailureCause()        {}
+func (*PlatformGapCause) Kind() FailureCauseKind { return FailurePlatformGap }
+
 func (*UnknownCause) isFailureCause()        {}
 func (*UnknownCause) Kind() FailureCauseKind { return FailureUnknown }
 
@@ -799,6 +802,8 @@ func kindStringFailureCause(k FailureCauseKind) (string, bool) {
 		return "writeRefused", true
 	case FailureGenerationRefused:
 		return "generationRefused", true
+	case FailurePlatformGap:
+		return "platformGap", true
 	case FailureUnknown:
 		return "unknown", true
 	default:
@@ -847,6 +852,8 @@ func newFailureCauseForKind(kind string) (FailureCause, bool) {
 		return &WriteRefused{}, true
 	case "generationRefused":
 		return &GenerationRefused{}, true
+	case "platformGap":
+		return &PlatformGapCause{}, true
 	case "unknown":
 		return &UnknownCause{}, true
 	default:
@@ -887,6 +894,7 @@ const (
 	FailureGateRed             FailureCauseKind = "gateRed"
 	FailureWriteRefused        FailureCauseKind = "writeRefused"
 	FailureGenerationRefused   FailureCauseKind = "generationRefused"
+	FailurePlatformGap         FailureCauseKind = "platformGap"
 	FailureUnknown             FailureCauseKind = "unknown"
 )
 
@@ -905,6 +913,7 @@ const (
 	ActivityUnclassifiable FailureReason = 9
 	NoProgress             FailureReason = 10
 	UpstreamDesignDefect   FailureReason = 11
+	PlatformGap            FailureReason = 12
 )
 
 type GateRed struct {
@@ -1064,6 +1073,112 @@ type OptionActivity struct {
 
 type OptionID string
 
+// OwnerRoute is the generated sealed sum interface for this contract.
+//
+//sumtype:decl
+type OwnerRoute interface {
+	Kind() OwnerRouteKind
+	isOwnerRoute() // unexported marker: seals the sum to this package's variants
+}
+
+func (*SendBackToDesign) isOwnerRoute()        {}
+func (*SendBackToDesign) Kind() OwnerRouteKind { return OwnerRouteSendBackToDesign }
+
+func (*ReopenPeerDesign) isOwnerRoute()        {}
+func (*ReopenPeerDesign) Kind() OwnerRouteKind { return OwnerRouteReopenPeerDesign }
+
+func (*UpstreamDefectRoute) isOwnerRoute()        {}
+func (*UpstreamDefectRoute) Kind() OwnerRouteKind { return OwnerRouteUpstreamDefect }
+
+func (*PlatformStop) isOwnerRoute()        {}
+func (*PlatformStop) Kind() OwnerRouteKind { return OwnerRoutePlatformStop }
+
+// OwnerRouteEnvelope is the wire form of a OwnerRoute: the string kind discriminator + the
+// concrete variant's own JSON under "model".
+type OwnerRouteEnvelope struct {
+	Kind  string          `json:"kind"`
+	Model json.RawMessage `json:"model,omitempty"`
+}
+
+// kindStringOwnerRoute maps a variant's discriminator value to its wire kind string.
+func kindStringOwnerRoute(k OwnerRouteKind) (string, bool) {
+	switch k {
+	case OwnerRouteSendBackToDesign:
+		return "sendBackToDesign", true
+	case OwnerRouteReopenPeerDesign:
+		return "reopenPeerDesign", true
+	case OwnerRouteUpstreamDefect:
+		return "upstreamDefect", true
+	case OwnerRoutePlatformStop:
+		return "platformStop", true
+	default:
+		return "", false
+	}
+}
+
+// MarshalOwnerRoute encodes a OwnerRoute to its {"kind","model"} envelope, byte-identical to
+// the hand-written wire form. A nil value encodes as the zero envelope.
+func MarshalOwnerRoute(v OwnerRoute) ([]byte, error) {
+	if v == nil {
+		return json.Marshal(OwnerRouteEnvelope{})
+	}
+	kind, ok := kindStringOwnerRoute(v.Kind())
+	if !ok {
+		return nil, fmt.Errorf("marshal OwnerRoute: no wire kind for %v", v.Kind())
+	}
+	raw, err := json.Marshal(v)
+	if err != nil {
+		return nil, fmt.Errorf("marshal OwnerRoute %v: %w", v.Kind(), err)
+	}
+	return json.Marshal(OwnerRouteEnvelope{Kind: kind, Model: raw})
+}
+
+// newOwnerRouteForKind returns a freshly-allocated zero-value concrete variant for
+// the wire kind string, suitable for json.Unmarshal, or (nil,false) if unknown.
+func newOwnerRouteForKind(kind string) (OwnerRoute, bool) {
+	switch kind {
+	case "sendBackToDesign":
+		return &SendBackToDesign{}, true
+	case "reopenPeerDesign":
+		return &ReopenPeerDesign{}, true
+	case "upstreamDefect":
+		return &UpstreamDefectRoute{}, true
+	case "platformStop":
+		return &PlatformStop{}, true
+	default:
+		return nil, false
+	}
+}
+
+// UnmarshalOwnerRoute decodes a {"kind","model"} envelope back into the concrete
+// variant selected by its kind. An empty model payload decodes to a nil value.
+func UnmarshalOwnerRoute(data []byte) (OwnerRoute, error) {
+	var env OwnerRouteEnvelope
+	if err := json.Unmarshal(data, &env); err != nil {
+		return nil, err
+	}
+	if len(env.Model) == 0 {
+		return nil, nil
+	}
+	v, ok := newOwnerRouteForKind(env.Kind)
+	if !ok {
+		return nil, fmt.Errorf("unknown kind %q for OwnerRoute", env.Kind)
+	}
+	if err := json.Unmarshal(env.Model, v); err != nil {
+		return nil, fmt.Errorf("unmarshal OwnerRoute %q: %w", env.Kind, err)
+	}
+	return v, nil
+}
+
+type OwnerRouteKind string
+
+const (
+	OwnerRouteSendBackToDesign OwnerRouteKind = "sendBackToDesign"
+	OwnerRouteReopenPeerDesign OwnerRouteKind = "reopenPeerDesign"
+	OwnerRouteUpstreamDefect   OwnerRouteKind = "upstreamDefect"
+	OwnerRoutePlatformStop     OwnerRouteKind = "platformStop"
+)
+
 type OwnerScope string
 
 type Phase int
@@ -1087,6 +1202,22 @@ type PhaseArtifacts struct {
 	AcceptancePlan   *AcceptancePlanRecord             `json:"acceptancePlan,omitempty"`
 }
 
+type PlanBlockerFinding struct {
+	Ref     string     `json:"ref"`
+	Message string     `json:"message"`
+	Route   OwnerRoute `json:"route"`
+}
+
+type PlanBlockerReport struct {
+	ID        string               `json:"id"`
+	Activity  string               `json:"activity"`
+	Task      string               `json:"task"`
+	Revision  string               `json:"revision"`
+	Contract  string               `json:"contract"`
+	Rationale string               `json:"rationale"`
+	Findings  []PlanBlockerFinding `json:"findings"`
+}
+
 type PlanRef struct {
 	Component string `json:"component"`
 	Scenario  string `json:"scenario"`
@@ -1103,6 +1234,14 @@ type PlanningAssumptions struct {
 	Notes               string                    `json:"notes"`
 	IndirectDailyRate   Money                     `json:"indirectDailyRate"`
 	RateCard            map[string]WorkerRateSpec `json:"rateCard,omitempty"`
+}
+
+type PlatformGapCause struct {
+	Capability string `json:"capability"`
+}
+
+type PlatformStop struct {
+	Capability string `json:"capability"`
 }
 
 type Probe struct {
@@ -1210,6 +1349,11 @@ type Relationship struct {
 	Mode    CallMode `json:"mode"`
 	Label   string   `json:"label"`
 	Ambient *bool    `json:"ambient,omitempty"`
+}
+
+type ReopenPeerDesign struct {
+	Component string `json:"component"`
+	Park      string `json:"park"`
 }
 
 type RepoCredential struct {
@@ -1400,6 +1544,10 @@ type SdpReview struct {
 	Recommendation OptionID       `json:"recommendation"`
 	Rationale      string         `json:"rationale"`
 	ChosenOption   *OptionID      `json:"chosenOption,omitempty"`
+}
+
+type SendBackToDesign struct {
+	Component string `json:"component"`
 }
 
 type SettlementTerms struct {
@@ -2126,6 +2274,10 @@ type UXRequirementsRecord struct {
 
 type UnknownCause struct {
 	Detail string `json:"detail"`
+}
+
+type UpstreamDefectRoute struct {
+	Gate string `json:"gate"`
 }
 
 type UsageAssumption struct {

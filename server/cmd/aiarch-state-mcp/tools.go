@@ -314,7 +314,11 @@ func composedVerbs(s *Session) []composedVerb {
 				return s.withAdmissionNotes("The draft passed the server codec and the Method CI rules and was written. Respond to any open review comments, then call publishDraft."), nil
 			})
 		}},
-		{name: "reportUpstreamDefect", modes: []string{jobModeDraft}, register: func(srv *mcp.Server) {
+		// Construct mode too (SPEC §9): a construction task whose lifecycle declares an upstream route
+		// reports through this verb. An stp declares none: it reaches the architecture and the use
+		// cases through reportPlanBlocker, whose admitted findings the Manager routes with this verb's
+		// semantics (the same upstream round).
+		{name: "reportUpstreamDefect", modes: []string{jobModeDraft, jobModeConstruct}, register: func(srv *mcp.Server) {
 			mcp.AddTool(srv, &mcp.Tool{
 				Name: "reportUpstreamDefect",
 				Description: "Report that nodes of a COMMITTED upstream artifact cannot be honestly realized: an action/timeEvent/acceptEvent node at which no component makes a new call, " +
@@ -405,6 +409,7 @@ func composedVerbs(s *Session) []composedVerb {
 				return "The report was recorded. Call publishDraft, then finish: the gate will stay red, and the system decides whether the plan re-opens.", nil
 			}))
 		}},
+		{name: reportPlanBlockerTool, modes: construct, register: func(srv *mcp.Server) { registerReportPlanBlocker(srv, s) }},
 		{name: getOperatorNotesTool, modes: operatorNoteModes(), register: func(srv *mcp.Server) {
 			mcp.AddTool(srv, &mcp.Tool{
 				Name: getOperatorNotesTool,

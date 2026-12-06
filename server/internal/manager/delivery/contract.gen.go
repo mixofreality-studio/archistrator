@@ -708,6 +708,7 @@ const (
 	FailureReasonActivityUnclassifiable FailureReason = 9
 	FailureReasonNoProgress             FailureReason = 10
 	FailureReasonUpstreamDesignDefect   FailureReason = 11
+	FailureReasonPlatformGap            FailureReason = 12
 )
 
 type Finding struct {

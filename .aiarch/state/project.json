@@ -16436,7 +16436,7 @@
           "x-go-base": "int"
         },
         "FailureCause": {
-          "description": "Why an agentic job failed, as a closed sum the delivery Manager switches on exhaustively. The kind says WHO to blame (see FaultClass): the host (modelUnreachable, rateLimited, runnerLost, infraTimeout), the agent (agentGaveUp, noProgress, toolRefusedByPolicy, writeRefused), the gate (gateRed, generationRefused) or nobody known (unknown).",
+          "description": "Why an agentic job failed, as a closed sum the delivery Manager switches on exhaustively. The kind says WHO to blame (see FaultClass): the host (modelUnreachable, rateLimited, runnerLost, infraTimeout), the agent (agentGaveUp, noProgress, toolRefusedByPolicy, writeRefused), the gate (gateRed, generationRefused, platformGap) or nobody known (unknown).",
           "oneOf": [
             {
               "type": "object",
@@ -16602,6 +16602,22 @@
               "type": "object",
               "properties": {
                 "kind": {
+                  "const": "platformGap"
+                },
+                "model": {
+                  "$ref": "#/$defs/PlatformGapCause"
+                }
+              },
+              "required": [
+                "kind",
+                "model"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "kind": {
                   "const": "unknown"
                 },
                 "model": {
@@ -16672,6 +16688,11 @@
                 "kindConst": "FailureGenerationRefused"
               },
               {
+                "kind": "platformGap",
+                "type": "PlatformGapCause",
+                "kindConst": "FailurePlatformGap"
+              },
+              {
                 "kind": "unknown",
                 "type": "UnknownCause",
                 "kindConst": "FailureUnknown"
@@ -16692,6 +16713,7 @@
             "gateRed",
             "writeRefused",
             "generationRefused",
+            "platformGap",
             "unknown"
           ],
           "x-enum-varnames": [
@@ -16705,6 +16727,7 @@
             "FailureGateRed",
             "FailureWriteRefused",
             "FailureGenerationRefused",
+            "FailurePlatformGap",
             "FailureUnknown"
           ]
         },
@@ -16722,7 +16745,8 @@
             8,
             9,
             10,
-            11
+            11,
+            12
           ],
           "x-enum-varnames": [
             "FailureReasonUnknown",
@@ -16736,7 +16760,8 @@
             "DependencyCycle",
             "ActivityUnclassifiable",
             "NoProgress",
-            "UpstreamDesignDefect"
+            "UpstreamDesignDefect",
+            "PlatformGap"
           ],
           "x-go-base": "int"
         },
@@ -16914,6 +16939,20 @@
           ],
           "x-go-base": "int",
           "description": "Why an operator wrote a note, i.e. the gate or steer it rode on: 1 sendBack (a phase gate's SendBack feedback), 2 retry, 3 takeover, 4 reassign, 5 skip (recorded, never delivered: nothing runs after a skip), 6 requeue. 0 is the unknown sentinel and is refused. REQUEUE IS THE ONE KIND THAT CHANGES THE ROW. On activityExecutionAccess (the one facet that records notes since constructionTransitionAccess was deleted) a requeue against an activity that has EXITED RE-ARMS the row: the four sticky head facts (startedAt, completedAt, failureReason, failureDetail) are cleared in the same commit as the note, both ledgers and the lifecycle pin are kept, and the pump selects the activity again because the note itself is the evidence it reads. It is refused against a row that has not exited. Every other kind is a steer of work in flight and leaves the row's own facts alone."
+        },
+        "PlatformGapCause": {
+          "type": "object",
+          "description": "A plan blocker named a platform gap: the harness lacks a capability, so neither the agent nor any design can clear the finding. The gate's, never the agent's: it consumes no attempt, and a platform defect is filed.",
+          "properties": {
+            "capability": {
+              "type": "string",
+              "description": "The harness capability the platform lacks."
+            }
+          },
+          "required": [
+            "capability"
+          ],
+          "additionalProperties": false
         },
         "ProjectID": {
           "type": "string"
@@ -18227,7 +18266,7 @@
           "additionalProperties": false
         },
         "FailureCause": {
-          "description": "Why an agentic job failed, as a closed sum the delivery Manager switches on exhaustively. The kind says WHO to blame (see FaultClass): the host (modelUnreachable, rateLimited, runnerLost, infraTimeout), the agent (agentGaveUp, noProgress, toolRefusedByPolicy, writeRefused), the gate (gateRed, generationRefused) or nobody known (unknown).",
+          "description": "Why an agentic job failed, as a closed sum the delivery Manager switches on exhaustively. The kind says WHO to blame (see FaultClass): the host (modelUnreachable, rateLimited, runnerLost, infraTimeout), the agent (agentGaveUp, noProgress, toolRefusedByPolicy, writeRefused), the gate (gateRed, generationRefused, platformGap) or nobody known (unknown).",
           "oneOf": [
             {
               "type": "object",
@@ -18393,6 +18432,22 @@
               "type": "object",
               "properties": {
                 "kind": {
+                  "const": "platformGap"
+                },
+                "model": {
+                  "$ref": "#/$defs/PlatformGapCause"
+                }
+              },
+              "required": [
+                "kind",
+                "model"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "kind": {
                   "const": "unknown"
                 },
                 "model": {
@@ -18463,6 +18518,11 @@
                 "kindConst": "FailureGenerationRefused"
               },
               {
+                "kind": "platformGap",
+                "type": "PlatformGapCause",
+                "kindConst": "FailurePlatformGap"
+              },
+              {
                 "kind": "unknown",
                 "type": "UnknownCause",
                 "kindConst": "FailureUnknown"
@@ -18483,6 +18543,7 @@
             "gateRed",
             "writeRefused",
             "generationRefused",
+            "platformGap",
             "unknown"
           ],
           "x-enum-varnames": [
@@ -18496,6 +18557,7 @@
             "FailureGateRed",
             "FailureWriteRefused",
             "FailureGenerationRefused",
+            "FailurePlatformGap",
             "FailureUnknown"
           ]
         },
@@ -18787,6 +18849,20 @@
             "Command",
             "Resources",
             "CacheKeys"
+          ],
+          "additionalProperties": false
+        },
+        "PlatformGapCause": {
+          "type": "object",
+          "description": "A plan blocker named a platform gap: the harness lacks a capability, so neither the agent nor any design can clear the finding. The gate's, never the agent's: it consumes no attempt, and a platform defect is filed.",
+          "properties": {
+            "capability": {
+              "type": "string",
+              "description": "The harness capability the platform lacks."
+            }
+          },
+          "required": [
+            "capability"
           ],
           "additionalProperties": false
         },
@@ -22513,7 +22589,8 @@
             8,
             9,
             10,
-            11
+            11,
+            12
           ],
           "x-enum-varnames": [
             "FailureReasonUnknown",
@@ -22527,7 +22604,8 @@
             "FailureReasonDependencyCycle",
             "FailureReasonActivityUnclassifiable",
             "FailureReasonNoProgress",
-            "FailureReasonUpstreamDesignDefect"
+            "FailureReasonUpstreamDesignDefect",
+            "FailureReasonPlatformGap"
           ],
           "x-go-base": "int"
         },
@@ -29703,7 +29781,8 @@
             8,
             9,
             10,
-            11
+            11,
+            12
           ],
           "x-enum-varnames": [
             "FailureReasonUnknown",
@@ -29717,7 +29796,8 @@
             "FailureReasonDependencyCycle",
             "FailureReasonActivityUnclassifiable",
             "FailureReasonNoProgress",
-            "FailureReasonUpstreamDesignDefect"
+            "FailureReasonUpstreamDesignDefect",
+            "FailureReasonPlatformGap"
           ],
           "x-go-base": "int"
         },
@@ -37748,7 +37828,8 @@
             8,
             9,
             10,
-            11
+            11,
+            12
           ],
           "x-enum-varnames": [
             "FailureReasonUnknown",
@@ -37762,7 +37843,8 @@
             "DependencyCycle",
             "ActivityUnclassifiable",
             "NoProgress",
-            "UpstreamDesignDefect"
+            "UpstreamDesignDefect",
+            "PlatformGap"
           ],
           "x-go-base": "int"
         },
@@ -38140,6 +38222,118 @@
         "OptionID": {
           "type": "string"
         },
+        "OwnerRoute": {
+          "description": "Where the delivery Manager routes a plan blocker's finding, by the finding's owner (SPEC §9): the reporting component's own detailed design goes back through the stp's send-back route to its design review; another component's detailed design re-opens that component's design review while the reporting task is parked; the architecture or the use cases re-open their own gate on the design rail; a platform gap stops the task, spends no attempt and files a platform defect. A closed sum the Manager switches on exhaustively.",
+          "oneOf": [
+            {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "const": "sendBackToDesign"
+                },
+                "model": {
+                  "$ref": "#/$defs/SendBackToDesign"
+                }
+              },
+              "required": [
+                "kind",
+                "model"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "const": "reopenPeerDesign"
+                },
+                "model": {
+                  "$ref": "#/$defs/ReopenPeerDesign"
+                }
+              },
+              "required": [
+                "kind",
+                "model"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "const": "upstreamDefect"
+                },
+                "model": {
+                  "$ref": "#/$defs/UpstreamDefectRoute"
+                }
+              },
+              "required": [
+                "kind",
+                "model"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "const": "platformStop"
+                },
+                "model": {
+                  "$ref": "#/$defs/PlatformStop"
+                }
+              },
+              "required": [
+                "kind",
+                "model"
+              ],
+              "additionalProperties": false
+            }
+          ],
+          "x-go-sumtype": {
+            "iface": "OwnerRoute",
+            "marker": "isOwnerRoute",
+            "discriminatorKey": "kind",
+            "kindEnum": "OwnerRouteKind",
+            "variants": [
+              {
+                "kind": "sendBackToDesign",
+                "type": "SendBackToDesign",
+                "kindConst": "OwnerRouteSendBackToDesign"
+              },
+              {
+                "kind": "reopenPeerDesign",
+                "type": "ReopenPeerDesign",
+                "kindConst": "OwnerRouteReopenPeerDesign"
+              },
+              {
+                "kind": "upstreamDefect",
+                "type": "UpstreamDefectRoute",
+                "kindConst": "OwnerRouteUpstreamDefect"
+              },
+              {
+                "kind": "platformStop",
+                "type": "PlatformStop",
+                "kindConst": "OwnerRoutePlatformStop"
+              }
+            ]
+          }
+        },
+        "OwnerRouteKind": {
+          "type": "string",
+          "enum": [
+            "sendBackToDesign",
+            "reopenPeerDesign",
+            "upstreamDefect",
+            "platformStop"
+          ],
+          "x-enum-varnames": [
+            "OwnerRouteSendBackToDesign",
+            "OwnerRouteReopenPeerDesign",
+            "OwnerRouteUpstreamDefect",
+            "OwnerRoutePlatformStop"
+          ]
+        },
         "OwnerScope": {
           "type": "string"
         },
@@ -38227,6 +38421,73 @@
           },
           "additionalProperties": false
         },
+        "PlanBlockerFinding": {
+          "type": "object",
+          "description": "One finding an admitted plan blocker names: its reference as the report named it, its message with its owner and typed remedies, and where it is routed.",
+          "properties": {
+            "ref": {
+              "type": "string",
+              "description": "The finding's reference, \u003ccode\u003e@\u003clocus\u003e, exactly as the report named it."
+            },
+            "message": {
+              "type": "string",
+              "description": "The finding's message, its owner and its typed remedies, as the change request carries them."
+            },
+            "route": {
+              "$ref": "#/$defs/OwnerRoute"
+            }
+          },
+          "required": [
+            "ref",
+            "message",
+            "route"
+          ],
+          "additionalProperties": false
+        },
+        "PlanBlockerReport": {
+          "type": "object",
+          "description": "A test-plan task's report that its plan is blocked only by design findings it cannot fix (SPEC §9). The verb admits it only when every named finding exists in a fresh whole-document run and no finding of that run, nor of the plan, is the plan's own; it stamps the attempt and each finding's route, so an agent can neither report for another attempt nor choose a route.",
+          "properties": {
+            "id": {
+              "type": "string",
+              "x-go-name": "ID",
+              "description": "\"\u003crevision\u003e:\u003ccontract\u003e\", so a repeat under one attempt replaces."
+            },
+            "activity": {
+              "type": "string"
+            },
+            "task": {
+              "type": "string"
+            },
+            "revision": {
+              "type": "string"
+            },
+            "contract": {
+              "type": "string",
+              "description": "The contract key whose test plan is blocked."
+            },
+            "rationale": {
+              "type": "string",
+              "description": "Why the plan cannot be written honestly until the named findings are cleared."
+            },
+            "findings": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/PlanBlockerFinding"
+              }
+            }
+          },
+          "required": [
+            "id",
+            "activity",
+            "task",
+            "revision",
+            "contract",
+            "rationale",
+            "findings"
+          ],
+          "additionalProperties": false
+        },
         "PlanRef": {
           "type": "object",
           "description": "The literal bound to input \u003cinput\u003e of step \u003cseq\u003e of the client plan \u003ccomponent\u003e/\u003cscenario\u003e. Only the acceptance plan carries one; it is resolved to the literal it names at generation (ATP-REF).",
@@ -38298,6 +38559,20 @@
             "terms",
             "notes",
             "indirectDailyRate"
+          ],
+          "additionalProperties": false
+        },
+        "PlatformStop": {
+          "type": "object",
+          "description": "The finding is a platform gap: no artifact the project owns can clear it. The task stops with a platformGap failure cause, no attempt is consumed, and a platform defect is filed.",
+          "properties": {
+            "capability": {
+              "type": "string",
+              "description": "The harness capability the platform lacks."
+            }
+          },
+          "required": [
+            "capability"
           ],
           "additionalProperties": false
         },
@@ -38648,6 +38923,25 @@
             "to",
             "mode",
             "label"
+          ],
+          "additionalProperties": false
+        },
+        "ReopenPeerDesign": {
+          "type": "object",
+          "description": "The finding is owned by another component's detailed design: that component's design review re-opens with the finding as its change request, and the reporting task is parked, not failed, until it passes again.",
+          "properties": {
+            "component": {
+              "type": "string",
+              "description": "The contract key of the component whose detailed design owns the finding."
+            },
+            "park": {
+              "type": "string",
+              "description": "The review gate of the owning component's lifecycle the reporting task is parked behind until it passes again."
+            }
+          },
+          "required": [
+            "component",
+            "park"
           ],
           "additionalProperties": false
         },
@@ -39140,6 +39434,20 @@
             "options",
             "recommendation",
             "rationale"
+          ],
+          "additionalProperties": false
+        },
+        "SendBackToDesign": {
+          "type": "object",
+          "description": "The finding is owned by the reporting component's own detailed design: the stp sends its plan blocker back through its lifecycle's send-back route, so detailedDesign re-opens with the finding's typed remedies as the change request.",
+          "properties": {
+            "component": {
+              "type": "string",
+              "description": "The contract key of the reporting component whose detailed design owns the finding."
+            }
+          },
+          "required": [
+            "component"
           ],
           "additionalProperties": false
         },
@@ -40662,6 +40970,20 @@
           "required": [
             "surface",
             "content"
+          ],
+          "additionalProperties": false
+        },
+        "UpstreamDefectRoute": {
+          "type": "object",
+          "description": "The finding is owned by the architecture or the use cases: the review gate that judges the owning artifact re-opens on the design rail with reportUpstreamDefect's semantics, and the reporting task holds until the amendment commits.",
+          "properties": {
+            "gate": {
+              "type": "string",
+              "description": "The design-rail review gate that judges the owning artifact (architectureReview for the System, coreUseCasesReview for the core use cases)."
+            }
+          },
+          "required": [
+            "gate"
           ],
           "additionalProperties": false
         },

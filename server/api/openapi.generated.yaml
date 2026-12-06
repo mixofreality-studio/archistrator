@@ -1439,6 +1439,7 @@ components:
                 - 9
                 - 10
                 - 11
+                - 12
             type: integer
             x-enum-varnames:
                 - FailureReasonUnknown
@@ -1453,6 +1454,7 @@ components:
                 - FailureReasonActivityUnclassifiable
                 - FailureReasonNoProgress
                 - FailureReasonUpstreamDesignDefect
+                - FailureReasonPlatformGap
             x-go-base: int
         DeliveryFinding:
             additionalProperties: false

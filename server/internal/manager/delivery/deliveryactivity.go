@@ -1381,6 +1381,9 @@ func (wf *csWorkflows) produceConstructionChange(ctx workflow.Context, tc taskCo
 				Detail: "dispatched " + tc.Task.Command + " for " + tc.Phase.ID,
 			}, nil
 		}
+		if subject, ended, serr := wf.endOnPlanBlocker(ctx, tc, deferred, attemptID, obs); ended {
+			return subject, serr
+		}
 		if subject, ended, serr := wf.endOnDesignDefect(ctx, tc, deferred, attemptID, obs); ended {
 			return subject, serr
 		}
@@ -1670,6 +1673,7 @@ func (wf *csWorkflows) dispatchConstructionOnce(
 	}
 	unlock()
 	obs = wf.judgePlanDefectReport(ctx, tc, attemptID, obs)
+	obs = wf.judgePlanBlocker(ctx, tc, attemptID, obs)
 	if workflow.GetVersion(ctx, changeFailureCause, workflow.DefaultVersion, 1) >= 1 {
 		obs = wf.settleFailureCause(ctx, tc, attemptID, obs)
 	}
@@ -1811,6 +1815,11 @@ func (wf *csWorkflows) settleFailureCause(
 	if upstreamDesignDefectOf(obs.Cause) != nil {
 		// A refusal a committed design slot owns is the root, whatever the tree looked like: it ends
 		// the activity at the loop, and a repeat of it is no reason to call it noProgress.
+		return obs
+	}
+	if _, blocked := tc.State.planBlockers[tc.Task.ID]; blocked {
+		// An admitted plan blocker is new input routed to its owner (endOnPlanBlocker); its cause is
+		// the gate's or the run's, never noProgress.
 		return obs
 	}
 	if _, ok := obs.Cause.(*agenticjob.GenerationRefused); ok &&
@@ -8243,6 +8252,11 @@ func (wf *csWorkflows) replanGateHeld(
 	ctx workflow.Context, in deliveryActivityInput, lc methodassets.Lifecycle, t methodassets.LifecycleTask,
 	state *constructState, gate *gateLedger,
 ) (bool, error) {
+	// Only the plan's gate holds a re-plan: a test-plan task's own send-back route (stp to the design
+	// review, SPEC §9) re-opens a detailed design, which no plan-defect baseline describes.
+	if judged, ok := lifecycleTaskByID(lc, t.Reviews); !ok || !projectstate.IsTestPlanTask(judged) {
+		return false, nil
+	}
 	source := slices.IndexFunc(lc.Tasks, func(o methodassets.LifecycleTask) bool { return o.SendsBackTo == t.ID })
 	if source < 0 || !state.executionLedger ||
 		workflow.GetVersion(ctx, changePlanDefectRoute, workflow.DefaultVersion, 1) < 1 {
@@ -8427,6 +8441,9 @@ type upstreamAdmission struct {
 	// slot and the write refusal's marker for a construction write refusal.
 	kind   projectstate.ArtifactKind
 	marker string
+	// contract is set when the round re-opens another component's design review: the contract it
+	// amends, which has no review thread, so kind is unset and the note rides the re-open alone.
+	contract string
 }
 
 // upstreamVerdict is what the judgement decided: admit, refuse (the redraft may correct the
@@ -8565,6 +8582,19 @@ func admitWriteRefusal(
 		return nil, reason
 	}
 	kind, _ := projectstate.ArtifactKindFromWireName(wire)
+	return slotAdmission(main, activity, task, attemptID, kind,
+		writeRefusalNote(activity, task.ID, attemptID, defect, wire), "[write refusal "+attemptID+"]")
+}
+
+// slotAdmission is the round that re-opens the one gate judging a committed design slot for a task of
+// activity, pure over main, or why there is none: the slot is committed on main, exactly one gate of
+// the method assets judges it, the gate's activity is the one upstreamTarget finds, and no earlier
+// attempt of this task already sent it back (one round trip per task).
+func slotAdmission(
+	main *projectstate.Project, activity string, task methodassets.LifecycleTask, attemptID string,
+	kind projectstate.ArtifactKind, note, marker string,
+) (*upstreamAdmission, string) {
+	wire := kind.WireName()
 	if pdSlotFor(*main, kind).Status != projectstate.ReviewCommitted {
 		return nil, "the " + wire + " is not committed on main"
 	}
@@ -8576,17 +8606,82 @@ func admitWriteRefusal(
 	if reason != "" {
 		return nil, reason
 	}
-	earlier := upstreamNotePrefix(target) + activity + ":" + task.ID + ":"
-	if slices.ContainsFunc(main.ActivityExecution[string(target)].OperatorNotes, func(n projectstate.OperatorNote) bool {
-		return strings.HasPrefix(n.NoteID, earlier)
-	}) {
+	if bounced(main, target, activity, task) {
 		return nil, "an earlier attempt of this task already sent the " + wire + " back once"
 	}
 	return &upstreamAdmission{
-		route: routes[0], target: target, kind: kind, marker: "[write refusal " + attemptID + "]",
-		report: projectstate.UpstreamDefectReport{Revision: attemptID},
-		note:   writeRefusalNote(activity, task.ID, attemptID, defect, wire),
+		route: routes[0], target: target, kind: kind, marker: marker,
+		report: projectstate.UpstreamDefectReport{Revision: attemptID}, note: note,
 	}, ""
+}
+
+// bounced reports whether an earlier attempt of the task already re-opened target: its re-open left a
+// requeue note keyed by the reporting attempt.
+func bounced(main *projectstate.Project, target ActivityID, activity string, task methodassets.LifecycleTask) bool {
+	earlier := upstreamNotePrefix(target) + activity + ":" + task.ID + ":"
+	return slices.ContainsFunc(main.ActivityExecution[string(target)].OperatorNotes, func(n projectstate.OperatorNote) bool {
+		return strings.HasPrefix(n.NoteID, earlier)
+	})
+}
+
+// peerDesignAdmission is the round that re-opens another component's design review for a task of
+// activity (the scope-change rail, SPEC §9), pure over main, or why there is none: the contract is
+// recorded on main, exactly one activity of the committed list builds the component that owns it and it
+// is not this one, its lifecycle judges the detailed design at park, and no earlier attempt of this task
+// already sent it back. The peer's contract has no review thread of its own, so the note reaches the
+// redraft as the re-open's feedback.
+func peerDesignAdmission(
+	main *projectstate.Project, activity string, task methodassets.LifecycleTask, attemptID, contract, park, note, marker string,
+) (*upstreamAdmission, string) {
+	sc, ok := main.ServiceContracts[contract]
+	if !ok {
+		return nil, "no contract " + contract + " is recorded on main"
+	}
+	target, reason := contractActivity(main, contract, sc)
+	if reason != "" {
+		return nil, reason
+	}
+	if string(target) == activity {
+		return nil, "contract " + contract + " is this activity's own"
+	}
+	lc, err := projectstate.ActivityLifecycle(main, string(target))
+	if err != nil {
+		return nil, err.Error()
+	}
+	gate := projectstate.ReviewGateOf(lc, "DetailedDesign")
+	if gate == "" || gate != park {
+		return nil, "activity " + string(target) + " judges its detailed design at " + strconv.Quote(gate) + ", not at " + strconv.Quote(park)
+	}
+	if bounced(main, target, activity, task) {
+		return nil, "an earlier attempt of this task already sent " + contract + "'s design back once"
+	}
+	return &upstreamAdmission{
+		route: methodassets.UpstreamRoute{ActivityType: lc.Type, Gate: gate}, target: target, contract: contract, marker: marker,
+		report: projectstate.UpstreamDefectReport{Revision: attemptID}, note: note,
+	}, ""
+}
+
+// contractActivity is the one activity of the committed list that builds the component owning
+// contract (a facet is its component's), or why there is not exactly one.
+func contractActivity(main *projectstate.Project, contract string, sc projectstate.ServiceContract) (ActivityID, string) {
+	_, list, ok := committedPlanInputs(*main)
+	if !ok {
+		return "", "no committed activity list says which activity builds " + contract
+	}
+	var found []string
+	for _, a := range list.Activities {
+		if a.ComponentID == "" {
+			continue
+		}
+		key, keyed := projectstate.ContractKeyOf(main, a.ComponentID)
+		if keyed && (key == contract || key == sc.Component) {
+			found = append(found, a.Name)
+		}
+	}
+	if len(found) != 1 {
+		return "", fmt.Sprintf("%d activities build the component owning %s, want exactly one", len(found), contract)
+	}
+	return ActivityID(found[0]), ""
 }
 
 // writeRefusalOwner is the one design slot that owns a refusal's findings, as its wire name, or why
@@ -8910,6 +9005,9 @@ func (wf *csWorkflows) holdForUpstreamRound(
 // main, once: the upstream branch is refreshed from main before its redraft, so the drafter
 // must answer it, and the critic sees it.
 func (wf *csWorkflows) seedUpstreamComment(ctx workflow.Context, projectID ProjectID, adm upstreamAdmission) error {
+	if adm.contract != "" {
+		return nil // a contract has no review thread: the re-open's feedback carries the note
+	}
 	main, err := wf.readProject(ctx, projectID)
 	if err != nil {
 		return err
@@ -9053,6 +9151,313 @@ func (wf *csWorkflows) rearmUpstream(ctx workflow.Context, in deliveryActivityIn
 			return err
 		}
 	}
+}
+
+// ---------------------------------------------------------------------------
+// THE ROUTE FROM A TEST PLAN TO THE OWNER OF WHAT BLOCKS IT (SPEC §9)
+//
+// A test-plan task whose plan the design keeps from being written honestly reports a plan blocker
+// (reportPlanBlocker). The verb admits the report only if it is true — every finding it names is a
+// finding of a fresh run, and none of that run nor of the offered plan is the plan's own — and stamps
+// each finding's route by its owner (projectstate.RouteByOwner). This section reads the admitted report
+// of a red attempt and routes it instead of spending the variance budget on it:
+//
+//   - the reporting component's own detailed design: the stp's own send-back route (sendsBackTo), the
+//     plan-defect machinery's system round on that gate, the stp held until it passes again;
+//   - another component's detailed design: that component's activity is re-opened at its design
+//     review and this task is parked, not failed, until the review passes again (the upstream round);
+//   - the architecture or the use cases: the upstream round on their design-rail gate, exactly as a
+//     write refusal one committed slot owns is routed;
+//   - a platform gap: the activity stops with the gate's platformGap cause, no attempt is spent, and
+//     the verb has already filed the platform defect.
+//
+// One report names one route: the most upstream owner goes first, because amending it may change what
+// a nearer owner must do, and the re-dispatched stp reports whatever still blocks it.
+// ---------------------------------------------------------------------------
+
+// changePlanBlockerRoute fences the route: a history recorded before it never read the branch for a
+// plan blocker. Deploying it needs a workflow drain.
+const changePlanBlockerRoute = "tpr57-plan-blocker-route"
+
+// admittedPlanBlocker is one attempt's admitted report, resolved to the one route it takes.
+type admittedPlanBlocker struct {
+	route projectstate.OwnerRoute
+	note  string
+}
+
+// judgePlanBlocker reads what a red attempt of a test-plan task reported and remembers its route for
+// the loop. A platform gap's attempt is the gate's (platformGap), so it never reads as the agent's.
+func (wf *csWorkflows) judgePlanBlocker(
+	ctx workflow.Context, tc taskContext, attemptID string, obs csPipelineObservation,
+) csPipelineObservation {
+	delete(tc.State.planBlockers, tc.Task.ID)
+	if obs.Phase == PipelineSucceeded || !projectstate.IsTestPlanTask(tc.Task) ||
+		workflow.GetVersion(ctx, changePlanBlockerRoute, workflow.DefaultVersion, 1) < 1 {
+		return obs
+	}
+	proj, err := wf.readActivityBranchProject(ctx, tc.In)
+	if err != nil {
+		workflow.GetLogger(ctx).Error("delivery.planBlocker.unreadable; an ordinary red",
+			"activityId", tc.In.ActivityID, "taskId", tc.Task.ID, "err", err.Error())
+		return obs
+	}
+	reports := planBlockersAt(&proj, string(tc.In.ActivityID), attemptID)
+	if len(reports) == 0 {
+		return obs
+	}
+	route, ok := primaryBlockerRoute(reports)
+	if !ok {
+		obs.Diagnostic += " (the plan blocker report was refused: a finding it names carries no route)"
+		return obs
+	}
+	note := planBlockerNote(string(tc.In.ActivityID), tc.Task.ID, attemptID, reports, route)
+	if tc.State.planBlockers == nil {
+		tc.State.planBlockers = map[string]admittedPlanBlocker{}
+	}
+	tc.State.planBlockers[tc.Task.ID] = admittedPlanBlocker{route: route, note: note}
+	if stop, isStop := route.(*projectstate.PlatformStop); isStop {
+		obs.Cause = &agenticjob.PlatformGapCause{Capability: stop.Capability}
+	}
+	obs.Diagnostic += " (" + note + ")"
+	return obs
+}
+
+// planBlockersAt is the reports the activity's attempt filed, in the order they were filed.
+func planBlockersAt(p *projectstate.Project, activity, attemptID string) []projectstate.PlanBlockerReport {
+	if p.TestingState == nil {
+		return nil
+	}
+	var out []projectstate.PlanBlockerReport
+	for _, r := range p.TestingState.PlanBlockers {
+		if r.Activity == activity && r.Revision == attemptID {
+			out = append(out, r)
+		}
+	}
+	return out
+}
+
+// primaryBlockerRoute is the one route the reports take: the most upstream owner's, ties broken by
+// the order the findings were named. ok is false when a finding carries no route.
+func primaryBlockerRoute(reports []projectstate.PlanBlockerReport) (projectstate.OwnerRoute, bool) {
+	var best projectstate.OwnerRoute
+	bestRank := -1
+	for _, r := range reports {
+		for _, f := range r.Findings {
+			if f.Route == nil {
+				return nil, false
+			}
+			if rank := blockerRouteRank(f.Route); bestRank < 0 || rank < bestRank {
+				best, bestRank = f.Route, rank
+			}
+		}
+	}
+	return best, bestRank >= 0
+}
+
+// blockerRouteRank orders the routes most upstream first: a platform gap stops everything, the use
+// cases come before the System that realizes them, and another component's contract before this
+// component's own design, which is built against it.
+func blockerRouteRank(r projectstate.OwnerRoute) int {
+	switch v := r.(type) {
+	case *projectstate.PlatformStop:
+		return 0
+	case *projectstate.UpstreamDefectRoute:
+		if v.Gate == projectstate.ReviewGateOf(mustLifecycle(projectstate.ActivityTypeRequirements), "CoreUseCases") {
+			return 1
+		}
+		return 2
+	case *projectstate.ReopenPeerDesign:
+		return 3
+	case *projectstate.SendBackToDesign:
+		return 4
+	}
+	return 5
+}
+
+// mustLifecycle is the method assets' lifecycle of an activity type with no variant, or an empty one.
+func mustLifecycle(typ projectstate.ActivityType) methodassets.Lifecycle {
+	lc, _ := methodassets.LifecycleFor(projectstate.LifecycleKeyFor(typ, projectstate.TestVariantNone))
+	return lc
+}
+
+// sameRoute reports whether two routes send work to the same owner.
+func sameRoute(a, b projectstate.OwnerRoute) bool {
+	if a == nil || b == nil || a.Kind() != b.Kind() {
+		return false
+	}
+	switch v := a.(type) {
+	case *projectstate.SendBackToDesign:
+		return v.Component == b.(*projectstate.SendBackToDesign).Component
+	case *projectstate.ReopenPeerDesign:
+		return v.Component == b.(*projectstate.ReopenPeerDesign).Component
+	case *projectstate.UpstreamDefectRoute:
+		return v.Gate == b.(*projectstate.UpstreamDefectRoute).Gate
+	case *projectstate.PlatformStop:
+		return v.Capability == b.(*projectstate.PlatformStop).Capability
+	}
+	return false
+}
+
+// planBlockerNote is what the owner's amendment is sent back with: the findings it owns, each with
+// its typed remedies, the test engineer's rationale and the behavior the amendment must keep. The
+// marker dedups it on a review thread.
+func planBlockerNote(activity, task, attemptID string, reports []projectstate.PlanBlockerReport, route projectstate.OwnerRoute) string {
+	var b strings.Builder
+	fmt.Fprintf(&b, "The %s test plan (%s) cannot be written honestly: findings you own block it, and no plan can clear them:", activity, task)
+	var rationale []string
+	for _, r := range reports {
+		for _, f := range r.Findings {
+			if sameRoute(f.Route, route) {
+				fmt.Fprintf(&b, " %s;", f.Message)
+			}
+		}
+		rationale = append(rationale, r.Rationale)
+	}
+	fmt.Fprintf(&b, " Rationale (%s): %s", strings.Join(reportedBlockerContracts(reports), ", "), strings.Join(rationale, " "))
+	b.WriteString(" Amend so these findings clear, keeping the user-visible behavior; the test plan is re-dispatched once the amendment passes its review.")
+	fmt.Fprintf(&b, " [plan blocker %s]", attemptID)
+	return b.String()
+}
+
+// reportedBlockerContracts is the contracts the reports name, sorted and once each.
+func reportedBlockerContracts(reports []projectstate.PlanBlockerReport) []string {
+	var out []string
+	for _, r := range reports {
+		out = append(out, r.Contract)
+	}
+	slices.Sort(out)
+	return slices.Compact(out)
+}
+
+// endOnPlanBlocker ends the construction loop on an attempt whose plan blocker was admitted: the
+// route decides, and no attempt is spent on it. ended is false when the attempt reported none.
+func (wf *csWorkflows) endOnPlanBlocker(
+	ctx workflow.Context, tc taskContext, deferred []routedSignal, attemptID string, obs csPipelineObservation,
+) (subject producedSubject, ended bool, err error) {
+	adm, ok := tc.State.planBlockers[tc.Task.ID]
+	if !ok {
+		return producedSubject{}, false, nil
+	}
+	wf.reofferDeferred(ctx, tc, deferred)
+	switch r := adm.route.(type) {
+	case *projectstate.PlatformStop:
+		subject, err = wf.blockerGaveUp(ctx, tc, attemptID, obs, projectstate.PlatformGap,
+			"platform gap: the harness lacks "+r.Capability+", so the test plan cannot be written; a platform defect was filed and no attempt was spent ("+adm.note+")")
+	case *projectstate.SendBackToDesign:
+		subject, err = wf.sendBlockerBack(ctx, tc, attemptID, obs, adm)
+	case *projectstate.ReopenPeerDesign, *projectstate.UpstreamDefectRoute:
+		subject, err = wf.holdBlockerUpstream(ctx, tc, attemptID, obs, adm)
+	}
+	return subject, true, err
+}
+
+// blockerGaveUp ends the activity on a plan blocker no route can serve, citing the attempt.
+func (wf *csWorkflows) blockerGaveUp(
+	ctx workflow.Context, tc taskContext, attemptID string, obs csPipelineObservation, reason projectstate.FailureReason, detail string,
+) (producedSubject, error) {
+	subject, err := wf.constructionGaveUp(ctx, tc, nil, projectstate.ActivityOutcomeUnknown, reason, detail)
+	subject.AttemptID, subject.EpisodeID, subject.AttemptRecorded = attemptID, episodeIDOf(obs), true
+	return subject, err
+}
+
+// sendBlockerBack sends the plan blocker back through the stp's own send-back route: the Engine bounds
+// the round trips on that gate as it does a plan defect's, and the walk holds the stp until the gate
+// passes again (runTask, settleHeldTasks).
+func (wf *csWorkflows) sendBlockerBack(
+	ctx workflow.Context, tc taskContext, attemptID string, obs csPipelineObservation, adm admittedPlanBlocker,
+) (producedSubject, error) {
+	if tc.Task.SendsBackTo == "" {
+		return wf.blockerGaveUp(ctx, tc, attemptID, obs, projectstate.UpstreamDesignDefect,
+			"the test plan is blocked by its own component's detailed design, and task "+tc.Task.ID+" declares no route back to it: "+adm.note)
+	}
+	row, err := wf.Acts.ActivityExecutionReadActivityExecution(ctx, projectstate.ProjectID(tc.In.ProjectID), string(tc.In.ActivityID))
+	if err != nil {
+		return wf.blockerGaveUp(ctx, tc, attemptID, obs, projectstate.UpstreamDesignDefect,
+			"the ledger could not be read to send the plan blocker back: "+err.Error())
+	}
+	trips := planDefectTrips(row, tc.Task.SendsBackTo)
+	directive, derr := wf.Intervention.DecideOnVariance(fweng.Context{Context: context.Background()},
+		intervention.ConstructionVariance{
+			ProjectID:    intervention.ProjectID(tc.In.ActivityID),
+			ActivityID:   intervention.ActivityID(tc.In.ActivityID),
+			Kind:         intervention.PlanDefectReported,
+			AttemptCount: trips,
+			Policy:       wf.InterventionPolicy,
+		})
+	if derr != nil {
+		return producedSubject{}, fwmanager.MapError(derr)
+	}
+	if directive != intervention.VarianceSendBack {
+		return wf.blockerGaveUp(ctx, tc, attemptID, obs, projectstate.VarianceExhausted,
+			"the detailed design was sent back "+strconv.FormatInt(trips, 10)+" times and the test plan is still blocked: "+adm.note)
+	}
+	tc.State.variance = nil
+	tc.State.stage = StageDispatching
+	return producedSubject{AttemptID: attemptID, Outcome: projectstate.OutcomeFailed,
+		Detail: dispatchJobFailedDetail(jobLabelConstruction, tc.Task.ID, obs), EpisodeID: episodeIDOf(obs),
+		AttemptRecorded: true, PlanDefectSentBack: true, PlanDefectNote: adm.note}, nil
+}
+
+// holdBlockerUpstream re-opens the gate the blocker's owner is judged at, on another activity, and
+// parks this task until it passes again: the upstream round a write refusal takes.
+func (wf *csWorkflows) holdBlockerUpstream(
+	ctx workflow.Context, tc taskContext, attemptID string, obs csPipelineObservation, adm admittedPlanBlocker,
+) (producedSubject, error) {
+	notRouted := func(reason string) (producedSubject, error) {
+		return wf.blockerGaveUp(ctx, tc, attemptID, obs, projectstate.UpstreamDesignDefect,
+			"the test plan is blocked by a design it cannot amend; not routed: "+reason+" ("+adm.note+")")
+	}
+	if halt := wf.pumpHaltedBeforeDispatch(ctx, tc); halt != nil {
+		return notRouted("the project pump halted on " + string(halt.HaltedOn))
+	}
+	main, err := wf.readProject(ctx, tc.In.ProjectID)
+	if err != nil {
+		return notRouted("the committed project could not be read: " + err.Error())
+	}
+	up, reason := blockerUpstreamAdmission(&main, string(tc.In.ActivityID), tc.Task, attemptID, adm)
+	if up == nil {
+		return notRouted(reason)
+	}
+	directive, derr := wf.Intervention.DecideOnVariance(fweng.Context{Context: context.Background()},
+		intervention.ConstructionVariance{
+			ProjectID:    intervention.ProjectID(tc.In.ActivityID),
+			ActivityID:   intervention.ActivityID(tc.In.ActivityID),
+			Kind:         intervention.UpstreamDefectReported,
+			AttemptCount: up.trips,
+			Policy:       wf.InterventionPolicy,
+		})
+	if derr != nil {
+		return notRouted("the variance policy could not be asked: " + fwmanager.MapError(derr).Error())
+	}
+	if directive != intervention.VarianceSendBack {
+		return notRouted("the variance policy does not send it back")
+	}
+	subject := producedSubject{
+		AttemptID: attemptID, Outcome: projectstate.OutcomeFailed, EpisodeID: episodeIDOf(obs), AttemptRecorded: true,
+		Detail: "the test plan is blocked; parked behind " + string(up.target) + "." + up.route.Gate + ": " + up.note,
+	}
+	return wf.holdForUpstreamRound(ctx, tc, attemptID, subject, *up)
+}
+
+// blockerUpstreamAdmission resolves a peer-design or upstream route to its round, pure over main, or
+// says why it cannot be one.
+func blockerUpstreamAdmission(
+	main *projectstate.Project, activity string, task methodassets.LifecycleTask, attemptID string, adm admittedPlanBlocker,
+) (*upstreamAdmission, string) {
+	marker := "[plan blocker " + attemptID + "]"
+	switch r := adm.route.(type) {
+	case *projectstate.ReopenPeerDesign:
+		return peerDesignAdmission(main, activity, task, attemptID, r.Component, r.Park, adm.note, marker)
+	case *projectstate.UpstreamDefectRoute:
+		for _, kind := range []projectstate.ArtifactKind{projectstate.KindCoreUseCases, projectstate.KindSystem} {
+			if routes := gatesJudging(kind); len(routes) == 1 && routes[0].Gate == r.Gate {
+				return slotAdmission(main, activity, task, attemptID, kind, adm.note, marker)
+			}
+		}
+		return nil, "no design slot is judged at " + r.Gate
+	case *projectstate.SendBackToDesign, *projectstate.PlatformStop:
+	}
+	return nil, "the route " + string(adm.route.Kind()) + " is not an upstream round"
 }
 
 // ===========================================================================

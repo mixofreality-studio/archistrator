@@ -13026,7 +13026,7 @@ func faultClassOf(c agenticjob.FailureCause) agenticjob.FaultClass {
 		return agenticjob.FaultHost
 	case *agenticjob.AgentGaveUp, *agenticjob.NoProgressCause, *agenticjob.ToolRefusedByPolicy, *agenticjob.WriteRefused:
 		return agenticjob.FaultAgent
-	case *agenticjob.GateRed, *agenticjob.GenerationRefused:
+	case *agenticjob.GateRed, *agenticjob.GenerationRefused, *agenticjob.PlatformGapCause:
 		return agenticjob.FaultGate
 	case *agenticjob.UnknownCause:
 		return agenticjob.FaultUnknown
@@ -14127,6 +14127,9 @@ type constructState struct {
 	// planDefects is what judgePlanDefectReport admitted for a task's latest attempt, which the
 	// variance decision reads in the same coroutine. It never crosses a continue-as-new.
 	planDefects map[string]admittedPlanDefect
+	// planBlockers is what judgePlanBlocker admitted for a test-plan task's latest attempt, which
+	// the construction loop routes in the same coroutine. It never crosses a continue-as-new.
+	planBlockers map[string]admittedPlanBlocker
 	// branchJobs serialises this activity's jobs on its one branch (lockBranchJobs).
 	branchJobs workflow.Mutex
 

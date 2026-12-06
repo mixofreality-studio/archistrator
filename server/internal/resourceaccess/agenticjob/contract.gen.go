@@ -88,6 +88,9 @@ func (*WriteRefused) Kind() FailureCauseKind { return FailureWriteRefused }
 func (*GenerationRefused) isFailureCause()        {}
 func (*GenerationRefused) Kind() FailureCauseKind { return FailureGenerationRefused }
 
+func (*PlatformGapCause) isFailureCause()        {}
+func (*PlatformGapCause) Kind() FailureCauseKind { return FailurePlatformGap }
+
 func (*UnknownCause) isFailureCause()        {}
 func (*UnknownCause) Kind() FailureCauseKind { return FailureUnknown }
 
@@ -121,6 +124,8 @@ func kindStringFailureCause(k FailureCauseKind) (string, bool) {
 		return "writeRefused", true
 	case FailureGenerationRefused:
 		return "generationRefused", true
+	case FailurePlatformGap:
+		return "platformGap", true
 	case FailureUnknown:
 		return "unknown", true
 	default:
@@ -169,6 +174,8 @@ func newFailureCauseForKind(kind string) (FailureCause, bool) {
 		return &WriteRefused{}, true
 	case "generationRefused":
 		return &GenerationRefused{}, true
+	case "platformGap":
+		return &PlatformGapCause{}, true
 	case "unknown":
 		return &UnknownCause{}, true
 	default:
@@ -209,6 +216,7 @@ const (
 	FailureGateRed             FailureCauseKind = "gateRed"
 	FailureWriteRefused        FailureCauseKind = "writeRefused"
 	FailureGenerationRefused   FailureCauseKind = "generationRefused"
+	FailurePlatformGap         FailureCauseKind = "platformGap"
 	FailureUnknown             FailureCauseKind = "unknown"
 )
 
@@ -288,6 +296,10 @@ type PipelineStep struct {
 	Command   []string        `json:"Command"`
 	Resources ResourceRequest `json:"Resources"`
 	CacheKeys []string        `json:"CacheKeys"`
+}
+
+type PlatformGapCause struct {
+	Capability string `json:"capability"`
 }
 
 type ProjectID string

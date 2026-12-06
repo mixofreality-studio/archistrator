@@ -527,6 +527,7 @@ export const FAILURE_REASON_GO_VARNAMES = [
   'FailureReasonActivityUnclassifiable',
   'FailureReasonNoProgress',
   'FailureReasonUpstreamDesignDefect',
+  'FailureReasonPlatformGap',
 ] as const;
 
 export type FailureReasonGoVarname = (typeof FAILURE_REASON_GO_VARNAMES)[number];
@@ -548,6 +549,7 @@ export const FAILURE_REASON_APP_STRINGS = [
   'activityUnclassifiable',
   'noProgress',
   'upstreamDesignDefect',
+  'platformGap',
 ] as const;
 
 export type FailureReason = (typeof FAILURE_REASON_APP_STRINGS)[number];
@@ -567,6 +569,7 @@ export const FAILURE_REASON_APP_TO_ORDINAL: Readonly<Record<FailureReason, numbe
   activityUnclassifiable: 9,
   noProgress: 10,
   upstreamDesignDefect: 11,
+  platformGap: 12,
 };
 // --- HealthState ---------------------------------------------------------
 // Sources: OperationsHealthState

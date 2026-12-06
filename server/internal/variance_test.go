@@ -143,7 +143,12 @@ func newVarianceRun(t *testing.T, repoRuns map[string][][2]string, script []agen
 // shared script's.
 func newVarianceRunByTask(t *testing.T, repoRuns map[string][][2]string, script []agenticjob.PipelineObservation, byTask map[string][]agenticjob.PipelineObservation) *varianceRun {
 	t.Helper()
-	url := varianceRepo(t, repoRuns)
+	return newVarianceRunOn(t, varianceRepo(t, repoRuns), script, byTask)
+}
+
+// newVarianceRunOn is newVarianceRunByTask over an arranged repo.
+func newVarianceRunOn(t *testing.T, url string, script []agenticjob.PipelineObservation, byTask map[string][]agenticjob.PipelineObservation) *varianceRun {
+	t.Helper()
 	env := (&testsuite.WorkflowTestSuite{}).NewTestWorkflowEnvironment()
 	env.SetTestTimeout(10 * time.Minute)
 	ae := projectstate.NewGitLocalActivityExecutionAccess(url)
@@ -416,7 +421,7 @@ func TestCause_SwitchExhaustive(t *testing.T) {
 	class := map[string]string{
 		"modelUnreachable": "host", "rateLimited": "host", "runnerLost": "host", "infraTimeout": "host",
 		"agentGaveUp": "agent", "noProgress": "agent", "toolRefusedByPolicy": "agent",
-		"writeRefused": "agent", "gateRed": "gate", "generationRefused": "gate", "unknown": "unknown",
+		"writeRefused": "agent", "gateRed": "gate", "generationRefused": "gate", "platformGap": "gate", "unknown": "unknown",
 	}
 	for _, contract := range []string{"agenticJobAccess", "activityExecutionAccess"} {
 		sum := doc.ServiceContracts[contract].Defs["FailureCause"].Sum

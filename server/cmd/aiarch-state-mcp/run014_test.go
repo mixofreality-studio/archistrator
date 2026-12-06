@@ -11,6 +11,7 @@ package main
 import (
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -138,12 +139,13 @@ func assertUpstreamRefusals(t *testing.T, s *Session) {
 	s.TaskID = run014Task
 }
 
-// The verb is the draft job's alone: a critic, an answer job and a construction job never see it,
-// and the step manifest grants it to the system draft.
+// The verb registers in the draft and the construct modes (SPEC §9: a construction task whose
+// lifecycle declares an upstream route reports through it); a critic and an answer job never see it,
+// and the step manifest grants it to the system draft alone.
 func TestReportUpstreamDefectIsTheSystemDraftsVerb(t *testing.T) {
 	for _, v := range composedVerbs(&Session{}) {
-		if v.name == "reportUpstreamDefect" && (len(v.modes) != 1 || v.modes[0] != jobModeDraft) {
-			t.Errorf("reportUpstreamDefect registers in %v, want draft mode alone", v.modes)
+		if v.name == "reportUpstreamDefect" && !slices.Equal(v.modes, []string{jobModeDraft, jobModeConstruct}) {
+			t.Errorf("reportUpstreamDefect registers in %v, want the draft and construct modes", v.modes)
 		}
 	}
 	if !grantedTools(&Session{Command: "system-draft"}).allows("reportUpstreamDefect") {

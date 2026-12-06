@@ -330,6 +330,7 @@ const FAILURE_CAUSE: Readonly<Record<FailureReason, string>> = {
   activityUnclassifiable: 'The plan gives this activity no buildable type',
   noProgress: 'No progress: two attempts changed nothing and failed the same way',
   upstreamDesignDefect: 'A committed design slot refused the work: it needs an amendment',
+  platformGap: 'The platform lacks what the test plan needs: a platform defect was filed',
   dependencyUnresolved: 'The plan depends on an activity that doesn’t exist',
   dependencyCycle: 'The plan has a dependency loop',
 };

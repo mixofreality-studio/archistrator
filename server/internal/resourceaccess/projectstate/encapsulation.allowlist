@@ -583,6 +583,20 @@ AdmitUpstreamDefects
 # run carries survivors and broken scenarios, which the runner in aiarch-state-mcp and the admission both read.
 AdmitPlanDefects
 DiscriminateCheckID
+# RouteByOwner / PlanBlockerID / UpsertPlanBlocker / ReviewGateOf / IsTestPlanTask / AttributeOwned
+# (test-plan redesign Task 5.7, SPEC §9): the plan blocker's route by its finding's owner and its
+# in-memory upsert, same category and same two callers as AdmitPlanDefects. aiarch-state-mcp's
+# reportPlanBlocker stamps each admitted finding's route through them, and the delivery Manager
+# routes by the stamped route and resolves the same gates (ReviewGateOf / IsTestPlanTask over the
+# method-assets lifecycles), so the verb and the Manager cannot route a finding differently.
+# AttributeOwned is AttributeRule for a caller holding a typed finding (its owner names the slot).
+RouteByOwner
+PlanBlockerID
+UpsertPlanBlocker
+ReviewGateOf
+IsTestPlanTask
+AttributeOwned
+AttribContract
 StampUpstreamRuleRefs
 UpstreamDefect
 UnrealizableNode

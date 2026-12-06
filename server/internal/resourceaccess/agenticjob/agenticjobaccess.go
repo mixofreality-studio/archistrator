@@ -5098,7 +5098,7 @@ func faultClassFor(cause FailureCause) FaultClass {
 		return FaultHost
 	case *AgentGaveUp, *NoProgressCause, *ToolRefusedByPolicy, *WriteRefused:
 		return FaultAgent
-	case *GateRed, *GenerationRefused:
+	case *GateRed, *GenerationRefused, *PlatformGapCause:
 		return FaultGate
 	case *UnknownCause:
 		return FaultUnknown
