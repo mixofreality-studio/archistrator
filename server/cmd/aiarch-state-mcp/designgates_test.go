@@ -24,23 +24,65 @@ import (
 	"github.com/mixofreality-studio/archistrator/server/internal/resourceaccess/projectstate"
 )
 
-// blockingBus is RUN-013's bus contract with its one read, Subscribe, declared blocking: Publish then
-// has no non-blocking read on the bus's surface, which OBS-E refuses.
+// blockingBus is RUN-013's bus contract with every read declared blocking (Subscribe, and the
+// read-only ReadPublished OBS-E's migration added, testdata/fresh/README.md): Publish then has no
+// non-blocking read on the bus's surface, which OBS-E refuses.
 func blockingBus(t *testing.T) (*Session, map[string]any) {
 	t.Helper()
 	s, c := freshBus(t)
 	c["component"] = "messageBus"
-	marked := false
+	var marked []string
 	for _, op := range c["interface"].(map[string]any)["operations"].([]any) {
-		if o := op.(map[string]any); o["name"] == "Subscribe" {
+		if o := op.(map[string]any); o["name"] == "Subscribe" || o["readOnly"] == true {
 			o["blocking"] = true
-			marked = true
+			marked = append(marked, o["name"].(string))
 		}
 	}
-	if !marked {
-		t.Fatal("RUN-013's bus contract lost its Subscribe operation")
+	if strings.Join(marked, ",") != "Subscribe,ReadPublished" {
+		t.Fatalf("RUN-013's bus reads are %v, want Subscribe and ReadPublished", marked)
 	}
 	return s, c
+}
+
+// undrawRead removes from the session's System the drawn call from→to labelled label at node of
+// useCase's view, so the write it observed is unobserved again.
+func undrawRead(t *testing.T, s *Session, useCase, node, from, to, label string) {
+	t.Helper()
+	proj, _, err := s.readProject()
+	if err != nil {
+		t.Fatal(err)
+	}
+	sys := proj.SystemDesign.Model.(*projectstate.System)
+	removed := 0
+	for vi, v := range sys.DynamicViews {
+		if v.UseCaseID != useCase {
+			continue
+		}
+		for si, st := range v.Steps {
+			if st.ActivityNodeID != node {
+				continue
+			}
+			calls := st.Calls[:0:0]
+			for _, c := range st.Calls {
+				if c.From == from && c.To == to && c.Label == label {
+					removed++
+					continue
+				}
+				calls = append(calls, c)
+			}
+			sys.DynamicViews[vi].Steps[si].Calls = calls
+		}
+	}
+	if removed != 1 {
+		t.Fatalf("view %s node %s draws %s→%s %q %d times, want once", useCase, node, from, to, label, removed)
+	}
+	raw, err := projectstate.EncodeProjectJSON(proj)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := s.writeProjectBytes(raw); err != nil {
+		t.Fatal(err)
+	}
 }
 
 // The bus contract whose only read is blocking is refused at its own record by OBS-E, and the refusal
@@ -255,6 +297,11 @@ func TestOwnProject_LoadsUnderValidate(t *testing.T) {
 // that owner and the typed remedy. Each Owner variant maps to the one design slot it names, if any.
 func TestRefusal_OwnerFromFinding(t *testing.T) {
 	s, c := blockingBus(t)
+	// RUN-013's migrated System observes its member-identity-access writes by the reads the migration
+	// drew into it; those are drawn away again so the System carries an architecture-owned OBS-E beside
+	// the bus's.
+	undrawRead(t, s, "capture-a-todo", "id", "todo-list-manager", "member-identity-access", "ReadTeamIdentityProvider")
+	undrawRead(t, s, "curate-the-list", "zb", "todo-list-manager", "member-identity-access", "ReadTeamIdentityProvider")
 	s.RefusalsFile = filepath.Join(t.TempDir(), "refusals.jsonl")
 	if err := s.recordServiceContract(c); err == nil {
 		t.Fatal("the blocking bus was recorded")

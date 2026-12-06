@@ -9,6 +9,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -437,6 +438,9 @@ func TestRig_FreshSystemReachesRecordServiceContract(t *testing.T) {
 	for name, fx := range freshSystems(t) {
 		t.Run(name, func(t *testing.T) {
 			const draftBranch = "aiarch-design/rigproj/5"
+			// Control: the corpus System as drafted (surfaces stated) is refused for OBS-E alone, so the
+			// reads drawingObservedReads draws are the only difference the draft below needs.
+			assertRefusedForOBSEOnly(t, bin, initGitRepoWithProject(t, fx.base, draftBranch), draftBranch, statingClientSurfaces(t, fx.system))
 			repo := initGitRepoWithProject(t, fx.base, draftBranch)
 			published := rigDraftSystem(t, bin, repo, draftBranch, drawingObservedReads(t, fx, statingClientSurfaces(t, fx.system)))
 
@@ -579,6 +583,32 @@ func statingClientSurfaces(t *testing.T, system json.RawMessage) json.RawMessage
 		t.Fatal(err)
 	}
 	return out
+}
+
+// assertRefusedForOBSEOnly fails t unless putDraftModel refuses system, and every Method rule the
+// refusal names is OBS-E.
+func assertRefusedForOBSEOnly(t *testing.T, bin, repo, branch string, system json.RawMessage) {
+	t.Helper()
+	ctx, session := rigConnect(t, bin, repo,
+		envArtifactKind+"=System", envJobMode+"=draft", envTargetBranch+"="+branch,
+		envProjectID+"=rigproj", envStateRoot+"="+repo)
+	defer func() { _ = session.Close() }()
+	var model map[string]any
+	if err := json.Unmarshal(system, &model); err != nil {
+		t.Fatal(err)
+	}
+	res := callTool(ctx, t, session, "putDraftModel", map[string]any{"model": model})
+	text := contentText(res)
+	if !res.IsError {
+		t.Fatal("the verbatim corpus System was accepted: it no longer needs the drawn reads")
+	}
+	rules := map[string]bool{}
+	for _, m := range regexp.MustCompile(`- \[([A-Z][A-Z0-9]*(?:-[A-Z0-9]+)+)\]`).FindAllStringSubmatch(text, -1) {
+		rules[m[1]] = true
+	}
+	if len(rules) != 1 || !rules["OBS-E"] {
+		t.Fatalf("the verbatim corpus System is refused for %v, want OBS-E alone:\n%s", slices.Sorted(maps.Keys(rules)), text)
+	}
 }
 
 // drawingObservedReads is a corpus System brought to its OBS-E fixpoint (designremedies_test.go's

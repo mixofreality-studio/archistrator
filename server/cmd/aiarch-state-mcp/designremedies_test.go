@@ -34,7 +34,6 @@ import (
 
 	"github.com/mixofreality-studio/archistrator-platform/framework-go/methodcheck"
 	"github.com/mixofreality-studio/archistrator-platform/framework-go/testplan"
-	"github.com/mixofreality-studio/archistrator-platform/framework-go/validate"
 	"github.com/mixofreality-studio/archistrator/server/internal/resourceaccess/projectstate"
 )
 
@@ -50,11 +49,14 @@ type fixtureDesign struct {
 	path       string
 	companions map[string]string
 	plans      map[string]string
+	// stale is, for an S6-owed fixture, every plan binding the remedies leave stale, as
+	// "<contract> <scenario>": exactly the TP-STEP findings the migration raises.
+	stale []string
 }
 
 // migratedFixtures are the fixtures that reach their OBS-E fixpoint: migrated, and held there.
 var migratedFixtures = []fixtureDesign{
-	{"fresh/run013.project.json", map[string]string{"messageBus": "fresh/run013.contract.message-bus.json"}, nil},
+	{"fresh/run013.project.json", map[string]string{"messageBus": "fresh/run013.contract.message-bus.json"}, nil, nil},
 }
 
 // s6OwedFixtures cannot be migrated until S6 converts their test plans: each records old-format test
@@ -69,10 +71,15 @@ var s6OwedFixtures = []fixtureDesign{
 	{"fresh/run008.project.json", map[string]string{"listRecordAccess": "fresh/run008.contract.list-record-access.json"}, map[string]string{
 		"changeNoticeAccess": "fresh/run008.plan.change-notice-access.json",
 		"listRecordAccess":   "fresh/run008.plan.list-record-access.json",
+	}, []string{"changeNoticeAccess add-a-todo-P1", "listRecordAccess add-a-todo-P1"}},
+	{"fresh/run010.project.json", nil, nil, []string{"listAccess find-my-list-still-there-when-i-come-back-P1"}},
+	{"fresh/run011.project.json", map[string]string{"todoKeepingManager": "fresh/run011.contract.todo-keeping-manager.json"}, nil, []string{
+		"actorIdentityAccess add-a-todo-P1", "actorIdentityAccess add-a-todo-P2",
+		"messageBus add-a-todo-P1", "messageBus add-a-todo-P2",
+		"todoKeepingManager add-a-todo-P1", "todoKeepingManager add-a-todo-P2",
+		"todoListAccess add-a-todo-P1",
 	}},
-	{"fresh/run010.project.json", nil, nil},
-	{"fresh/run011.project.json", map[string]string{"todoKeepingManager": "fresh/run011.contract.todo-keeping-manager.json"}, nil},
-	{"fresh/run016.project.json", map[string]string{"messageBus": "fresh/run016.contract.message-bus.json"}, nil},
+	{"fresh/run016.project.json", map[string]string{"messageBus": "fresh/run016.contract.message-bus.json"}, nil, []string{"messageBus assistant-drives-the-list-through-agent-tooling-P1"}},
 }
 
 // readFixture is fx's document, its companion contracts and its plans.
@@ -126,6 +133,25 @@ func TestFixtureCompanionsCarryTheRecordedLayer(t *testing.T) {
 	}
 }
 
+// assertNoOBSE fails t unless the construction write gate, over the fixture with its companions and
+// plans recorded, refuses nothing for OBS-E: the fixpoint the remedies judge is the one record keeps.
+func assertNoOBSE(t *testing.T, raw []byte, companions, plans map[string][]byte) {
+	t.Helper()
+	p0, _, err := methodcheck.DecodeProject(raw)
+	if err != nil {
+		t.Fatal(err)
+	}
+	keys, err := writeGateKeys(p0, raw, companions, plans)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for k := range keys {
+		if strings.HasPrefix(k, "[OBS-E]") {
+			t.Errorf("the write gate still refuses the migrated fixture: %s", k)
+		}
+	}
+}
+
 // The S6-owed fixtures fail the migration on TP-STEP over their recorded plans, and on nothing else.
 func TestFixtureDesignsOwedToS6FailOnlyOnStalePlans(t *testing.T) {
 	for _, fx := range s6OwedFixtures {
@@ -140,10 +166,20 @@ func TestFixtureDesignsOwedToS6FailOnlyOnStalePlans(t *testing.T) {
 			if !errors.As(err, &stale) {
 				t.Fatalf("%s must fail the migration only on stale plans, got %v (converged? move it to migratedFixtures)", fx.path, err)
 			}
+			var got []string
 			for _, f := range stale.added {
-				if !strings.HasPrefix(f, "[TP-STEP]") {
+				rest, ok := strings.CutPrefix(f, "[TP-STEP] (")
+				if !ok {
 					t.Errorf("%s: a remedy raises %s, which is not a stale plan", fx.path, f)
+					continue
 				}
+				_, binding, _ := strings.Cut(rest, ") ")
+				binding, _, _ = strings.Cut(binding, ":")
+				got = append(got, binding)
+			}
+			slices.Sort(got)
+			if want := slices.Sorted(slices.Values(fx.stale)); !slices.Equal(got, want) {
+				t.Errorf("%s: the stale plan bindings are %q, want %q", fx.path, got, want)
 			}
 		})
 	}
@@ -163,6 +199,7 @@ func TestFixtureDesignsAreAtTheirFixpoint(t *testing.T) {
 				t.Fatalf("%s: %v", fx.path, err)
 			}
 			if len(log) == 0 {
+				assertNoOBSE(t, raw, companions, plans)
 				return
 			}
 			if !write {
@@ -205,13 +242,6 @@ func migrateDesign(raw []byte, companions, plans map[string][]byte) ([]byte, map
 	if len(log) == 0 {
 		return raw, companions, nil, nil
 	}
-	added, err := newGateErrors(raw, p0, p)
-	if err != nil {
-		return nil, nil, log, err
-	}
-	if len(added) > 0 {
-		return nil, nil, log, newErrorsError{added: added}
-	}
 	target, err := remediedDocument(raw, p0, p, companions)
 	if err != nil {
 		return nil, nil, log, err
@@ -233,6 +263,13 @@ func migrateDesign(raw []byte, companions, plans map[string][]byte) ([]byte, map
 		if outCompanions[key], err = spliceJSON(c, ct); err != nil {
 			return nil, nil, log, fmt.Errorf("companion %s: %w", key, err)
 		}
+	}
+	added, err := newGateErrors(p0, raw, out, companions, outCompanions, plans)
+	if err != nil {
+		return nil, nil, log, err
+	}
+	if len(added) > 0 {
+		return nil, nil, log, newErrorsError{added: added}
 	}
 	return out, outCompanions, log, nil
 }
@@ -333,39 +370,18 @@ func recordedLayer(p methodcheck.Project, key string, raw []byte) (string, error
 	return sc.Layer, nil
 }
 
-// newGateErrors is the Error findings of the whole-document gate (framework-go/validate with the
-// server's options, then the document's rule waivers) over p that it did not raise over p0.
-func newGateErrors(raw []byte, p0, p methodcheck.Project) ([]string, error) {
-	var top struct {
-		RuleWaivers []projectstate.RuleWaiver `json:"ruleWaivers"`
-	}
-	if err := json.Unmarshal(raw, &top); err != nil {
-		return nil, err
-	}
-	errorsOver := func(q methodcheck.Project) (map[string]bool, error) {
-		b, err := json.Marshal(q)
-		if err != nil {
-			return nil, err
-		}
-		fs, err := validate.ProjectJSON(b, validateOptions())
-		if err != nil {
-			return nil, err
-		}
-		out := map[string]bool{}
-		for _, f := range projectstate.ApplyRuleWaivers(top.RuleWaivers, waiverToday(), fs) {
-			if f.Severity == methodcheck.SeverityError {
-				out[findingKey(f)] = true
-			}
-		}
-		return out, nil
-	}
-	before, err := errorsOver(p0)
+// newGateErrors is the Errors the construction write gate (writeGate: framework-go/validate, the app's
+// cross-artifact rules and the severity policies, over the codec-encoded document) refuses the
+// remedied document for and did not refuse the recorded one for, each judged with the companion
+// contracts and plans recorded into it as the tests record them.
+func newGateErrors(p0 methodcheck.Project, raw, out []byte, companions, outCompanions, plans map[string][]byte) ([]string, error) {
+	before, err := writeGateKeys(p0, raw, companions, plans)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("the recorded document: %w", err)
 	}
-	after, err := errorsOver(p)
+	after, err := writeGateKeys(p0, out, outCompanions, plans)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("the remedied document: %w", err)
 	}
 	var added []string
 	for k := range after {
@@ -375,6 +391,103 @@ func newGateErrors(raw []byte, p0, p methodcheck.Project) ([]string, error) {
 	}
 	sort.Strings(added)
 	return added, nil
+}
+
+// writeGateKeys is writeGate's Errors over doc with each companion contract (its layer stamped as
+// the record verb stamps it, an agent's interface.ops read as operations) and each plan (filed under
+// its contract key) recorded into it, by findingKey.
+func writeGateKeys(p0 methodcheck.Project, doc []byte, companions, plans map[string][]byte) (map[string]bool, error) {
+	var top map[string]any
+	if err := json.Unmarshal(doc, &top); err != nil {
+		return nil, err
+	}
+	if err := recordCompanions(top, p0, companions); err != nil {
+		return nil, err
+	}
+	if err := recordPlans(top, plans); err != nil {
+		return nil, err
+	}
+	mid, err := json.Marshal(top)
+	if err != nil {
+		return nil, err
+	}
+	proj, ok, err := projectstate.DecodeProjectJSON(mid, "")
+	if err != nil || !ok {
+		return nil, fmt.Errorf("the codec does not decode it: ok=%v %w", ok, err)
+	}
+	enc, err := projectstate.EncodeProjectJSON(proj)
+	if err != nil {
+		return nil, err
+	}
+	errs, err := writeGateErrors(enc, proj)
+	if err != nil {
+		return nil, err
+	}
+	keys := map[string]bool{}
+	for _, f := range errs {
+		keys[findingKey(f)] = true
+	}
+	return keys, nil
+}
+
+// recordCompanions files each companion contract into the generic document top as the record verb
+// stores it: under its key, its layer stamped (recordedLayer), an agent's interface.ops read as
+// operations.
+func recordCompanions(top map[string]any, p0 methodcheck.Project, companions map[string][]byte) error {
+	contracts, _ := top["serviceContracts"].(map[string]any)
+	if contracts == nil {
+		contracts = map[string]any{}
+		top["serviceContracts"] = contracts
+	}
+	for key, raw := range companions {
+		var c map[string]any
+		if err := json.Unmarshal(raw, &c); err != nil {
+			return err
+		}
+		if iface, ok := c["interface"].(map[string]any); ok {
+			if ops, ok := iface["ops"]; ok {
+				iface["operations"] = ops
+				delete(iface, "ops")
+			}
+		}
+		b, err := json.Marshal(c)
+		if err != nil {
+			return err
+		}
+		layer, err := recordedLayer(p0, key, b)
+		if err != nil {
+			return err
+		}
+		c["component"], c["layer"] = key, layer
+		contracts[key] = c
+	}
+	return nil
+}
+
+// recordPlans files each plan into the generic document top under its contract key.
+func recordPlans(top map[string]any, plans map[string][]byte) error {
+	if len(plans) == 0 {
+		return nil
+	}
+	pa, _ := top["phaseArtifacts"].(map[string]any)
+	if pa == nil {
+		pa = map[string]any{}
+		top["phaseArtifacts"] = pa
+	}
+	tp, _ := pa["testPlan"].(map[string]any)
+	if tp == nil {
+		tp = map[string]any{}
+		pa["testPlan"] = tp
+	}
+	for key, raw := range plans {
+		var rec map[string]any
+		if err := json.Unmarshal(raw, &rec); err != nil {
+			return err
+		}
+		rec["component"] = key
+		tp[key] = rec
+	}
+	return nil
 }
 
 // obsFixpoint applies, round by round, the first remedy of every OBS-E finding (re-judging after each,
