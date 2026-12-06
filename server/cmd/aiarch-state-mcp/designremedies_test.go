@@ -96,12 +96,46 @@ func readFixture(t *testing.T, fx fixtureDesign) ([]byte, map[string][]byte, map
 	return raw, read(fx.companions), read(fx.plans)
 }
 
+// A companion contract is judged as recordServiceContract stores it: with the layer layerFromSystem
+// takes from the System (RUN-011's agent left its Manager contract's layer out).
+func TestFixtureCompanionsCarryTheRecordedLayer(t *testing.T) {
+	fx := s6OwedFixtures[2]
+	raw, companions, _ := readFixture(t, fx)
+	if fx.path != "fresh/run011.project.json" {
+		t.Fatalf("s6OwedFixtures[2] is %s, not run011", fx.path)
+	}
+	var agent struct {
+		Layer string `json:"layer"`
+	}
+	if err := json.Unmarshal(companions["todoKeepingManager"], &agent); err != nil {
+		t.Fatal(err)
+	}
+	if agent.Layer != "" {
+		t.Fatalf("RUN-011's Manager contract now states layer %q: the test has nothing to stamp", agent.Layer)
+	}
+	p, _, err := methodcheck.DecodeProject(raw)
+	if err != nil {
+		t.Fatal(err)
+	}
+	p, err = withCompanions(p, companions)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := p.ServiceContracts["todoKeepingManager"].Layer; got != "Manager" {
+		t.Fatalf("todoKeepingManager is judged with layer %q, want the recorded Manager", got)
+	}
+}
+
 // The S6-owed fixtures fail the migration on TP-STEP over their recorded plans, and on nothing else.
 func TestFixtureDesignsOwedToS6FailOnlyOnStalePlans(t *testing.T) {
 	for _, fx := range s6OwedFixtures {
 		t.Run(fx.path, func(t *testing.T) {
 			raw, companions, plans := readFixture(t, fx)
-			_, _, _, err := migrateDesign(raw, companions, plans)
+			_, _, log, err := migrateDesign(raw, companions, plans)
+			for _, l := range log {
+				t.Log(l)
+			}
+			t.Log(err)
 			var stale newErrorsError
 			if !errors.As(err, &stale) {
 				t.Fatalf("%s must fail the migration only on stale plans, got %v (converged? move it to migratedFixtures)", fx.path, err)
@@ -261,13 +295,42 @@ func withCompanions(p methodcheck.Project, companions map[string][]byte) (method
 		if err != nil {
 			return p, err
 		}
+		layer, err := recordedLayer(p, key, b)
+		if err != nil {
+			return p, fmt.Errorf("companion %s: %w", key, err)
+		}
 		var sc methodcheck.ServiceContract
 		if err := json.Unmarshal(b, &sc); err != nil {
 			return p, fmt.Errorf("companion %s: %w", key, err)
 		}
+		sc.Layer = layer
 		p.ServiceContracts[key] = sc
 	}
 	return p, nil
+}
+
+// recordedLayer is the layer recordServiceContract stores on the contract raw filed under key: the
+// one layerFromSystem takes from the kind of the System component that owns key.
+func recordedLayer(p methodcheck.Project, key string, raw []byte) (string, error) {
+	var sys projectstate.System
+	if err := json.Unmarshal(p.Slots["5"].Model, &sys); err != nil {
+		return "", fmt.Errorf("the System does not decode: %w", err)
+	}
+	i := slices.IndexFunc(sys.Components, func(c projectstate.Component) bool {
+		k, ok := projectstate.ContractKeyFor(c)
+		return ok && k == key
+	})
+	if i < 0 {
+		return "", fmt.Errorf("no System component owns contract key %q", key)
+	}
+	var sc projectstate.ServiceContract
+	if err := json.Unmarshal(raw, &sc); err != nil {
+		return "", err
+	}
+	if err := layerFromSystem(sys.Components[i], &sc); err != nil {
+		return "", err
+	}
+	return sc.Layer, nil
 }
 
 // newGateErrors is the Error findings of the whole-document gate (framework-go/validate with the
