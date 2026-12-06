@@ -29,6 +29,13 @@ const pbStpAttempt = varActivity + ":stp:1"
 // pbRepo is the variance repo with the activity branch holding the plan blockers given.
 func pbRepo(t *testing.T, blockers ...map[string]any) string {
 	t.Helper()
+	return branchTestingRepo(t, map[string]any{"planBlockers": blockers})
+}
+
+// branchTestingRepo is the variance repo with the activity branch holding testingState: the venue's
+// check runs and the reports the verbs filed.
+func branchTestingRepo(t *testing.T, testingState map[string]any) string {
+	t.Helper()
 	url := varianceRepo(t, nil)
 	dir := strings.TrimPrefix(url, "file://")
 	path := filepath.Join(dir, ".aiarch", "state", "project.json")
@@ -48,7 +55,7 @@ func pbRepo(t *testing.T, blockers ...map[string]any) string {
 	if err := json.Unmarshal(raw, &top); err != nil {
 		t.Fatal(err)
 	}
-	if top["testingState"], err = json.Marshal(map[string]any{"planBlockers": blockers}); err != nil {
+	if top["testingState"], err = json.Marshal(testingState); err != nil {
 		t.Fatal(err)
 	}
 	out, err := json.MarshalIndent(top, "", "  ")
@@ -60,7 +67,7 @@ func pbRepo(t *testing.T, blockers ...map[string]any) string {
 	if err := os.WriteFile(path, out, 0o644); err != nil { //nolint:gosec // a repo file
 		t.Fatal(err)
 	}
-	git("commit", "-q", "-am", "the stp's admitted plan blocker")
+	git("commit", "-q", "-am", "the venue's runs and the verbs' reports")
 	git("checkout", "-q", "checkout")
 	return url
 }

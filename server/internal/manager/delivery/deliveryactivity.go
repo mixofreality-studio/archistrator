@@ -1865,8 +1865,9 @@ func (wf *csWorkflows) gateTruth(ctx workflow.Context, tc taskContext, attemptID
 const changeBranchJobMutex = "delivery-activity-branch-job-mutex"
 
 // lockBranchJobs serialises an activity's jobs on its one branch. Its tasks run as coroutines
-// in this workflow, and the Method keeps stp and construction as parallel branches, but
-// one branch has one writer: the second job would otherwise hit "already checked out in another
+// in this workflow, and a lifecycle may fork (two tasks sharing a predecessor run at once; stp
+// and construction no longer do: construction waits on stpReview since Task 5.5), but one
+// branch has one writer: the second job would otherwise hit "already checked out in another
 // worktree" (31 such retries in RUN-007, reported as Infrastructure errors) and then work from
 // a stale view. The lock spans one dispatch, submit to terminal observation, and never a
 // variance loop, an escalation wait or a review gate, so a human never holds up the sibling.
@@ -2693,12 +2694,14 @@ func walkStateFrom(lc methodassets.Lifecycle, snap *walkSnapshot) *walkState {
 	return ws
 }
 
-// readyTasks returns every task whose dependsOn are all PASSED and which is not
-// already running, passed or failed — in lifecycle declaration order, which
-// ValidateLifecycle guarantees is a topological order (every dependsOn appears
-// earlier). Declaration order is what makes the fan-out deterministic under replay:
-// a map walk here would be non-determinism, and a sort by id would be a second rule
-// to keep in step with the data.
+// readyTasks returns every task whose dependsOn AND waitsOn are all PASSED and which is
+// not already running, passed or failed — in lifecycle declaration order, which
+// ValidateLifecycle guarantees is a topological order (every dependsOn and waitsOn
+// appears earlier). Declaration order is what makes the fan-out deterministic under
+// replay: a map walk here would be non-determinism, and a sort by id would be a second
+// rule to keep in step with the data. waitsOn is an ordering-only edge: it schedules
+// exactly like dependsOn (construction starts after stpReview), and only the restage on
+// a re-open tells the two apart (restageDownstream follows dependsOn alone).
 func readyTasks(lc methodassets.Lifecycle, ws *walkState) []methodassets.LifecycleTask {
 	var out []methodassets.LifecycleTask
 	for _, t := range lc.Tasks {
@@ -2706,7 +2709,7 @@ func readyTasks(lc methodassets.Lifecycle, ws *walkState) []methodassets.Lifecyc
 			continue
 		}
 		ready := true
-		for _, dep := range t.DependsOn {
+		for _, dep := range scheduledAfter(t) {
 			if ws.byTask[dep] != walkTaskPassed {
 				ready = false
 				break
@@ -2729,15 +2732,15 @@ func readyTasks(lc methodassets.Lifecycle, ws *walkState) []methodassets.Lifecyc
 //
 // THE LOOP: take every ready task, run them CONCURRENTLY as workflow goroutines, and
 // wait until one finishes. A review task suspends on its gate inside its own goroutine,
-// so a fork with a gate on one branch does not stall the other — which is the whole
-// reason `stp` and `detailedDesign` can now overlap. A join task simply never becomes
-// ready until all of its dependsOn have passed, so "the join waits for all" needs no
-// code of its own: it is readyTasks' definition.
+// so a fork with a gate on one branch does not stall the other. A join task simply never
+// becomes ready until all of its dependsOn and waitsOn have passed, so "the join waits for
+// all" needs no code of its own: it is readyTasks' definition.
 //
-// A SEND-BACK re-opens ONLY the judged pair: the review task and the task its
-// `reviews` field names go back to pending at revision n+1, and nothing else is
-// touched. The flat walk could not express that — it re-walked the phase list — and
-// it is the behaviour the send-back shape case asserts.
+// A SEND-BACK re-opens the judged pair: the review task and the task its `reviews` field
+// names go back to pending at revision n+1, and so does every task that already passed and
+// consumes either (restageDownstream: the engine contract the lifecycle validator accepts
+// send-back routes under). A sibling that does not consume the pair is not touched. The flat
+// walk could not express that — it re-walked the phase list.
 func (wf *csWorkflows) DeliveryActivityWorkflow(ctx workflow.Context, in deliveryActivityInput) error {
 	lcKey := projectstate.LifecycleKeyFor(in.Activity.Type, in.Activity.Variant)
 	lc, ok := methodassets.LifecycleFor(lcKey)
@@ -2870,7 +2873,7 @@ func (wf *csWorkflows) walkTasks(
 			if _, reported := ws.planDefects[d.taskID]; reported {
 				ws.byTask[d.taskID] = walkTaskHeld
 			} else {
-				reopenJudgedPair(lc, ws, d.taskID)
+				reopenJudgedPair(lc, ws, d.taskID, restageOnReopen(ctx))
 			}
 		}
 		// THE ONLY SAFE CONTINUE-AS-NEW POINT. inflight == 0 means no coroutine holds a
@@ -2886,11 +2889,22 @@ func (wf *csWorkflows) walkTasks(
 	}
 }
 
-// reopenJudgedPair is the send-back rule, and it is four lines because the data says
-// which pair: a review task names the dispatch it judges. Both go back to PENDING at
-// revision n+1 and NOTHING ELSE is touched — not the sibling branch, not a later
-// phase, not a task that already passed. The flat walk had no way to say this.
-func reopenJudgedPair(lc methodassets.Lifecycle, ws *walkState, reviewTaskID string) {
+// changeRestageOnReopen fences the restage of a re-open's passed input-downstream tasks
+// (restageDownstream): a history recorded before it re-opened the judged pair alone.
+const changeRestageOnReopen = "tpr57-restage-on-reopen"
+
+// restageOnReopen is whether this history restages on a re-open.
+func restageOnReopen(ctx workflow.Context) bool {
+	return workflow.GetVersion(ctx, changeRestageOnReopen, workflow.DefaultVersion, 1) >= 1
+}
+
+// reopenJudgedPair is the send-back rule, and the data says which pair: a review task
+// names the dispatch it judges. Both go back to PENDING at revision n+1. With restage, so
+// does every task that already PASSED and consumes either of them (restageDownstream):
+// the method-assets validator accepts a send-back route, and chains of them, only under
+// that engine contract. Nothing else is touched — not a sibling that does not consume the
+// pair, not a task that merely waits on it (waitsOn), not a task held or still pending.
+func reopenJudgedPair(lc methodassets.Lifecycle, ws *walkState, reviewTaskID string, restage bool) {
 	t, ok := lifecycleTaskByID(lc, reviewTaskID)
 	if !ok {
 		return
@@ -2908,13 +2922,42 @@ func reopenJudgedPair(lc methodassets.Lifecycle, ws *walkState, reviewTaskID str
 	ws.revision[t.ID]++
 	ws.byTask[t.Reviews] = walkTaskPending
 	ws.byTask[t.ID] = walkTaskPending
+	if restage {
+		restageDownstream(lc, ws, t, true)
+	}
+}
+
+// restageDownstream puts back to PENDING (at its next revision when bump is set, as a live re-open
+// moves the pair; a seed's revisions already hold the ledger's count) every PASSED task that is
+// input-downstream (dependsOn, transitively) of the re-opened review or of the dispatch it
+// judges: the contract changed, so the code built against it is redone (SPEC §9, the 5.5
+// engine contract). waitsOn is ordering only and stales nothing: construction waits on the
+// plan's review but is built against the contract, so re-opening the plan leaves it passed.
+// A task in any other state is left alone: a held task is released by its own gate, and a
+// pending one has not run.
+func restageDownstream(lc methodassets.Lifecycle, ws *walkState, review methodassets.LifecycleTask, bump bool) {
+	stale := map[string]bool{review.ID: true, review.Reviews: true}
+	for _, t := range lc.Tasks { // declaration order is topological (ValidateLifecycle)
+		if slices.ContainsFunc(t.DependsOn, func(dep string) bool { return stale[dep] }) {
+			stale[t.ID] = true
+		}
+	}
+	for _, t := range lc.Tasks {
+		if t.ID == review.ID || t.ID == review.Reviews || !stale[t.ID] || ws.byTask[t.ID] != walkTaskPassed {
+			continue
+		}
+		ws.byTask[t.ID] = walkTaskPending
+		if bump {
+			ws.revision[t.ID]++
+		}
+	}
 }
 
 // ---------------------------------------------------------------------------
 // THE SIGNAL ROUTER — one owner per shared channel, one inbox per task.
 //
-// THE DEFECT IT PREVENTS, STATED: with two tasks in flight on a fork — `stp` polling
-// its pipeline while `designReview` waits at its gate — two coroutines would each be
+// THE DEFECT IT PREVENTS, STATED: with two tasks in flight on a fork — one polling its
+// pipeline while the other waits at its gate — two coroutines would each be
 // selecting on the SHARED operatorOverride channel. A ReceiveChannel delivers each
 // message to exactly one receiver, so an override aimed at the gate is consumed by
 // whichever coroutine the SDK schedules first and SILENTLY LOST. Filtering inside each
@@ -4665,7 +4708,7 @@ func (wf *csWorkflows) seedWalkFromLedger(
 		}
 	}
 	if workflow.GetVersion(ctx, changePlanDefectRoute, workflow.DefaultVersion, 1) >= 1 {
-		seedSentBackRounds(lc, row, ws)
+		seedSentBackRounds(lc, row, ws, restageOnReopen(ctx))
 	}
 	reopenAtSeed(ctx, in, lc, ws)
 	return ws
@@ -4677,7 +4720,10 @@ func (wf *csWorkflows) seedWalkFromLedger(
 // whose judged task has no later passed attempt seeds that task pending, with the round's steer:
 // a redraft that failed has not answered it either. A task that reported the defect holds until its gate passes again, or its redraft
 // would race the old plan.
-func seedSentBackRounds(lc methodassets.Lifecycle, row projectstate.ActivityExecution, ws *walkState) {
+//
+// With restage, a seeded re-open restages as a live one does: every passed task that consumes the
+// re-opened pair goes back to pending, so a fresh run never resumes past a stale pass.
+func seedSentBackRounds(lc methodassets.Lifecycle, row projectstate.ActivityExecution, ws *walkState, restage bool) {
 	for _, t := range lc.Tasks {
 		if t.Kind != methodassets.LifecycleTaskReview || t.Reviews == "" {
 			continue
@@ -4691,6 +4737,9 @@ func seedSentBackRounds(lc methodassets.Lifecycle, row projectstate.ActivityExec
 		}
 		ws.byTask[t.Reviews] = walkTaskPending
 		ws.feedback[t.Reviews] = roundSteer(latest)
+		if restage {
+			restageDownstream(lc, ws, t, false)
+		}
 	}
 	for _, t := range lc.Tasks {
 		if t.SendsBackTo == "" || ws.byTask[t.SendsBackTo] == walkTaskPassed {
@@ -4758,9 +4807,11 @@ func latestPassedAttempt(row projectstate.ActivityExecution, task projectstate.M
 // producedFromLedger is a seeded task's output as the ledger recorded it: the attempt that
 // passed and what it cited (attemptEvidence's two kinds, read back). It is what a review the
 // walk still has to run judges when its producer passed in an EARLIER execution of the
-// activity — the case the B12 fork makes ordinary: stp passes beside a construction that
-// then exhausts its variance budget, the activity exits with stpReview never decided, and the
-// re-run seeded stp passed with nothing in ws.produced, so its round cited an empty subject
+// activity — the case the B12 fork made ordinary (stp passed beside a construction that then
+// exhausted its variance budget, the activity exiting with stpReview never decided; since Task
+// 5.5 construction waits on stpReview, but any exit between a dispatch's pass and its review's
+// decision is the same case): the re-run seeded stp passed with nothing in ws.produced, so its
+// round cited an empty subject
 // and the store refused it ("empty subjectRef"), failing the re-run before it dispatched
 // anything (dct5 scenario execute-a-project-activity P6).
 func producedFromLedger(a projectstate.TaskAttempt) producedSubject {
@@ -4817,6 +4868,11 @@ func reopenAtSeed(ctx workflow.Context, in deliveryActivityInput, lc methodasset
 	judged := roundJudges(gate)
 	for _, id := range []string{gate.ID, string(judged)} {
 		ws.byTask[id] = walkTaskPending
+	}
+	// A re-opened gate restages what consumes it, as a live re-open does (a peer's design review
+	// re-opened for another component's plan blocker re-runs this activity's construction too).
+	if restageOnReopen(ctx) {
+		restageDownstream(lc, ws, gate, false)
 	}
 	// NO REVISION BUMP: the seed already holds the ledger's count (the rounds a gate has
 	// held, the attempts a dispatch has made), which is exactly the revision a live
@@ -8240,7 +8296,7 @@ func (wf *csWorkflows) openPlanDefectRound(
 	}
 	ws.feedback[string(roundJudges(t))] = note
 	workflow.GetLogger(ctx).Info("delivery.planDefect.sentBack", "activityId", in.ActivityID, "gate", gateID, "roundId", gate.roundID)
-	reopenJudgedPair(lc, ws, gateID)
+	reopenJudgedPair(lc, ws, gateID, restageOnReopen(ctx))
 	return nil
 }
 

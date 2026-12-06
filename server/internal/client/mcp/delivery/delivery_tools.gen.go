@@ -401,6 +401,7 @@ var contractFieldDescriptions = map[reflect.Type]map[string]string{
 		"reviewSetError":   "Why reviewSet is absent at this task's live gate: the review engine refused the proposal. It is a defect in the Manager's call or in the engine, never an operator error, and the gate itself is unaffected — Approve and SendBack work. Omitted when the engine answered or this task has no live gate.",
 		"reviews":          "For a review task, the dispatch task it judges — the pair a send-back re-opens. Omitted on a dispatch task.",
 		"revisions":        "Oldest first. A dispatch task and the review task that judges it share revision numbers.",
+		"waitsOn":          "The task ids this one starts only after, WITHOUT consuming their output: an ordering-only edge. It schedules exactly like dependsOn, but re-opening an awaited task does not make this one stale (construction waits on the test plan's review and is built against the contract, not the plan). Empty when the task has none.",
 	},
 	reflect.TypeFor[mgr.ActivityView](): {
 		"componentId": "The architecture component this activity builds. Omitted for an activity with none (the system test plan, system testing).",

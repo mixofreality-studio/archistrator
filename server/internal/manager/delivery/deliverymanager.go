@@ -10304,7 +10304,7 @@ func deriveTaskViews(lc methodassets.Lifecycle, attempts []projectstate.TaskAtte
 		}
 		if s == "" {
 			s = taskPending
-			for _, dep := range t.DependsOn {
+			for _, dep := range scheduledAfter(t) {
 				if stateOf(dep) != taskPassed {
 					s = taskLocked // rule 9
 					break
@@ -10915,7 +10915,7 @@ func activityViewFrom(activityID ActivityID, item projectstate.ActivityItem, typ
 	for _, t := range lc.Tasks {
 		view.Tasks = append(view.Tasks, ActivityTaskView{
 			ID: t.ID, Kind: ActivityTaskKind(t.Kind), Title: t.Title, LifecyclePhaseID: t.Phase,
-			DependsOn: append([]string{}, t.DependsOn...), Reviews: strPtrOrNil(t.Reviews),
+			DependsOn: append([]string{}, t.DependsOn...), WaitsOn: append([]string{}, t.WaitsOn...), Reviews: strPtrOrNil(t.Reviews),
 			State: ActivityTaskState(states[t.ID]), Revisions: revisionViews(revisions[t.ID]),
 		})
 	}
@@ -11193,6 +11193,13 @@ func artifactKindForTask(lc methodassets.Lifecycle, taskID string) (ArtifactKind
 		return 0, false
 	}
 	return ArtifactKind(kind), true
+}
+
+// scheduledAfter is every task t starts only after: its inputs (dependsOn) and its ordering-only
+// edges (waitsOn). The walk and the derived task view schedule by both; staleness follows
+// dependsOn alone.
+func scheduledAfter(t methodassets.LifecycleTask) []string {
+	return slices.Concat(t.DependsOn, t.WaitsOn)
 }
 
 func lifecycleTaskByID(lc methodassets.Lifecycle, taskID string) (methodassets.LifecycleTask, bool) {

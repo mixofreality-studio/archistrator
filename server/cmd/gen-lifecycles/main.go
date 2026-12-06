@@ -140,6 +140,11 @@ func checkTaskStrings(lifecycleType string, task methodassets.LifecycleTask) err
 			return err
 		}
 	}
+	for _, w := range task.WaitsOn {
+		if err := checkEmittedString(lifecycleType, "waitsOn", w); err != nil {
+			return err
+		}
+	}
 	return nil
 }
 
@@ -206,8 +211,13 @@ export interface LifecycleTaskDef {
   title: string;
   /** The {@link LifecyclePhaseDef.id} this task belongs to. */
   phase: string;
-  /** Ids of the tasks this one waits on. Tasks are in authored order: the trunk comes first. */
+  /** Ids of the tasks whose output this one consumes. Tasks are in authored order: trunk first. */
   dependsOn: readonly string[];
+  /**
+   * Ids of the tasks this one starts only after WITHOUT consuming their output: an ordering-only
+   * edge. It schedules like dependsOn, but re-opening an awaited task does not make this one stale.
+   */
+  waitsOn?: readonly string[];
   /** A dispatch and the review that judges it revise ONE artifact together: they share this. */
   revisionGroup: string;
   /** Review only: the dispatch task it judges. A send-back re-opens that pair. */
@@ -281,13 +291,13 @@ func writeLifecycle(b *strings.Builder, l methodassets.Lifecycle) error {
 const memberIndent = "        "
 
 func writeTask(b *strings.Builder, task methodassets.LifecycleTask) error {
-	deps := make([]string, len(task.DependsOn))
-	for i, d := range task.DependsOn {
-		deps[i] = tsString(d)
+	depsLine, err := idsLine(task.ID, "dependsOn", task.DependsOn)
+	if err != nil {
+		return err
 	}
-	depsLine := memberIndent + "dependsOn: [" + strings.Join(deps, ", ") + "],"
-	if n := utf8.RuneCountInString(depsLine); n > prettierPrintWidth {
-		return fmt.Errorf("task %q: its dependsOn line is %d characters; prettier would break that array one id per line and this generator does not — teach writeTask that form before shipping a task this wide", task.ID, n)
+	waitsLine, err := idsLine(task.ID, "waitsOn", task.WaitsOn)
+	if err != nil {
+		return err
 	}
 
 	b.WriteString("      {\n")
@@ -296,6 +306,10 @@ func writeTask(b *strings.Builder, task methodassets.LifecycleTask) error {
 	writeProp(b, memberIndent, "title", tsString(task.Title))
 	writeProp(b, memberIndent, "phase", tsString(task.Phase))
 	b.WriteString(depsLine + "\n")
+	if len(task.WaitsOn) > 0 {
+		// Optional: under exactOptionalPropertyTypes an absent key is not an empty array.
+		b.WriteString(waitsLine + "\n")
+	}
 	writeProp(b, memberIndent, "revisionGroup", tsString(revisionGroupOf(task)))
 	writeOptionalProp(b, "reviews", task.Reviews)
 	writeOptionalProp(b, "command", task.Command)
@@ -303,6 +317,19 @@ func writeTask(b *strings.Builder, task methodassets.LifecycleTask) error {
 	writeOptionalProp(b, "artifactKind", task.ArtifactKind)
 	b.WriteString("      },\n")
 	return nil
+}
+
+// idsLine is a task's id array property on one line, as prettier prints it when it fits.
+func idsLine(taskID, key string, ids []string) (string, error) {
+	quoted := make([]string, len(ids))
+	for i, d := range ids {
+		quoted[i] = tsString(d)
+	}
+	line := memberIndent + key + ": [" + strings.Join(quoted, ", ") + "],"
+	if n := utf8.RuneCountInString(line); n > prettierPrintWidth {
+		return "", fmt.Errorf("task %q: its %s line is %d characters; prettier would break that array one id per line and this generator does not — teach writeTask that form before shipping a task this wide", taskID, key, n)
+	}
+	return line, nil
 }
 
 // revisionGroupOf is the artifact a task revises: a review revises the artifact of

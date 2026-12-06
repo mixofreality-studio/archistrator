@@ -494,6 +494,8 @@ export interface components {
       revisions: components['schemas']['DeliveryTaskRevisionView'][];
       state: components['schemas']['DeliveryActivityTaskState'];
       title: string;
+      /** @description The task ids this one starts only after, WITHOUT consuming their output: an ordering-only edge. It schedules exactly like dependsOn, but re-opening an awaited task does not make this one stale (construction waits on the test plan's review and is built against the contract, not the plan). Empty when the task has none. */
+      waitsOn: string[];
     };
     /** @enum {integer} */
     DeliveryActivityType: 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11;

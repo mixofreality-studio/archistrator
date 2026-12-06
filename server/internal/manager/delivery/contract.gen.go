@@ -123,6 +123,7 @@ type ActivityTaskView struct {
 	Title            string             `json:"title"`
 	LifecyclePhaseID string             `json:"phase"`
 	DependsOn        []string           `json:"dependsOn"`
+	WaitsOn          []string           `json:"waitsOn"`
 	Reviews          *string            `json:"reviews,omitempty"`
 	State            ActivityTaskState  `json:"state"`
 	Revisions        []TaskRevisionView `json:"revisions"`

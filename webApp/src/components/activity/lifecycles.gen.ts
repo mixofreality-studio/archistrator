@@ -54,8 +54,13 @@ export interface LifecycleTaskDef {
   title: string;
   /** The {@link LifecyclePhaseDef.id} this task belongs to. */
   phase: string;
-  /** Ids of the tasks this one waits on. Tasks are in authored order: the trunk comes first. */
+  /** Ids of the tasks whose output this one consumes. Tasks are in authored order: trunk first. */
   dependsOn: readonly string[];
+  /**
+   * Ids of the tasks this one starts only after WITHOUT consuming their output: an ordering-only
+   * edge. It schedules like dependsOn, but re-opening an awaited task does not make this one stale.
+   */
+  waitsOn?: readonly string[];
   /** A dispatch and the review that judges it revise ONE artifact together: they share this. */
   revisionGroup: string;
   /** Review only: the dispatch task it judges. A send-back re-opens that pair. */
@@ -338,26 +343,6 @@ export const LIFECYCLES: readonly LifecycleDef[] = [
         reviews: 'detailedDesign',
       },
       {
-        id: 'construction',
-        kind: 'dispatch',
-        title: 'Construction',
-        phase: 'construction',
-        dependsOn: ['designReview'],
-        revisionGroup: 'construction',
-        command: 'service-construction',
-        workerClass: 'junior-developer',
-        artifactKind: 'Construction',
-      },
-      {
-        id: 'codeReview',
-        kind: 'review',
-        title: 'Code Review',
-        phase: 'construction',
-        dependsOn: ['construction'],
-        revisionGroup: 'construction',
-        reviews: 'construction',
-      },
-      {
         id: 'stp',
         kind: 'dispatch',
         title: 'Test Plan',
@@ -376,6 +361,27 @@ export const LIFECYCLES: readonly LifecycleDef[] = [
         dependsOn: ['stp'],
         revisionGroup: 'stp',
         reviews: 'stp',
+      },
+      {
+        id: 'construction',
+        kind: 'dispatch',
+        title: 'Construction',
+        phase: 'construction',
+        dependsOn: ['designReview'],
+        waitsOn: ['stpReview'],
+        revisionGroup: 'construction',
+        command: 'service-construction',
+        workerClass: 'junior-developer',
+        artifactKind: 'Construction',
+      },
+      {
+        id: 'codeReview',
+        kind: 'review',
+        title: 'Code Review',
+        phase: 'construction',
+        dependsOn: ['construction'],
+        revisionGroup: 'construction',
+        reviews: 'construction',
       },
       {
         id: 'integration',
@@ -481,26 +487,6 @@ export const LIFECYCLES: readonly LifecycleDef[] = [
         reviews: 'detailedDesign',
       },
       {
-        id: 'construction',
-        kind: 'dispatch',
-        title: 'Construction',
-        phase: 'construction',
-        dependsOn: ['designReview'],
-        revisionGroup: 'construction',
-        command: 'frontend-construction',
-        workerClass: 'junior-developer',
-        artifactKind: 'Construction',
-      },
-      {
-        id: 'codeReview',
-        kind: 'review',
-        title: 'Code Review',
-        phase: 'construction',
-        dependsOn: ['construction'],
-        revisionGroup: 'construction',
-        reviews: 'construction',
-      },
-      {
         id: 'stp',
         kind: 'dispatch',
         title: 'Flows',
@@ -519,6 +505,27 @@ export const LIFECYCLES: readonly LifecycleDef[] = [
         dependsOn: ['stp'],
         revisionGroup: 'stp',
         reviews: 'stp',
+      },
+      {
+        id: 'construction',
+        kind: 'dispatch',
+        title: 'Construction',
+        phase: 'construction',
+        dependsOn: ['designReview'],
+        waitsOn: ['stpReview'],
+        revisionGroup: 'construction',
+        command: 'frontend-construction',
+        workerClass: 'junior-developer',
+        artifactKind: 'Construction',
+      },
+      {
+        id: 'codeReview',
+        kind: 'review',
+        title: 'Code Review',
+        phase: 'construction',
+        dependsOn: ['construction'],
+        revisionGroup: 'construction',
+        reviews: 'construction',
       },
       {
         id: 'integration',

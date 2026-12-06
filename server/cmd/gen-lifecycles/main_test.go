@@ -238,3 +238,34 @@ func TestWriteProp_MeasuresCharactersNotBytes(t *testing.T) {
 		t.Errorf("a 101-character line was not broken:\n%q\nwant\n%q", b.String(), want)
 	}
 }
+
+// waitsOn (an ordering-only edge, method-assets Task 5.5) is emitted after dependsOn when a task has
+// one, and omitted otherwise (an optional property under exactOptionalPropertyTypes); the pinned data's
+// construction carries it.
+func TestRender_EmitsWaitsOn(t *testing.T) {
+	var b strings.Builder
+	task := methodassets.LifecycleTask{ID: "build", Kind: methodassets.LifecycleTaskDispatch, Title: "B", Phase: "p",
+		DependsOn: []string{"designReview"}, WaitsOn: []string{"stpReview"}}
+	if err := writeTask(&b, task); err != nil {
+		t.Fatal(err)
+	}
+	if want := "        dependsOn: ['designReview'],\n        waitsOn: ['stpReview'],\n"; !strings.Contains(b.String(), want) {
+		t.Errorf("the task renders\n%s\nwant it to carry\n%s", b.String(), want)
+	}
+	b.Reset()
+	task.WaitsOn = nil
+	if err := writeTask(&b, task); err != nil || strings.Contains(b.String(), "waitsOn") {
+		t.Errorf("a task with no waitsOn renders it anyway (%v):\n%s", err, b.String())
+	}
+	got, err := render(methodassets.Lifecycles())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(got, "waitsOn: ['stpReview'],") || !strings.Contains(got, "waitsOn?: readonly string[];") {
+		t.Error("the pinned lifecycles render no waitsOn for construction, or its type")
+	}
+	bad := methodassets.Lifecycle{Type: "f", Tasks: []methodassets.LifecycleTask{{ID: "a", WaitsOn: []string{"x\ty"}}}}
+	if err := checkEmittedStrings([]methodassets.Lifecycle{bad}); err == nil || !strings.Contains(err.Error(), "waitsOn") {
+		t.Errorf("a waitsOn entry with a tab must be refused naming the field, got %v", err)
+	}
+}
