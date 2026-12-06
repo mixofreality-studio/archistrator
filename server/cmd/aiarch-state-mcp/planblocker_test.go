@@ -380,3 +380,42 @@ func assertNoPrefixClaimsAFamily(t *testing.T) {
 		}
 	}
 }
+
+// The stp's lifecycle carries a send-back route (stp.sendsBackTo designReview), yet reportPlanDefect
+// from the stp is refused: that route re-opens the detailed design, and only an admitted plan blocker
+// may take it (preflight F-16). Integration's route re-opens the plan, so its report is admitted.
+func TestReportPlanDefect_RefusedFromStp(t *testing.T) {
+	r := blockedRig(t, "C-list-ruling-engine:stp:5")
+	if err := r.record(r.plan(t)); err != nil {
+		t.Fatal(err)
+	}
+	lc, ok := methodassets.LifecycleFor("service")
+	if !ok {
+		t.Fatal("no service lifecycle")
+	}
+	for _, task := range lc.Tasks {
+		if task.ID == "stp" && task.SendsBackTo == "" {
+			t.Fatal("the stp declares no send-back route: the case proves nothing")
+		}
+	}
+	scenario := bindingsOf(t, r.plan(t))[0].(map[string]any)["scenario"].(string)
+	in := reportPlanDefectInput{Contract: planKey, Scenarios: []string{scenario}, Reason: "the binding contradicts the contract"}
+	if err := r.s.reportPlanDefect(in); err == nil || !strings.Contains(err.Error(), `no test plan for task "stp" to send back to`) {
+		t.Fatalf("reportPlanDefect from the stp must be refused, got %v", err)
+	}
+	r.s.TaskID = "integration"
+	t.Setenv(envRevision, "C-list-ruling-engine:integration:1")
+	if err := r.s.reportPlanDefect(in); err != nil {
+		t.Fatalf("integration's report must still be admitted: %v", err)
+	}
+	for _, tc := range []struct {
+		task string
+		want bool
+	}{{"integration", true}, {"stp", false}, {"construction", false}} {
+		for _, task := range lc.Tasks {
+			if task.ID == tc.task && projectstate.ReopensTestPlan(lc, task) != tc.want {
+				t.Errorf("ReopensTestPlan(%s) = %v, want %v", tc.task, !tc.want, tc.want)
+			}
+		}
+	}
+}

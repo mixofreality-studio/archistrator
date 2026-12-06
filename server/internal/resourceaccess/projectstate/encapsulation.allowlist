@@ -597,6 +597,10 @@ ReviewGateOf
 IsTestPlanTask
 AttributeOwned
 AttribContract
+# ReopensTestPlan (Task 5.7, preflight F-16): whether a task's send-back route re-opens a test
+# plan. aiarch-state-mcp's reportPlanDefect admission and the delivery Manager's GenerationRefused
+# route are keyed by it, so the verb and the Manager cannot key the route differently.
+ReopensTestPlan
 StampUpstreamRuleRefs
 UpstreamDefect
 UnrealizableNode

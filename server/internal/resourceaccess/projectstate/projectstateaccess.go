@@ -6375,6 +6375,28 @@ func IsTestPlanTask(t methodassets.LifecycleTask) bool {
 	return t.Kind == methodassets.LifecycleTaskDispatch && t.ArtifactKind == lifecycleArtifactSTP
 }
 
+// ReopensTestPlan reports whether t's send-back route re-opens a test plan: its sendsBackTo gate
+// judges a task that drafts one. Integration's route does (sendsBackTo stpReview); the stp's own
+// does not (sendsBackTo designReview re-opens the detailed design), and only an admitted plan
+// blocker takes that one. The two generic send-back paths — a reported plan defect and a refused
+// plan's generation — are keyed by it (preflight F-16).
+func ReopensTestPlan(lc methodassets.Lifecycle, t methodassets.LifecycleTask) bool {
+	if t.SendsBackTo == "" {
+		return false
+	}
+	for _, gate := range lc.Tasks {
+		if gate.ID != t.SendsBackTo || gate.Reviews == "" {
+			continue
+		}
+		for _, judged := range lc.Tasks {
+			if judged.ID == gate.Reviews {
+				return IsTestPlanTask(judged)
+			}
+		}
+	}
+	return false
+}
+
 // RouteByOwner is where a finding owned by o is routed when the test plan of the contract self
 // reports it as a blocker (SPEC §9):
 //

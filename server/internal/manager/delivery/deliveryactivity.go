@@ -18,6 +18,7 @@ import (
 
 	fweng "github.com/mixofreality-studio/archistrator-platform/framework-go/engine"
 	fwmanager "github.com/mixofreality-studio/archistrator-platform/framework-go/manager"
+	"github.com/mixofreality-studio/archistrator-platform/framework-go/testplan"
 	methodassets "github.com/mixofreality-studio/archistrator-platform/method-assets"
 
 	"github.com/mixofreality-studio/archistrator/server/internal/engine/intervention"
@@ -1523,7 +1524,7 @@ func (wf *csWorkflows) endOnGenerationRefused(
 ) (producedSubject, error) {
 	wf.reofferDeferred(ctx, tc, deferred)
 	reason, detail := projectstate.UpstreamDesignDefect, generationRefusedDetail(refused)
-	if refusesTestPlan(refused) && tc.Task.SendsBackTo != "" &&
+	if refusesTestPlan(refused) && projectstate.ReopensTestPlan(tc.Lifecycle, tc.Task) &&
 		workflow.GetVersion(ctx, changeGenerationRefusedRoute, workflow.DefaultVersion, 1) >= 1 &&
 		workflow.GetVersion(ctx, changePlanDefectRoute, workflow.DefaultVersion, 1) >= 1 {
 		subject, routed, err := wf.sendRefusedPlanBack(ctx, tc, attemptID, obs, refused)
@@ -8090,7 +8091,7 @@ func (wf *csWorkflows) judgePlanDefectReport(
 	ctx workflow.Context, tc taskContext, attemptID string, obs csPipelineObservation,
 ) csPipelineObservation {
 	delete(tc.State.planDefects, tc.Task.ID)
-	if obs.Phase == PipelineSucceeded || tc.Task.SendsBackTo == "" ||
+	if obs.Phase == PipelineSucceeded || !projectstate.ReopensTestPlan(tc.Lifecycle, tc.Task) ||
 		workflow.GetVersion(ctx, changePlanDefectRoute, workflow.DefaultVersion, 1) < 1 {
 		return obs
 	}
@@ -8637,10 +8638,23 @@ func admitWriteRefusal(
 	if reason != "" {
 		return nil, reason
 	}
+	note, marker := writeRefusalNote(activity, task.ID, attemptID, defect, wire), "[write refusal "+attemptID+"]"
+	if contract, isContract := strings.CutPrefix(wire, contractOwnerPrefix); isContract {
+		// Another component's detailed design owns the refusal (Task 5.6 ends it "not routed"; SPEC
+		// §9 routes it): RouteByOwner re-opens that component's design review and parks this task.
+		peer, ok := projectstate.RouteByOwner("", testplan.DetailedDesign{Component: contract}).(*projectstate.ReopenPeerDesign)
+		if !ok {
+			return nil, "the owner of " + wire + " routes nowhere"
+		}
+		return peerDesignAdmission(main, activity, task, attemptID, peer.Component, peer.Park, note, marker)
+	}
 	kind, _ := projectstate.ArtifactKindFromWireName(wire)
-	return slotAdmission(main, activity, task, attemptID, kind,
-		writeRefusalNote(activity, task.ID, attemptID, defect, wire), "[write refusal "+attemptID+"]")
+	return slotAdmission(main, activity, task, attemptID, kind, note, marker)
 }
+
+// contractOwnerPrefix is how a write refusal names a finding another component's detailed design owns:
+// "serviceContracts.<contract>" (aiarch-state-mcp refusalOwner).
+const contractOwnerPrefix = "serviceContracts."
 
 // slotAdmission is the round that re-opens the one gate judging a committed design slot for a task of
 // activity, pure over main, or why there is none: the slot is committed on main, exactly one gate of
@@ -8753,7 +8767,7 @@ func writeRefusalOwner(defect *agenticjob.WriteRefused) (string, string) {
 	if len(owners) != 1 {
 		return "", "the refusal's findings are owned by " + strconv.Itoa(len(owners)) + " design slots (" + strings.Join(owners, ", ") + "), not one"
 	}
-	if _, ok := projectstate.ArtifactKindFromWireName(owners[0]); !ok {
+	if _, ok := projectstate.ArtifactKindFromWireName(owners[0]); !ok && !strings.HasPrefix(owners[0], contractOwnerPrefix) {
 		return "", "the finding's owner " + owners[0] + " is not a design slot"
 	}
 	return owners[0], ""

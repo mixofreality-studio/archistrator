@@ -993,13 +993,16 @@ func (s *Session) reportPlanDefect(in reportPlanDefectInput) error {
 
 // planDefectRouteDeclared refuses a report from a task whose lifecycle has no route back to a
 // plan, such as an integration activity sharing the command: there, the component is what to fix.
+// The route must re-open a TEST PLAN (projectstate.ReopensTestPlan): the stp's own send-back route
+// re-opens the detailed design, and only an admitted plan blocker may take it (SPEC §9, preflight
+// F-16), so a plan cannot escape a finding it owns through this verb.
 func planDefectRouteDeclared(p *projectstate.Project, activity, task string) error {
 	lc, err := projectstate.ActivityLifecycle(p, activity)
 	if err != nil {
 		return err
 	}
 	for _, t := range lc.Tasks {
-		if t.ID == task && t.SendsBackTo != "" {
+		if t.ID == task && projectstate.ReopensTestPlan(lc, t) {
 			return nil
 		}
 	}
