@@ -182,7 +182,9 @@ func TestRestage_FreshRunRestagesAPassThatPredatesTheDesignsReopen(t *testing.T)
 	}
 	blocker := pbReport(ref, "sendBackToDesign", map[string]any{"component": "todoListAccess"})
 	blocker["revision"], blocker["id"] = varActivity+":stp:2", varActivity+":stp:2:todoListAccess"
-	url := branchRepo(t, varActivity, pbBlockingRecall, map[string]any{
+	// The first walk's plan fills the branch's form (the design it passes construction against), so the
+	// plan is current until the design's re-open: only that makes it stale.
+	url := branchRepo(t, varActivity, currentPlans(t, pbBlockingRecall), map[string]any{
 		"checkRuns": []map[string]any{pdRun(1)}, "planDefects": []map[string]any{pdReport(1, baseline)},
 		"planBlockers": []map[string]any{blocker},
 	})

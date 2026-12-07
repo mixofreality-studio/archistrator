@@ -2823,11 +2823,16 @@ func (wf *csWorkflows) walkTasks(
 	// whether or not anyone is left to receive it.
 	results := workflow.NewBufferedChannel(ctx, len(lc.Tasks))
 	inflight := 0
+	staleChecked := map[int64]bool{}
 	for {
 		// Before readyTasks, and so before the finalize check below: a settled send-back makes
 		// the plan's pair ready, and a released hold makes the held task ready.
 		if err := wf.settleHeldTasks(ctx, in, lc, ws, state); err != nil {
 			return wf.failWalk(ctx, in, state, "plan-defect send-back", err)
+		}
+		// A stale own plan is re-filled before anything scheduled after its review runs against it.
+		if err := wf.restageOwnStalePlan(ctx, in, lc, ws, staleChecked); err != nil {
+			return wf.failWalk(ctx, in, state, "stale test plan", err)
 		}
 		for _, t := range readyTasks(lc, ws) {
 			ws.byTask[t.ID] = walkTaskRunning
@@ -2854,6 +2859,11 @@ func (wf *csWorkflows) walkTasks(
 		}
 		ws.byTask[d.taskID] = d.state
 		ws.closeInbox(workflow.GetLogger(ctx), d.taskID)
+		if d.state == walkTaskPassed && d.taskID == projectstate.ReviewGateOf(lc, "DetailedDesign") {
+			if err := wf.restagePeerStalePlans(ctx, in); err != nil {
+				return wf.failWalk(ctx, in, state, d.taskID, err)
+			}
+		}
 		if d.state == walkTaskExited {
 			// The task's own supervision reached a terminal for the WHOLE activity and recorded
 			// it. Returning nil — not an error — is what the retired supervision loop did for the
@@ -9775,4 +9785,198 @@ func (wf *csWorkflows) railEnabled(ctx workflow.Context, projectID ProjectID) bo
 	}
 	ref, ok := wf.projectRepo(ctx, projectID)
 	return !ok || !isGitLocalVenue(projectID, ref)
+}
+
+// ---------------------------------------------------------------------------
+// STALE TEST PLANS ACROSS ACTIVITIES (test-plan redesign Task 6.11, fix round 2)
+//
+// A recorded plan fills one form of its contract. A design amendment that changes the form (the
+// component's own, or a Manager's that re-derives its machine clients' contracts) leaves the plan
+// stale: its holes no longer match. The state tool's write gate lets the amendment through
+// (aiarch-state-mcp applyStalePlanDowngrades) on the promise that the plan's re-fill is owed by a
+// restaged stp. The walk keeps that promise:
+//
+//   - its own plan: before the walk dispatches a task scheduled after the plan's review (construction,
+//     integration) it asks whether the plan its branch holds is stale (projectstate.StalePlans, carried
+//     by the read's envelope), and if so re-opens the stp/stpReview pair at the next revision, so the
+//     plan is re-filled before anything is built or run against it. The seeded first pass of a fresh
+//     run takes the same check, so an activity seeded with a stale plan restages its stp;
+//   - a peer's plan: when this activity's design review passes, every plan its branch makes stale that
+//     main does not (the amendment's own effect) belongs to another activity. A finished one would keep a
+//     pass built on the old form, so the walk refuses to go on (the 5.5 posture: refuse rather than
+//     silently invalidate finished work; the operator decides). An unfinished one is re-opened at its
+//     plan review through the same child walk the scope-change rail starts.
+//
+// changeStalePlanRestage fences both: a history recorded before it never read for stale plans.
+// Deploying it needs a workflow drain.
+// ---------------------------------------------------------------------------
+
+// restagedMark is the key of the walk's stale-plan record that says it already restaged the stp once
+// (no plan-review revision is negative).
+const restagedMark int64 = -1
+
+// changeStalePlanRestage is the version marker of the stale-plan restage.
+const changeStalePlanRestage = "tpr611-stale-plan-restage"
+
+// planReviewOf is the review task that judges the lifecycle's test plan (stpReview), "" for none.
+func planReviewOf(lc methodassets.Lifecycle) string {
+	for _, d := range lc.Tasks {
+		if !projectstate.IsTestPlanTask(d) {
+			continue
+		}
+		for _, r := range lc.Tasks {
+			if r.Kind == methodassets.LifecycleTaskReview && r.Reviews == d.ID {
+				return r.ID
+			}
+		}
+	}
+	return ""
+}
+
+// restageOwnStalePlan re-opens the plan's review pair when a task scheduled after it is ready and the
+// activity's own plan (on its branch) is stale. checked holds the plan-review revisions already asked
+// about, so the walk reads once per revision. The walk restages once: a plan still stale after the
+// restaged stp passed again (its gate, rule:tp at full severity, is the plan's authority) is logged,
+// not looped on.
+func (wf *csWorkflows) restageOwnStalePlan(
+	ctx workflow.Context, in deliveryActivityInput, lc methodassets.Lifecycle, ws *walkState, checked map[int64]bool,
+) error {
+	review := planReviewOf(lc)
+	if review == "" || ws.byTask[review] != walkTaskPassed || checked[ws.revision[review]] {
+		return nil
+	}
+	if !slices.ContainsFunc(readyTasks(lc, ws), func(t methodassets.LifecycleTask) bool {
+		return slices.Contains(scheduledAfter(t), review)
+	}) {
+		return nil
+	}
+	checked[ws.revision[review]] = true
+	if workflow.GetVersion(ctx, changeStalePlanRestage, workflow.DefaultVersion, 1) < 1 {
+		return nil
+	}
+	branch, err := wf.readActivityBranchProject(ctx, in)
+	if err != nil {
+		return err
+	}
+	stale := projectstate.StalePlans(&branch, projectstate.ComponentContracts(&branch, in.Activity.ComponentID))
+	if len(stale) == 0 {
+		return nil
+	}
+	if checked[restagedMark] {
+		// The restaged stp passed again, and its gate (rule:tp, at full severity) is the plan's
+		// authority: the walk restages once and does not go round again.
+		workflow.GetLogger(ctx).Warn("delivery.stalePlan.stillStale", "activityId", in.ActivityID, "plans", strings.Join(stale, ","))
+		return nil
+	}
+	checked[restagedMark] = true
+	workflow.GetLogger(ctx).Info("delivery.stalePlan.restaged", "activityId", in.ActivityID, "plans", strings.Join(stale, ","))
+	reopenJudgedPair(lc, ws, review, restageOnReopen(ctx))
+	return nil
+}
+
+// peerStalePlans answers the plans of other activities this activity's passed design makes stale:
+// refused names a finished activity's plan (its pass would go stale), and reopen lists the unfinished
+// ones to re-open at their plan review.
+func peerStalePlans(main, branch *projectstate.Project, componentID string) (reopen []ActivityID, refused string) {
+	own := projectstate.ComponentContracts(branch, componentID)
+	already := projectstate.StalePlans(main, nil)
+	for _, c := range projectstate.StalePlans(branch, nil) {
+		if slices.Contains(own, c) || slices.Contains(already, c) {
+			continue
+		}
+		target, reason := planActivity(main, c)
+		if reason != "" {
+			return nil, "plan " + c + " goes stale: " + reason
+		}
+		if target == "" {
+			continue // no activity of the committed list drafts it yet: its first draft fills the new form
+		}
+		if row, held := main.ActivityExecution[string(target)]; held && projectstate.CoarsePhaseFor(row, nil) == projectstate.ActivityConstructionDone {
+			return nil, "this design makes the test plan of " + c + " stale, and activity " + string(target) +
+				" already passed against the old form: re-opening it would leave its pass stale, so the amendment is held for the operator"
+		}
+		if !slices.Contains(reopen, target) {
+			reopen = append(reopen, target)
+		}
+	}
+	return reopen, ""
+}
+
+// planActivity is the activity that drafts plan c: the acceptance plan's (the activity whose lifecycle
+// is the acceptance test plan's), else the one building the component owning contract c. "" with no
+// reason when no activity of the committed list drafts the acceptance plan.
+func planActivity(main *projectstate.Project, c string) (ActivityID, string) {
+	if c != testplan.AcceptanceKey {
+		sc, ok := main.ServiceContracts[c]
+		if !ok {
+			return "", "main records no contract " + c
+		}
+		return contractActivity(main, c, sc)
+	}
+	_, list, ok := committedPlanInputs(*main)
+	if !ok {
+		return "", ""
+	}
+	for _, a := range list.Activities {
+		if _, variant, err := projectstate.ClassifyActivity(a.Name, a.WorkerClass, false, ""); err == nil && variant == projectstate.TestVariantAcceptancePlan {
+			return ActivityID(a.Name), ""
+		}
+	}
+	return "", ""
+}
+
+// restagePeerStalePlans runs peerStalePlans when this activity's design review has passed: a refusal
+// is returned (the walk fails, for the operator), and each unfinished activity is re-opened at its
+// plan review by a child walk the parent does not wait for. A peer already running is left to its own
+// check (restageOwnStalePlan) and logged.
+func (wf *csWorkflows) restagePeerStalePlans(ctx workflow.Context, in deliveryActivityInput) error {
+	if workflow.GetVersion(ctx, changeStalePlanRestage, workflow.DefaultVersion, 1) < 1 {
+		return nil
+	}
+	main, err := wf.readProject(ctx, in.ProjectID)
+	if err != nil {
+		return err
+	}
+	branch, err := wf.readActivityBranchProject(ctx, in)
+	if err != nil {
+		return err
+	}
+	reopen, refused := peerStalePlans(&main, &branch, in.Activity.ComponentID)
+	if refused != "" {
+		return fmt.Errorf("%s", refused)
+	}
+	for _, target := range reopen {
+		wf.reopenPeerPlanReview(ctx, in, main, target)
+	}
+	return nil
+}
+
+// reopenPeerPlanReview starts target's walk re-opened at its plan review, abandoned to run on its own.
+func (wf *csWorkflows) reopenPeerPlanReview(ctx workflow.Context, in deliveryActivityInput, main projectstate.Project, target ActivityID) {
+	log := workflow.GetLogger(ctx)
+	item, ok := committedActivityItem(main, string(target))
+	if !ok {
+		log.Warn("delivery.stalePlan.peerNotListed", "activityId", in.ActivityID, "target", target)
+		return
+	}
+	sel := dispatchSelectionFor(main, string(target), item)
+	lc, err := projectstate.ActivityLifecycle(&main, string(target))
+	if sel.Verdict != verdictDispatch || err != nil || planReviewOf(lc) == "" {
+		log.Warn("delivery.stalePlan.peerNotReopened", "activityId", in.ActivityID, "target", target, "reason", sel.BlockedReason)
+		return
+	}
+	cctx := workflow.WithChildOptions(ctx, workflow.ChildWorkflowOptions{
+		WorkflowID:        deliveryActivityWorkflowID(in.ProjectID, target),
+		ParentClosePolicy: enumspb.PARENT_CLOSE_POLICY_ABANDON,
+	})
+	note := "the design of " + string(in.ActivityID) + " changed the form of this activity's test plan: re-fill it (getTestPlanForm, checkTestPlan) and record it again"
+	child := workflow.ExecuteChildWorkflow(cctx, executionKindDeliveryActivity, deliveryActivityInput{
+		ProjectID: in.ProjectID, ActivityID: target, Activity: sel.Activity,
+		Reopen: &redraftSignal{TaskID: planReviewOf(lc), Feedback: &ReviewFeedback{Notes: note}},
+	})
+	if err := child.GetChildWorkflowExecution().Get(ctx, nil); err != nil {
+		log.Warn("delivery.stalePlan.peerReopenNotStarted", "activityId", in.ActivityID, "target", target, "err", err.Error())
+		return
+	}
+	log.Info("delivery.stalePlan.peerReopened", "activityId", in.ActivityID, "target", target)
 }

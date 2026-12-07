@@ -564,6 +564,9 @@ TemporalClientDep
 # belong to, which the Manager's admission judges the run by. Same category and callers.
 PlanHoleDigests
 PlanAnswersHole
+# StalePlans (Task 6.11 fix round 2): THE stale-plan computation, which the state tool's write policy
+# and the delivery walk (through the envelope) both read. Same category.
+StalePlans
 PlanDefectScenarios
 ActivityLifecycle
 # UpstreamRouteOf / UpstreamNode / UpstreamDefectID /

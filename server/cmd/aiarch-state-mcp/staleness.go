@@ -57,6 +57,7 @@ package main
 // whole-document) — so the in-loop and CI verdicts can never disagree.
 
 import (
+	"maps"
 	"slices"
 	"strings"
 	"time"
@@ -282,10 +283,10 @@ func applyStalePlanDowngrades(proj projectstate.Project, findings []methodcheck.
 	if len(candidates) == 0 {
 		return findings
 	}
-	stale := stalePlans(proj, candidates)
+	stale := projectstate.StalePlans(&proj, slices.Sorted(maps.Keys(candidates)))
 	out := slices.Clone(findings)
 	for i := range out {
-		if c, ok := planOf(i); ok && stale[c] {
+		if c, ok := planOf(i); ok && slices.Contains(stale, c) {
 			out[i].Severity = methodcheck.SeverityWarning
 			out[i].Message += stalePlanNote
 		}
@@ -304,35 +305,4 @@ func planOfSection(section string) (string, bool) {
 		return testplan.AcceptanceKey, true
 	}
 	return "", false
-}
-
-// stalePlans reports, of the named plans, those whose recorded formDigest is not the Digest of the
-// form the committed design derives now (or whose form no longer derives at all).
-func stalePlans(proj projectstate.Project, plans map[string]bool) map[string]bool {
-	out := map[string]bool{}
-	if proj.PhaseArtifacts == nil {
-		return out
-	}
-	raw, err := projectstate.EncodeProjectJSON(proj)
-	if err != nil {
-		return out
-	}
-	p, ok, err := methodcheck.DecodeProject(raw)
-	if err != nil || !ok {
-		return out
-	}
-	for c := range plans {
-		var digest string
-		switch rec, has := proj.PhaseArtifacts.TestPlan[c]; {
-		case has:
-			digest = rec.FormDigest
-		case c == testplan.AcceptanceKey && proj.PhaseArtifacts.AcceptancePlan != nil:
-			digest = proj.PhaseArtifacts.AcceptancePlan.FormDigest
-		default:
-			continue
-		}
-		form, err := testplan.Form(p, c)
-		out[c] = err != nil || form.Digest != digest
-	}
-	return out
 }

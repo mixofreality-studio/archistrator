@@ -78,7 +78,7 @@ func runValidate(args []string, out io.Writer) error {
 			filepath.Join(statePathPrefix, projectFile), *root)
 		return nil
 	}
-	findings, err := validateFindings(*root, ambient, hasAmbient)
+	findings, err := validateFindings(*root, ambient, hasAmbient, nil)
 	if err != nil {
 		return err
 	}
@@ -110,7 +110,12 @@ func methodcheckOptions() methodcheck.ValidateOptions {
 // checkout with no (or an empty) state document has nothing to validate: no findings,
 // no error, mirroring methodcheck.Check. Only surviving SeverityError findings fail a
 // gate; the callers (runValidate, the rule checks of the check runner) decide that.
-func validateFindings(root string, ambient projectstate.ArtifactKind, hasAmbient bool) ([]methodcheck.Finding, error) {
+//
+// stalePlansOwn, when set, applies the stale-plan policy of the write gate in whole-document mode
+// (applyStalePlanDowngrades, sparing the plan it names), so a document-scoped rule check agrees with
+// the write: a stale plan's own findings, whose re-fill its restaged stp owes, do not turn it red. nil
+// (the validate subcommand) keeps every finding at full severity.
+func validateFindings(root string, ambient projectstate.ArtifactKind, hasAmbient bool, stalePlansOwn *string) ([]methodcheck.Finding, error) {
 	path := filepath.Join(root, statePathPrefix, projectFile)
 	raw, err := os.ReadFile(path) //nolint:gosec // path is the caller's checkout root joined to a constant
 	if err != nil {
@@ -142,7 +147,11 @@ func validateFindings(root string, ambient projectstate.ArtifactKind, hasAmbient
 	if rerr != nil {
 		return nil, fmt.Errorf("the activity records cannot be checked against the checkout: %w", rerr)
 	}
-	return applyGateSeverityPoliciesTyped(proj, ambient, hasAmbient, append(findings, records...), typed), nil
+	out := applyGateSeverityPoliciesTyped(proj, ambient, hasAmbient, append(findings, records...), typed)
+	if stalePlansOwn != nil && !hasAmbient {
+		out = applyStalePlanDowngrades(proj, out, typed, *stalePlansOwn)
+	}
+	return out, nil
 }
 
 // logf writes one gate-log line, deliberately discarding the writer error: the log is

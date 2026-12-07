@@ -40,6 +40,7 @@ import (
 	"github.com/mixofreality-studio/archistrator-platform/framework-go-app-generator/devstack"
 	"github.com/mixofreality-studio/archistrator-platform/framework-go-projectmodel"
 	"github.com/mixofreality-studio/archistrator-platform/framework-go/methodcheck"
+	"github.com/mixofreality-studio/archistrator-platform/framework-go/testplan"
 	"github.com/mixofreality-studio/archistrator/server/internal/engine/review"
 	"github.com/mixofreality-studio/archistrator/server/internal/resourceaccess/projectstate"
 )
@@ -236,7 +237,7 @@ func (r checkRunner) runRule(ctx context.Context, c review.SpecCheck) CheckResul
 	done := make(chan outcome, 1)
 	scope := scopeOf(c)
 	go func() {
-		f, err := scopeFindings(r.root, scope, ambient, hasAmbient)
+		f, err := scopeFindings(r.root, scope, ambient, hasAmbient, stalePlanOwnOf(c))
 		done <- outcome{f, err}
 	}()
 	var o outcome
@@ -322,11 +323,22 @@ func scopeOf(c review.SpecCheck) ruleScope {
 	}
 }
 
-// scopeFindings is the findings a rule check of scope reads.
-func scopeFindings(root string, scope ruleScope, ambient projectstate.ArtifactKind, hasAmbient bool) ([]methodcheck.Finding, error) {
+// stalePlanOwnOf is the plan a document-scoped check of c spares from the stale-plan policy: the
+// acceptance plan for its own check (rule:atp), none for any other.
+func stalePlanOwnOf(c review.SpecCheck) string {
+	if c.ID == "rule:atp" {
+		return testplan.AcceptanceKey
+	}
+	return ""
+}
+
+// scopeFindings is the findings a rule check of scope reads. A document-scoped check applies the
+// write gate's stale-plan policy (sparing own), so it agrees with the write; a plan check (rule:tp:<c>)
+// judges its plan at full severity.
+func scopeFindings(root string, scope ruleScope, ambient projectstate.ArtifactKind, hasAmbient bool, own string) ([]methodcheck.Finding, error) {
 	switch v := scope.(type) {
 	case documentScope, contractScope:
-		return validateFindings(root, ambient, hasAmbient)
+		return validateFindings(root, ambient, hasAmbient, &own)
 	case planScope:
 		return planCheckFindings(root, v.contract)
 	}

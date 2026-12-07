@@ -7,10 +7,14 @@ package main
 
 import (
 	"encoding/json"
+	"slices"
 	"strings"
 	"testing"
 
+	"github.com/mixofreality-studio/archistrator-platform/framework-go/methodcheck"
 	"github.com/mixofreality-studio/archistrator-platform/framework-go/testplan"
+	"github.com/mixofreality-studio/archistrator-platform/framework-go/validate"
+	"github.com/mixofreality-studio/archistrator/server/internal/engine/review"
 	"github.com/mixofreality-studio/archistrator/server/internal/resourceaccess/projectstate"
 )
 
@@ -74,6 +78,7 @@ func TestRecordServiceContract_StalePlanDoesNotLockItsAmendment(t *testing.T) {
 	if downgraded == 0 {
 		t.Fatal("the amendment left the plan current: the case proves nothing")
 	}
+	assertDocumentChecksOnAStalePlan(t, r, raw)
 	r.as(t)
 	if err := r.record(r.plan(t)); err == nil || !strings.Contains(err.Error(), "STALE/missing") {
 		t.Errorf("the stale plan's own record must still be refused naming STALE/missing, got %v", err)
@@ -83,6 +88,32 @@ func TestRecordServiceContract_StalePlanDoesNotLockItsAmendment(t *testing.T) {
 	}
 	if status, log := runCheckOn(t, r.s.StateRoot, tpCheck(planKey)); status != checkFail || !strings.Contains(log, "STALE/missing") || strings.Contains(log, "re-fill is owed") {
 		t.Errorf("rule:tp:%s must still fail on the stale plan at full severity (status %s):\n%s", planKey, status, log)
+	}
+}
+
+// assertDocumentChecksOnAStalePlan holds the document-scoped checks over a document whose plan of planKey
+// is stale: the amending task's rule:project agrees with the write, and the built app's own gate
+// (pinned) stays strict.
+func assertDocumentChecksOnAStalePlan(t *testing.T, r planRig, raw []byte) {
+	t.Helper()
+	// The amending design task's own gate, rule:project (a document-scoped check), agrees with the write:
+	// it is not red on the stale plan, whose findings it logs as downgraded Warnings.
+	project := review.SpecCheck{ID: "rule:project", Kind: "rule", TimeoutSec: 120}
+	if status, log := runCheckOn(t, r.s.StateRoot, project); status != checkPass || !strings.Contains(log, "re-fill is owed") {
+		t.Errorf("rule:project must pass on the amendment, logging the stale plan as a Warning (status %s):\n%s", status, log)
+	}
+	// PINNED (EARMARK, Task 6.11 fix round 2 item 3): the built app's own Method gate (validate.Check,
+	// whose design verdict is GateFindings) stays strict, so a component's archCheck during construction
+	// or integration is red on another component's stale plan until that plan is re-filled. A GateRed
+	// whose only Errors are a peer's stale-plan findings is today charged to the agent like any other.
+	gate, err := validate.GateFindings(raw, methodcheck.ProjectSpec{SupportedSurfaces: methodcheckOptions().SupportedSurfaces})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !slices.ContainsFunc(gate, func(f methodcheck.Finding) bool {
+		return f.Severity == methodcheck.SeverityError && f.RuleID == "STALE" && strings.Contains(sectionOf(f), "phaseArtifacts.testPlan."+planKey)
+	}) {
+		t.Errorf("the built app's gate no longer holds the stale plan as an Error: the pinned behaviour changed, re-read the earmark")
 	}
 }
 

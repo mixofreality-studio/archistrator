@@ -107,7 +107,7 @@ const run028Root = "testdata/run028-architecture"
 
 func run028Errors(t *testing.T) []methodcheck.Finding {
 	t.Helper()
-	fs, err := validateFindings(run028Root, projectstate.KindSystem, true)
+	fs, err := validateFindings(run028Root, projectstate.KindSystem, true, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

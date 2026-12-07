@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/mixofreality-studio/archistrator-platform/framework-go/methodcheck"
 	"github.com/mixofreality-studio/archistrator-platform/framework-go/testplan"
 	"github.com/mixofreality-studio/archistrator-platform/framework-go/validate"
 
@@ -188,4 +189,28 @@ func isPlatform(o testplan.Owner) bool {
 func isArchitecture(o testplan.Owner) bool {
 	_, ok := o.(testplan.Architecture)
 	return ok
+}
+
+// currentPlans is mutate followed by every recorded plan's formDigest set to the form the mutated
+// document derives: the plans are the ones the stp would file for the mutated design, so the walk
+// does not restage them as stale (its stale-plan restage reads the digest).
+func currentPlans(t *testing.T, mutate func(map[string]any)) func(map[string]any) {
+	return func(top map[string]any) {
+		mutate(top)
+		raw, err := json.Marshal(top)
+		if err != nil {
+			t.Fatal(err)
+		}
+		p, _, err := methodcheck.DecodeProject(raw)
+		if err != nil {
+			t.Fatal(err)
+		}
+		pa, _ := top["phaseArtifacts"].(map[string]any)
+		plans, _ := pa["testPlan"].(map[string]any)
+		for key, plan := range plans {
+			if form, err := testplan.Form(p, key); err == nil {
+				plan.(map[string]any)["formDigest"] = form.Digest
+			}
+		}
+	}
 }
