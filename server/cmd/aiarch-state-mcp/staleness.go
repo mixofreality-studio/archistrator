@@ -57,9 +57,12 @@ package main
 // whole-document) — so the in-loop and CI verdicts can never disagree.
 
 import (
+	"slices"
+	"strings"
 	"time"
 
 	"github.com/mixofreality-studio/archistrator-platform/framework-go/methodcheck"
+	"github.com/mixofreality-studio/archistrator-platform/framework-go/testplan"
 	"github.com/mixofreality-studio/archistrator/server/internal/resourceaccess/projectstate"
 )
 
@@ -234,4 +237,102 @@ func applySlotScopeDowngradesTyped(ambient projectstate.ArtifactKind, findings [
 // slotScopeDowngradeNote names the slot that owns fixing a downgraded finding.
 func slotScopeDowngradeNote(owner string) string {
 	return " [downgraded to warning: pre-existing on the " + owner + " slot, which this session cannot write — fix via that slot's own amendment]"
+}
+
+// ---------------------------------------------------------------------------------
+// A STALE PLAN DOES NOT LOCK ITS OWN DESIGN. A recorded plan fills one form of its contract; when a
+// design amendment changes that form (a contract op gains a param), the plan's own findings turn
+// Error (STALE/missing at every new hole) until the plan is re-filled. Held at full severity by the
+// whole-document gate, they would refuse the very amendment that made them, and every other write,
+// before the plan can be re-filled: a deadlock. The re-fill is owed by the component's test-plan task
+// (stp), which re-opening its design review restages, so until then the stale plan's own findings
+// are Warnings for every write but the plan's own record. The plan's own record, its rule:tp check,
+// checkTestPlan and CI (validate.Check) never read this policy, so they still hold them as Errors.
+// ---------------------------------------------------------------------------------
+
+// stalePlanNote is appended to every finding the stale-plan policy downgrades.
+const stalePlanNote = " [downgraded to warning for this write: the plan fills an older form of its contract, which a design amendment changed; its re-fill is owed by the component's restaged test-plan task (stp), and the plan's own record, its rule:tp check and CI still hold it as an Error]"
+
+// applyStalePlanDowngrades downgrades to Warning each Error a recorded plan owns (Owner ThisPlan,
+// located in that plan by the whole-document gate) whose plan fills an older form than the committed
+// design derives: its formDigest is not the current form's Digest. own names the plan whose own
+// record the write is ("" for none); its findings keep their severity.
+func applyStalePlanDowngrades(proj projectstate.Project, findings []methodcheck.Finding, typed typedIndex, own string) []methodcheck.Finding {
+	planOf := func(i int) (string, bool) {
+		f := findings[i]
+		if f.Severity != methodcheck.SeverityError {
+			return "", false
+		}
+		t, ok := typed.at(i)
+		if !ok {
+			return "", false
+		}
+		if _, mine := t.Owner().(testplan.ThisPlan); !mine {
+			return "", false
+		}
+		c, ok := planOfSection(sectionOf(f))
+		return c, ok && c != own
+	}
+	candidates := map[string]bool{}
+	for i := range findings {
+		if c, ok := planOf(i); ok {
+			candidates[c] = true
+		}
+	}
+	if len(candidates) == 0 {
+		return findings
+	}
+	stale := stalePlans(proj, candidates)
+	out := slices.Clone(findings)
+	for i := range out {
+		if c, ok := planOf(i); ok && stale[c] {
+			out[i].Severity = methodcheck.SeverityWarning
+			out[i].Message += stalePlanNote
+		}
+	}
+	return out
+}
+
+// planOfSection is the plan a finding the whole-document gate located in a plan sits in (inPlan's
+// "phaseArtifacts.testPlan.<contract> ..." or "phaseArtifacts.acceptancePlan ...").
+func planOfSection(section string) (string, bool) {
+	if rest, ok := strings.CutPrefix(section, "phaseArtifacts.testPlan."); ok {
+		c, _, _ := strings.Cut(rest, " ")
+		return c, c != ""
+	}
+	if strings.HasPrefix(section, "phaseArtifacts.acceptancePlan ") {
+		return testplan.AcceptanceKey, true
+	}
+	return "", false
+}
+
+// stalePlans reports, of the named plans, those whose recorded formDigest is not the Digest of the
+// form the committed design derives now (or whose form no longer derives at all).
+func stalePlans(proj projectstate.Project, plans map[string]bool) map[string]bool {
+	out := map[string]bool{}
+	if proj.PhaseArtifacts == nil {
+		return out
+	}
+	raw, err := projectstate.EncodeProjectJSON(proj)
+	if err != nil {
+		return out
+	}
+	p, ok, err := methodcheck.DecodeProject(raw)
+	if err != nil || !ok {
+		return out
+	}
+	for c := range plans {
+		var digest string
+		switch rec, has := proj.PhaseArtifacts.TestPlan[c]; {
+		case has:
+			digest = rec.FormDigest
+		case c == testplan.AcceptanceKey && proj.PhaseArtifacts.AcceptancePlan != nil:
+			digest = proj.PhaseArtifacts.AcceptancePlan.FormDigest
+		default:
+			continue
+		}
+		form, err := testplan.Form(p, c)
+		out[c] = err != nil || form.Digest != digest
+	}
+	return out
 }

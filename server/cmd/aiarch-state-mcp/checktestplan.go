@@ -2,8 +2,9 @@ package main
 
 // checktestplan.go — checkTestPlan, the no-write dry run of a plan's record. The test engineer fills
 // the contract's plan form (getTestPlanForm), calls this until it reports nothing, then records the
-// fill once with recordPhaseArtifact. Without partial it is the plan gate and nothing else
-// (planGate, recordtestplan.go): recordPhaseArtifact calls the same function, so a fill this verb
+// fill once with recordPhaseArtifact. Without partial it is the plan's gate and nothing else
+// (gateFor, recordtestplan.go: the plan gate, and for the acceptance plan also the whole-document
+// gate and the vacuous refusal): recordPhaseArtifact calls the same function, so a fill this verb
 // passes is one the record admits, and a finding it reports is the one the record refuses with. With
 // partial, the holes not filled yet are one summary finding instead of one each, so a large form can be
 // filled scenario by scenario; the record never takes a partial fill. It never writes: not the
@@ -97,7 +98,7 @@ func (s *Session) checkTestPlan(in checkTestPlanInput) (string, error) {
 	if in.Partial {
 		v, err = partialPlanGate(raw, key, in.Fill)
 	} else {
-		v, err = planGate(raw, key, in.Fill)
+		v, err = gateFor(raw, key, in.Fill)
 	}
 	if err != nil {
 		return "", err

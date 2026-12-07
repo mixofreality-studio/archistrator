@@ -182,7 +182,7 @@ func (s *Session) admitPlanBlockerOn(raw []byte, in reportPlanBlockerInput) ([]p
 		return nil, fmt.Errorf("the plan has %d finding(s) of its own, which only the plan can clear: a plan finding is never a blocker. Fix them (checkTestPlan) and report again only if design findings remain:\n%s",
 			len(own), renderPlanFindings(own, ownTyped))
 	}
-	return projectstate.AdmitPlanBlocker(v.candidate, validateOptions(), s.ComponentID, in.Contract, in.FindingRefs)
+	return projectstate.AdmitPlanBlocker(v.candidate, validateOptions(), waiverToday(), s.ComponentID, in.Contract, in.FindingRefs)
 }
 
 // filePlatformDefects files a platform defect for every platform gap the report routes: no artifact of

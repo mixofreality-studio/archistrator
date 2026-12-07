@@ -16,11 +16,9 @@ import (
 	"go.temporal.io/sdk/temporal"
 	"go.temporal.io/sdk/workflow"
 
-	"github.com/mixofreality-studio/archistrator-platform/framework-go-app-generator/testgen"
 	fweng "github.com/mixofreality-studio/archistrator-platform/framework-go/engine"
 	fwmanager "github.com/mixofreality-studio/archistrator-platform/framework-go/manager"
 	"github.com/mixofreality-studio/archistrator-platform/framework-go/testplan"
-	"github.com/mixofreality-studio/archistrator-platform/framework-go/validate"
 	methodassets "github.com/mixofreality-studio/archistrator-platform/method-assets"
 
 	"github.com/mixofreality-studio/archistrator/server/internal/engine/intervention"
@@ -9429,9 +9427,8 @@ func (wf *csWorkflows) readmitPlanBlockers(
 }
 
 // readmitPlanBlockersLocal is readmitPlanBlockers' local activity: each report's findings replaced by
-// the ones the gates admit over raw, with the routes their owners earn. The method options are left
-// empty: they steer the methodcheck rules alone, and the plan blocker reads only the typed design
-// findings.
+// the ones the gates admit over raw, with the routes their owners earn, under the options the verb
+// admitted them with (projectstate.GateValidateOptions) and the document's rule waivers read today.
 func (wf *csWorkflows) readmitPlanBlockersLocal(
 	_ context.Context, raw []byte, componentID string, reports []projectstate.PlanBlockerReport,
 ) (planBlockerReadmission, error) {
@@ -9441,7 +9438,7 @@ func (wf *csWorkflows) readmitPlanBlockersLocal(
 		for _, f := range r.Findings {
 			refs = append(refs, f.Ref)
 		}
-		admitted, err := projectstate.AdmitPlanBlocker(raw, validate.Options{Tier1: testgen.Tier1}, componentID, r.Contract, refs)
+		admitted, err := projectstate.AdmitPlanBlocker(raw, projectstate.GateValidateOptions(), time.Now().UTC(), componentID, r.Contract, refs)
 		if err != nil {
 			return planBlockerReadmission{Refusal: r.Contract + ": " + err.Error()}, nil
 		}

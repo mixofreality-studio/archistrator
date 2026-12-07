@@ -612,6 +612,9 @@ ReopensTestPlan
 # branch (a local activity), so a hand-written branch entry is never acted on and the two cannot admit or
 # route a finding differently. Same category as AdmitPlanDefects / AdmitUpstreamDefects.
 AdmitPlanBlocker
+# GateValidateOptions (Task 6.11 fix round 1): the validate options both admissions take (the verb's and
+# the Manager's re-admission), so they judge a document alike. Same category.
+GateValidateOptions
 # OverlayOwn (fix round 2): the document the Manager admits a blocker over — main, with only the
 # reporting component's own contracts/plans/UI designs from its branch.
 OverlayOwn

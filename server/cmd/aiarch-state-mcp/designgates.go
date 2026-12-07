@@ -19,13 +19,19 @@ import (
 	"github.com/mixofreality-studio/archistrator/server/internal/resourceaccess/projectstate"
 )
 
-// validateOptions is what every enforcement point tells framework-go/validate about the platform:
-// the methodcheck options, and phase 7 of every plan's check (testgen.Tier1: lower, emit and
+// validateOptions is what every enforcement point tells framework-go/validate about the platform
+// (projectstate.GateValidateOptions, which the delivery Manager's re-admission takes too): the
+// methodcheck options, and phase 7 of every plan's check (tier1, testgen.Tier1: lower, emit and
 // typecheck the fill), so a plan the generator cannot emit is refused at its record and reported by
 // every whole-document gate.
 func validateOptions() validate.Options {
-	return validate.Options{Method: methodcheckOptions(), Tier1: testgen.Tier1}
+	o := projectstate.GateValidateOptions()
+	o.Tier1 = tier1
+	return o
 }
+
+// tier1 is phase 7 of a plan's check; a test replaces it to stand in for a generator gap.
+var tier1 = testgen.Tier1
 
 // typedIndex is, for a flattened finding list, the typed finding each one was rendered from, by
 // position (nil: a methodcheck finding, or one appended after the gate ran). The severity policies

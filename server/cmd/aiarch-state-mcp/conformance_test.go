@@ -25,8 +25,9 @@ import (
 type conformanceFixtureDoc struct {
 	ServiceContracts map[string]map[string]any `json:"serviceContracts"`
 	PhaseArtifacts   struct {
-		TestPlan map[string]map[string]any `json:"testPlan"`
-		UIDesign map[string]map[string]any `json:"uiDesign"`
+		TestPlan       map[string]map[string]any `json:"testPlan"`
+		UIDesign       map[string]map[string]any `json:"uiDesign"`
+		AcceptancePlan map[string]any            `json:"acceptancePlan"`
 	} `json:"phaseArtifacts"`
 }
 

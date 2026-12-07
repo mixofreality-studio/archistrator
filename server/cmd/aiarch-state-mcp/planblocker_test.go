@@ -13,7 +13,6 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/mixofreality-studio/archistrator-platform/framework-go-conformance"
 	"github.com/mixofreality-studio/archistrator-platform/framework-go/methodcheck"
 	"github.com/mixofreality-studio/archistrator-platform/framework-go/testplan"
 	"github.com/mixofreality-studio/archistrator-platform/framework-go/validate"
@@ -568,8 +567,8 @@ func TestRuleInScope_ExactIdsDoNotAdmitDesignTwins(t *testing.T) {
 }
 
 // A waiver is the project's exception to its own design: it never waives a finding the platform owns.
-// A VALUE waiver downgrades the plan's own VALUE Error, but not VALUE/emit (a generator gap) nor the
-// OBS/no-host Warning (an acceptance host gap) under an OBS waiver.
+// A VALUE waiver downgrades the plan's own VALUE Error, but not VALUE/emit (a generator gap). The same
+// through the gates end to end: TestPlatformFindingIsNeverWaivedEndToEnd.
 func TestApplyRuleWaivers_NeverWaivesAPlatformFinding(t *testing.T) {
 	emit := testplan.EmitFinding("add-a-todo-P1/s1/expect", "the generator cannot emit it")
 	r := newPlanRig(t)
@@ -589,39 +588,15 @@ func TestApplyRuleWaivers_NeverWaivesAPlatformFinding(t *testing.T) {
 	if len(own) == 0 {
 		t.Fatal("the blanked returns raised no finding: the case proves nothing")
 	}
-	var noHost *testplan.Finding
-	fixture, err := conformance.Fixture("todomvc")
-	if err != nil {
-		t.Fatal(err)
-	}
-	res, err := validate.Run(fixture, validateOptions())
-	if err != nil {
-		t.Fatal(err)
-	}
-	for i := range res.Plan {
-		if res.Plan[i].Code == "OBS/no-host" {
-			noHost = &res.Plan[i]
-			break
-		}
-	}
-	if noHost == nil {
-		t.Fatal("the todomvc acceptance plan carries no OBS/no-host: the case proves nothing")
-	}
-	typed := []*testplan.Finding{&emit, &own[0], noHost}
-	findings := []methodcheck.Finding{emit.ToMethodcheck(), own[0].ToMethodcheck(), noHost.ToMethodcheck()}
-	waivers := []projectstate.RuleWaiver{
-		{Rule: "VALUE", Expires: "2099-12-31", Reason: "test"},
-		{Rule: "OBS", Expires: "2099-12-31", Reason: "test"},
-	}
+	typed := []*testplan.Finding{&emit, &own[0]}
+	findings := []methodcheck.Finding{emit.ToMethodcheck(), own[0].ToMethodcheck()}
+	waivers := []projectstate.RuleWaiver{{Rule: "VALUE", Expires: "2099-12-31", Reason: "test"}}
 	out := projectstate.ApplyRuleWaivers(waivers, waiverToday(), findings, typed)
 	if out[0].Severity != methodcheck.SeverityError || strings.Contains(out[0].Message, "downgraded") {
 		t.Errorf("VALUE/emit was waived: %+v", out[0])
 	}
 	if out[1].Severity != methodcheck.SeverityWarning || !strings.Contains(out[1].Message, "waived until") {
 		t.Errorf("the plan's own VALUE Error was not waived: %+v", out[1])
-	}
-	if strings.Contains(out[2].Message, "downgraded") {
-		t.Errorf("OBS/no-host was waived: %+v", out[2])
 	}
 	// Without the typed index nothing is known to be the platform's, as for a methodcheck finding.
 	if plain := projectstate.ApplyRuleWaivers(waivers, waiverToday(), findings[:1], nil); plain[0].Severity != methodcheck.SeverityWarning {

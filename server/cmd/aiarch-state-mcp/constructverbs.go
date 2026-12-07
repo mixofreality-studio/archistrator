@@ -27,6 +27,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"go/token"
+	"maps"
 	"os"
 	"reflect"
 	"regexp"
@@ -48,7 +49,7 @@ import (
 // component/surface/resource/doc name).
 type recordPhaseArtifactInput struct {
 	MapKey  string         `json:"mapKey" jsonschema:"the map key this artifact is stored under (the component/surface/resource/doc name; a testPlan is filed under its serviceContracts key, exactly)"`
-	Payload map[string]any `json:"payload" jsonschema:"a PhaseArtifactPayload with EXACTLY ONE phase-artifact field set (e.g. SRS, UIDesign, IntegrationNote, ProvisioningSpec, DeployNote, DocOutline, DocNote). A text record's markdown goes in content: SRS and IntegrationNote {component, content}, UXRequirements and UIDesign {surface, content}, ProvisioningSpec and DeployNote {resource, content}, DocOutline and DocNote {doc, content}; a testPlan is {component, bindings}. A key the record does not declare is refused, never dropped"`
+	Payload map[string]any `json:"payload" jsonschema:"a PhaseArtifactPayload with EXACTLY ONE phase-artifact field set (e.g. SRS, UIDesign, IntegrationNote, ProvisioningSpec, DeployNote, DocOutline, DocNote). A text record's markdown goes in content: SRS and IntegrationNote {component, content}, UXRequirements and UIDesign {surface, content}, ProvisioningSpec and DeployNote {resource, content}, DocOutline and DocNote {doc, content}; a testPlan (or the acceptancePlan) is the fill of the plan form getTestPlanForm returns, {contract, formDigest, principals, subjects, holes:{<hole id>:{kind, model}}}, checked first with checkTestPlan. A key the record does not declare is refused, never dropped"`
 }
 
 // recordTestingStateInput carries a testing-state payload (a PhaseArtifactPayload with
@@ -80,12 +81,22 @@ type documentGate func(raw []byte, proj projectstate.Project) (gateVerdict, erro
 // decision), keeping only the Errors. applyConstructionMutation refuses on any of them, and a
 // state-recording task's prefix-scoped rule check (runRule) reports the ones it would otherwise
 // hide, so the check and the write cannot disagree.
+//
+// A recorded plan that fills an older form of its contract is stale: its own findings are Warnings
+// here (applyStalePlanDowngrades), so a design amendment is not refused by the plan it made stale.
 func writeGate(raw []byte, proj projectstate.Project) (gateVerdict, error) {
+	return writeGateFor(raw, proj, "")
+}
+
+// writeGateFor is writeGate for the record of plan own ("" for any other write): that plan's own
+// findings are never downgraded for staleness.
+func writeGateFor(raw []byte, proj projectstate.Project, own string) (gateVerdict, error) {
 	findings, typed, err := documentFindings(raw)
 	if err != nil {
 		return gateVerdict{}, fmt.Errorf("the Method coherence check failed: %w", err)
 	}
-	errs, errTyped := errorsOf(writeGatePolicies(proj, appendAppSideCrossArtifactFindings(proj, findings), typed), typed)
+	findings = writeGatePolicies(proj, appendAppSideCrossArtifactFindings(proj, findings), typed)
+	errs, errTyped := errorsOf(applyStalePlanDowngrades(proj, findings, typed, own), typed)
 	return gateVerdict{Errors: errs, typed: errTyped}, nil
 }
 
@@ -827,6 +838,8 @@ func (s *Session) recordPhaseArtifact(mapKey string, payload map[string]any) err
 			return err
 		}
 	}
+	// The plan gate above is the plan's whole gate (the acceptance plan's includes the whole-document
+	// gate and the vacuous refusal), so its write is held to no other.
 	pl, err := decodePhaseArtifactPayload(payload)
 	if err != nil {
 		return err
@@ -835,7 +848,7 @@ func (s *Session) recordPhaseArtifact(mapKey string, payload map[string]any) err
 		return err
 	}
 	gate := documentGate(writeGate)
-	if pl.TestPlan != nil {
+	if pl.TestPlan != nil || pl.AcceptancePlan != nil {
 		gate = planOwnGate
 	}
 	return s.applyGatedMutation("phase artifact", func(p *projectstate.Project) error {
@@ -850,20 +863,19 @@ func (s *Session) recordPhaseArtifact(mapKey string, payload map[string]any) err
 			return projectstate.RecordBrowserContract(p, s.ComponentID)
 		}
 		return nil
-	}, gate, func(p *projectstate.Project) error {
-		// After the Method-rule gate: an empty fill may not pass on an empty form over the recorded
-		// contracts.
-		if pl.AcceptancePlan != nil {
-			return projectstate.VacuousAcceptancePlanRefusal(p, *pl.AcceptancePlan)
-		}
-		return nil
-	}, phaseArtifactKinds(pl)...)
+	}, gate, nil, phaseArtifactKinds(pl)...)
 }
 
 // planPayload is the plan a payload records, if any: the key it is filed under (mapKey for a test
 // plan, acceptance for the acceptance plan) and the fill exactly as the agent sent it. The payload's
-// field names match case-insensitively, as its decode does.
+// field names match case-insensitively, as its decode does. A payload of more than one field is
+// refused before any is picked: one payload records one artifact.
 func planPayload(mapKey string, payload map[string]any) (key string, fill json.RawMessage, ok bool, err error) {
+	if len(payload) > 1 {
+		names := slices.Sorted(maps.Keys(payload))
+		return "", nil, false, fmt.Errorf("the payload sets %d fields (%s): set exactly one payload field per record, and record each artifact separately",
+			len(names), strings.Join(names, ", "))
+	}
 	for k, v := range payload {
 		switch {
 		case strings.EqualFold(k, "testPlan"):
@@ -881,23 +893,27 @@ func planPayload(mapKey string, payload map[string]any) (key string, fill json.R
 	return "", nil, false, nil
 }
 
-// planGateRefusal holds a plan's fill to the plan gate (planGate, recordtestplan.go) over the
-// checkout's document: nil means the fill is admitted. The plan must be filed under a contract key
-// exactly (planKeyRefusal).
+// planGateRefusal holds a plan's fill to its gate (gateFor, recordtestplan.go: the one checkTestPlan
+// runs) over the checkout's document: nil means the fill is admitted. The plan must be filed under a
+// contract key exactly (planKeyRefusal). A whole-document refusal is appended to the refusals sidecar,
+// as every write gate's is.
 func (s *Session) planGateRefusal(key string, fill json.RawMessage) error {
-	_, raw, err := s.readProject()
+	proj, raw, err := s.readProject()
 	if err != nil {
 		return err
 	}
 	if err := planKeyRefusal(raw, key); err != nil {
 		return err
 	}
-	v, err := planGate(raw, key, fill)
+	v, err := gateFor(raw, key, fill)
 	if err != nil {
 		return err
 	}
 	if len(v.errors) > 0 {
-		return fmt.Errorf("the test plan violates %d rule(s) of its plan form that the required CI check enforces; fix them all (checkTestPlan) and record again:\n%s",
+		if len(v.documentErrors) > 0 {
+			s.recordRefusal("phase artifact", v.documentErrors, v.documentTyped, proj)
+		}
+		return fmt.Errorf("the test plan is refused for %d finding(s) the required CI check enforces; fix them all (checkTestPlan) and record again:\n%s",
 			len(v.errors), renderPlanFindings(v.errors, v.typedErrors))
 	}
 	return nil

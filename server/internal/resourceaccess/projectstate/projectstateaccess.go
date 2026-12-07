@@ -54,7 +54,9 @@ import (
 	"unicode"
 	"unicode/utf8"
 
+	"github.com/mixofreality-studio/archistrator-platform/framework-go-app-generator/appgen"
 	"github.com/mixofreality-studio/archistrator-platform/framework-go-app-generator/clientgen"
+	"github.com/mixofreality-studio/archistrator-platform/framework-go-app-generator/testgen"
 	fwgithub "github.com/mixofreality-studio/archistrator-platform/framework-go-infrastructure-github"
 	projectmodel "github.com/mixofreality-studio/archistrator-platform/framework-go-projectmodel"
 	"github.com/mixofreality-studio/archistrator-platform/framework-go/methodcheck"
@@ -6687,7 +6689,9 @@ func overlayKeys[V any](base, over map[string]V, own map[string]bool) map[string
 // the delivery Manager): validate.Run's typed
 // findings, admitted and routed by AdmitBlockerRefs. The verb and the Manager both call it, so a report
 // the Manager acts on is one the gates admit now, whatever the branch document claims its route is.
-func AdmitPlanBlocker(raw []byte, o validate.Options, componentID, contract string, refs []string) ([]PlanBlockerFinding, error) {
+// The document's rule waivers apply as at every write (ApplyRuleWaivers, read on today): a finding
+// they downgrade blocks nothing and refuses nothing, and a platform-owned one is never waived.
+func AdmitPlanBlocker(raw []byte, o validate.Options, today time.Time, componentID, contract string, refs []string) ([]PlanBlockerFinding, error) {
 	p, ok, err := DecodeProjectJSON(raw, "")
 	if err != nil {
 		return nil, fmt.Errorf("the document does not decode: %w", err)
@@ -6705,7 +6709,25 @@ func AdmitPlanBlocker(raw []byte, o validate.Options, componentID, contract stri
 	}
 	// The design findings, and the reported plan's own: a platform gap there (a generator that cannot
 	// emit the plan) is a blocker, and one the plan owns refuses the report.
-	return AdmitBlockerRefs(BlockerCandidates(&p, componentID, append(slices.Clone(r.Plan), r.Plans[contract]...)), refs, own, contract)
+	fs := append(slices.Clone(r.Plan), r.Plans[contract]...)
+	cands := BlockerCandidates(&p, componentID, fs)
+	flat := make([]methodcheck.Finding, len(fs))
+	typed := make([]*testplan.Finding, len(fs))
+	for i := range fs {
+		flat[i], typed[i] = fs[i].ToMethodcheck(), &fs[i]
+	}
+	for i, f := range ApplyRuleWaivers(p.RuleWaivers, today, flat, typed) {
+		cands[i].IsError = f.Severity == methodcheck.SeverityError
+	}
+	return AdmitBlockerRefs(cands, refs, own, contract)
+}
+
+// GateValidateOptions is what every enforcement point tells framework-go/validate about the platform:
+// the surfaces it generates (the methodcheck options), and phase 7 of every plan's check
+// (testgen.Tier1: lower, emit and typecheck the fill). The state tool's gates and the delivery
+// Manager's re-admission of a plan blocker take the same options, so they judge a document alike.
+func GateValidateOptions() validate.Options {
+	return validate.Options{Method: methodcheck.ValidateOptions{SupportedSurfaces: appgen.SupportedSurfaces()}, Tier1: testgen.Tier1}
 }
 
 // ReviewGateOf is the review task of lc that judges a dispatch producing artifactKind, "" when lc

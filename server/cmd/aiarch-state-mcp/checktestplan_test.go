@@ -237,11 +237,33 @@ func findingsBlock(t *testing.T, text string) string {
 	return text[i+2:]
 }
 
+// cutRelationship rewrites the rig's document with the System's first relationship removed: a
+// methodcheck Error elsewhere in the document, outside every plan.
+func (r planRig) cutRelationship(t *testing.T) {
+	t.Helper()
+	proj, _, err := r.s.readProject()
+	if err != nil {
+		t.Fatal(err)
+	}
+	sys := proj.SystemDesign.Model.(*projectstate.System)
+	sys.Relationships = sys.Relationships[1:]
+	raw, err := projectstate.EncodeProjectJSON(proj)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := r.s.writeProjectBytes(raw); err != nil {
+		t.Fatal(err)
+	}
+}
+
 // The dry run is the record's gate: for a clean fill, a fill that does not decode, a fill a rule
-// refuses and a fill with a hole missing, the check passes exactly when the record writes, and a
-// refused fill is refused with the very findings the check reports.
+// refuses, a fill with a hole missing, a clean fill beside an Error elsewhere in the document, and
+// the acceptance plan (whose gate is the plan gate, the whole-document gate and the vacuous refusal)
+// with and without an Error elsewhere, the check passes exactly when the record writes, and a refused
+// fill is refused with the very findings (or the very refusal) the check reports.
 func TestCheckTestPlan_IsRecordGate(t *testing.T) {
 	clean := func(r planRig, t *testing.T) map[string]any { return r.plan(t) }
+	acceptance := func(r planRig, t *testing.T) map[string]any { return deepCopy(t, r.fx.PhaseArtifacts.AcceptancePlan) }
 	decodeRefused := func(r planRig, t *testing.T) map[string]any {
 		p := r.plan(t)
 		holesOf(t, p)[returnsHoles(t, p)[0]] = map[string]any{"kind": "bogus", "model": map[string]any{}}
@@ -258,25 +280,41 @@ func TestCheckTestPlan_IsRecordGate(t *testing.T) {
 		return p
 	}
 	for _, c := range []struct {
-		name  string
-		build func(planRig, *testing.T) map[string]any
-		want  bool
+		name      string
+		key       string
+		build     func(planRig, *testing.T) map[string]any
+		elsewhere bool
+		want      bool
 	}{
-		{"clean", clean, true},
-		{"decode-refused", decodeRefused, false},
-		{"rule-refused", ruleRefused, false},
-		{"hole-missing", missing, false},
+		{"clean", planKey, clean, false, true},
+		{"decode-refused", planKey, decodeRefused, false, false},
+		{"rule-refused", planKey, ruleRefused, false, false},
+		{"hole-missing", planKey, missing, false, false},
+		{"clean-beside-an-error-elsewhere", planKey, clean, true, true},
+		{"acceptance", testplan.AcceptanceKey, acceptance, false, true},
+		{"acceptance-beside-an-error-elsewhere", testplan.AcceptanceKey, acceptance, true, false},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			r := newPlanRig(t)
 			r.as(t)
+			if c.elsewhere {
+				r.cutRelationship(t)
+			}
 			plan := c.build(r, t)
-			out, checkErr := r.check(t, plan)
+			b, err := json.Marshal(plan)
+			if err != nil {
+				t.Fatal(err)
+			}
+			out, checkErr := r.s.checkTestPlan(checkTestPlanInput{Contract: c.key, Fill: b})
+			recordErr := r.s.recordPhaseArtifact(c.key, map[string]any{planField(c.key): plan})
 			if checkErr != nil {
-				t.Fatalf("a fill is judged by findings, never a refusal of the call: %v", checkErr)
+				// A refusal that is no finding (the vacuous acceptance refusal) is the record's too.
+				if recordErr == nil || recordErr.Error() != checkErr.Error() {
+					t.Fatalf("the check refused with %v, the record with %v", checkErr, recordErr)
+				}
+				return
 			}
 			passes := strings.HasPrefix(out, "No findings")
-			recordErr := r.record(plan)
 			if passes != c.want {
 				t.Errorf("check passes = %v, want %v: %q", passes, c.want, out)
 			}
@@ -288,6 +326,14 @@ func TestCheckTestPlan_IsRecordGate(t *testing.T) {
 			}
 		})
 	}
+}
+
+// planField is the payload field a plan of key is recorded under.
+func planField(key string) string {
+	if key == testplan.AcceptanceKey {
+		return "acceptancePlan"
+	}
+	return "testPlan"
 }
 
 // Two findings on two holes are two "hole <id>:" blocks, each holding its own finding.

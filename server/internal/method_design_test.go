@@ -108,6 +108,15 @@ func ownRuleWaivers(t *testing.T, root string) func([]methodcheck.Finding) []met
 		if len(findings) != len(typed) {
 			t.Fatalf("the gate flattened %d findings, the typed run %d: the waiver policy cannot tell the platform's", len(findings), len(typed))
 		}
+		// Aligned by identity, not only by count: each typed finding is the one rendered at its position.
+		for i, f := range findings {
+			if typed[i] == nil {
+				continue
+			}
+			if m := typed[i].ToMethodcheck(); m.RuleID != f.RuleID || m.Message != f.Message {
+				t.Fatalf("finding %d is [%s] %q, the typed run's [%s] %q: the flattening order changed", i, f.RuleID, f.Message, m.RuleID, m.Message)
+			}
+		}
 		return projectstate.ApplyRuleWaivers(proj.RuleWaivers, time.Now().UTC(), findings, typed)
 	}
 }

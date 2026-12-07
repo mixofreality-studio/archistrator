@@ -105,6 +105,49 @@ type planVerdict struct {
 	errors, warnings           []methodcheck.Finding
 	typedErrors, typedWarnings typedIndex
 	candidate                  []byte
+	// documentErrors are the Errors of errors the whole-document gate raised (the acceptance plan's
+	// gate only), which a refusal also appends to the refusals sidecar.
+	documentErrors []methodcheck.Finding
+	documentTyped  typedIndex
+}
+
+// gateFor is the ONE gate the plan of key is held to, which checkTestPlan and recordPhaseArtifact
+// both run: planGate for a contract's plan, acceptanceGate for the acceptance plan.
+func gateFor(raw []byte, key string, fill json.RawMessage) (planVerdict, error) {
+	if key == testplan.AcceptanceKey {
+		return acceptanceGate(raw, fill)
+	}
+	return planGate(raw, key, fill)
+}
+
+// acceptanceGate is the acceptance plan's gate: the plan gate over the fill, then the whole-document
+// write gate over the candidate (the acceptance plan's write keeps it, so its task's rule:atp check
+// and its write agree, ISS-028-2), then the vacuous refusal (an empty fill over a non-empty residual).
+// Each stage runs only when the one before it refuses nothing.
+func acceptanceGate(raw []byte, fill json.RawMessage) (planVerdict, error) {
+	v, err := planGate(raw, testplan.AcceptanceKey, fill)
+	if err != nil || len(v.errors) > 0 {
+		return v, err
+	}
+	proj, ok, err := projectstate.DecodeProjectJSON(v.candidate, "")
+	if err != nil || !ok {
+		return v, fmt.Errorf("the acceptance plan change would be rejected by the server on read-back: ok=%v %w", ok, err)
+	}
+	g, err := writeGateFor(v.candidate, proj, testplan.AcceptanceKey)
+	if err != nil {
+		return v, err
+	}
+	if len(g.Errors) > 0 {
+		v.errors, v.typedErrors = append(v.errors, g.Errors...), append(v.typedErrors, g.typed...)
+		v.documentErrors, v.documentTyped = g.Errors, g.typed
+		return v, nil
+	}
+	if proj.PhaseArtifacts != nil && proj.PhaseArtifacts.AcceptancePlan != nil {
+		if err := projectstate.VacuousAcceptancePlanRefusal(&proj, *proj.PhaseArtifacts.AcceptancePlan); err != nil {
+			return v, err
+		}
+	}
+	return v, nil
 }
 
 // planGate is THE gate a plan is held to: the fill, exactly as the caller sent it, put into raw (the
