@@ -149,6 +149,9 @@ type varianceRun struct {
 	jobs *int
 	// specs are the construction jobs submitted, in order (the refresh jobs are not here).
 	specs *[]agenticjob.PipelineSpec
+	// onSubmit, when set, sees every job submitted (refreshes and merges included) before it is
+	// answered: a test's hook that acts on the repo the way the job would (newVarianceRunOn only).
+	onSubmit *func(agenticjob.PipelineSpec)
 }
 
 func newVarianceRun(t *testing.T, repoRuns map[string][][2]string, script []agenticjob.PipelineObservation) *varianceRun {
@@ -173,9 +176,13 @@ func newVarianceRunOn(t *testing.T, url string, script []agenticjob.PipelineObse
 	submitted := 0
 	var specs []agenticjob.PipelineSpec
 	answers := map[agenticjob.PipelineHandle]agenticjob.PipelineObservation{}
+	onSubmit := new(func(agenticjob.PipelineSpec))
 	jobs := &agenticjobfake.FakeAgenticJobAccess{
 		SubmitAgenticJobFn: func(_ fwra.Context, spec agenticjob.PipelineSpec) (agenticjob.PipelineHandle, error) {
 			h := agenticjob.PipelineHandle(fmt.Sprintf("job-%d", len(answers)+1))
+			if *onSubmit != nil {
+				(*onSubmit)(spec)
+			}
 			if spec.DispatchInputs[agenticjob.DispatchInputJobKey] == agenticjob.DispatchJobRefresh {
 				answers[h] = success()
 				return h, nil
@@ -210,7 +217,7 @@ func newVarianceRunOn(t *testing.T, url string, script []agenticjob.PipelineObse
 		jobs, nil, projectstate.NewGitLocalGitActivityStatusAccess(url), projectstate.NewGitLocalDesignSessionAccess(url),
 		ae, bus, episode.NewLocalFSEpisodeAccess(url), 0, "tiered")
 	delivery.RegisterManagerWorker(envWorker{env: env}, mgr)
-	return &varianceRun{env: env, mgr: mgr, ae: ae, ps: ps, jobs: &submitted, specs: &specs}
+	return &varianceRun{env: env, mgr: mgr, ae: ae, ps: ps, jobs: &submitted, specs: &specs, onSubmit: onSubmit}
 }
 
 // attempts is the srs task's attempt ledger, oldest first.

@@ -4552,10 +4552,10 @@ type ProjectEnvelope struct {
 	// plans themselves would risk the payload limit. A plan's review compares them against a plan
 	// defect report's baseline (PlanHoleDigests). omitempty keeps a planless payload as it was.
 	PlanHoleDigests map[string]string `json:"planHoleDigests,omitempty"`
-	// StalePlans stands in for the plans' staleness across this boundary (StalePlans over the full
-	// document): the recorded plans whose form changed under them. omitempty keeps a payload with no
-	// stale plan as it was.
-	StalePlans []string `json:"stalePlans,omitempty"`
+	// StalePlans stands in for the plans' staleness across this boundary (StaleForms over the full
+	// document): each recorded plan whose form changed under it, to the digest of the form it now owes.
+	// omitempty keeps a payload with no stale plan as it was.
+	StalePlans map[string]string `json:"stalePlans,omitempty"`
 	// UpstreamDefects cross this boundary for the reporting activity's walk, which reads them
 	// off its branch. omitempty keeps a payload without one byte-identical to before.
 	UpstreamDefects []UpstreamDefectReport `json:"upstreamDefects,omitempty"`
@@ -4600,7 +4600,9 @@ func EncodeProject(p Project) (ProjectEnvelope, error) {
 			return ProjectEnvelope{}, err
 		}
 		out.PlanHoleDigests = digests
-		out.StalePlans = StalePlans(&p, nil)
+		if out.StalePlans, err = StaleForms(&p, nil); err != nil {
+			return ProjectEnvelope{}, err
+		}
 	}
 	out.ModuleDir = p.ModuleDir
 	out.WorkspaceRepos = p.WorkspaceRepos
@@ -4645,7 +4647,7 @@ func (e ProjectEnvelope) Decode() (Project, error) {
 	p.ServiceContracts = e.ServiceContracts
 	p.TestingState = e.TestingState
 	p.PlanDigests = e.PlanHoleDigests
-	p.StalePlanKeys = e.StalePlans
+	p.StaleFormDigests = e.StalePlans
 	p.UpstreamDefects = e.UpstreamDefects
 	p.ModuleDir = e.ModuleDir
 	p.WorkspaceRepos = e.WorkspaceRepos
@@ -7271,35 +7273,63 @@ func resolveUpstreamNode(cuc *CoreUseCases, ref UpstreamNodeRef) (UpstreamNode, 
 }
 
 // StalePlans is, of the named recorded plans (nil: every recorded plan, the acceptance plan under
-// testplan.AcceptanceKey among them), those that fill an older form than the document derives now:
-// the recorded formDigest is not the current testplan.Form's Digest, or the form no longer derives. It
-// is THE stale-plan computation: the state tool's write-gate policy and the delivery walk (through the
-// envelope, which carries it in place of the plans) both read it. Sorted.
-func StalePlans(p *Project, keys []string) []string {
+// testplan.AcceptanceKey among them), those that fill an older form than the document derives now
+// (StaleForms), sorted.
+func StalePlans(p *Project, keys []string) ([]string, error) {
+	stale, err := StaleForms(p, keys)
+	if err != nil {
+		return nil, err
+	}
+	return slices.Sorted(maps.Keys(stale)), nil
+}
+
+// StaleForms is, of the named recorded plans (nil: every recorded plan, the acceptance plan under
+// testplan.AcceptanceKey among them), each that fills an older form than the document derives now, to
+// the Digest of the form it owes ("" when its form no longer derives): the recorded formDigest is not
+// the current form's. It is THE stale-plan computation: the state tool's write-gate policy and the
+// delivery walk (through the envelope, which carries it in place of the plans) both read it. Every
+// form is built over one testplan.Analysis, the derivation the whole-document gate shares.
+//
+// It FAILS CLOSED: a document that does not encode or decode for the forms is an error, never "no
+// plan is stale", so a caller cannot read a broken document as current.
+func StaleForms(p *Project, keys []string) (map[string]string, error) {
 	named := func(k string) bool { return keys == nil || slices.Contains(keys, k) }
 	if p.PhaseArtifacts == nil {
-		return slices.DeleteFunc(slices.Clone(p.StalePlanKeys), func(k string) bool { return !named(k) })
+		out := map[string]string{}
+		for k, d := range p.StaleFormDigests {
+			if named(k) {
+				out[k] = d
+			}
+		}
+		return out, nil
 	}
 	recorded := recordedFormDigests(p.PhaseArtifacts)
 	want := slices.DeleteFunc(slices.Collect(maps.Keys(recorded)), func(k string) bool { return !named(k) })
 	if len(want) == 0 {
-		return nil
+		return map[string]string{}, nil
 	}
 	raw, err := EncodeProjectJSON(*p)
 	if err != nil {
-		return nil
+		return nil, fmt.Errorf("stale plans: encode the document: %w", err)
 	}
 	mp, ok, err := methodcheck.DecodeProject(raw)
-	if err != nil || !ok {
-		return nil
+	if err != nil {
+		return nil, fmt.Errorf("stale plans: decode the document for its forms: %w", err)
 	}
-	var out []string
-	for _, k := range slices.Sorted(slices.Values(want)) {
-		if form, err := testplan.Form(mp, k); err != nil || form.Digest != recorded[k] {
-			out = append(out, k)
+	if !ok {
+		return nil, fmt.Errorf("stale plans: the document records plans but decodes as no project")
+	}
+	a := testplan.NewAnalysis(mp)
+	out := map[string]string{}
+	for _, k := range want {
+		form, err := a.Form(k)
+		if err != nil {
+			out[k] = ""
+		} else if form.Digest != recorded[k] {
+			out[k] = form.Digest
 		}
 	}
-	return out
+	return out, nil
 }
 
 // recordedFormDigests is the formDigest of every recorded plan, the acceptance plan's under
@@ -7693,10 +7723,10 @@ type Project struct {
 	// PlanDigests is the digests a project read through the envelope carries in place of its
 	// plans (PlanHoleDigests); nil on a project read off the document, which has the plans.
 	PlanDigests map[string]string `json:"-"`
-	// StalePlanKeys is the stale plans a project read through the envelope carries in place of its
-	// plans (StalePlans); nil on a project read off the document, which has the plans.
-	StalePlanKeys []string      `json:"-"`
-	TestingState  *TestingState `json:"testingState,omitempty"`
+	// StaleFormDigests is the stale plans a project read through the envelope carries in place of its
+	// plans (StaleForms); nil on a project read off the document, which has the plans.
+	StaleFormDigests map[string]string `json:"-"`
+	TestingState     *TestingState     `json:"testingState,omitempty"`
 
 	// UpstreamDefects are design drafts' reports that an upstream artifact's nodes have no
 	// call to make (UpstreamDefectReport). They live on the reporting activity's branch,

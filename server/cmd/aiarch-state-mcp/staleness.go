@@ -257,7 +257,8 @@ const stalePlanNote = " [downgraded to warning for this write: the plan fills an
 // applyStalePlanDowngrades downgrades to Warning each Error a recorded plan owns (Owner ThisPlan,
 // located in that plan by the whole-document gate) whose plan fills an older form than the committed
 // design derives: its formDigest is not the current form's Digest. own names the plan whose own
-// record the write is ("" for none); its findings keep their severity.
+// record the write is ("" for none); its findings keep their severity. A document projectstate.StalePlans
+// cannot judge downgrades nothing.
 func applyStalePlanDowngrades(proj projectstate.Project, findings []methodcheck.Finding, typed typedIndex, own string) []methodcheck.Finding {
 	planOf := func(i int) (string, bool) {
 		f := findings[i]
@@ -283,7 +284,11 @@ func applyStalePlanDowngrades(proj projectstate.Project, findings []methodcheck.
 	if len(candidates) == 0 {
 		return findings
 	}
-	stale := projectstate.StalePlans(&proj, slices.Sorted(maps.Keys(candidates)))
+	stale, err := projectstate.StalePlans(&proj, slices.Sorted(maps.Keys(candidates)))
+	if err != nil {
+		// Fail closed: a document whose plans cannot be judged keeps every finding at its severity.
+		return findings
+	}
 	out := slices.Clone(findings)
 	for i := range out {
 		if c, ok := planOf(i); ok && slices.Contains(stale, c) {

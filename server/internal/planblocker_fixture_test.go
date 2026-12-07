@@ -192,8 +192,13 @@ func isArchitecture(o testplan.Owner) bool {
 }
 
 // currentPlans is mutate followed by every recorded plan's formDigest set to the form the mutated
-// document derives: the plans are the ones the stp would file for the mutated design, so the walk
-// does not restage them as stale (its stale-plan restage reads the digest).
+// document derives: the plans stand for the ones the stp would file for the mutated design, so the
+// walk does not restage them as stale (its stale-plan restage reads the digest).
+//
+// THE DIGEST IS FORGED: only formDigest is re-stamped, and the fills are left as they were. A plan
+// that fills an older form is stale by its holes too, so testplan.Check over the result would report
+// VALUE/shape findings (a missing or mistyped fill) at every hole the mutated form adds. The fixture
+// is fit only for a walk that reads staleness through the digest, never for a plan gate.
 func currentPlans(t *testing.T, mutate func(map[string]any)) func(map[string]any) {
 	return func(top map[string]any) {
 		mutate(top)
