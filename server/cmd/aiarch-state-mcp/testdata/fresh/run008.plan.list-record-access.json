@@ -1,2711 +1,2438 @@
 {
-  "component": "list-record-access",
-  "bindings": [
-    {
-      "scenario": "add-a-todo-P1",
-      "steps": [
-        {
-          "seq": 1,
-          "operation": "RecordNewTodo",
-          "inputs": [
-            {
-              "name": "listOwner",
+  "contract": "listRecordAccess",
+  "formDigest": "3c0b049953db8e58e5e34b65e64a1d74c5722e32c6b8e13598a9e7880ca7771b",
+  "principals": {},
+  "subjects": {},
+  "holes": {
+    "add-a-todo-P1/env": {
+      "kind": "env",
+      "model": {
+        "steps": []
+      }
+    },
+    "add-a-todo-P1/s1/effect": {
+      "kind": "choose",
+      "model": {
+        "option": "probe:list-record-access.RecallList",
+        "holes": {
+          "add-a-todo-P1/s1/effect/expect": {
+            "kind": "returns",
+            "model": {
               "value": {
-                "kind": "literal",
-                "model": {
-                  "json": "owner-add"
-                }
-              },
-              "schemaRef": ""
-            },
-            {
-              "name": "newTodo",
-              "value": {
-                "kind": "literal",
-                "model": {
-                  "json": {
+                "todos": [
+                  {
+                    "completed": false,
+                    "title": "Existing"
+                  },
+                  {
+                    "completed": false,
                     "title": "Buy milk"
                   }
-                }
-              },
-              "schemaRef": ""
+                ]
+              }
+            }
+          },
+          "add-a-todo-P1/s1/effect/in/listOwner": {
+            "kind": "literal",
+            "model": {
+              "json": "owner-add"
+            }
+          }
+        }
+      }
+    },
+    "add-a-todo-P1/s1/in/changeId": {
+      "kind": "literal",
+      "model": {
+        "json": "chg-add-1"
+      }
+    },
+    "add-a-todo-P1/s1/in/listOwner": {
+      "kind": "literal",
+      "model": {
+        "json": "owner-add"
+      }
+    },
+    "add-a-todo-P1/s1/in/newTodo": {
+      "kind": "literal",
+      "model": {
+        "json": {
+          "title": "Buy milk"
+        }
+      }
+    },
+    "add-a-todo-P1/s2/expect": {
+      "kind": "returns",
+      "model": {
+        "value": {
+          "todos": [
+            {
+              "completed": false,
+              "title": "Existing"
             },
             {
-              "name": "changeId",
-              "value": {
-                "kind": "literal",
-                "model": {
-                  "json": "chg-add-1"
-                }
-              },
-              "schemaRef": ""
-            }
-          ],
-          "expect": {
-            "kind": "succeeds",
-            "model": {}
-          },
-          "probes": [
-            {
-              "for": "n6",
-              "component": "list-record-access",
-              "operation": "RecallList",
-              "inputs": [
-                {
-                  "name": "listOwner",
-                  "value": {
-                    "kind": "literal",
-                    "model": {
-                      "json": "owner-add"
-                    }
-                  },
-                  "schemaRef": ""
-                }
-              ],
-              "expect": {
-                "kind": "returns",
-                "model": {
-                  "value": {
-                    "todos": [
-                      {
-                        "title": "Existing",
-                        "completed": false
-                      },
-                      {
-                        "title": "Buy milk",
-                        "completed": false
-                      }
-                    ]
-                  }
-                }
-              }
+              "completed": false,
+              "title": "Buy milk"
             }
           ]
-        },
-        {
-          "seq": 2,
-          "operation": "RecallList",
-          "inputs": [
-            {
-              "name": "listOwner",
-              "value": {
-                "kind": "literal",
-                "model": {
-                  "json": "owner-add"
-                }
-              },
-              "schemaRef": ""
-            }
-          ],
-          "expect": {
-            "kind": "returns",
-            "model": {
-              "value": {
-                "todos": [
-                  {
-                    "title": "Existing",
-                    "completed": false
-                  },
-                  {
-                    "title": "Buy milk",
-                    "completed": false
-                  }
-                ]
-              }
-            }
-          },
-          "probes": []
         }
-      ],
-      "arrange": []
+      }
     },
-    {
-      "scenario": "come-back-to-the-list-P1",
-      "steps": [
-        {
-          "seq": 1,
-          "operation": "RecallList",
-          "inputs": [
-            {
-              "name": "listOwner",
-              "value": {
-                "kind": "literal",
-                "model": {
-                  "json": "owner-back"
-                }
-              },
-              "schemaRef": ""
-            }
-          ],
-          "expect": {
-            "kind": "returns",
-            "model": {
-              "value": {
-                "todos": [
-                  {
-                    "title": "Buy milk",
-                    "completed": true
-                  },
-                  {
-                    "title": "Walk dog",
-                    "completed": false
-                  }
-                ]
-              }
-            }
-          },
-          "probes": []
-        }
-      ],
-      "arrange": []
+    "add-a-todo-P1/s2/in/listOwner": {
+      "kind": "literal",
+      "model": {
+        "json": "owner-add"
+      }
     },
-    {
-      "scenario": "drive-the-list-from-agent-tooling-P1",
-      "steps": [
-        {
-          "seq": 1,
-          "operation": "RecallList",
-          "inputs": [
+    "add-a-todo-P1/setup": {
+      "kind": "setup",
+      "model": {
+        "calls": []
+      }
+    },
+    "come-back-to-the-list-P1/env": {
+      "kind": "env",
+      "model": {
+        "steps": []
+      }
+    },
+    "come-back-to-the-list-P1/s1/expect": {
+      "kind": "returns",
+      "model": {
+        "value": {
+          "todos": [
             {
-              "name": "listOwner",
-              "value": {
-                "kind": "literal",
-                "model": {
-                  "json": "owner-drive1"
-                }
-              },
-              "schemaRef": ""
-            }
-          ],
-          "expect": {
-            "kind": "returns",
-            "model": {
-              "value": {
-                "todos": []
-              }
-            }
-          },
-          "probes": []
-        },
-        {
-          "seq": 2,
-          "operation": "RecordNewTodo",
-          "inputs": [
-            {
-              "name": "listOwner",
-              "value": {
-                "kind": "literal",
-                "model": {
-                  "json": "owner-drive1"
-                }
-              },
-              "schemaRef": ""
+              "completed": true,
+              "title": "Buy milk"
             },
             {
-              "name": "newTodo",
+              "completed": false,
+              "title": "Walk dog"
+            }
+          ]
+        }
+      }
+    },
+    "come-back-to-the-list-P1/s1/in/listOwner": {
+      "kind": "literal",
+      "model": {
+        "json": "owner-back"
+      }
+    },
+    "come-back-to-the-list-P1/setup": {
+      "kind": "setup",
+      "model": {
+        "calls": []
+      }
+    },
+    "drive-the-list-from-agent-tooling-P1/env": {
+      "kind": "env",
+      "model": {
+        "steps": []
+      }
+    },
+    "drive-the-list-from-agent-tooling-P1/s1/expect": {
+      "kind": "returns",
+      "model": {
+        "value": {
+          "todos": []
+        }
+      }
+    },
+    "drive-the-list-from-agent-tooling-P1/s1/in/listOwner": {
+      "kind": "literal",
+      "model": {
+        "json": "owner-drive1"
+      }
+    },
+    "drive-the-list-from-agent-tooling-P1/s2/in/changeId": {
+      "kind": "literal",
+      "model": {
+        "json": "chg-drive1-2"
+      }
+    },
+    "drive-the-list-from-agent-tooling-P1/s2/in/listOwner": {
+      "kind": "literal",
+      "model": {
+        "json": "owner-drive1"
+      }
+    },
+    "drive-the-list-from-agent-tooling-P1/s2/in/newTodo": {
+      "kind": "literal",
+      "model": {
+        "json": {
+          "title": "Walk dog"
+        }
+      }
+    },
+    "drive-the-list-from-agent-tooling-P1/s3/expect": {
+      "kind": "returns",
+      "model": {
+        "value": {
+          "todoOnList": true
+        }
+      }
+    },
+    "drive-the-list-from-agent-tooling-P1/s3/in/changeId": {
+      "kind": "literal",
+      "model": {
+        "json": "chg-drive1-3"
+      }
+    },
+    "drive-the-list-from-agent-tooling-P1/s3/in/listOwner": {
+      "kind": "literal",
+      "model": {
+        "json": "owner-drive1"
+      }
+    },
+    "drive-the-list-from-agent-tooling-P1/s3/in/title": {
+      "kind": "literal",
+      "model": {
+        "json": "Walk the dog"
+      }
+    },
+    "drive-the-list-from-agent-tooling-P1/s3/in/todoId": {
+      "kind": "literal",
+      "model": {
+        "json": "id from step 2"
+      }
+    },
+    "drive-the-list-from-agent-tooling-P1/s4/expect": {
+      "kind": "returns",
+      "model": {
+        "value": {
+          "todoOnList": true
+        }
+      }
+    },
+    "drive-the-list-from-agent-tooling-P1/s4/in/changeId": {
+      "kind": "literal",
+      "model": {
+        "json": "chg-drive1-4"
+      }
+    },
+    "drive-the-list-from-agent-tooling-P1/s4/in/completed": {
+      "kind": "literal",
+      "model": {
+        "json": true
+      }
+    },
+    "drive-the-list-from-agent-tooling-P1/s4/in/listOwner": {
+      "kind": "literal",
+      "model": {
+        "json": "owner-drive1"
+      }
+    },
+    "drive-the-list-from-agent-tooling-P1/s4/in/todoId": {
+      "kind": "literal",
+      "model": {
+        "json": "id from step 2"
+      }
+    },
+    "drive-the-list-from-agent-tooling-P1/s5/expect": {
+      "kind": "succeeds",
+      "model": {}
+    },
+    "drive-the-list-from-agent-tooling-P1/s5/in/changeId": {
+      "kind": "literal",
+      "model": {
+        "json": "chg-drive1-5"
+      }
+    },
+    "drive-the-list-from-agent-tooling-P1/s5/in/completed": {
+      "kind": "literal",
+      "model": {
+        "json": false
+      }
+    },
+    "drive-the-list-from-agent-tooling-P1/s5/in/listOwner": {
+      "kind": "literal",
+      "model": {
+        "json": "owner-drive1"
+      }
+    },
+    "drive-the-list-from-agent-tooling-P1/s6/expect": {
+      "kind": "returns",
+      "model": {
+        "value": {
+          "todoOnList": true
+        }
+      }
+    },
+    "drive-the-list-from-agent-tooling-P1/s6/in/changeId": {
+      "kind": "literal",
+      "model": {
+        "json": "chg-drive1-6"
+      }
+    },
+    "drive-the-list-from-agent-tooling-P1/s6/in/listOwner": {
+      "kind": "literal",
+      "model": {
+        "json": "owner-drive1"
+      }
+    },
+    "drive-the-list-from-agent-tooling-P1/s6/in/todoId": {
+      "kind": "literal",
+      "model": {
+        "json": "id from step 2"
+      }
+    },
+    "drive-the-list-from-agent-tooling-P1/s7/expect": {
+      "kind": "returns",
+      "model": {
+        "value": 0
+      }
+    },
+    "drive-the-list-from-agent-tooling-P1/s7/in/changeId": {
+      "kind": "literal",
+      "model": {
+        "json": "chg-drive1-7"
+      }
+    },
+    "drive-the-list-from-agent-tooling-P1/s7/in/listOwner": {
+      "kind": "literal",
+      "model": {
+        "json": "owner-drive1"
+      }
+    },
+    "drive-the-list-from-agent-tooling-P1/s8/expect": {
+      "kind": "returns",
+      "model": {
+        "value": {
+          "todos": []
+        }
+      }
+    },
+    "drive-the-list-from-agent-tooling-P1/s8/in/listOwner": {
+      "kind": "literal",
+      "model": {
+        "json": "owner-drive1"
+      }
+    },
+    "drive-the-list-from-agent-tooling-P1/setup": {
+      "kind": "setup",
+      "model": {
+        "calls": []
+      }
+    },
+    "drive-the-list-from-agent-tooling-P2/env": {
+      "kind": "env",
+      "model": {
+        "steps": []
+      }
+    },
+    "drive-the-list-from-agent-tooling-P2/s1/expect": {
+      "kind": "returns",
+      "model": {
+        "value": {
+          "todos": [
+            {
+              "completed": false,
+              "title": "Buy milk"
+            },
+            {
+              "completed": true,
+              "title": "Walk dog"
+            }
+          ]
+        }
+      }
+    },
+    "drive-the-list-from-agent-tooling-P2/s1/in/listOwner": {
+      "kind": "literal",
+      "model": {
+        "json": "owner-drive2"
+      }
+    },
+    "drive-the-list-from-agent-tooling-P2/setup": {
+      "kind": "setup",
+      "model": {
+        "calls": []
+      }
+    },
+    "fix-a-todo-s-wording-P1/env": {
+      "kind": "env",
+      "model": {
+        "steps": []
+      }
+    },
+    "fix-a-todo-s-wording-P1/s1/effect": {
+      "kind": "choose",
+      "model": {
+        "option": "probe:list-record-access.RecallList",
+        "holes": {
+          "fix-a-todo-s-wording-P1/s1/effect/expect": {
+            "kind": "returns",
+            "model": {
               "value": {
-                "kind": "literal",
-                "model": {
-                  "json": {
+                "todos": [
+                  {
+                    "completed": false,
+                    "title": "Buy oat milk"
+                  }
+                ]
+              }
+            }
+          },
+          "fix-a-todo-s-wording-P1/s1/effect/in/listOwner": {
+            "kind": "literal",
+            "model": {
+              "json": "owner-fix1"
+            }
+          }
+        }
+      }
+    },
+    "fix-a-todo-s-wording-P1/s1/expect": {
+      "kind": "returns",
+      "model": {
+        "value": {
+          "todoOnList": true
+        }
+      }
+    },
+    "fix-a-todo-s-wording-P1/s1/in/changeId": {
+      "kind": "literal",
+      "model": {
+        "json": "chg-fix1-1"
+      }
+    },
+    "fix-a-todo-s-wording-P1/s1/in/listOwner": {
+      "kind": "literal",
+      "model": {
+        "json": "owner-fix1"
+      }
+    },
+    "fix-a-todo-s-wording-P1/s1/in/title": {
+      "kind": "literal",
+      "model": {
+        "json": "Buy oat milk"
+      }
+    },
+    "fix-a-todo-s-wording-P1/s2/expect": {
+      "kind": "returns",
+      "model": {
+        "value": {
+          "todos": [
+            {
+              "completed": false,
+              "title": "Buy oat milk"
+            }
+          ]
+        }
+      }
+    },
+    "fix-a-todo-s-wording-P1/s2/in/listOwner": {
+      "kind": "literal",
+      "model": {
+        "json": "owner-fix1"
+      }
+    },
+    "fix-a-todo-s-wording-P1/setup": {
+      "kind": "setup",
+      "model": {
+        "calls": []
+      }
+    },
+    "fix-a-todo-s-wording-P2/env": {
+      "kind": "env",
+      "model": {
+        "steps": []
+      }
+    },
+    "fix-a-todo-s-wording-P2/s1/effect": {
+      "kind": "choose",
+      "model": {
+        "option": "probe:list-record-access.RecallList",
+        "holes": {
+          "fix-a-todo-s-wording-P2/s1/effect/expect": {
+            "kind": "returns",
+            "model": {
+              "value": {
+                "todos": [
+                  {
+                    "completed": false,
                     "title": "Walk dog"
                   }
-                }
-              },
-              "schemaRef": ""
-            },
-            {
-              "name": "changeId",
-              "value": {
-                "kind": "literal",
-                "model": {
-                  "json": "chg-drive1-2"
-                }
-              },
-              "schemaRef": ""
-            }
-          ],
-          "expect": {
-            "kind": "succeeds",
-            "model": {}
-          },
-          "probes": []
-        },
-        {
-          "seq": 3,
-          "operation": "RecordNewWording",
-          "inputs": [
-            {
-              "name": "listOwner",
-              "value": {
-                "kind": "literal",
-                "model": {
-                  "json": "owner-drive1"
-                }
-              },
-              "schemaRef": ""
-            },
-            {
-              "name": "todoId",
-              "value": {
-                "kind": "literal",
-                "model": {
-                  "json": "id from step 2"
-                }
-              },
-              "schemaRef": ""
-            },
-            {
-              "name": "title",
-              "value": {
-                "kind": "literal",
-                "model": {
-                  "json": "Walk the dog"
-                }
-              },
-              "schemaRef": ""
-            },
-            {
-              "name": "changeId",
-              "value": {
-                "kind": "literal",
-                "model": {
-                  "json": "chg-drive1-3"
-                }
-              },
-              "schemaRef": ""
-            }
-          ],
-          "expect": {
-            "kind": "returns",
-            "model": {
-              "value": {
-                "todoOnList": true
+                ]
               }
             }
           },
-          "probes": []
-        },
-        {
-          "seq": 4,
-          "operation": "RecordCompletedState",
-          "inputs": [
-            {
-              "name": "listOwner",
-              "value": {
-                "kind": "literal",
-                "model": {
-                  "json": "owner-drive1"
-                }
-              },
-              "schemaRef": ""
-            },
-            {
-              "name": "todoId",
-              "value": {
-                "kind": "literal",
-                "model": {
-                  "json": "id from step 2"
-                }
-              },
-              "schemaRef": ""
-            },
-            {
-              "name": "completed",
-              "value": {
-                "kind": "literal",
-                "model": {
-                  "json": true
-                }
-              },
-              "schemaRef": ""
-            },
-            {
-              "name": "changeId",
-              "value": {
-                "kind": "literal",
-                "model": {
-                  "json": "chg-drive1-4"
-                }
-              },
-              "schemaRef": ""
-            }
-          ],
-          "expect": {
-            "kind": "returns",
+          "fix-a-todo-s-wording-P2/s1/effect/in/listOwner": {
+            "kind": "literal",
             "model": {
-              "value": {
-                "todoOnList": true
-              }
+              "json": "owner-fix2"
             }
-          },
-          "probes": []
-        },
-        {
-          "seq": 5,
-          "operation": "RecordCompletedStateForAll",
-          "inputs": [
-            {
-              "name": "listOwner",
-              "value": {
-                "kind": "literal",
-                "model": {
-                  "json": "owner-drive1"
-                }
-              },
-              "schemaRef": ""
-            },
-            {
-              "name": "completed",
-              "value": {
-                "kind": "literal",
-                "model": {
-                  "json": false
-                }
-              },
-              "schemaRef": ""
-            },
-            {
-              "name": "changeId",
-              "value": {
-                "kind": "literal",
-                "model": {
-                  "json": "chg-drive1-5"
-                }
-              },
-              "schemaRef": ""
-            }
-          ],
-          "expect": {
-            "kind": "succeeds",
-            "model": {}
-          },
-          "probes": []
-        },
-        {
-          "seq": 6,
-          "operation": "StrikeTodo",
-          "inputs": [
-            {
-              "name": "listOwner",
-              "value": {
-                "kind": "literal",
-                "model": {
-                  "json": "owner-drive1"
-                }
-              },
-              "schemaRef": ""
-            },
-            {
-              "name": "todoId",
-              "value": {
-                "kind": "literal",
-                "model": {
-                  "json": "id from step 2"
-                }
-              },
-              "schemaRef": ""
-            },
-            {
-              "name": "changeId",
-              "value": {
-                "kind": "literal",
-                "model": {
-                  "json": "chg-drive1-6"
-                }
-              },
-              "schemaRef": ""
-            }
-          ],
-          "expect": {
-            "kind": "returns",
-            "model": {
-              "value": {
-                "todoOnList": true
-              }
-            }
-          },
-          "probes": []
-        },
-        {
-          "seq": 7,
-          "operation": "StrikeCompletedTodos",
-          "inputs": [
-            {
-              "name": "listOwner",
-              "value": {
-                "kind": "literal",
-                "model": {
-                  "json": "owner-drive1"
-                }
-              },
-              "schemaRef": ""
-            },
-            {
-              "name": "changeId",
-              "value": {
-                "kind": "literal",
-                "model": {
-                  "json": "chg-drive1-7"
-                }
-              },
-              "schemaRef": ""
-            }
-          ],
-          "expect": {
-            "kind": "returns",
-            "model": {
-              "value": 0
-            }
-          },
-          "probes": []
-        },
-        {
-          "seq": 8,
-          "operation": "RecallList",
-          "inputs": [
-            {
-              "name": "listOwner",
-              "value": {
-                "kind": "literal",
-                "model": {
-                  "json": "owner-drive1"
-                }
-              },
-              "schemaRef": ""
-            }
-          ],
-          "expect": {
-            "kind": "returns",
-            "model": {
-              "value": {
-                "todos": []
-              }
-            }
-          },
-          "probes": []
+          }
         }
-      ],
-      "arrange": []
+      }
     },
-    {
-      "scenario": "drive-the-list-from-agent-tooling-P2",
-      "steps": [
-        {
-          "seq": 1,
-          "operation": "RecallList",
-          "inputs": [
-            {
-              "name": "listOwner",
-              "value": {
-                "kind": "literal",
-                "model": {
-                  "json": "owner-drive2"
-                }
-              },
-              "schemaRef": ""
-            }
-          ],
-          "expect": {
-            "kind": "returns",
-            "model": {
-              "value": {
-                "todos": [
-                  {
-                    "title": "Buy milk",
-                    "completed": false
-                  },
-                  {
-                    "title": "Walk dog",
-                    "completed": true
-                  }
-                ]
-              }
-            }
-          },
-          "probes": []
+    "fix-a-todo-s-wording-P2/s1/expect": {
+      "kind": "returns",
+      "model": {
+        "value": {
+          "todoOnList": true
         }
-      ],
-      "arrange": []
+      }
     },
-    {
-      "scenario": "fix-a-todo-s-wording-P1",
-      "steps": [
-        {
-          "seq": 1,
-          "operation": "RecordNewWording",
-          "inputs": [
-            {
-              "name": "listOwner",
-              "value": {
-                "kind": "literal",
-                "model": {
-                  "json": "owner-fix1"
-                }
-              },
-              "schemaRef": ""
-            },
-            {
-              "name": "todoId",
-              "value": {
-                "kind": "literal",
-                "model": {
-                  "json": "id of seeded Todo Buy milk"
-                }
-              },
-              "schemaRef": ""
-            },
-            {
-              "name": "title",
-              "value": {
-                "kind": "literal",
-                "model": {
-                  "json": "Buy oat milk"
-                }
-              },
-              "schemaRef": ""
-            },
-            {
-              "name": "changeId",
-              "value": {
-                "kind": "literal",
-                "model": {
-                  "json": "chg-fix1-1"
-                }
-              },
-              "schemaRef": ""
-            }
-          ],
-          "expect": {
-            "kind": "returns",
-            "model": {
-              "value": {
-                "todoOnList": true
-              }
-            }
-          },
-          "probes": [
-            {
-              "for": "n6",
-              "component": "list-record-access",
-              "operation": "RecallList",
-              "inputs": [
-                {
-                  "name": "listOwner",
-                  "value": {
-                    "kind": "literal",
-                    "model": {
-                      "json": "owner-fix1"
-                    }
-                  },
-                  "schemaRef": ""
-                }
-              ],
-              "expect": {
-                "kind": "returns",
-                "model": {
-                  "value": {
-                    "todos": [
-                      {
-                        "title": "Buy oat milk",
-                        "completed": false
-                      }
-                    ]
-                  }
-                }
-              }
-            }
-          ]
-        },
-        {
-          "seq": 2,
-          "operation": "RecallList",
-          "inputs": [
-            {
-              "name": "listOwner",
-              "value": {
-                "kind": "literal",
-                "model": {
-                  "json": "owner-fix1"
-                }
-              },
-              "schemaRef": ""
-            }
-          ],
-          "expect": {
-            "kind": "returns",
-            "model": {
-              "value": {
-                "todos": [
-                  {
-                    "title": "Buy oat milk",
-                    "completed": false
-                  }
-                ]
-              }
-            }
-          },
-          "probes": []
-        }
-      ],
-      "arrange": []
+    "fix-a-todo-s-wording-P2/s1/in/changeId": {
+      "kind": "literal",
+      "model": {
+        "json": "chg-fix2-1"
+      }
     },
-    {
-      "scenario": "fix-a-todo-s-wording-P2",
-      "steps": [
-        {
-          "seq": 1,
-          "operation": "StrikeTodo",
-          "inputs": [
-            {
-              "name": "listOwner",
-              "value": {
-                "kind": "literal",
-                "model": {
-                  "json": "owner-fix2"
-                }
-              },
-              "schemaRef": ""
-            },
-            {
-              "name": "todoId",
-              "value": {
-                "kind": "literal",
-                "model": {
-                  "json": "id of seeded Todo Buy milk"
-                }
-              },
-              "schemaRef": ""
-            },
-            {
-              "name": "changeId",
-              "value": {
-                "kind": "literal",
-                "model": {
-                  "json": "chg-fix2-1"
-                }
-              },
-              "schemaRef": ""
-            }
-          ],
-          "expect": {
-            "kind": "returns",
-            "model": {
-              "value": {
-                "todoOnList": true
-              }
-            }
-          },
-          "probes": [
-            {
-              "for": "n7",
-              "component": "list-record-access",
-              "operation": "RecallList",
-              "inputs": [
-                {
-                  "name": "listOwner",
-                  "value": {
-                    "kind": "literal",
-                    "model": {
-                      "json": "owner-fix2"
-                    }
-                  },
-                  "schemaRef": ""
-                }
-              ],
-              "expect": {
-                "kind": "returns",
-                "model": {
-                  "value": {
-                    "todos": [
-                      {
-                        "title": "Walk dog",
-                        "completed": false
-                      }
-                    ]
-                  }
-                }
-              }
-            }
-          ]
-        },
-        {
-          "seq": 2,
-          "operation": "RecallList",
-          "inputs": [
-            {
-              "name": "listOwner",
-              "value": {
-                "kind": "literal",
-                "model": {
-                  "json": "owner-fix2"
-                }
-              },
-              "schemaRef": ""
-            }
-          ],
-          "expect": {
-            "kind": "returns",
-            "model": {
-              "value": {
-                "todos": [
-                  {
-                    "title": "Walk dog",
-                    "completed": false
-                  }
-                ]
-              }
-            }
-          },
-          "probes": []
-        }
-      ],
-      "arrange": []
+    "fix-a-todo-s-wording-P2/s1/in/listOwner": {
+      "kind": "literal",
+      "model": {
+        "json": "owner-fix2"
+      }
     },
-    {
-      "scenario": "mark-a-todo-done-or-not-done-P1",
-      "steps": [
-        {
-          "seq": 1,
-          "operation": "RecordCompletedState",
-          "inputs": [
+    "fix-a-todo-s-wording-P2/s2/expect": {
+      "kind": "returns",
+      "model": {
+        "value": {
+          "todos": [
             {
-              "name": "listOwner",
-              "value": {
-                "kind": "literal",
-                "model": {
-                  "json": "owner-mark"
-                }
-              },
-              "schemaRef": ""
-            },
-            {
-              "name": "todoId",
-              "value": {
-                "kind": "literal",
-                "model": {
-                  "json": "id of seeded Todo Buy milk"
-                }
-              },
-              "schemaRef": ""
-            },
-            {
-              "name": "completed",
-              "value": {
-                "kind": "literal",
-                "model": {
-                  "json": true
-                }
-              },
-              "schemaRef": ""
-            },
-            {
-              "name": "changeId",
-              "value": {
-                "kind": "literal",
-                "model": {
-                  "json": "chg-mark-1"
-                }
-              },
-              "schemaRef": ""
-            }
-          ],
-          "expect": {
-            "kind": "returns",
-            "model": {
-              "value": {
-                "todoOnList": true
-              }
-            }
-          },
-          "probes": [
-            {
-              "for": "n4",
-              "component": "list-record-access",
-              "operation": "RecallList",
-              "inputs": [
-                {
-                  "name": "listOwner",
-                  "value": {
-                    "kind": "literal",
-                    "model": {
-                      "json": "owner-mark"
-                    }
-                  },
-                  "schemaRef": ""
-                }
-              ],
-              "expect": {
-                "kind": "returns",
-                "model": {
-                  "value": {
-                    "todos": [
-                      {
-                        "title": "Buy milk",
-                        "completed": true
-                      }
-                    ]
-                  }
-                }
-              }
-            }
-          ]
-        },
-        {
-          "seq": 2,
-          "operation": "RecallList",
-          "inputs": [
-            {
-              "name": "listOwner",
-              "value": {
-                "kind": "literal",
-                "model": {
-                  "json": "owner-mark"
-                }
-              },
-              "schemaRef": ""
-            }
-          ],
-          "expect": {
-            "kind": "returns",
-            "model": {
-              "value": {
-                "todos": [
-                  {
-                    "title": "Buy milk",
-                    "completed": true
-                  }
-                ]
-              }
-            }
-          },
-          "probes": []
-        }
-      ],
-      "arrange": []
-    },
-    {
-      "scenario": "mark-everything-done-or-undo-that-P1",
-      "steps": [
-        {
-          "seq": 1,
-          "operation": "RecallList",
-          "inputs": [
-            {
-              "name": "listOwner",
-              "value": {
-                "kind": "literal",
-                "model": {
-                  "json": "owner-all1"
-                }
-              },
-              "schemaRef": ""
-            }
-          ],
-          "expect": {
-            "kind": "returns",
-            "model": {
-              "value": {
-                "todos": [
-                  {
-                    "title": "Buy milk",
-                    "completed": true
-                  },
-                  {
-                    "title": "Walk dog",
-                    "completed": true
-                  }
-                ]
-              }
-            }
-          },
-          "probes": []
-        },
-        {
-          "seq": 2,
-          "operation": "RecordCompletedStateForAll",
-          "inputs": [
-            {
-              "name": "listOwner",
-              "value": {
-                "kind": "literal",
-                "model": {
-                  "json": "owner-all1"
-                }
-              },
-              "schemaRef": ""
-            },
-            {
-              "name": "completed",
-              "value": {
-                "kind": "literal",
-                "model": {
-                  "json": false
-                }
-              },
-              "schemaRef": ""
-            },
-            {
-              "name": "changeId",
-              "value": {
-                "kind": "literal",
-                "model": {
-                  "json": "chg-owner-all1"
-                }
-              },
-              "schemaRef": ""
-            }
-          ],
-          "expect": {
-            "kind": "succeeds",
-            "model": {}
-          },
-          "probes": [
-            {
-              "for": "n6",
-              "component": "list-record-access",
-              "operation": "RecallList",
-              "inputs": [
-                {
-                  "name": "listOwner",
-                  "value": {
-                    "kind": "literal",
-                    "model": {
-                      "json": "owner-all1"
-                    }
-                  },
-                  "schemaRef": ""
-                }
-              ],
-              "expect": {
-                "kind": "returns",
-                "model": {
-                  "value": {
-                    "todos": [
-                      {
-                        "title": "Buy milk",
-                        "completed": false
-                      },
-                      {
-                        "title": "Walk dog",
-                        "completed": false
-                      }
-                    ]
-                  }
-                }
-              }
-            }
-          ]
-        },
-        {
-          "seq": 3,
-          "operation": "RecallList",
-          "inputs": [
-            {
-              "name": "listOwner",
-              "value": {
-                "kind": "literal",
-                "model": {
-                  "json": "owner-all1"
-                }
-              },
-              "schemaRef": ""
-            }
-          ],
-          "expect": {
-            "kind": "returns",
-            "model": {
-              "value": {
-                "todos": [
-                  {
-                    "title": "Buy milk",
-                    "completed": false
-                  },
-                  {
-                    "title": "Walk dog",
-                    "completed": false
-                  }
-                ]
-              }
-            }
-          },
-          "probes": []
-        }
-      ],
-      "arrange": []
-    },
-    {
-      "scenario": "mark-everything-done-or-undo-that-P2",
-      "steps": [
-        {
-          "seq": 1,
-          "operation": "RecallList",
-          "inputs": [
-            {
-              "name": "listOwner",
-              "value": {
-                "kind": "literal",
-                "model": {
-                  "json": "owner-all2"
-                }
-              },
-              "schemaRef": ""
-            }
-          ],
-          "expect": {
-            "kind": "returns",
-            "model": {
-              "value": {
-                "todos": [
-                  {
-                    "title": "Buy milk",
-                    "completed": true
-                  },
-                  {
-                    "title": "Walk dog",
-                    "completed": false
-                  }
-                ]
-              }
-            }
-          },
-          "probes": []
-        },
-        {
-          "seq": 2,
-          "operation": "RecordCompletedStateForAll",
-          "inputs": [
-            {
-              "name": "listOwner",
-              "value": {
-                "kind": "literal",
-                "model": {
-                  "json": "owner-all2"
-                }
-              },
-              "schemaRef": ""
-            },
-            {
-              "name": "completed",
-              "value": {
-                "kind": "literal",
-                "model": {
-                  "json": true
-                }
-              },
-              "schemaRef": ""
-            },
-            {
-              "name": "changeId",
-              "value": {
-                "kind": "literal",
-                "model": {
-                  "json": "chg-owner-all2"
-                }
-              },
-              "schemaRef": ""
-            }
-          ],
-          "expect": {
-            "kind": "succeeds",
-            "model": {}
-          },
-          "probes": [
-            {
-              "for": "n7",
-              "component": "list-record-access",
-              "operation": "RecallList",
-              "inputs": [
-                {
-                  "name": "listOwner",
-                  "value": {
-                    "kind": "literal",
-                    "model": {
-                      "json": "owner-all2"
-                    }
-                  },
-                  "schemaRef": ""
-                }
-              ],
-              "expect": {
-                "kind": "returns",
-                "model": {
-                  "value": {
-                    "todos": [
-                      {
-                        "title": "Buy milk",
-                        "completed": true
-                      },
-                      {
-                        "title": "Walk dog",
-                        "completed": true
-                      }
-                    ]
-                  }
-                }
-              }
-            }
-          ]
-        },
-        {
-          "seq": 3,
-          "operation": "RecallList",
-          "inputs": [
-            {
-              "name": "listOwner",
-              "value": {
-                "kind": "literal",
-                "model": {
-                  "json": "owner-all2"
-                }
-              },
-              "schemaRef": ""
-            }
-          ],
-          "expect": {
-            "kind": "returns",
-            "model": {
-              "value": {
-                "todos": [
-                  {
-                    "title": "Buy milk",
-                    "completed": true
-                  },
-                  {
-                    "title": "Walk dog",
-                    "completed": true
-                  }
-                ]
-              }
-            }
-          },
-          "probes": []
-        }
-      ],
-      "arrange": []
-    },
-    {
-      "scenario": "remove-a-todo-P1",
-      "steps": [
-        {
-          "seq": 1,
-          "operation": "StrikeTodo",
-          "inputs": [
-            {
-              "name": "listOwner",
-              "value": {
-                "kind": "literal",
-                "model": {
-                  "json": "owner-rm"
-                }
-              },
-              "schemaRef": ""
-            },
-            {
-              "name": "todoId",
-              "value": {
-                "kind": "literal",
-                "model": {
-                  "json": "id of seeded Todo Buy milk"
-                }
-              },
-              "schemaRef": ""
-            },
-            {
-              "name": "changeId",
-              "value": {
-                "kind": "literal",
-                "model": {
-                  "json": "chg-rm-1"
-                }
-              },
-              "schemaRef": ""
-            }
-          ],
-          "expect": {
-            "kind": "returns",
-            "model": {
-              "value": {
-                "todoOnList": true
-              }
-            }
-          },
-          "probes": [
-            {
-              "for": "n4",
-              "component": "list-record-access",
-              "operation": "RecallList",
-              "inputs": [
-                {
-                  "name": "listOwner",
-                  "value": {
-                    "kind": "literal",
-                    "model": {
-                      "json": "owner-rm"
-                    }
-                  },
-                  "schemaRef": ""
-                }
-              ],
-              "expect": {
-                "kind": "returns",
-                "model": {
-                  "value": {
-                    "todos": [
-                      {
-                        "title": "Walk dog",
-                        "completed": false
-                      }
-                    ]
-                  }
-                }
-              }
-            }
-          ]
-        },
-        {
-          "seq": 2,
-          "operation": "RecallList",
-          "inputs": [
-            {
-              "name": "listOwner",
-              "value": {
-                "kind": "literal",
-                "model": {
-                  "json": "owner-rm"
-                }
-              },
-              "schemaRef": ""
-            }
-          ],
-          "expect": {
-            "kind": "returns",
-            "model": {
-              "value": {
-                "todos": [
-                  {
-                    "title": "Walk dog",
-                    "completed": false
-                  }
-                ]
-              }
-            }
-          },
-          "probes": []
-        }
-      ],
-      "arrange": []
-    },
-    {
-      "scenario": "see-how-many-todos-are-left-P1",
-      "steps": [
-        {
-          "seq": 1,
-          "operation": "RecallList",
-          "inputs": [
-            {
-              "name": "listOwner",
-              "value": {
-                "kind": "literal",
-                "model": {
-                  "json": "owner-left"
-                }
-              },
-              "schemaRef": ""
-            }
-          ],
-          "expect": {
-            "kind": "returns",
-            "model": {
-              "value": {
-                "todos": [
-                  {
-                    "title": "Buy milk",
-                    "completed": true
-                  },
-                  {
-                    "title": "Walk dog",
-                    "completed": false
-                  },
-                  {
-                    "title": "Feed cat",
-                    "completed": false
-                  }
-                ]
-              }
-            }
-          },
-          "probes": []
-        }
-      ],
-      "arrange": []
-    },
-    {
-      "scenario": "sweep-away-finished-todos-P1",
-      "steps": [
-        {
-          "seq": 1,
-          "operation": "StrikeCompletedTodos",
-          "inputs": [
-            {
-              "name": "listOwner",
-              "value": {
-                "kind": "literal",
-                "model": {
-                  "json": "owner-sw1"
-                }
-              },
-              "schemaRef": ""
-            },
-            {
-              "name": "changeId",
-              "value": {
-                "kind": "literal",
-                "model": {
-                  "json": "chg-sw1-1"
-                }
-              },
-              "schemaRef": ""
-            }
-          ],
-          "expect": {
-            "kind": "returns",
-            "model": {
-              "value": 2
-            }
-          },
-          "probes": [
-            {
-              "for": "n4",
-              "component": "list-record-access",
-              "operation": "RecallList",
-              "inputs": [
-                {
-                  "name": "listOwner",
-                  "value": {
-                    "kind": "literal",
-                    "model": {
-                      "json": "owner-sw1"
-                    }
-                  },
-                  "schemaRef": ""
-                }
-              ],
-              "expect": {
-                "kind": "returns",
-                "model": {
-                  "value": {
-                    "todos": [
-                      {
-                        "title": "Walk dog",
-                        "completed": false
-                      }
-                    ]
-                  }
-                }
-              }
-            }
-          ]
-        },
-        {
-          "seq": 2,
-          "operation": "RecallList",
-          "inputs": [
-            {
-              "name": "listOwner",
-              "value": {
-                "kind": "literal",
-                "model": {
-                  "json": "owner-sw1"
-                }
-              },
-              "schemaRef": ""
-            }
-          ],
-          "expect": {
-            "kind": "returns",
-            "model": {
-              "value": {
-                "todos": [
-                  {
-                    "title": "Walk dog",
-                    "completed": false
-                  }
-                ]
-              }
-            }
-          },
-          "probes": []
-        }
-      ],
-      "arrange": []
-    },
-    {
-      "scenario": "sweep-away-finished-todos-P2",
-      "steps": [
-        {
-          "seq": 1,
-          "operation": "StrikeCompletedTodos",
-          "inputs": [
-            {
-              "name": "listOwner",
-              "value": {
-                "kind": "literal",
-                "model": {
-                  "json": "owner-sw2"
-                }
-              },
-              "schemaRef": ""
-            },
-            {
-              "name": "changeId",
-              "value": {
-                "kind": "literal",
-                "model": {
-                  "json": "chg-sw2-1"
-                }
-              },
-              "schemaRef": ""
-            }
-          ],
-          "expect": {
-            "kind": "returns",
-            "model": {
-              "value": 0
-            }
-          },
-          "probes": [
-            {
-              "for": "n4",
-              "component": "list-record-access",
-              "operation": "RecallList",
-              "inputs": [
-                {
-                  "name": "listOwner",
-                  "value": {
-                    "kind": "literal",
-                    "model": {
-                      "json": "owner-sw2"
-                    }
-                  },
-                  "schemaRef": ""
-                }
-              ],
-              "expect": {
-                "kind": "returns",
-                "model": {
-                  "value": {
-                    "todos": [
-                      {
-                        "title": "Buy milk",
-                        "completed": false
-                      },
-                      {
-                        "title": "Walk dog",
-                        "completed": false
-                      }
-                    ]
-                  }
-                }
-              }
+              "completed": false,
+              "title": "Walk dog"
             }
           ]
         }
-      ],
-      "arrange": []
+      }
     },
-    {
-      "scenario": "switch-between-all-active-and-done-P1",
-      "steps": [
-        {
-          "seq": 1,
-          "operation": "RecallList",
-          "inputs": [
-            {
-              "name": "listOwner",
-              "value": {
-                "kind": "literal",
-                "model": {
-                  "json": "owner-sw"
-                }
-              },
-              "schemaRef": ""
-            }
-          ],
-          "expect": {
+    "fix-a-todo-s-wording-P2/s2/in/listOwner": {
+      "kind": "literal",
+      "model": {
+        "json": "owner-fix2"
+      }
+    },
+    "fix-a-todo-s-wording-P2/setup": {
+      "kind": "setup",
+      "model": {
+        "calls": []
+      }
+    },
+    "mark-a-todo-done-or-not-done-P1/env": {
+      "kind": "env",
+      "model": {
+        "steps": []
+      }
+    },
+    "mark-a-todo-done-or-not-done-P1/s1/effect": {
+      "kind": "choose",
+      "model": {
+        "option": "probe:list-record-access.RecallList",
+        "holes": {
+          "mark-a-todo-done-or-not-done-P1/s1/effect/expect": {
             "kind": "returns",
             "model": {
               "value": {
                 "todos": [
                   {
-                    "title": "Buy milk",
-                    "completed": true
-                  },
-                  {
-                    "title": "Walk dog",
-                    "completed": false
-                  },
-                  {
-                    "title": "Feed cat",
-                    "completed": false
+                    "completed": true,
+                    "title": "Buy milk"
                   }
                 ]
               }
             }
           },
-          "probes": []
-        }
-      ],
-      "arrange": []
-    },
-    {
-      "scenario": "take-stock-of-the-list-P2",
-      "steps": [
-        {
-          "seq": 1,
-          "operation": "RecallList",
-          "inputs": [
-            {
-              "name": "listOwner",
-              "value": {
-                "kind": "literal",
-                "model": {
-                  "json": "owner-stock"
-                }
-              },
-              "schemaRef": ""
-            }
-          ],
-          "expect": {
-            "kind": "returns",
+          "mark-a-todo-done-or-not-done-P1/s1/effect/in/listOwner": {
+            "kind": "literal",
             "model": {
-              "value": {
-                "todos": [
-                  {
-                    "title": "Buy milk",
-                    "completed": true
-                  },
-                  {
-                    "title": "Walk dog",
-                    "completed": false
-                  }
-                ]
-              }
+              "json": "owner-mark"
             }
-          },
-          "probes": []
+          }
         }
-      ],
-      "arrange": []
+      }
     },
-    {
-      "scenario": "tend-the-list-P2",
-      "steps": [
-        {
-          "seq": 1,
-          "operation": "RecallList",
-          "inputs": [
-            {
-              "name": "listOwner",
-              "value": {
-                "kind": "literal",
-                "model": {
-                  "json": "owner-tend2"
-                }
-              },
-              "schemaRef": ""
-            }
-          ],
-          "expect": {
-            "kind": "returns",
-            "model": {
-              "value": {
-                "todos": [
-                  {
-                    "title": "Buy milk",
-                    "completed": false
-                  }
-                ]
-              }
-            }
-          },
-          "probes": []
+    "mark-a-todo-done-or-not-done-P1/s1/expect": {
+      "kind": "returns",
+      "model": {
+        "value": {
+          "todoOnList": true
         }
-      ],
-      "arrange": []
+      }
     },
-    {
-      "scenario": "tend-the-list-P3",
-      "steps": [
-        {
-          "seq": 1,
-          "operation": "RecallList",
-          "inputs": [
+    "mark-a-todo-done-or-not-done-P1/s1/in/changeId": {
+      "kind": "literal",
+      "model": {
+        "json": "chg-mark-1"
+      }
+    },
+    "mark-a-todo-done-or-not-done-P1/s1/in/completed": {
+      "kind": "literal",
+      "model": {
+        "json": true
+      }
+    },
+    "mark-a-todo-done-or-not-done-P1/s1/in/listOwner": {
+      "kind": "literal",
+      "model": {
+        "json": "owner-mark"
+      }
+    },
+    "mark-a-todo-done-or-not-done-P1/s2/expect": {
+      "kind": "returns",
+      "model": {
+        "value": {
+          "todos": [
             {
-              "name": "listOwner",
-              "value": {
-                "kind": "literal",
-                "model": {
-                  "json": "owner-tend3"
-                }
-              },
-              "schemaRef": ""
+              "completed": true,
+              "title": "Buy milk"
             }
-          ],
-          "expect": {
-            "kind": "returns",
-            "model": {
-              "value": {
-                "todos": []
-              }
-            }
-          },
-          "probes": []
-        },
-        {
-          "seq": 2,
-          "operation": "RecordNewTodo",
-          "inputs": [
+          ]
+        }
+      }
+    },
+    "mark-a-todo-done-or-not-done-P1/s2/in/listOwner": {
+      "kind": "literal",
+      "model": {
+        "json": "owner-mark"
+      }
+    },
+    "mark-a-todo-done-or-not-done-P1/setup": {
+      "kind": "setup",
+      "model": {
+        "calls": []
+      }
+    },
+    "mark-everything-done-or-undo-that-P1/env": {
+      "kind": "env",
+      "model": {
+        "steps": []
+      }
+    },
+    "mark-everything-done-or-undo-that-P1/s1/expect": {
+      "kind": "returns",
+      "model": {
+        "value": {
+          "todos": [
             {
-              "name": "listOwner",
-              "value": {
-                "kind": "literal",
-                "model": {
-                  "json": "owner-tend3"
-                }
-              },
-              "schemaRef": ""
+              "completed": true,
+              "title": "Buy milk"
             },
             {
-              "name": "newTodo",
+              "completed": true,
+              "title": "Walk dog"
+            }
+          ]
+        }
+      }
+    },
+    "mark-everything-done-or-undo-that-P1/s1/in/listOwner": {
+      "kind": "literal",
+      "model": {
+        "json": "owner-all1"
+      }
+    },
+    "mark-everything-done-or-undo-that-P1/s2/effect": {
+      "kind": "choose",
+      "model": {
+        "option": "probe:list-record-access.RecallList",
+        "holes": {
+          "mark-everything-done-or-undo-that-P1/s2/effect/expect": {
+            "kind": "returns",
+            "model": {
               "value": {
-                "kind": "literal",
-                "model": {
-                  "json": {
+                "todos": [
+                  {
+                    "completed": false,
+                    "title": "Buy milk"
+                  },
+                  {
+                    "completed": false,
                     "title": "Walk dog"
                   }
-                }
-              },
-              "schemaRef": ""
-            },
-            {
-              "name": "changeId",
-              "value": {
-                "kind": "literal",
-                "model": {
-                  "json": "chg-tend3-2"
-                }
-              },
-              "schemaRef": ""
-            }
-          ],
-          "expect": {
-            "kind": "succeeds",
-            "model": {}
-          },
-          "probes": []
-        },
-        {
-          "seq": 3,
-          "operation": "RecordNewWording",
-          "inputs": [
-            {
-              "name": "listOwner",
-              "value": {
-                "kind": "literal",
-                "model": {
-                  "json": "owner-tend3"
-                }
-              },
-              "schemaRef": ""
-            },
-            {
-              "name": "todoId",
-              "value": {
-                "kind": "literal",
-                "model": {
-                  "json": "id from step 2"
-                }
-              },
-              "schemaRef": ""
-            },
-            {
-              "name": "title",
-              "value": {
-                "kind": "literal",
-                "model": {
-                  "json": "Walk the dog"
-                }
-              },
-              "schemaRef": ""
-            },
-            {
-              "name": "changeId",
-              "value": {
-                "kind": "literal",
-                "model": {
-                  "json": "chg-tend3-3"
-                }
-              },
-              "schemaRef": ""
-            }
-          ],
-          "expect": {
-            "kind": "returns",
-            "model": {
-              "value": {
-                "todoOnList": true
+                ]
               }
             }
           },
-          "probes": []
-        },
-        {
-          "seq": 4,
-          "operation": "RecordCompletedState",
-          "inputs": [
-            {
-              "name": "listOwner",
-              "value": {
-                "kind": "literal",
-                "model": {
-                  "json": "owner-tend3"
-                }
-              },
-              "schemaRef": ""
-            },
-            {
-              "name": "todoId",
-              "value": {
-                "kind": "literal",
-                "model": {
-                  "json": "id from step 2"
-                }
-              },
-              "schemaRef": ""
-            },
-            {
-              "name": "completed",
-              "value": {
-                "kind": "literal",
-                "model": {
-                  "json": true
-                }
-              },
-              "schemaRef": ""
-            },
-            {
-              "name": "changeId",
-              "value": {
-                "kind": "literal",
-                "model": {
-                  "json": "chg-tend3-4"
-                }
-              },
-              "schemaRef": ""
-            }
-          ],
-          "expect": {
-            "kind": "returns",
+          "mark-everything-done-or-undo-that-P1/s2/effect/in/listOwner": {
+            "kind": "literal",
             "model": {
-              "value": {
-                "todoOnList": true
-              }
+              "json": "owner-all1"
             }
-          },
-          "probes": []
-        },
-        {
-          "seq": 5,
-          "operation": "RecordCompletedStateForAll",
-          "inputs": [
+          }
+        }
+      }
+    },
+    "mark-everything-done-or-undo-that-P1/s2/expect": {
+      "kind": "succeeds",
+      "model": {}
+    },
+    "mark-everything-done-or-undo-that-P1/s2/in/changeId": {
+      "kind": "literal",
+      "model": {
+        "json": "chg-owner-all1"
+      }
+    },
+    "mark-everything-done-or-undo-that-P1/s2/in/completed": {
+      "kind": "literal",
+      "model": {
+        "json": false
+      }
+    },
+    "mark-everything-done-or-undo-that-P1/s2/in/listOwner": {
+      "kind": "literal",
+      "model": {
+        "json": "owner-all1"
+      }
+    },
+    "mark-everything-done-or-undo-that-P1/s3/expect": {
+      "kind": "returns",
+      "model": {
+        "value": {
+          "todos": [
             {
-              "name": "listOwner",
-              "value": {
-                "kind": "literal",
-                "model": {
-                  "json": "owner-tend3"
-                }
-              },
-              "schemaRef": ""
+              "completed": false,
+              "title": "Buy milk"
             },
             {
-              "name": "completed",
-              "value": {
-                "kind": "literal",
-                "model": {
-                  "json": false
-                }
-              },
-              "schemaRef": ""
-            },
-            {
-              "name": "changeId",
-              "value": {
-                "kind": "literal",
-                "model": {
-                  "json": "chg-tend3-5"
-                }
-              },
-              "schemaRef": ""
-            }
-          ],
-          "expect": {
-            "kind": "succeeds",
-            "model": {}
-          },
-          "probes": []
-        },
-        {
-          "seq": 6,
-          "operation": "StrikeTodo",
-          "inputs": [
-            {
-              "name": "listOwner",
-              "value": {
-                "kind": "literal",
-                "model": {
-                  "json": "owner-tend3"
-                }
-              },
-              "schemaRef": ""
-            },
-            {
-              "name": "todoId",
-              "value": {
-                "kind": "literal",
-                "model": {
-                  "json": "id from step 2"
-                }
-              },
-              "schemaRef": ""
-            },
-            {
-              "name": "changeId",
-              "value": {
-                "kind": "literal",
-                "model": {
-                  "json": "chg-tend3-6"
-                }
-              },
-              "schemaRef": ""
-            }
-          ],
-          "expect": {
-            "kind": "returns",
-            "model": {
-              "value": {
-                "todoOnList": true
-              }
-            }
-          },
-          "probes": []
-        },
-        {
-          "seq": 7,
-          "operation": "StrikeCompletedTodos",
-          "inputs": [
-            {
-              "name": "listOwner",
-              "value": {
-                "kind": "literal",
-                "model": {
-                  "json": "owner-tend3"
-                }
-              },
-              "schemaRef": ""
-            },
-            {
-              "name": "changeId",
-              "value": {
-                "kind": "literal",
-                "model": {
-                  "json": "chg-tend3-7"
-                }
-              },
-              "schemaRef": ""
-            }
-          ],
-          "expect": {
-            "kind": "returns",
-            "model": {
-              "value": 0
-            }
-          },
-          "probes": [
-            {
-              "for": "n9",
-              "component": "list-record-access",
-              "operation": "RecallList",
-              "inputs": [
-                {
-                  "name": "listOwner",
-                  "value": {
-                    "kind": "literal",
-                    "model": {
-                      "json": "owner-tend3"
-                    }
-                  },
-                  "schemaRef": ""
-                }
-              ],
-              "expect": {
-                "kind": "returns",
-                "model": {
-                  "value": {
-                    "todos": []
-                  }
-                }
-              }
+              "completed": false,
+              "title": "Walk dog"
             }
           ]
         }
-      ],
-      "arrange": []
+      }
     },
-    {
-      "scenario": "tend-the-list-P4",
-      "steps": [
-        {
-          "seq": 1,
-          "operation": "RecallList",
-          "inputs": [
+    "mark-everything-done-or-undo-that-P1/s3/in/listOwner": {
+      "kind": "literal",
+      "model": {
+        "json": "owner-all1"
+      }
+    },
+    "mark-everything-done-or-undo-that-P1/setup": {
+      "kind": "setup",
+      "model": {
+        "calls": []
+      }
+    },
+    "mark-everything-done-or-undo-that-P2/env": {
+      "kind": "env",
+      "model": {
+        "steps": []
+      }
+    },
+    "mark-everything-done-or-undo-that-P2/s1/expect": {
+      "kind": "returns",
+      "model": {
+        "value": {
+          "todos": [
             {
-              "name": "listOwner",
-              "value": {
-                "kind": "literal",
-                "model": {
-                  "json": "owner-tend4"
-                }
-              },
-              "schemaRef": ""
-            }
-          ],
-          "expect": {
-            "kind": "returns",
-            "model": {
-              "value": {
-                "todos": []
-              }
-            }
-          },
-          "probes": []
-        },
-        {
-          "seq": 2,
-          "operation": "RecordNewTodo",
-          "inputs": [
-            {
-              "name": "listOwner",
-              "value": {
-                "kind": "literal",
-                "model": {
-                  "json": "owner-tend4"
-                }
-              },
-              "schemaRef": ""
+              "completed": true,
+              "title": "Buy milk"
             },
             {
-              "name": "newTodo",
-              "value": {
-                "kind": "literal",
-                "model": {
-                  "json": {
-                    "title": "Walk dog"
-                  }
-                }
-              },
-              "schemaRef": ""
-            },
-            {
-              "name": "changeId",
-              "value": {
-                "kind": "literal",
-                "model": {
-                  "json": "chg-tend4-2"
-                }
-              },
-              "schemaRef": ""
-            }
-          ],
-          "expect": {
-            "kind": "succeeds",
-            "model": {}
-          },
-          "probes": []
-        },
-        {
-          "seq": 3,
-          "operation": "RecordNewWording",
-          "inputs": [
-            {
-              "name": "listOwner",
-              "value": {
-                "kind": "literal",
-                "model": {
-                  "json": "owner-tend4"
-                }
-              },
-              "schemaRef": ""
-            },
-            {
-              "name": "todoId",
-              "value": {
-                "kind": "literal",
-                "model": {
-                  "json": "id from step 2"
-                }
-              },
-              "schemaRef": ""
-            },
-            {
-              "name": "title",
-              "value": {
-                "kind": "literal",
-                "model": {
-                  "json": "Walk the dog"
-                }
-              },
-              "schemaRef": ""
-            },
-            {
-              "name": "changeId",
-              "value": {
-                "kind": "literal",
-                "model": {
-                  "json": "chg-tend4-3"
-                }
-              },
-              "schemaRef": ""
-            }
-          ],
-          "expect": {
-            "kind": "returns",
-            "model": {
-              "value": {
-                "todoOnList": true
-              }
-            }
-          },
-          "probes": []
-        },
-        {
-          "seq": 4,
-          "operation": "RecordCompletedState",
-          "inputs": [
-            {
-              "name": "listOwner",
-              "value": {
-                "kind": "literal",
-                "model": {
-                  "json": "owner-tend4"
-                }
-              },
-              "schemaRef": ""
-            },
-            {
-              "name": "todoId",
-              "value": {
-                "kind": "literal",
-                "model": {
-                  "json": "id from step 2"
-                }
-              },
-              "schemaRef": ""
-            },
-            {
-              "name": "completed",
-              "value": {
-                "kind": "literal",
-                "model": {
-                  "json": true
-                }
-              },
-              "schemaRef": ""
-            },
-            {
-              "name": "changeId",
-              "value": {
-                "kind": "literal",
-                "model": {
-                  "json": "chg-tend4-4"
-                }
-              },
-              "schemaRef": ""
-            }
-          ],
-          "expect": {
-            "kind": "returns",
-            "model": {
-              "value": {
-                "todoOnList": true
-              }
-            }
-          },
-          "probes": []
-        },
-        {
-          "seq": 5,
-          "operation": "RecordCompletedStateForAll",
-          "inputs": [
-            {
-              "name": "listOwner",
-              "value": {
-                "kind": "literal",
-                "model": {
-                  "json": "owner-tend4"
-                }
-              },
-              "schemaRef": ""
-            },
-            {
-              "name": "completed",
-              "value": {
-                "kind": "literal",
-                "model": {
-                  "json": false
-                }
-              },
-              "schemaRef": ""
-            },
-            {
-              "name": "changeId",
-              "value": {
-                "kind": "literal",
-                "model": {
-                  "json": "chg-tend4-5"
-                }
-              },
-              "schemaRef": ""
-            }
-          ],
-          "expect": {
-            "kind": "succeeds",
-            "model": {}
-          },
-          "probes": []
-        },
-        {
-          "seq": 6,
-          "operation": "StrikeTodo",
-          "inputs": [
-            {
-              "name": "listOwner",
-              "value": {
-                "kind": "literal",
-                "model": {
-                  "json": "owner-tend4"
-                }
-              },
-              "schemaRef": ""
-            },
-            {
-              "name": "todoId",
-              "value": {
-                "kind": "literal",
-                "model": {
-                  "json": "id from step 2"
-                }
-              },
-              "schemaRef": ""
-            },
-            {
-              "name": "changeId",
-              "value": {
-                "kind": "literal",
-                "model": {
-                  "json": "chg-tend4-6"
-                }
-              },
-              "schemaRef": ""
-            }
-          ],
-          "expect": {
-            "kind": "returns",
-            "model": {
-              "value": {
-                "todoOnList": true
-              }
-            }
-          },
-          "probes": []
-        },
-        {
-          "seq": 7,
-          "operation": "StrikeCompletedTodos",
-          "inputs": [
-            {
-              "name": "listOwner",
-              "value": {
-                "kind": "literal",
-                "model": {
-                  "json": "owner-tend4"
-                }
-              },
-              "schemaRef": ""
-            },
-            {
-              "name": "changeId",
-              "value": {
-                "kind": "literal",
-                "model": {
-                  "json": "chg-tend4-7"
-                }
-              },
-              "schemaRef": ""
-            }
-          ],
-          "expect": {
-            "kind": "returns",
-            "model": {
-              "value": 0
-            }
-          },
-          "probes": [
-            {
-              "for": "n9",
-              "component": "list-record-access",
-              "operation": "RecallList",
-              "inputs": [
-                {
-                  "name": "listOwner",
-                  "value": {
-                    "kind": "literal",
-                    "model": {
-                      "json": "owner-tend4"
-                    }
-                  },
-                  "schemaRef": ""
-                }
-              ],
-              "expect": {
-                "kind": "returns",
-                "model": {
-                  "value": {
-                    "todos": []
-                  }
-                }
-              }
+              "completed": false,
+              "title": "Walk dog"
             }
           ]
-        },
-        {
-          "seq": 8,
-          "operation": "RecallList",
-          "inputs": [
-            {
-              "name": "listOwner",
-              "value": {
-                "kind": "literal",
-                "model": {
-                  "json": "owner-tend4"
-                }
-              },
-              "schemaRef": ""
-            }
-          ],
-          "expect": {
-            "kind": "returns",
-            "model": {
-              "value": {
-                "todos": []
-              }
-            }
-          },
-          "probes": []
         }
-      ],
-      "arrange": []
+      }
     },
-    {
-      "scenario": "work-the-list-from-a-hosted-workspace-P1",
-      "steps": [
-        {
-          "seq": 1,
-          "operation": "RecallList",
-          "inputs": [
-            {
-              "name": "listOwner",
-              "value": {
-                "kind": "literal",
-                "model": {
-                  "json": "owner-host1"
-                }
-              },
-              "schemaRef": ""
-            }
-          ],
-          "expect": {
-            "kind": "returns",
-            "model": {
-              "value": {
-                "todos": []
-              }
-            }
-          },
-          "probes": []
-        },
-        {
-          "seq": 2,
-          "operation": "RecordNewTodo",
-          "inputs": [
-            {
-              "name": "listOwner",
-              "value": {
-                "kind": "literal",
-                "model": {
-                  "json": "owner-host1"
-                }
-              },
-              "schemaRef": ""
-            },
-            {
-              "name": "newTodo",
-              "value": {
-                "kind": "literal",
-                "model": {
-                  "json": {
-                    "title": "Walk dog"
-                  }
-                }
-              },
-              "schemaRef": ""
-            },
-            {
-              "name": "changeId",
-              "value": {
-                "kind": "literal",
-                "model": {
-                  "json": "chg-host1-2"
-                }
-              },
-              "schemaRef": ""
-            }
-          ],
-          "expect": {
-            "kind": "succeeds",
-            "model": {}
-          },
-          "probes": []
-        },
-        {
-          "seq": 3,
-          "operation": "RecordNewWording",
-          "inputs": [
-            {
-              "name": "listOwner",
-              "value": {
-                "kind": "literal",
-                "model": {
-                  "json": "owner-host1"
-                }
-              },
-              "schemaRef": ""
-            },
-            {
-              "name": "todoId",
-              "value": {
-                "kind": "literal",
-                "model": {
-                  "json": "id from step 2"
-                }
-              },
-              "schemaRef": ""
-            },
-            {
-              "name": "title",
-              "value": {
-                "kind": "literal",
-                "model": {
-                  "json": "Walk the dog"
-                }
-              },
-              "schemaRef": ""
-            },
-            {
-              "name": "changeId",
-              "value": {
-                "kind": "literal",
-                "model": {
-                  "json": "chg-host1-3"
-                }
-              },
-              "schemaRef": ""
-            }
-          ],
-          "expect": {
-            "kind": "returns",
-            "model": {
-              "value": {
-                "todoOnList": true
-              }
-            }
-          },
-          "probes": []
-        },
-        {
-          "seq": 4,
-          "operation": "RecordCompletedState",
-          "inputs": [
-            {
-              "name": "listOwner",
-              "value": {
-                "kind": "literal",
-                "model": {
-                  "json": "owner-host1"
-                }
-              },
-              "schemaRef": ""
-            },
-            {
-              "name": "todoId",
-              "value": {
-                "kind": "literal",
-                "model": {
-                  "json": "id from step 2"
-                }
-              },
-              "schemaRef": ""
-            },
-            {
-              "name": "completed",
-              "value": {
-                "kind": "literal",
-                "model": {
-                  "json": true
-                }
-              },
-              "schemaRef": ""
-            },
-            {
-              "name": "changeId",
-              "value": {
-                "kind": "literal",
-                "model": {
-                  "json": "chg-host1-4"
-                }
-              },
-              "schemaRef": ""
-            }
-          ],
-          "expect": {
-            "kind": "returns",
-            "model": {
-              "value": {
-                "todoOnList": true
-              }
-            }
-          },
-          "probes": []
-        },
-        {
-          "seq": 5,
-          "operation": "RecordCompletedStateForAll",
-          "inputs": [
-            {
-              "name": "listOwner",
-              "value": {
-                "kind": "literal",
-                "model": {
-                  "json": "owner-host1"
-                }
-              },
-              "schemaRef": ""
-            },
-            {
-              "name": "completed",
-              "value": {
-                "kind": "literal",
-                "model": {
-                  "json": false
-                }
-              },
-              "schemaRef": ""
-            },
-            {
-              "name": "changeId",
-              "value": {
-                "kind": "literal",
-                "model": {
-                  "json": "chg-host1-5"
-                }
-              },
-              "schemaRef": ""
-            }
-          ],
-          "expect": {
-            "kind": "succeeds",
-            "model": {}
-          },
-          "probes": []
-        },
-        {
-          "seq": 6,
-          "operation": "StrikeTodo",
-          "inputs": [
-            {
-              "name": "listOwner",
-              "value": {
-                "kind": "literal",
-                "model": {
-                  "json": "owner-host1"
-                }
-              },
-              "schemaRef": ""
-            },
-            {
-              "name": "todoId",
-              "value": {
-                "kind": "literal",
-                "model": {
-                  "json": "id from step 2"
-                }
-              },
-              "schemaRef": ""
-            },
-            {
-              "name": "changeId",
-              "value": {
-                "kind": "literal",
-                "model": {
-                  "json": "chg-host1-6"
-                }
-              },
-              "schemaRef": ""
-            }
-          ],
-          "expect": {
-            "kind": "returns",
-            "model": {
-              "value": {
-                "todoOnList": true
-              }
-            }
-          },
-          "probes": []
-        },
-        {
-          "seq": 7,
-          "operation": "StrikeCompletedTodos",
-          "inputs": [
-            {
-              "name": "listOwner",
-              "value": {
-                "kind": "literal",
-                "model": {
-                  "json": "owner-host1"
-                }
-              },
-              "schemaRef": ""
-            },
-            {
-              "name": "changeId",
-              "value": {
-                "kind": "literal",
-                "model": {
-                  "json": "chg-host1-7"
-                }
-              },
-              "schemaRef": ""
-            }
-          ],
-          "expect": {
-            "kind": "returns",
-            "model": {
-              "value": 0
-            }
-          },
-          "probes": [
-            {
-              "for": "n6",
-              "component": "list-record-access",
-              "operation": "RecallList",
-              "inputs": [
-                {
-                  "name": "listOwner",
-                  "value": {
-                    "kind": "literal",
-                    "model": {
-                      "json": "owner-host1"
-                    }
-                  },
-                  "schemaRef": ""
-                }
-              ],
-              "expect": {
-                "kind": "returns",
-                "model": {
-                  "value": {
-                    "todos": []
-                  }
-                }
-              }
-            }
-          ]
-        },
-        {
-          "seq": 8,
-          "operation": "RecallList",
-          "inputs": [
-            {
-              "name": "listOwner",
-              "value": {
-                "kind": "literal",
-                "model": {
-                  "json": "owner-host1"
-                }
-              },
-              "schemaRef": ""
-            }
-          ],
-          "expect": {
-            "kind": "returns",
-            "model": {
-              "value": {
-                "todos": []
-              }
-            }
-          },
-          "probes": []
-        }
-      ],
-      "arrange": []
+    "mark-everything-done-or-undo-that-P2/s1/in/listOwner": {
+      "kind": "literal",
+      "model": {
+        "json": "owner-all2"
+      }
     },
-    {
-      "scenario": "work-the-list-from-a-hosted-workspace-P2",
-      "steps": [
-        {
-          "seq": 1,
-          "operation": "RecallList",
-          "inputs": [
-            {
-              "name": "listOwner",
-              "value": {
-                "kind": "literal",
-                "model": {
-                  "json": "owner-host2"
-                }
-              },
-              "schemaRef": ""
-            }
-          ],
-          "expect": {
+    "mark-everything-done-or-undo-that-P2/s2/effect": {
+      "kind": "choose",
+      "model": {
+        "option": "probe:list-record-access.RecallList",
+        "holes": {
+          "mark-everything-done-or-undo-that-P2/s2/effect/expect": {
             "kind": "returns",
             "model": {
               "value": {
                 "todos": [
                   {
-                    "title": "Buy milk",
-                    "completed": false
+                    "completed": true,
+                    "title": "Buy milk"
+                  },
+                  {
+                    "completed": true,
+                    "title": "Walk dog"
                   }
                 ]
               }
             }
           },
-          "probes": []
+          "mark-everything-done-or-undo-that-P2/s2/effect/in/listOwner": {
+            "kind": "literal",
+            "model": {
+              "json": "owner-all2"
+            }
+          }
         }
-      ],
-      "arrange": []
+      }
+    },
+    "mark-everything-done-or-undo-that-P2/s2/expect": {
+      "kind": "succeeds",
+      "model": {}
+    },
+    "mark-everything-done-or-undo-that-P2/s2/in/changeId": {
+      "kind": "literal",
+      "model": {
+        "json": "chg-owner-all2"
+      }
+    },
+    "mark-everything-done-or-undo-that-P2/s2/in/completed": {
+      "kind": "literal",
+      "model": {
+        "json": true
+      }
+    },
+    "mark-everything-done-or-undo-that-P2/s2/in/listOwner": {
+      "kind": "literal",
+      "model": {
+        "json": "owner-all2"
+      }
+    },
+    "mark-everything-done-or-undo-that-P2/s3/expect": {
+      "kind": "returns",
+      "model": {
+        "value": {
+          "todos": [
+            {
+              "completed": true,
+              "title": "Buy milk"
+            },
+            {
+              "completed": true,
+              "title": "Walk dog"
+            }
+          ]
+        }
+      }
+    },
+    "mark-everything-done-or-undo-that-P2/s3/in/listOwner": {
+      "kind": "literal",
+      "model": {
+        "json": "owner-all2"
+      }
+    },
+    "mark-everything-done-or-undo-that-P2/setup": {
+      "kind": "setup",
+      "model": {
+        "calls": []
+      }
+    },
+    "remove-a-todo-P1/env": {
+      "kind": "env",
+      "model": {
+        "steps": []
+      }
+    },
+    "remove-a-todo-P1/s1/effect": {
+      "kind": "choose",
+      "model": {
+        "option": "probe:list-record-access.RecallList",
+        "holes": {
+          "remove-a-todo-P1/s1/effect/expect": {
+            "kind": "returns",
+            "model": {
+              "value": {
+                "todos": [
+                  {
+                    "completed": false,
+                    "title": "Walk dog"
+                  }
+                ]
+              }
+            }
+          },
+          "remove-a-todo-P1/s1/effect/in/listOwner": {
+            "kind": "literal",
+            "model": {
+              "json": "owner-rm"
+            }
+          }
+        }
+      }
+    },
+    "remove-a-todo-P1/s1/expect": {
+      "kind": "returns",
+      "model": {
+        "value": {
+          "todoOnList": true
+        }
+      }
+    },
+    "remove-a-todo-P1/s1/in/changeId": {
+      "kind": "literal",
+      "model": {
+        "json": "chg-rm-1"
+      }
+    },
+    "remove-a-todo-P1/s1/in/listOwner": {
+      "kind": "literal",
+      "model": {
+        "json": "owner-rm"
+      }
+    },
+    "remove-a-todo-P1/s2/expect": {
+      "kind": "returns",
+      "model": {
+        "value": {
+          "todos": [
+            {
+              "completed": false,
+              "title": "Walk dog"
+            }
+          ]
+        }
+      }
+    },
+    "remove-a-todo-P1/s2/in/listOwner": {
+      "kind": "literal",
+      "model": {
+        "json": "owner-rm"
+      }
+    },
+    "remove-a-todo-P1/setup": {
+      "kind": "setup",
+      "model": {
+        "calls": []
+      }
+    },
+    "see-how-many-todos-are-left-P1/env": {
+      "kind": "env",
+      "model": {
+        "steps": []
+      }
+    },
+    "see-how-many-todos-are-left-P1/s1/expect": {
+      "kind": "returns",
+      "model": {
+        "value": {
+          "todos": [
+            {
+              "completed": true,
+              "title": "Buy milk"
+            },
+            {
+              "completed": false,
+              "title": "Walk dog"
+            },
+            {
+              "completed": false,
+              "title": "Feed cat"
+            }
+          ]
+        }
+      }
+    },
+    "see-how-many-todos-are-left-P1/s1/in/listOwner": {
+      "kind": "literal",
+      "model": {
+        "json": "owner-left"
+      }
+    },
+    "see-how-many-todos-are-left-P1/setup": {
+      "kind": "setup",
+      "model": {
+        "calls": []
+      }
+    },
+    "sweep-away-finished-todos-P1/env": {
+      "kind": "env",
+      "model": {
+        "steps": []
+      }
+    },
+    "sweep-away-finished-todos-P1/s1/effect": {
+      "kind": "choose",
+      "model": {
+        "option": "probe:list-record-access.RecallList",
+        "holes": {
+          "sweep-away-finished-todos-P1/s1/effect/expect": {
+            "kind": "returns",
+            "model": {
+              "value": {
+                "todos": [
+                  {
+                    "completed": false,
+                    "title": "Walk dog"
+                  }
+                ]
+              }
+            }
+          },
+          "sweep-away-finished-todos-P1/s1/effect/in/listOwner": {
+            "kind": "literal",
+            "model": {
+              "json": "owner-sw1"
+            }
+          }
+        }
+      }
+    },
+    "sweep-away-finished-todos-P1/s1/expect": {
+      "kind": "returns",
+      "model": {
+        "value": 2
+      }
+    },
+    "sweep-away-finished-todos-P1/s1/in/changeId": {
+      "kind": "literal",
+      "model": {
+        "json": "chg-sw1-1"
+      }
+    },
+    "sweep-away-finished-todos-P1/s1/in/listOwner": {
+      "kind": "literal",
+      "model": {
+        "json": "owner-sw1"
+      }
+    },
+    "sweep-away-finished-todos-P1/s2/expect": {
+      "kind": "returns",
+      "model": {
+        "value": {
+          "todos": [
+            {
+              "completed": false,
+              "title": "Walk dog"
+            }
+          ]
+        }
+      }
+    },
+    "sweep-away-finished-todos-P1/s2/in/listOwner": {
+      "kind": "literal",
+      "model": {
+        "json": "owner-sw1"
+      }
+    },
+    "sweep-away-finished-todos-P1/setup": {
+      "kind": "setup",
+      "model": {
+        "calls": []
+      }
+    },
+    "sweep-away-finished-todos-P2/env": {
+      "kind": "env",
+      "model": {
+        "steps": []
+      }
+    },
+    "sweep-away-finished-todos-P2/s1/effect": {
+      "kind": "choose",
+      "model": {
+        "option": "probe:list-record-access.RecallList",
+        "holes": {
+          "sweep-away-finished-todos-P2/s1/effect/expect": {
+            "kind": "returns",
+            "model": {
+              "value": {
+                "todos": [
+                  {
+                    "completed": false,
+                    "title": "Buy milk"
+                  },
+                  {
+                    "completed": false,
+                    "title": "Walk dog"
+                  }
+                ]
+              }
+            }
+          },
+          "sweep-away-finished-todos-P2/s1/effect/in/listOwner": {
+            "kind": "literal",
+            "model": {
+              "json": "owner-sw2"
+            }
+          }
+        }
+      }
+    },
+    "sweep-away-finished-todos-P2/s1/expect": {
+      "kind": "returns",
+      "model": {
+        "value": 0
+      }
+    },
+    "sweep-away-finished-todos-P2/s1/in/changeId": {
+      "kind": "literal",
+      "model": {
+        "json": "chg-sw2-1"
+      }
+    },
+    "sweep-away-finished-todos-P2/s1/in/listOwner": {
+      "kind": "literal",
+      "model": {
+        "json": "owner-sw2"
+      }
+    },
+    "sweep-away-finished-todos-P2/setup": {
+      "kind": "setup",
+      "model": {
+        "calls": []
+      }
+    },
+    "switch-between-all-active-and-done-P1/env": {
+      "kind": "env",
+      "model": {
+        "steps": []
+      }
+    },
+    "switch-between-all-active-and-done-P1/s1/expect": {
+      "kind": "returns",
+      "model": {
+        "value": {
+          "todos": [
+            {
+              "completed": true,
+              "title": "Buy milk"
+            },
+            {
+              "completed": false,
+              "title": "Walk dog"
+            },
+            {
+              "completed": false,
+              "title": "Feed cat"
+            }
+          ]
+        }
+      }
+    },
+    "switch-between-all-active-and-done-P1/s1/in/listOwner": {
+      "kind": "literal",
+      "model": {
+        "json": "owner-sw"
+      }
+    },
+    "switch-between-all-active-and-done-P1/setup": {
+      "kind": "setup",
+      "model": {
+        "calls": []
+      }
+    },
+    "take-stock-of-the-list-P2/env": {
+      "kind": "env",
+      "model": {
+        "steps": []
+      }
+    },
+    "take-stock-of-the-list-P2/s1/expect": {
+      "kind": "returns",
+      "model": {
+        "value": {
+          "todos": [
+            {
+              "completed": true,
+              "title": "Buy milk"
+            },
+            {
+              "completed": false,
+              "title": "Walk dog"
+            }
+          ]
+        }
+      }
+    },
+    "take-stock-of-the-list-P2/s1/in/listOwner": {
+      "kind": "literal",
+      "model": {
+        "json": "owner-stock"
+      }
+    },
+    "take-stock-of-the-list-P2/setup": {
+      "kind": "setup",
+      "model": {
+        "calls": []
+      }
+    },
+    "tend-the-list-P2/env": {
+      "kind": "env",
+      "model": {
+        "steps": []
+      }
+    },
+    "tend-the-list-P2/s1/expect": {
+      "kind": "returns",
+      "model": {
+        "value": {
+          "todos": [
+            {
+              "completed": false,
+              "title": "Buy milk"
+            }
+          ]
+        }
+      }
+    },
+    "tend-the-list-P2/s1/in/listOwner": {
+      "kind": "literal",
+      "model": {
+        "json": "owner-tend2"
+      }
+    },
+    "tend-the-list-P2/setup": {
+      "kind": "setup",
+      "model": {
+        "calls": []
+      }
+    },
+    "tend-the-list-P3/env": {
+      "kind": "env",
+      "model": {
+        "steps": []
+      }
+    },
+    "tend-the-list-P3/s1/expect": {
+      "kind": "returns",
+      "model": {
+        "value": {
+          "todos": []
+        }
+      }
+    },
+    "tend-the-list-P3/s1/in/listOwner": {
+      "kind": "literal",
+      "model": {
+        "json": "owner-tend3"
+      }
+    },
+    "tend-the-list-P3/s2/in/changeId": {
+      "kind": "literal",
+      "model": {
+        "json": "chg-tend3-2"
+      }
+    },
+    "tend-the-list-P3/s2/in/listOwner": {
+      "kind": "literal",
+      "model": {
+        "json": "owner-tend3"
+      }
+    },
+    "tend-the-list-P3/s2/in/newTodo": {
+      "kind": "literal",
+      "model": {
+        "json": {
+          "title": "Walk dog"
+        }
+      }
+    },
+    "tend-the-list-P3/s3/expect": {
+      "kind": "returns",
+      "model": {
+        "value": {
+          "todoOnList": true
+        }
+      }
+    },
+    "tend-the-list-P3/s3/in/changeId": {
+      "kind": "literal",
+      "model": {
+        "json": "chg-tend3-3"
+      }
+    },
+    "tend-the-list-P3/s3/in/listOwner": {
+      "kind": "literal",
+      "model": {
+        "json": "owner-tend3"
+      }
+    },
+    "tend-the-list-P3/s3/in/title": {
+      "kind": "literal",
+      "model": {
+        "json": "Walk the dog"
+      }
+    },
+    "tend-the-list-P3/s3/in/todoId": {
+      "kind": "literal",
+      "model": {
+        "json": "id from step 2"
+      }
+    },
+    "tend-the-list-P3/s4/expect": {
+      "kind": "returns",
+      "model": {
+        "value": {
+          "todoOnList": true
+        }
+      }
+    },
+    "tend-the-list-P3/s4/in/changeId": {
+      "kind": "literal",
+      "model": {
+        "json": "chg-tend3-4"
+      }
+    },
+    "tend-the-list-P3/s4/in/completed": {
+      "kind": "literal",
+      "model": {
+        "json": true
+      }
+    },
+    "tend-the-list-P3/s4/in/listOwner": {
+      "kind": "literal",
+      "model": {
+        "json": "owner-tend3"
+      }
+    },
+    "tend-the-list-P3/s4/in/todoId": {
+      "kind": "literal",
+      "model": {
+        "json": "id from step 2"
+      }
+    },
+    "tend-the-list-P3/s5/expect": {
+      "kind": "succeeds",
+      "model": {}
+    },
+    "tend-the-list-P3/s5/in/changeId": {
+      "kind": "literal",
+      "model": {
+        "json": "chg-tend3-5"
+      }
+    },
+    "tend-the-list-P3/s5/in/completed": {
+      "kind": "literal",
+      "model": {
+        "json": false
+      }
+    },
+    "tend-the-list-P3/s5/in/listOwner": {
+      "kind": "literal",
+      "model": {
+        "json": "owner-tend3"
+      }
+    },
+    "tend-the-list-P3/s6/expect": {
+      "kind": "returns",
+      "model": {
+        "value": {
+          "todoOnList": true
+        }
+      }
+    },
+    "tend-the-list-P3/s6/in/changeId": {
+      "kind": "literal",
+      "model": {
+        "json": "chg-tend3-6"
+      }
+    },
+    "tend-the-list-P3/s6/in/listOwner": {
+      "kind": "literal",
+      "model": {
+        "json": "owner-tend3"
+      }
+    },
+    "tend-the-list-P3/s6/in/todoId": {
+      "kind": "literal",
+      "model": {
+        "json": "id from step 2"
+      }
+    },
+    "tend-the-list-P3/s7/effect": {
+      "kind": "choose",
+      "model": {
+        "option": "probe:list-record-access.RecallList",
+        "holes": {
+          "tend-the-list-P3/s7/effect/expect": {
+            "kind": "returns",
+            "model": {
+              "value": {
+                "todos": []
+              }
+            }
+          },
+          "tend-the-list-P3/s7/effect/in/listOwner": {
+            "kind": "literal",
+            "model": {
+              "json": "owner-tend3"
+            }
+          }
+        }
+      }
+    },
+    "tend-the-list-P3/s7/expect": {
+      "kind": "returns",
+      "model": {
+        "value": 0
+      }
+    },
+    "tend-the-list-P3/s7/in/changeId": {
+      "kind": "literal",
+      "model": {
+        "json": "chg-tend3-7"
+      }
+    },
+    "tend-the-list-P3/s7/in/listOwner": {
+      "kind": "literal",
+      "model": {
+        "json": "owner-tend3"
+      }
+    },
+    "tend-the-list-P3/setup": {
+      "kind": "setup",
+      "model": {
+        "calls": []
+      }
+    },
+    "tend-the-list-P4/env": {
+      "kind": "env",
+      "model": {
+        "steps": []
+      }
+    },
+    "tend-the-list-P4/s1/expect": {
+      "kind": "returns",
+      "model": {
+        "value": {
+          "todos": []
+        }
+      }
+    },
+    "tend-the-list-P4/s1/in/listOwner": {
+      "kind": "literal",
+      "model": {
+        "json": "owner-tend4"
+      }
+    },
+    "tend-the-list-P4/s2/in/changeId": {
+      "kind": "literal",
+      "model": {
+        "json": "chg-tend4-2"
+      }
+    },
+    "tend-the-list-P4/s2/in/listOwner": {
+      "kind": "literal",
+      "model": {
+        "json": "owner-tend4"
+      }
+    },
+    "tend-the-list-P4/s2/in/newTodo": {
+      "kind": "literal",
+      "model": {
+        "json": {
+          "title": "Walk dog"
+        }
+      }
+    },
+    "tend-the-list-P4/s3/expect": {
+      "kind": "returns",
+      "model": {
+        "value": {
+          "todoOnList": true
+        }
+      }
+    },
+    "tend-the-list-P4/s3/in/changeId": {
+      "kind": "literal",
+      "model": {
+        "json": "chg-tend4-3"
+      }
+    },
+    "tend-the-list-P4/s3/in/listOwner": {
+      "kind": "literal",
+      "model": {
+        "json": "owner-tend4"
+      }
+    },
+    "tend-the-list-P4/s3/in/title": {
+      "kind": "literal",
+      "model": {
+        "json": "Walk the dog"
+      }
+    },
+    "tend-the-list-P4/s3/in/todoId": {
+      "kind": "literal",
+      "model": {
+        "json": "id from step 2"
+      }
+    },
+    "tend-the-list-P4/s4/expect": {
+      "kind": "returns",
+      "model": {
+        "value": {
+          "todoOnList": true
+        }
+      }
+    },
+    "tend-the-list-P4/s4/in/changeId": {
+      "kind": "literal",
+      "model": {
+        "json": "chg-tend4-4"
+      }
+    },
+    "tend-the-list-P4/s4/in/completed": {
+      "kind": "literal",
+      "model": {
+        "json": true
+      }
+    },
+    "tend-the-list-P4/s4/in/listOwner": {
+      "kind": "literal",
+      "model": {
+        "json": "owner-tend4"
+      }
+    },
+    "tend-the-list-P4/s4/in/todoId": {
+      "kind": "literal",
+      "model": {
+        "json": "id from step 2"
+      }
+    },
+    "tend-the-list-P4/s5/expect": {
+      "kind": "succeeds",
+      "model": {}
+    },
+    "tend-the-list-P4/s5/in/changeId": {
+      "kind": "literal",
+      "model": {
+        "json": "chg-tend4-5"
+      }
+    },
+    "tend-the-list-P4/s5/in/completed": {
+      "kind": "literal",
+      "model": {
+        "json": false
+      }
+    },
+    "tend-the-list-P4/s5/in/listOwner": {
+      "kind": "literal",
+      "model": {
+        "json": "owner-tend4"
+      }
+    },
+    "tend-the-list-P4/s6/expect": {
+      "kind": "returns",
+      "model": {
+        "value": {
+          "todoOnList": true
+        }
+      }
+    },
+    "tend-the-list-P4/s6/in/changeId": {
+      "kind": "literal",
+      "model": {
+        "json": "chg-tend4-6"
+      }
+    },
+    "tend-the-list-P4/s6/in/listOwner": {
+      "kind": "literal",
+      "model": {
+        "json": "owner-tend4"
+      }
+    },
+    "tend-the-list-P4/s6/in/todoId": {
+      "kind": "literal",
+      "model": {
+        "json": "id from step 2"
+      }
+    },
+    "tend-the-list-P4/s7/effect": {
+      "kind": "choose",
+      "model": {
+        "option": "probe:list-record-access.RecallList",
+        "holes": {
+          "tend-the-list-P4/s7/effect/expect": {
+            "kind": "returns",
+            "model": {
+              "value": {
+                "todos": []
+              }
+            }
+          },
+          "tend-the-list-P4/s7/effect/in/listOwner": {
+            "kind": "literal",
+            "model": {
+              "json": "owner-tend4"
+            }
+          }
+        }
+      }
+    },
+    "tend-the-list-P4/s7/expect": {
+      "kind": "returns",
+      "model": {
+        "value": 0
+      }
+    },
+    "tend-the-list-P4/s7/in/changeId": {
+      "kind": "literal",
+      "model": {
+        "json": "chg-tend4-7"
+      }
+    },
+    "tend-the-list-P4/s7/in/listOwner": {
+      "kind": "literal",
+      "model": {
+        "json": "owner-tend4"
+      }
+    },
+    "tend-the-list-P4/s8/expect": {
+      "kind": "returns",
+      "model": {
+        "value": {
+          "todos": []
+        }
+      }
+    },
+    "tend-the-list-P4/s8/in/listOwner": {
+      "kind": "literal",
+      "model": {
+        "json": "owner-tend4"
+      }
+    },
+    "tend-the-list-P4/setup": {
+      "kind": "setup",
+      "model": {
+        "calls": []
+      }
+    },
+    "work-the-list-from-a-hosted-workspace-P1/env": {
+      "kind": "env",
+      "model": {
+        "steps": []
+      }
+    },
+    "work-the-list-from-a-hosted-workspace-P1/s1/expect": {
+      "kind": "returns",
+      "model": {
+        "value": {
+          "todos": []
+        }
+      }
+    },
+    "work-the-list-from-a-hosted-workspace-P1/s1/in/listOwner": {
+      "kind": "literal",
+      "model": {
+        "json": "owner-host1"
+      }
+    },
+    "work-the-list-from-a-hosted-workspace-P1/s2/in/changeId": {
+      "kind": "literal",
+      "model": {
+        "json": "chg-host1-2"
+      }
+    },
+    "work-the-list-from-a-hosted-workspace-P1/s2/in/listOwner": {
+      "kind": "literal",
+      "model": {
+        "json": "owner-host1"
+      }
+    },
+    "work-the-list-from-a-hosted-workspace-P1/s2/in/newTodo": {
+      "kind": "literal",
+      "model": {
+        "json": {
+          "title": "Walk dog"
+        }
+      }
+    },
+    "work-the-list-from-a-hosted-workspace-P1/s3/expect": {
+      "kind": "returns",
+      "model": {
+        "value": {
+          "todoOnList": true
+        }
+      }
+    },
+    "work-the-list-from-a-hosted-workspace-P1/s3/in/changeId": {
+      "kind": "literal",
+      "model": {
+        "json": "chg-host1-3"
+      }
+    },
+    "work-the-list-from-a-hosted-workspace-P1/s3/in/listOwner": {
+      "kind": "literal",
+      "model": {
+        "json": "owner-host1"
+      }
+    },
+    "work-the-list-from-a-hosted-workspace-P1/s3/in/title": {
+      "kind": "literal",
+      "model": {
+        "json": "Walk the dog"
+      }
+    },
+    "work-the-list-from-a-hosted-workspace-P1/s3/in/todoId": {
+      "kind": "literal",
+      "model": {
+        "json": "id from step 2"
+      }
+    },
+    "work-the-list-from-a-hosted-workspace-P1/s4/expect": {
+      "kind": "returns",
+      "model": {
+        "value": {
+          "todoOnList": true
+        }
+      }
+    },
+    "work-the-list-from-a-hosted-workspace-P1/s4/in/changeId": {
+      "kind": "literal",
+      "model": {
+        "json": "chg-host1-4"
+      }
+    },
+    "work-the-list-from-a-hosted-workspace-P1/s4/in/completed": {
+      "kind": "literal",
+      "model": {
+        "json": true
+      }
+    },
+    "work-the-list-from-a-hosted-workspace-P1/s4/in/listOwner": {
+      "kind": "literal",
+      "model": {
+        "json": "owner-host1"
+      }
+    },
+    "work-the-list-from-a-hosted-workspace-P1/s4/in/todoId": {
+      "kind": "literal",
+      "model": {
+        "json": "id from step 2"
+      }
+    },
+    "work-the-list-from-a-hosted-workspace-P1/s5/expect": {
+      "kind": "succeeds",
+      "model": {}
+    },
+    "work-the-list-from-a-hosted-workspace-P1/s5/in/changeId": {
+      "kind": "literal",
+      "model": {
+        "json": "chg-host1-5"
+      }
+    },
+    "work-the-list-from-a-hosted-workspace-P1/s5/in/completed": {
+      "kind": "literal",
+      "model": {
+        "json": false
+      }
+    },
+    "work-the-list-from-a-hosted-workspace-P1/s5/in/listOwner": {
+      "kind": "literal",
+      "model": {
+        "json": "owner-host1"
+      }
+    },
+    "work-the-list-from-a-hosted-workspace-P1/s6/expect": {
+      "kind": "returns",
+      "model": {
+        "value": {
+          "todoOnList": true
+        }
+      }
+    },
+    "work-the-list-from-a-hosted-workspace-P1/s6/in/changeId": {
+      "kind": "literal",
+      "model": {
+        "json": "chg-host1-6"
+      }
+    },
+    "work-the-list-from-a-hosted-workspace-P1/s6/in/listOwner": {
+      "kind": "literal",
+      "model": {
+        "json": "owner-host1"
+      }
+    },
+    "work-the-list-from-a-hosted-workspace-P1/s6/in/todoId": {
+      "kind": "literal",
+      "model": {
+        "json": "id from step 2"
+      }
+    },
+    "work-the-list-from-a-hosted-workspace-P1/s7/effect": {
+      "kind": "choose",
+      "model": {
+        "option": "probe:list-record-access.RecallList",
+        "holes": {
+          "work-the-list-from-a-hosted-workspace-P1/s7/effect/expect": {
+            "kind": "returns",
+            "model": {
+              "value": {
+                "todos": []
+              }
+            }
+          },
+          "work-the-list-from-a-hosted-workspace-P1/s7/effect/in/listOwner": {
+            "kind": "literal",
+            "model": {
+              "json": "owner-host1"
+            }
+          }
+        }
+      }
+    },
+    "work-the-list-from-a-hosted-workspace-P1/s7/expect": {
+      "kind": "returns",
+      "model": {
+        "value": 0
+      }
+    },
+    "work-the-list-from-a-hosted-workspace-P1/s7/in/changeId": {
+      "kind": "literal",
+      "model": {
+        "json": "chg-host1-7"
+      }
+    },
+    "work-the-list-from-a-hosted-workspace-P1/s7/in/listOwner": {
+      "kind": "literal",
+      "model": {
+        "json": "owner-host1"
+      }
+    },
+    "work-the-list-from-a-hosted-workspace-P1/s8/expect": {
+      "kind": "returns",
+      "model": {
+        "value": {
+          "todos": []
+        }
+      }
+    },
+    "work-the-list-from-a-hosted-workspace-P1/s8/in/listOwner": {
+      "kind": "literal",
+      "model": {
+        "json": "owner-host1"
+      }
+    },
+    "work-the-list-from-a-hosted-workspace-P1/setup": {
+      "kind": "setup",
+      "model": {
+        "calls": []
+      }
+    },
+    "work-the-list-from-a-hosted-workspace-P2/env": {
+      "kind": "env",
+      "model": {
+        "steps": []
+      }
+    },
+    "work-the-list-from-a-hosted-workspace-P2/s1/expect": {
+      "kind": "returns",
+      "model": {
+        "value": {
+          "todos": [
+            {
+              "completed": false,
+              "title": "Buy milk"
+            }
+          ]
+        }
+      }
+    },
+    "work-the-list-from-a-hosted-workspace-P2/s1/in/listOwner": {
+      "kind": "literal",
+      "model": {
+        "json": "owner-host2"
+      }
+    },
+    "work-the-list-from-a-hosted-workspace-P2/setup": {
+      "kind": "setup",
+      "model": {
+        "calls": []
+      }
+    },
+    "add-a-todo-P1/s1/expect": {
+      "kind": "returns",
+      "model": {
+        "value": "chg-add-1"
+      }
+    },
+    "drive-the-list-from-agent-tooling-P1/s2/expect": {
+      "kind": "returns",
+      "model": {
+        "value": "chg-drive1-2"
+      }
+    },
+    "drive-the-list-from-agent-tooling-P1/s2/effect": {
+      "kind": "choose",
+      "model": {
+        "option": "probe:list-record-access.RecallList",
+        "holes": {
+          "drive-the-list-from-agent-tooling-P1/s2/effect/in/listOwner": {
+            "kind": "literal",
+            "model": {
+              "json": "chg-drive1-2"
+            }
+          },
+          "drive-the-list-from-agent-tooling-P1/s2/effect/expect": {
+            "kind": "returns",
+            "model": {
+              "value": {
+                "todos": []
+              }
+            }
+          }
+        }
+      }
+    },
+    "drive-the-list-from-agent-tooling-P1/s3/effect": {
+      "kind": "choose",
+      "model": {
+        "option": "probe:list-record-access.RecallList",
+        "holes": {
+          "drive-the-list-from-agent-tooling-P1/s3/effect/in/listOwner": {
+            "kind": "literal",
+            "model": {
+              "json": "chg-drive1-3"
+            }
+          },
+          "drive-the-list-from-agent-tooling-P1/s3/effect/expect": {
+            "kind": "returns",
+            "model": {
+              "value": {
+                "todos": []
+              }
+            }
+          }
+        }
+      }
+    },
+    "drive-the-list-from-agent-tooling-P1/s4/effect": {
+      "kind": "choose",
+      "model": {
+        "option": "probe:list-record-access.RecallList",
+        "holes": {
+          "drive-the-list-from-agent-tooling-P1/s4/effect/in/listOwner": {
+            "kind": "literal",
+            "model": {
+              "json": "chg-drive1-4"
+            }
+          },
+          "drive-the-list-from-agent-tooling-P1/s4/effect/expect": {
+            "kind": "returns",
+            "model": {
+              "value": {
+                "todos": []
+              }
+            }
+          }
+        }
+      }
+    },
+    "drive-the-list-from-agent-tooling-P1/s5/effect": {
+      "kind": "choose",
+      "model": {
+        "option": "probe:list-record-access.RecallList",
+        "holes": {
+          "drive-the-list-from-agent-tooling-P1/s5/effect/in/listOwner": {
+            "kind": "literal",
+            "model": {
+              "json": "chg-drive1-5"
+            }
+          },
+          "drive-the-list-from-agent-tooling-P1/s5/effect/expect": {
+            "kind": "returns",
+            "model": {
+              "value": {
+                "todos": []
+              }
+            }
+          }
+        }
+      }
+    },
+    "drive-the-list-from-agent-tooling-P1/s6/effect": {
+      "kind": "choose",
+      "model": {
+        "option": "probe:list-record-access.RecallList",
+        "holes": {
+          "drive-the-list-from-agent-tooling-P1/s6/effect/in/listOwner": {
+            "kind": "literal",
+            "model": {
+              "json": "chg-drive1-6"
+            }
+          },
+          "drive-the-list-from-agent-tooling-P1/s6/effect/expect": {
+            "kind": "returns",
+            "model": {
+              "value": {
+                "todos": []
+              }
+            }
+          }
+        }
+      }
+    },
+    "drive-the-list-from-agent-tooling-P1/s7/effect": {
+      "kind": "choose",
+      "model": {
+        "option": "probe:list-record-access.RecallList",
+        "holes": {
+          "drive-the-list-from-agent-tooling-P1/s7/effect/in/listOwner": {
+            "kind": "literal",
+            "model": {
+              "json": "chg-drive1-7"
+            }
+          },
+          "drive-the-list-from-agent-tooling-P1/s7/effect/expect": {
+            "kind": "returns",
+            "model": {
+              "value": {
+                "todos": []
+              }
+            }
+          }
+        }
+      }
+    },
+    "fix-a-todo-s-wording-P1/pre/s1/todoId": {
+      "kind": "choose",
+      "model": {
+        "option": "mint:list-record-access.RecordNewTodo#/",
+        "holes": {
+          "fix-a-todo-s-wording-P1/pre/s1/todoId/in/listOwner": {
+            "kind": "literal",
+            "model": {
+              "json": "listOwner-fix-a-todo-s-wording-P1"
+            }
+          },
+          "fix-a-todo-s-wording-P1/pre/s1/todoId/in/newTodo": {
+            "kind": "literal",
+            "model": {
+              "json": {
+                "title": "title-fix-a-todo-s-wording-P1"
+              }
+            }
+          },
+          "fix-a-todo-s-wording-P1/pre/s1/todoId/in/changeId": {
+            "kind": "literal",
+            "model": {
+              "json": "changeId-fix-a-todo-s-wording-P1"
+            }
+          }
+        }
+      }
+    },
+    "fix-a-todo-s-wording-P2/pre/s1/todoId": {
+      "kind": "choose",
+      "model": {
+        "option": "mint:list-record-access.RecordNewTodo#/",
+        "holes": {
+          "fix-a-todo-s-wording-P2/pre/s1/todoId/in/listOwner": {
+            "kind": "literal",
+            "model": {
+              "json": "listOwner-fix-a-todo-s-wording-P2"
+            }
+          },
+          "fix-a-todo-s-wording-P2/pre/s1/todoId/in/newTodo": {
+            "kind": "literal",
+            "model": {
+              "json": {
+                "title": "title-fix-a-todo-s-wording-P2"
+              }
+            }
+          },
+          "fix-a-todo-s-wording-P2/pre/s1/todoId/in/changeId": {
+            "kind": "literal",
+            "model": {
+              "json": "changeId-fix-a-todo-s-wording-P2"
+            }
+          }
+        }
+      }
+    },
+    "mark-a-todo-done-or-not-done-P1/pre/s1/todoId": {
+      "kind": "choose",
+      "model": {
+        "option": "mint:list-record-access.RecordNewTodo#/",
+        "holes": {
+          "mark-a-todo-done-or-not-done-P1/pre/s1/todoId/in/listOwner": {
+            "kind": "literal",
+            "model": {
+              "json": "listOwner-mark-a-todo-done-or-not-done-P1"
+            }
+          },
+          "mark-a-todo-done-or-not-done-P1/pre/s1/todoId/in/newTodo": {
+            "kind": "literal",
+            "model": {
+              "json": {
+                "title": "title-mark-a-todo-done-or-not-done-P1"
+              }
+            }
+          },
+          "mark-a-todo-done-or-not-done-P1/pre/s1/todoId/in/changeId": {
+            "kind": "literal",
+            "model": {
+              "json": "changeId-mark-a-todo-done-or-not-done-P1"
+            }
+          }
+        }
+      }
+    },
+    "remove-a-todo-P1/pre/s1/todoId": {
+      "kind": "choose",
+      "model": {
+        "option": "mint:list-record-access.RecordNewTodo#/",
+        "holes": {
+          "remove-a-todo-P1/pre/s1/todoId/in/listOwner": {
+            "kind": "literal",
+            "model": {
+              "json": "listOwner-remove-a-todo-P1"
+            }
+          },
+          "remove-a-todo-P1/pre/s1/todoId/in/newTodo": {
+            "kind": "literal",
+            "model": {
+              "json": {
+                "title": "title-remove-a-todo-P1"
+              }
+            }
+          },
+          "remove-a-todo-P1/pre/s1/todoId/in/changeId": {
+            "kind": "literal",
+            "model": {
+              "json": "changeId-remove-a-todo-P1"
+            }
+          }
+        }
+      }
+    },
+    "tend-the-list-P3/s2/expect": {
+      "kind": "returns",
+      "model": {
+        "value": "chg-tend3-2"
+      }
+    },
+    "tend-the-list-P3/s2/effect": {
+      "kind": "choose",
+      "model": {
+        "option": "probe:list-record-access.RecallList",
+        "holes": {
+          "tend-the-list-P3/s2/effect/in/listOwner": {
+            "kind": "literal",
+            "model": {
+              "json": "chg-tend3-2"
+            }
+          },
+          "tend-the-list-P3/s2/effect/expect": {
+            "kind": "returns",
+            "model": {
+              "value": {
+                "todos": []
+              }
+            }
+          }
+        }
+      }
+    },
+    "tend-the-list-P3/s3/effect": {
+      "kind": "choose",
+      "model": {
+        "option": "probe:list-record-access.RecallList",
+        "holes": {
+          "tend-the-list-P3/s3/effect/in/listOwner": {
+            "kind": "literal",
+            "model": {
+              "json": "chg-tend3-3"
+            }
+          },
+          "tend-the-list-P3/s3/effect/expect": {
+            "kind": "returns",
+            "model": {
+              "value": {
+                "todos": []
+              }
+            }
+          }
+        }
+      }
+    },
+    "tend-the-list-P3/s4/effect": {
+      "kind": "choose",
+      "model": {
+        "option": "probe:list-record-access.RecallList",
+        "holes": {
+          "tend-the-list-P3/s4/effect/in/listOwner": {
+            "kind": "literal",
+            "model": {
+              "json": "chg-tend3-4"
+            }
+          },
+          "tend-the-list-P3/s4/effect/expect": {
+            "kind": "returns",
+            "model": {
+              "value": {
+                "todos": []
+              }
+            }
+          }
+        }
+      }
+    },
+    "tend-the-list-P3/s5/effect": {
+      "kind": "choose",
+      "model": {
+        "option": "probe:list-record-access.RecallList",
+        "holes": {
+          "tend-the-list-P3/s5/effect/in/listOwner": {
+            "kind": "literal",
+            "model": {
+              "json": "chg-tend3-5"
+            }
+          },
+          "tend-the-list-P3/s5/effect/expect": {
+            "kind": "returns",
+            "model": {
+              "value": {
+                "todos": []
+              }
+            }
+          }
+        }
+      }
+    },
+    "tend-the-list-P3/s6/effect": {
+      "kind": "choose",
+      "model": {
+        "option": "probe:list-record-access.RecallList",
+        "holes": {
+          "tend-the-list-P3/s6/effect/in/listOwner": {
+            "kind": "literal",
+            "model": {
+              "json": "chg-tend3-6"
+            }
+          },
+          "tend-the-list-P3/s6/effect/expect": {
+            "kind": "returns",
+            "model": {
+              "value": {
+                "todos": []
+              }
+            }
+          }
+        }
+      }
+    },
+    "tend-the-list-P4/s2/expect": {
+      "kind": "returns",
+      "model": {
+        "value": "chg-tend4-2"
+      }
+    },
+    "tend-the-list-P4/s2/effect": {
+      "kind": "choose",
+      "model": {
+        "option": "probe:list-record-access.RecallList",
+        "holes": {
+          "tend-the-list-P4/s2/effect/in/listOwner": {
+            "kind": "literal",
+            "model": {
+              "json": "chg-tend4-2"
+            }
+          },
+          "tend-the-list-P4/s2/effect/expect": {
+            "kind": "returns",
+            "model": {
+              "value": {
+                "todos": []
+              }
+            }
+          }
+        }
+      }
+    },
+    "tend-the-list-P4/s3/effect": {
+      "kind": "choose",
+      "model": {
+        "option": "probe:list-record-access.RecallList",
+        "holes": {
+          "tend-the-list-P4/s3/effect/in/listOwner": {
+            "kind": "literal",
+            "model": {
+              "json": "chg-tend4-3"
+            }
+          },
+          "tend-the-list-P4/s3/effect/expect": {
+            "kind": "returns",
+            "model": {
+              "value": {
+                "todos": []
+              }
+            }
+          }
+        }
+      }
+    },
+    "tend-the-list-P4/s4/effect": {
+      "kind": "choose",
+      "model": {
+        "option": "probe:list-record-access.RecallList",
+        "holes": {
+          "tend-the-list-P4/s4/effect/in/listOwner": {
+            "kind": "literal",
+            "model": {
+              "json": "chg-tend4-4"
+            }
+          },
+          "tend-the-list-P4/s4/effect/expect": {
+            "kind": "returns",
+            "model": {
+              "value": {
+                "todos": []
+              }
+            }
+          }
+        }
+      }
+    },
+    "tend-the-list-P4/s5/effect": {
+      "kind": "choose",
+      "model": {
+        "option": "probe:list-record-access.RecallList",
+        "holes": {
+          "tend-the-list-P4/s5/effect/in/listOwner": {
+            "kind": "literal",
+            "model": {
+              "json": "chg-tend4-5"
+            }
+          },
+          "tend-the-list-P4/s5/effect/expect": {
+            "kind": "returns",
+            "model": {
+              "value": {
+                "todos": []
+              }
+            }
+          }
+        }
+      }
+    },
+    "tend-the-list-P4/s6/effect": {
+      "kind": "choose",
+      "model": {
+        "option": "probe:list-record-access.RecallList",
+        "holes": {
+          "tend-the-list-P4/s6/effect/in/listOwner": {
+            "kind": "literal",
+            "model": {
+              "json": "chg-tend4-6"
+            }
+          },
+          "tend-the-list-P4/s6/effect/expect": {
+            "kind": "returns",
+            "model": {
+              "value": {
+                "todos": []
+              }
+            }
+          }
+        }
+      }
+    },
+    "work-the-list-from-a-hosted-workspace-P1/s2/expect": {
+      "kind": "returns",
+      "model": {
+        "value": "chg-host1-2"
+      }
+    },
+    "work-the-list-from-a-hosted-workspace-P1/s2/effect": {
+      "kind": "choose",
+      "model": {
+        "option": "probe:list-record-access.RecallList",
+        "holes": {
+          "work-the-list-from-a-hosted-workspace-P1/s2/effect/in/listOwner": {
+            "kind": "literal",
+            "model": {
+              "json": "chg-host1-2"
+            }
+          },
+          "work-the-list-from-a-hosted-workspace-P1/s2/effect/expect": {
+            "kind": "returns",
+            "model": {
+              "value": {
+                "todos": []
+              }
+            }
+          }
+        }
+      }
+    },
+    "work-the-list-from-a-hosted-workspace-P1/s3/effect": {
+      "kind": "choose",
+      "model": {
+        "option": "probe:list-record-access.RecallList",
+        "holes": {
+          "work-the-list-from-a-hosted-workspace-P1/s3/effect/in/listOwner": {
+            "kind": "literal",
+            "model": {
+              "json": "chg-host1-3"
+            }
+          },
+          "work-the-list-from-a-hosted-workspace-P1/s3/effect/expect": {
+            "kind": "returns",
+            "model": {
+              "value": {
+                "todos": []
+              }
+            }
+          }
+        }
+      }
+    },
+    "work-the-list-from-a-hosted-workspace-P1/s4/effect": {
+      "kind": "choose",
+      "model": {
+        "option": "probe:list-record-access.RecallList",
+        "holes": {
+          "work-the-list-from-a-hosted-workspace-P1/s4/effect/in/listOwner": {
+            "kind": "literal",
+            "model": {
+              "json": "chg-host1-4"
+            }
+          },
+          "work-the-list-from-a-hosted-workspace-P1/s4/effect/expect": {
+            "kind": "returns",
+            "model": {
+              "value": {
+                "todos": []
+              }
+            }
+          }
+        }
+      }
+    },
+    "work-the-list-from-a-hosted-workspace-P1/s5/effect": {
+      "kind": "choose",
+      "model": {
+        "option": "probe:list-record-access.RecallList",
+        "holes": {
+          "work-the-list-from-a-hosted-workspace-P1/s5/effect/in/listOwner": {
+            "kind": "literal",
+            "model": {
+              "json": "chg-host1-5"
+            }
+          },
+          "work-the-list-from-a-hosted-workspace-P1/s5/effect/expect": {
+            "kind": "returns",
+            "model": {
+              "value": {
+                "todos": []
+              }
+            }
+          }
+        }
+      }
+    },
+    "work-the-list-from-a-hosted-workspace-P1/s6/effect": {
+      "kind": "choose",
+      "model": {
+        "option": "probe:list-record-access.RecallList",
+        "holes": {
+          "work-the-list-from-a-hosted-workspace-P1/s6/effect/in/listOwner": {
+            "kind": "literal",
+            "model": {
+              "json": "chg-host1-6"
+            }
+          },
+          "work-the-list-from-a-hosted-workspace-P1/s6/effect/expect": {
+            "kind": "returns",
+            "model": {
+              "value": {
+                "todos": []
+              }
+            }
+          }
+        }
+      }
     }
-  ],
-  "principals": {}
+  }
 }

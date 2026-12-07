@@ -15,13 +15,14 @@ package main
 // Re-running it changes nothing (idempotent). The write-back edits the file as text at the parsed
 // positions (spliceJSON): only the members and elements the remedies add or change are written,
 // so the fixtures keep their own formatting and escapes. testdata/fresh/README.md lists what it
-// changed per fixture. The fixtures whose recorded test plans the remedies would leave stale are
-// owed to S6 (s6OwedFixtures), held by TestFixtureDesignsOwedToS6FailOnlyOnStalePlans.
+// changed per fixture. A fixture that records test plans (in the document, or as plan files the
+// tests record onto it) records fills: S6 (Task 6.12) migrated those fixtures' designs with their plans
+// set aside, then converted the old plans with migrate.ConvertPlan against the remedied design. The
+// gate holds every fixture converged: at its design fixpoint, every plan it records current.
 
 import (
 	"bytes"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"maps"
 	"os"
@@ -44,42 +45,27 @@ const designRemedyRounds = 5
 // and the test plans those tests record onto it (contract key -> testdata file): the fixpoint is
 // judged on the document as the tests' records see it, since a contract recorded later changes which
 // reads exist, and a recorded plan goes stale when a remedy draws on a path it binds. The plans are
-// judged, never written: a plan the remedies leave stale is S6's to convert.
+// judged, never written: a remedy that leaves a plan stale is refused (newGateErrors), since the plan's
+// fill answers the form the design derived before it.
 type fixtureDesign struct {
 	path       string
 	companions map[string]string
 	plans      map[string]string
-	// stale is, for an S6-owed fixture, every plan binding the remedies leave stale, as
-	// "<contract> <scenario>": exactly the TP-STEP findings the migration raises.
-	stale []string
 }
 
 // migratedFixtures are the fixtures that reach their OBS-E fixpoint: migrated, and held there.
 var migratedFixtures = []fixtureDesign{
-	{"fresh/run013.project.json", map[string]string{"messageBus": "fresh/run013.contract.message-bus.json"}, nil, nil},
-}
-
-// s6OwedFixtures cannot be migrated until S6 converts their test plans: each records old-format test
-// plans (step bindings), and the remedies their OBS-E findings need draw reads on the paths those
-// plans bind, so the remedied design leaves every such plan stale (TP-STEP: fewer steps bound than
-// stimuli projected). S6 turns the plans into fills, which are re-derived from the remedied design;
-// then move each fixture to migratedFixtures and run the migration. Until then the gate holds that
-// TP-STEP is ALL that stops them: a fixture that converges, or that fails for anything else, fails here.
-var s6OwedFixtures = []fixtureDesign{
-	// run008's own document carries no plan, but its tests record RUN-008's two plans onto it
-	// (freshplankey_test.go), and the remedies leave the change-notice-access one stale.
+	// run008's own document records RUN-008's change-notice-access plan (under its contract key: the
+	// kebab id RUN-008's agent filed it under is unrepresentable since S6), and its tests record
+	// RUN-008's two plan files onto it (freshplankey_test.go).
 	{"fresh/run008.project.json", map[string]string{"listRecordAccess": "fresh/run008.contract.list-record-access.json"}, map[string]string{
 		"changeNoticeAccess": "fresh/run008.plan.change-notice-access.json",
 		"listRecordAccess":   "fresh/run008.plan.list-record-access.json",
-	}, []string{"changeNoticeAccess add-a-todo-P1", "listRecordAccess add-a-todo-P1"}},
-	{"fresh/run010.project.json", nil, nil, []string{"listAccess find-my-list-still-there-when-i-come-back-P1"}},
-	{"fresh/run011.project.json", map[string]string{"todoKeepingManager": "fresh/run011.contract.todo-keeping-manager.json"}, nil, []string{
-		"actorIdentityAccess add-a-todo-P1", "actorIdentityAccess add-a-todo-P2",
-		"messageBus add-a-todo-P1", "messageBus add-a-todo-P2",
-		"todoKeepingManager add-a-todo-P1", "todoKeepingManager add-a-todo-P2",
-		"todoListAccess add-a-todo-P1",
 	}},
-	{"fresh/run016.project.json", map[string]string{"messageBus": "fresh/run016.contract.message-bus.json"}, nil, []string{"messageBus assistant-drives-the-list-through-agent-tooling-P1"}},
+	{"fresh/run010.project.json", nil, nil},
+	{"fresh/run011.project.json", map[string]string{"todoKeepingManager": "fresh/run011.contract.todo-keeping-manager.json"}, nil},
+	{"fresh/run013.project.json", map[string]string{"messageBus": "fresh/run013.contract.message-bus.json"}, nil},
+	{"fresh/run016.project.json", map[string]string{"messageBus": "fresh/run016.contract.message-bus.json"}, nil},
 }
 
 // readFixture is fx's document, its companion contracts and its plans.
@@ -106,11 +92,11 @@ func readFixture(t *testing.T, fx fixtureDesign) ([]byte, map[string][]byte, map
 // A companion contract is judged as recordServiceContract stores it: with the layer layerFromSystem
 // takes from the System (RUN-011's agent left its Manager contract's layer out).
 func TestFixtureCompanionsCarryTheRecordedLayer(t *testing.T) {
-	fx := s6OwedFixtures[2]
-	raw, companions, _ := readFixture(t, fx)
-	if fx.path != "fresh/run011.project.json" {
-		t.Fatalf("s6OwedFixtures[2] is %s, not run011", fx.path)
+	i := slices.IndexFunc(migratedFixtures, func(fx fixtureDesign) bool { return fx.path == "fresh/run011.project.json" })
+	if i < 0 {
+		t.Fatal("run011 is no migrated fixture")
 	}
+	raw, companions, _ := readFixture(t, migratedFixtures[i])
 	var agent struct {
 		Layer string `json:"layer"`
 	}
@@ -133,55 +119,35 @@ func TestFixtureCompanionsCarryTheRecordedLayer(t *testing.T) {
 	}
 }
 
-// assertNoOBSE fails t unless the construction write gate, over the fixture with its companions and
-// plans recorded, refuses nothing for OBS-E: the fixpoint the remedies judge is the one record keeps.
-func assertNoOBSE(t *testing.T, raw []byte, companions, plans map[string][]byte) {
+// assertConverged fails t unless the construction write gate, over the fixture with its companions and
+// plans recorded, refuses nothing for OBS-E (the fixpoint the remedies judge is the one record keeps)
+// and nothing for STALE, and every plan the fixture records fills the form its design derives now
+// (projectstate.StaleForms: its formDigest is the current form's).
+func assertConverged(t *testing.T, raw []byte, companions, plans map[string][]byte) {
 	t.Helper()
 	p0, _, err := methodcheck.DecodeProject(raw)
 	if err != nil {
 		t.Fatal(err)
+	}
+	proj, err := recordedProject(p0, raw, companions, plans)
+	if err != nil {
+		t.Fatal(err)
+	}
+	stale, err := projectstate.StaleForms(&proj, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, k := range slices.Sorted(maps.Keys(stale)) {
+		t.Errorf("the migrated fixture's %s plan fills an older form than its design derives (owed %q)", k, stale[k])
 	}
 	keys, err := writeGateKeys(p0, raw, companions, plans)
 	if err != nil {
 		t.Fatal(err)
 	}
 	for k := range keys {
-		if strings.HasPrefix(k, "[OBS-E]") {
+		if strings.HasPrefix(k, "[OBS-E]") || strings.HasPrefix(k, "[STALE]") {
 			t.Errorf("the write gate still refuses the migrated fixture: %s", k)
 		}
-	}
-}
-
-// The S6-owed fixtures fail the migration on TP-STEP over their recorded plans, and on nothing else.
-func TestFixtureDesignsOwedToS6FailOnlyOnStalePlans(t *testing.T) {
-	for _, fx := range s6OwedFixtures {
-		t.Run(fx.path, func(t *testing.T) {
-			raw, companions, plans := readFixture(t, fx)
-			_, _, log, err := migrateDesign(raw, companions, plans)
-			for _, l := range log {
-				t.Log(l)
-			}
-			t.Log(err)
-			var stale newErrorsError
-			if !errors.As(err, &stale) {
-				t.Fatalf("%s must fail the migration only on stale plans, got %v (converged? move it to migratedFixtures)", fx.path, err)
-			}
-			var got []string
-			for _, f := range stale.added {
-				rest, ok := strings.CutPrefix(f, "[TP-STEP] (")
-				if !ok {
-					t.Errorf("%s: a remedy raises %s, which is not a stale plan", fx.path, f)
-					continue
-				}
-				_, binding, _ := strings.Cut(rest, ") ")
-				binding, _, _ = strings.Cut(binding, ":")
-				got = append(got, binding)
-			}
-			slices.Sort(got)
-			if want := slices.Sorted(slices.Values(fx.stale)); !slices.Equal(got, want) {
-				t.Errorf("%s: the stale plan bindings are %q, want %q", fx.path, got, want)
-			}
-		})
 	}
 }
 
@@ -199,7 +165,7 @@ func TestFixtureDesignsAreAtTheirFixpoint(t *testing.T) {
 				t.Fatalf("%s: %v", fx.path, err)
 			}
 			if len(log) == 0 {
-				assertNoOBSE(t, raw, companions, plans)
+				assertConverged(t, raw, companions, plans)
 				return
 			}
 			if !write {
@@ -311,8 +277,9 @@ func withPlans(p methodcheck.Project, plans map[string][]byte) (methodcheck.Proj
 	return p, nil
 }
 
-// withCompanions is p with each companion contract recorded under its key (an agent's interface.ops,
-// as RUN-013 wrote it, read as the operations the tests rename it to).
+// withCompanions is p with each companion contract recorded under its key as the record verb stores it:
+// its layer and a leaf's readOnly flags stamped (an agent's interface.ops, as RUN-013 wrote it, read as
+// the operations the tests rename it to).
 func withCompanions(p methodcheck.Project, companions map[string][]byte) (methodcheck.Project, error) {
 	if len(companions) == 0 {
 		return p, nil
@@ -345,9 +312,34 @@ func withCompanions(p methodcheck.Project, companions map[string][]byte) (method
 			return p, fmt.Errorf("companion %s: %w", key, err)
 		}
 		sc.Layer = layer
+		if stamped, ok := readOnlyAsRecorded(layer, sc.Interface.Operations, func(o methodcheck.ContractOperation) string { return o.Name }); ok {
+			for i := range sc.Interface.Operations {
+				sc.Interface.Operations[i].ReadOnly = stamped[i]
+			}
+		}
 		p.ServiceContracts[key] = sc
 	}
 	return p, nil
+}
+
+// readOnlyAsRecorded is the readOnly flag recordServiceContract stores on each of ops, for a contract of
+// layer: a leaf's flags are stamped from the operations' names (markReadOnlyOperations). A Manager's are
+// derived from its call chain when it is recorded (recordManagerContract), which the companions do not
+// replay, so it reports false and the authored flags are kept.
+func readOnlyAsRecorded[O any](layer string, ops []O, name func(O) string) ([]bool, bool) {
+	if strings.EqualFold(layer, "manager") {
+		return nil, false
+	}
+	sc := projectstate.ServiceContract{Layer: layer}
+	for _, o := range ops {
+		sc.Interface.Operations = append(sc.Interface.Operations, projectstate.ContractOperation{Name: name(o)})
+	}
+	markReadOnlyOperations(&sc)
+	out := make([]bool, len(ops))
+	for i, o := range sc.Interface.Operations {
+		out[i] = o.ReadOnly
+	}
+	return out, true
 }
 
 // recordedLayer is the layer recordServiceContract stores on the contract raw filed under key: the
@@ -401,23 +393,9 @@ func newGateErrors(p0 methodcheck.Project, raw, out []byte, companions, outCompa
 // the record verb stamps it, an agent's interface.ops read as operations) and each plan (filed under
 // its contract key) recorded into it, by findingKey.
 func writeGateKeys(p0 methodcheck.Project, doc []byte, companions, plans map[string][]byte) (map[string]bool, error) {
-	var top map[string]any
-	if err := json.Unmarshal(doc, &top); err != nil {
-		return nil, err
-	}
-	if err := recordCompanions(top, p0, companions); err != nil {
-		return nil, err
-	}
-	if err := recordPlans(top, plans); err != nil {
-		return nil, err
-	}
-	mid, err := json.Marshal(top)
+	proj, err := recordedProject(p0, doc, companions, plans)
 	if err != nil {
 		return nil, err
-	}
-	proj, ok, err := projectstate.DecodeProjectJSON(mid, "")
-	if err != nil || !ok {
-		return nil, fmt.Errorf("the codec does not decode it: ok=%v %w", ok, err)
 	}
 	enc, err := projectstate.EncodeProjectJSON(proj)
 	if err != nil {
@@ -434,9 +412,33 @@ func writeGateKeys(p0 methodcheck.Project, doc []byte, companions, plans map[str
 	return keys, nil
 }
 
+// recordedProject is doc as the codec reads it with each companion contract and each plan recorded into
+// it (recordCompanions, recordPlans).
+func recordedProject(p0 methodcheck.Project, doc []byte, companions, plans map[string][]byte) (projectstate.Project, error) {
+	var top map[string]any
+	if err := json.Unmarshal(doc, &top); err != nil {
+		return projectstate.Project{}, err
+	}
+	if err := recordCompanions(top, p0, companions); err != nil {
+		return projectstate.Project{}, err
+	}
+	if err := recordPlans(top, plans); err != nil {
+		return projectstate.Project{}, err
+	}
+	mid, err := json.Marshal(top)
+	if err != nil {
+		return projectstate.Project{}, err
+	}
+	proj, ok, err := projectstate.DecodeProjectJSON(mid, "")
+	if err != nil || !ok {
+		return projectstate.Project{}, fmt.Errorf("the codec does not decode it: ok=%v %w", ok, err)
+	}
+	return proj, nil
+}
+
 // recordCompanions files each companion contract into the generic document top as the record verb
-// stores it: under its key, its layer stamped (recordedLayer), an agent's interface.ops read as
-// operations.
+// stores it: under its key, its layer stamped (recordedLayer) and a leaf's readOnly flags
+// (readOnlyAsRecorded), an agent's interface.ops read as operations.
 func recordCompanions(top map[string]any, p0 methodcheck.Project, companions map[string][]byte) error {
 	contracts, _ := top["serviceContracts"].(map[string]any)
 	if contracts == nil {
@@ -463,6 +465,15 @@ func recordCompanions(top map[string]any, p0 methodcheck.Project, companions map
 			return err
 		}
 		c["component"], c["layer"] = key, layer
+		if iface, ok := c["interface"].(map[string]any); ok {
+			ops, _ := iface["operations"].([]any)
+			opName := func(o any) string { n, _ := o.(map[string]any)["name"].(string); return n }
+			if stamped, ok := readOnlyAsRecorded(layer, ops, opName); ok {
+				for i, o := range ops {
+					o.(map[string]any)["readOnly"] = stamped[i]
+				}
+			}
+		}
 		contracts[key] = c
 	}
 	return nil
@@ -488,7 +499,7 @@ func recordPlans(top map[string]any, plans map[string][]byte) error {
 		if err := json.Unmarshal(raw, &rec); err != nil {
 			return err
 		}
-		rec["component"] = key
+		rec["contract"] = key
 		tp[key] = rec
 	}
 	return nil

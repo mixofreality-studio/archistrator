@@ -1,413 +1,476 @@
 {
-  "component": "change-notice-access",
-  "bindings": [
-    {
-      "scenario": "add-a-todo-P1",
-      "steps": [
-        {
-          "seq": 1,
-          "operation": "AnnounceListChanged",
-          "inputs": [
-            {
-              "name": "listOwner",
-              "value": {
-                "kind": "literal",
-                "model": {
-                  "json": "alice"
-                }
-              },
-              "schemaRef": ""
-            },
-            {
-              "name": "changeID",
-              "value": {
-                "kind": "literal",
-                "model": {
-                  "json": "chg-add-a-todo-P1"
-                }
-              },
-              "schemaRef": ""
-            }
-          ],
-          "expect": {
-            "kind": "succeeds",
-            "model": {}
-          },
-          "probes": []
-        }
-      ],
-      "arrange": []
+  "contract": "changeNoticeAccess",
+  "formDigest": "c1aecc5a90ee4a85488a9fccac06b76f8aeea4924b563ade7c0831117084d96e",
+  "principals": {},
+  "subjects": {},
+  "holes": {
+    "add-a-todo-P1/env": {
+      "kind": "env",
+      "model": {
+        "steps": []
+      }
     },
-    {
-      "scenario": "drive-the-list-from-agent-tooling-P1",
-      "steps": [
-        {
-          "seq": 1,
-          "operation": "AnnounceListChanged",
-          "inputs": [
-            {
-              "name": "listOwner",
-              "value": {
-                "kind": "literal",
-                "model": {
-                  "json": "agent-user-1"
-                }
-              },
-              "schemaRef": ""
-            },
-            {
-              "name": "changeID",
-              "value": {
-                "kind": "literal",
-                "model": {
-                  "json": "chg-drive-the-list-from-agent-tooling-P1"
-                }
-              },
-              "schemaRef": ""
-            }
-          ],
-          "expect": {
-            "kind": "succeeds",
-            "model": {}
-          },
-          "probes": []
-        }
-      ],
-      "arrange": []
+    "add-a-todo-P1/s1/expect": {
+      "kind": "succeeds",
+      "model": {}
     },
-    {
-      "scenario": "fix-a-todo-s-wording-P1",
-      "steps": [
-        {
-          "seq": 1,
-          "operation": "AnnounceListChanged",
-          "inputs": [
-            {
-              "name": "listOwner",
-              "value": {
-                "kind": "literal",
-                "model": {
-                  "json": "bob"
-                }
-              },
-              "schemaRef": ""
-            },
-            {
-              "name": "changeID",
-              "value": {
-                "kind": "literal",
-                "model": {
-                  "json": "chg-fix-a-todo-s-wording-P1"
-                }
-              },
-              "schemaRef": ""
-            }
-          ],
-          "expect": {
-            "kind": "succeeds",
-            "model": {}
-          },
-          "probes": []
-        }
-      ],
-      "arrange": []
+    "add-a-todo-P1/s1/in/changeID": {
+      "kind": "literal",
+      "model": {
+        "json": "chg-add-a-todo-P1"
+      }
     },
-    {
-      "scenario": "fix-a-todo-s-wording-P2",
-      "steps": [
-        {
-          "seq": 1,
-          "operation": "AnnounceListChanged",
-          "inputs": [
-            {
-              "name": "listOwner",
-              "value": {
-                "kind": "literal",
-                "model": {
-                  "json": "carol"
-                }
-              },
-              "schemaRef": ""
-            },
-            {
-              "name": "changeID",
-              "value": {
-                "kind": "literal",
-                "model": {
-                  "json": "chg-fix-a-todo-s-wording-P2"
-                }
-              },
-              "schemaRef": ""
-            }
-          ],
-          "expect": {
-            "kind": "succeeds",
-            "model": {}
-          },
-          "probes": []
-        }
-      ],
-      "arrange": []
+    "add-a-todo-P1/s1/in/listOwner": {
+      "kind": "literal",
+      "model": {
+        "json": "alice"
+      }
     },
-    {
-      "scenario": "mark-a-todo-done-or-not-done-P1",
-      "steps": [
-        {
-          "seq": 1,
-          "operation": "AnnounceListChanged",
-          "inputs": [
-            {
-              "name": "listOwner",
-              "value": {
-                "kind": "literal",
-                "model": {
-                  "json": "dave"
-                }
-              },
-              "schemaRef": ""
-            },
-            {
-              "name": "changeID",
-              "value": {
-                "kind": "literal",
-                "model": {
-                  "json": "chg-mark-a-todo-done-or-not-done-P1"
-                }
-              },
-              "schemaRef": ""
-            }
-          ],
-          "expect": {
-            "kind": "succeeds",
-            "model": {}
-          },
-          "probes": []
-        }
-      ],
-      "arrange": []
+    "add-a-todo-P1/setup": {
+      "kind": "setup",
+      "model": {
+        "calls": []
+      }
     },
-    {
-      "scenario": "mark-everything-done-or-undo-that-P1",
-      "steps": [
-        {
-          "seq": 1,
-          "operation": "AnnounceListChanged",
-          "inputs": [
-            {
-              "name": "listOwner",
-              "value": {
-                "kind": "literal",
-                "model": {
-                  "json": "erin"
-                }
-              },
-              "schemaRef": ""
-            },
-            {
-              "name": "changeID",
-              "value": {
-                "kind": "literal",
-                "model": {
-                  "json": "chg-mark-everything-done-or-undo-that-P1"
-                }
-              },
-              "schemaRef": ""
-            }
-          ],
-          "expect": {
-            "kind": "succeeds",
-            "model": {}
-          },
-          "probes": []
-        }
-      ],
-      "arrange": []
+    "drive-the-list-from-agent-tooling-P1/env": {
+      "kind": "env",
+      "model": {
+        "steps": []
+      }
     },
-    {
-      "scenario": "mark-everything-done-or-undo-that-P2",
-      "steps": [
-        {
-          "seq": 1,
-          "operation": "AnnounceListChanged",
-          "inputs": [
-            {
-              "name": "listOwner",
-              "value": {
-                "kind": "literal",
-                "model": {
-                  "json": "frank"
-                }
-              },
-              "schemaRef": ""
-            },
-            {
-              "name": "changeID",
-              "value": {
-                "kind": "literal",
-                "model": {
-                  "json": "chg-mark-everything-done-or-undo-that-P2"
-                }
-              },
-              "schemaRef": ""
-            }
-          ],
-          "expect": {
-            "kind": "succeeds",
-            "model": {}
-          },
-          "probes": []
-        }
-      ],
-      "arrange": []
+    "drive-the-list-from-agent-tooling-P1/s1/expect": {
+      "kind": "succeeds",
+      "model": {}
     },
-    {
-      "scenario": "remove-a-todo-P1",
-      "steps": [
-        {
-          "seq": 1,
-          "operation": "AnnounceListChanged",
-          "inputs": [
-            {
-              "name": "listOwner",
-              "value": {
-                "kind": "literal",
-                "model": {
-                  "json": "grace"
-                }
-              },
-              "schemaRef": ""
-            },
-            {
-              "name": "changeID",
-              "value": {
-                "kind": "literal",
-                "model": {
-                  "json": "chg-remove-a-todo-P1"
-                }
-              },
-              "schemaRef": ""
-            }
-          ],
-          "expect": {
-            "kind": "succeeds",
-            "model": {}
-          },
-          "probes": []
-        }
-      ],
-      "arrange": []
+    "drive-the-list-from-agent-tooling-P1/s1/in/changeID": {
+      "kind": "literal",
+      "model": {
+        "json": "chg-drive-the-list-from-agent-tooling-P1"
+      }
     },
-    {
-      "scenario": "sweep-away-finished-todos-P1",
-      "steps": [
-        {
-          "seq": 1,
-          "operation": "AnnounceListChanged",
-          "inputs": [
-            {
-              "name": "listOwner",
-              "value": {
-                "kind": "literal",
-                "model": {
-                  "json": "heidi"
-                }
-              },
-              "schemaRef": ""
-            },
-            {
-              "name": "changeID",
-              "value": {
-                "kind": "literal",
-                "model": {
-                  "json": "chg-sweep-away-finished-todos-P1"
-                }
-              },
-              "schemaRef": ""
-            }
-          ],
-          "expect": {
-            "kind": "succeeds",
-            "model": {}
-          },
-          "probes": []
-        }
-      ],
-      "arrange": []
+    "drive-the-list-from-agent-tooling-P1/s1/in/listOwner": {
+      "kind": "literal",
+      "model": {
+        "json": "agent-user-1"
+      }
     },
-    {
-      "scenario": "tend-the-list-P4",
-      "steps": [
-        {
-          "seq": 1,
-          "operation": "AnnounceListChanged",
-          "inputs": [
-            {
-              "name": "listOwner",
-              "value": {
-                "kind": "literal",
-                "model": {
-                  "json": "ivan"
-                }
-              },
-              "schemaRef": ""
-            },
-            {
-              "name": "changeID",
-              "value": {
-                "kind": "literal",
-                "model": {
-                  "json": "chg-tend-the-list-P4"
-                }
-              },
-              "schemaRef": ""
-            }
-          ],
-          "expect": {
-            "kind": "succeeds",
-            "model": {}
-          },
-          "probes": []
-        }
-      ],
-      "arrange": []
+    "drive-the-list-from-agent-tooling-P1/setup": {
+      "kind": "setup",
+      "model": {
+        "calls": []
+      }
     },
-    {
-      "scenario": "work-the-list-from-a-hosted-workspace-P1",
-      "steps": [
-        {
-          "seq": 1,
-          "operation": "AnnounceListChanged",
-          "inputs": [
-            {
-              "name": "listOwner",
-              "value": {
-                "kind": "literal",
-                "model": {
-                  "json": "judy"
-                }
-              },
-              "schemaRef": ""
-            },
-            {
-              "name": "changeID",
-              "value": {
-                "kind": "literal",
-                "model": {
-                  "json": "chg-work-the-list-from-a-hosted-workspace-P1"
-                }
-              },
-              "schemaRef": ""
+    "fix-a-todo-s-wording-P1/env": {
+      "kind": "env",
+      "model": {
+        "steps": []
+      }
+    },
+    "fix-a-todo-s-wording-P1/s1/expect": {
+      "kind": "succeeds",
+      "model": {}
+    },
+    "fix-a-todo-s-wording-P1/s1/in/changeID": {
+      "kind": "literal",
+      "model": {
+        "json": "chg-fix-a-todo-s-wording-P1"
+      }
+    },
+    "fix-a-todo-s-wording-P1/s1/in/listOwner": {
+      "kind": "literal",
+      "model": {
+        "json": "bob"
+      }
+    },
+    "fix-a-todo-s-wording-P1/setup": {
+      "kind": "setup",
+      "model": {
+        "calls": []
+      }
+    },
+    "fix-a-todo-s-wording-P2/env": {
+      "kind": "env",
+      "model": {
+        "steps": []
+      }
+    },
+    "fix-a-todo-s-wording-P2/s1/expect": {
+      "kind": "succeeds",
+      "model": {}
+    },
+    "fix-a-todo-s-wording-P2/s1/in/changeID": {
+      "kind": "literal",
+      "model": {
+        "json": "chg-fix-a-todo-s-wording-P2"
+      }
+    },
+    "fix-a-todo-s-wording-P2/s1/in/listOwner": {
+      "kind": "literal",
+      "model": {
+        "json": "carol"
+      }
+    },
+    "fix-a-todo-s-wording-P2/setup": {
+      "kind": "setup",
+      "model": {
+        "calls": []
+      }
+    },
+    "mark-a-todo-done-or-not-done-P1/env": {
+      "kind": "env",
+      "model": {
+        "steps": []
+      }
+    },
+    "mark-a-todo-done-or-not-done-P1/s1/expect": {
+      "kind": "succeeds",
+      "model": {}
+    },
+    "mark-a-todo-done-or-not-done-P1/s1/in/changeID": {
+      "kind": "literal",
+      "model": {
+        "json": "chg-mark-a-todo-done-or-not-done-P1"
+      }
+    },
+    "mark-a-todo-done-or-not-done-P1/s1/in/listOwner": {
+      "kind": "literal",
+      "model": {
+        "json": "dave"
+      }
+    },
+    "mark-a-todo-done-or-not-done-P1/setup": {
+      "kind": "setup",
+      "model": {
+        "calls": []
+      }
+    },
+    "mark-everything-done-or-undo-that-P1/env": {
+      "kind": "env",
+      "model": {
+        "steps": []
+      }
+    },
+    "mark-everything-done-or-undo-that-P1/s1/expect": {
+      "kind": "succeeds",
+      "model": {}
+    },
+    "mark-everything-done-or-undo-that-P1/s1/in/changeID": {
+      "kind": "literal",
+      "model": {
+        "json": "chg-mark-everything-done-or-undo-that-P1"
+      }
+    },
+    "mark-everything-done-or-undo-that-P1/s1/in/listOwner": {
+      "kind": "literal",
+      "model": {
+        "json": "erin"
+      }
+    },
+    "mark-everything-done-or-undo-that-P1/setup": {
+      "kind": "setup",
+      "model": {
+        "calls": []
+      }
+    },
+    "mark-everything-done-or-undo-that-P2/env": {
+      "kind": "env",
+      "model": {
+        "steps": []
+      }
+    },
+    "mark-everything-done-or-undo-that-P2/s1/expect": {
+      "kind": "succeeds",
+      "model": {}
+    },
+    "mark-everything-done-or-undo-that-P2/s1/in/changeID": {
+      "kind": "literal",
+      "model": {
+        "json": "chg-mark-everything-done-or-undo-that-P2"
+      }
+    },
+    "mark-everything-done-or-undo-that-P2/s1/in/listOwner": {
+      "kind": "literal",
+      "model": {
+        "json": "frank"
+      }
+    },
+    "mark-everything-done-or-undo-that-P2/setup": {
+      "kind": "setup",
+      "model": {
+        "calls": []
+      }
+    },
+    "remove-a-todo-P1/env": {
+      "kind": "env",
+      "model": {
+        "steps": []
+      }
+    },
+    "remove-a-todo-P1/s1/expect": {
+      "kind": "succeeds",
+      "model": {}
+    },
+    "remove-a-todo-P1/s1/in/changeID": {
+      "kind": "literal",
+      "model": {
+        "json": "chg-remove-a-todo-P1"
+      }
+    },
+    "remove-a-todo-P1/s1/in/listOwner": {
+      "kind": "literal",
+      "model": {
+        "json": "grace"
+      }
+    },
+    "remove-a-todo-P1/setup": {
+      "kind": "setup",
+      "model": {
+        "calls": []
+      }
+    },
+    "sweep-away-finished-todos-P1/env": {
+      "kind": "env",
+      "model": {
+        "steps": []
+      }
+    },
+    "sweep-away-finished-todos-P1/s1/expect": {
+      "kind": "succeeds",
+      "model": {}
+    },
+    "sweep-away-finished-todos-P1/s1/in/changeID": {
+      "kind": "literal",
+      "model": {
+        "json": "chg-sweep-away-finished-todos-P1"
+      }
+    },
+    "sweep-away-finished-todos-P1/s1/in/listOwner": {
+      "kind": "literal",
+      "model": {
+        "json": "heidi"
+      }
+    },
+    "sweep-away-finished-todos-P1/setup": {
+      "kind": "setup",
+      "model": {
+        "calls": []
+      }
+    },
+    "tend-the-list-P4/env": {
+      "kind": "env",
+      "model": {
+        "steps": []
+      }
+    },
+    "tend-the-list-P4/s1/expect": {
+      "kind": "succeeds",
+      "model": {}
+    },
+    "tend-the-list-P4/s1/in/changeID": {
+      "kind": "literal",
+      "model": {
+        "json": "chg-tend-the-list-P4"
+      }
+    },
+    "tend-the-list-P4/s1/in/listOwner": {
+      "kind": "literal",
+      "model": {
+        "json": "ivan"
+      }
+    },
+    "tend-the-list-P4/setup": {
+      "kind": "setup",
+      "model": {
+        "calls": []
+      }
+    },
+    "work-the-list-from-a-hosted-workspace-P1/env": {
+      "kind": "env",
+      "model": {
+        "steps": []
+      }
+    },
+    "work-the-list-from-a-hosted-workspace-P1/s1/expect": {
+      "kind": "succeeds",
+      "model": {}
+    },
+    "work-the-list-from-a-hosted-workspace-P1/s1/in/changeID": {
+      "kind": "literal",
+      "model": {
+        "json": "chg-work-the-list-from-a-hosted-workspace-P1"
+      }
+    },
+    "work-the-list-from-a-hosted-workspace-P1/s1/in/listOwner": {
+      "kind": "literal",
+      "model": {
+        "json": "judy"
+      }
+    },
+    "work-the-list-from-a-hosted-workspace-P1/setup": {
+      "kind": "setup",
+      "model": {
+        "calls": []
+      }
+    },
+    "add-a-todo-P1/s1/effect": {
+      "kind": "choose",
+      "model": {
+        "option": "probe:change-notice-access.ReadChangeNoticeChannel",
+        "holes": {
+          "add-a-todo-P1/s1/effect/expect": {
+            "kind": "returns",
+            "model": {
+              "value": "chg-add-a-todo-P1"
             }
-          ],
-          "expect": {
-            "kind": "succeeds",
-            "model": {}
-          },
-          "probes": []
+          }
         }
-      ],
-      "arrange": []
+      }
+    },
+    "add-a-todo-P1/s2/expect": {
+      "kind": "returns",
+      "model": {
+        "value": "chg-add-a-todo-P1"
+      }
+    },
+    "drive-the-list-from-agent-tooling-P1/s1/effect": {
+      "kind": "choose",
+      "model": {
+        "option": "probe:change-notice-access.ReadChangeNoticeChannel",
+        "holes": {
+          "drive-the-list-from-agent-tooling-P1/s1/effect/expect": {
+            "kind": "returns",
+            "model": {
+              "value": "chg-drive-the-list-from-agent-tooling-P1"
+            }
+          }
+        }
+      }
+    },
+    "fix-a-todo-s-wording-P1/s1/effect": {
+      "kind": "choose",
+      "model": {
+        "option": "probe:change-notice-access.ReadChangeNoticeChannel",
+        "holes": {
+          "fix-a-todo-s-wording-P1/s1/effect/expect": {
+            "kind": "returns",
+            "model": {
+              "value": "chg-fix-a-todo-s-wording-P1"
+            }
+          }
+        }
+      }
+    },
+    "fix-a-todo-s-wording-P2/s1/effect": {
+      "kind": "choose",
+      "model": {
+        "option": "probe:change-notice-access.ReadChangeNoticeChannel",
+        "holes": {
+          "fix-a-todo-s-wording-P2/s1/effect/expect": {
+            "kind": "returns",
+            "model": {
+              "value": "chg-fix-a-todo-s-wording-P2"
+            }
+          }
+        }
+      }
+    },
+    "mark-a-todo-done-or-not-done-P1/s1/effect": {
+      "kind": "choose",
+      "model": {
+        "option": "probe:change-notice-access.ReadChangeNoticeChannel",
+        "holes": {
+          "mark-a-todo-done-or-not-done-P1/s1/effect/expect": {
+            "kind": "returns",
+            "model": {
+              "value": "chg-mark-a-todo-done-or-not-done-P1"
+            }
+          }
+        }
+      }
+    },
+    "mark-everything-done-or-undo-that-P1/s1/effect": {
+      "kind": "choose",
+      "model": {
+        "option": "probe:change-notice-access.ReadChangeNoticeChannel",
+        "holes": {
+          "mark-everything-done-or-undo-that-P1/s1/effect/expect": {
+            "kind": "returns",
+            "model": {
+              "value": "chg-mark-everything-done-or-undo-that-P1"
+            }
+          }
+        }
+      }
+    },
+    "mark-everything-done-or-undo-that-P2/s1/effect": {
+      "kind": "choose",
+      "model": {
+        "option": "probe:change-notice-access.ReadChangeNoticeChannel",
+        "holes": {
+          "mark-everything-done-or-undo-that-P2/s1/effect/expect": {
+            "kind": "returns",
+            "model": {
+              "value": "chg-mark-everything-done-or-undo-that-P2"
+            }
+          }
+        }
+      }
+    },
+    "remove-a-todo-P1/s1/effect": {
+      "kind": "choose",
+      "model": {
+        "option": "probe:change-notice-access.ReadChangeNoticeChannel",
+        "holes": {
+          "remove-a-todo-P1/s1/effect/expect": {
+            "kind": "returns",
+            "model": {
+              "value": "chg-remove-a-todo-P1"
+            }
+          }
+        }
+      }
+    },
+    "sweep-away-finished-todos-P1/s1/effect": {
+      "kind": "choose",
+      "model": {
+        "option": "probe:change-notice-access.ReadChangeNoticeChannel",
+        "holes": {
+          "sweep-away-finished-todos-P1/s1/effect/expect": {
+            "kind": "returns",
+            "model": {
+              "value": "chg-sweep-away-finished-todos-P1"
+            }
+          }
+        }
+      }
+    },
+    "tend-the-list-P4/s1/effect": {
+      "kind": "choose",
+      "model": {
+        "option": "probe:change-notice-access.ReadChangeNoticeChannel",
+        "holes": {
+          "tend-the-list-P4/s1/effect/expect": {
+            "kind": "returns",
+            "model": {
+              "value": "chg-tend-the-list-P4"
+            }
+          }
+        }
+      }
+    },
+    "work-the-list-from-a-hosted-workspace-P1/s1/effect": {
+      "kind": "choose",
+      "model": {
+        "option": "probe:change-notice-access.ReadChangeNoticeChannel",
+        "holes": {
+          "work-the-list-from-a-hosted-workspace-P1/s1/effect/expect": {
+            "kind": "returns",
+            "model": {
+              "value": "chg-work-the-list-from-a-hosted-workspace-P1"
+            }
+          }
+        }
+      }
     }
-  ],
-  "principals": {}
+  }
 }

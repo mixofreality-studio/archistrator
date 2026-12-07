@@ -259,6 +259,15 @@
      "$ref": "#/$defs/ListReview"
     },
     "error": true
+   },
+   {
+    "name": "ReadAddOutcome",
+    "params": [],
+    "result": {
+     "$ref": "#/$defs/AddOutcome"
+    },
+    "error": true,
+    "readOnly": true
    }
   ]
  },

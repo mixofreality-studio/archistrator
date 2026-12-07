@@ -113,13 +113,34 @@ Migrated (framework-go at PLAT 2d9251ee, after Task 5.3c fixed the remedies):
     `todo-list-manager → member-identity-access` `ReadTeamIdentityProvider`.
   - The recorded `run013.contract.message-bus.json` gains the read-only op `ReadPublished`.
 
-Owed to S6: run008, run010, run011 and run016 (`s6OwedFixtures`).
-- Their OBS-E remedies draw reads on paths that their recorded old-format test plans bind, so every such
-  plan goes stale (`TP-STEP`: fewer steps bound than stimuli projected).
-- For run008 the plans are the two that its tests record onto it (`run008.plan.*.json`). The
-  change-notice-access plan goes stale on `add-a-todo`, where the remedy draws
-  `ReadChangeNoticeChannel` at n8.
-- S6 converts those plans to fills, which are derived from the remedied design. Then move these fixtures
-  to `migratedFixtures` and run the migration.
-- Until then, `TestFixtureDesignsOwedToS6FailOnlyOnStalePlans` holds that `TP-STEP` is the only thing
-  stopping them.
+Migrated in S6 (Task 6.12): run008, run010, run011 and run016. Their designs were migrated with their
+recorded plans set aside (the companions judged as the verb records them: layer and a leaf's readOnly
+flags stamped), then their old-format plans were converted to fills with `migrate.ConvertPlan` against
+the remedied design, and the holes the conversion left unfilled were completed by hand. The gate now holds
+every fixture converged: at its fixpoint, and every plan it records current (`projectstate.StaleForms`).
+
+- **run008** (2 remedies): `add-a-todo` n3 draws `identity-access` over `identity-provider`; n2 draws
+  `list-manager` over `change-notice-channel`. RUN-008's own document filed its change-notice-access plan
+  under the kebab id, which S6 makes unrepresentable: it is filed under `changeNoticeAccess`. The plan
+  files: change-notice-access 12 unfilled of 67 holes, list-record-access 30 of 257 (0 lost).
+- **run010** (3 remedies): `find-my-list-still-there-when-i-come-back` a0 draws `list-manager` over
+  `list-store` (`ReadListStore`); `identityAccess` gains `ReadActingParty`, `messageBus` gains
+  `ReadMessage`. listAccess: 129 unfilled of 557 (0 lost).
+- **run011** (4 remedies): `actorIdentityAccess` gains `ReadRecognition`, `messageBus` `ReadMessage`,
+  `todoListAccess` `ReadTodo`, and the recorded Manager contract `ReadAddOutcome`. actorIdentityAccess 27
+  of 127, messageBus 21 of 97, todoKeepingManager 78 of 333, todoListAccess 68 of 250 (1 lost: add-a-todo-P1
+  s2 TallyItemsLeft, a step the form no longer has). The agent's implementations in `run011/` gain the
+  three leaf reads (each answers what its write recorded last).
+- **run016** (3 remedies): two views draw `caller-access` / `kept-list-manager` over `identity-provider`;
+  the recorded `message-bus` contract gains `ReadListChanged`. messageBus: 11 of 51 (0 lost).
+
+The unfilled holes were almost all the effect of a write the remedies made observable (each with one
+option: the probe through the read the remedy added), plus the new read's own step, a few Precondition
+choices and the principals. They were answered black-box from the contract's schemas and the scenario's
+own values: an effect chooses its probe, run as the step's actor, and expects the value of that schema the
+scenario last wrote or was answered; a Precondition takes its first mint option with inputs from the
+scenario's values; a principal is the actor's subject and role (an agent acts on behalf of `alice`).
+
+The replayed runs' `TP-DISCRIMINATE` waiver (a rule S6 deleted) is now the `DISC` family waiver it became,
+same reason and expiry: the converted assertions do not separate every pair of branches (DISC/separate on
+run010 and run011).

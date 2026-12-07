@@ -245,6 +245,10 @@ func (*todoKeepingManager) ReviewList(manager.Context, ActorProof, View) (ListRe
 	return ListReview{}, nil
 }
 
+func (*todoKeepingManager) ReadAddOutcome(manager.Context) (AddOutcome, error) {
+	return AddOutcome{}, nil
+}
+
 // WorkerManifest supplies this Manager's workflows to the generated RegisterManagerWorker.
 func (m *todoKeepingManager) WorkerManifest() genWorkerManifest {
 	return genWorkerManifest{Activities: genActivities{ActorIdentityAccess: m.identities, TodoListAccess: m.todos, MessageBus: m.bus}}

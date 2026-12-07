@@ -9,6 +9,7 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"sync/atomic"
 	"time"
 
 	fwra "github.com/mixofreality-studio/archistrator-platform/framework-go/resourceaccess"
@@ -27,6 +28,7 @@ const (
 type externalHTTPActorIdentityAccess struct {
 	endpoint string
 	client   *http.Client
+	last     atomic.Pointer[Recognition] // the recognition granted last, which ReadRecognition observes
 }
 
 // providerRequest/providerVerdict are the provider's wire vocabulary; they stay inside this package.
@@ -99,5 +101,15 @@ func (a *externalHTTPActorIdentityAccess) RecognizeActor(rc fwra.Context, proof 
 	if !v.Valid || v.MemberID == "" {
 		return refuse(refusalUnrecognized)
 	}
-	return Recognition{Recognized: true, MemberID: v.MemberID, OnBehalf: v.OnBehalf}, nil
+	r := Recognition{Recognized: true, MemberID: v.MemberID, OnBehalf: v.OnBehalf}
+	a.last.Store(&r)
+	return r, nil
+}
+
+// ReadRecognition is the recognition granted last; before any, the actor is unrecognized.
+func (a *externalHTTPActorIdentityAccess) ReadRecognition(_ fwra.Context) (Recognition, error) {
+	if r := a.last.Load(); r != nil {
+		return *r, nil
+	}
+	return refuse(refusalUnrecognized)
 }

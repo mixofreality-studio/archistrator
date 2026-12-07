@@ -19,6 +19,7 @@ var (
 // this release, so accepted notices are dropped.
 type messageBus struct {
 	closed atomic.Bool
+	last   atomic.Pointer[Message] // the notice accepted last, which ReadMessage observes
 }
 
 func newMessageBus() MessageBus {
@@ -32,5 +33,14 @@ func (b *messageBus) Publish(_ fwra.Context, message Message) error {
 	if b.closed.Load() {
 		return errBusUnavailable
 	}
+	b.last.Store(&message)
 	return nil
+}
+
+// ReadMessage is the notice the bus accepted last (the zero Message before any).
+func (b *messageBus) ReadMessage(_ fwra.Context) Message {
+	if m := b.last.Load(); m != nil {
+		return *m
+	}
+	return Message{}
 }

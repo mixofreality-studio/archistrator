@@ -4,6 +4,7 @@ package todolist
 
 import (
 	"context"
+	"sync/atomic"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -25,6 +26,7 @@ CREATE INDEX IF NOT EXISTS todo_items_member_idx ON todo_items (member, position
 
 type postgresTodoListAccess struct {
 	pool *pgxpool.Pool
+	last atomic.Pointer[Todo] // the todo recorded last, which ReadTodo observes
 }
 
 // newPostgresTodoListAccess creates the store's schema idempotently and returns the access.
@@ -85,7 +87,17 @@ func (a *postgresTodoListAccess) RecordTodo(rc fwra.Context, member MemberID, ti
 		string(member), string(id), title); err != nil {
 		return Todo{}, unavailable(err)
 	}
-	return Todo{Id: id, Title: title, Completed: false}, nil
+	t := Todo{Id: id, Title: title, Completed: false}
+	a.last.Store(&t)
+	return t, nil
+}
+
+// ReadTodo is the todo recorded last (the zero Todo before any).
+func (a *postgresTodoListAccess) ReadTodo(_ fwra.Context) (Todo, error) {
+	if t := a.last.Load(); t != nil {
+		return *t, nil
+	}
+	return Todo{}, nil
 }
 
 func (a *postgresTodoListAccess) RewordTodo(rc fwra.Context, member MemberID, todo TodoID, title string) error {

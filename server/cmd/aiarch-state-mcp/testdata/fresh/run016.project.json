@@ -4117,6 +4117,12 @@
                     "label": "resolveCaller(credential) \u2192 kept list | refused"
                   },
                   {
+                    "from": "kept-list-manager",
+                    "to": "caller-access",
+                    "mode": "sync",
+                    "label": "ReadIdentityProvider"
+                  },
+                  {
                     "from": "caller-access",
                     "to": "identity-provider",
                     "mode": "sync",
@@ -4167,6 +4173,12 @@
                     "to": "message-bus",
                     "mode": "sync",
                     "label": "publish(ListChanged)"
+                  },
+                  {
+                    "from": "kept-list-manager",
+                    "to": "message-bus",
+                    "mode": "sync",
+                    "label": "ReadListChanged"
                   }
                 ]
               }
@@ -4413,6 +4425,18 @@
                     "to": "todo-store",
                     "mode": "sync",
                     "label": "read the kept todos in order"
+                  },
+                  {
+                    "from": "kept-list-manager",
+                    "to": "caller-access",
+                    "mode": "sync",
+                    "label": "ReadIdentityProvider"
+                  },
+                  {
+                    "from": "web-app",
+                    "to": "kept-list-manager",
+                    "mode": "sync",
+                    "label": "ReadIdentityProvider"
                   }
                 ]
               }
@@ -6268,300 +6292,420 @@
     },
     "testPlan": {
       "messageBus": {
-        "component": "messageBus",
+        "contract": "messageBus",
+        "formDigest": "ef108073a64f11ef3140936763fbc343005618276e4ff8313ea9a211b60f45cb",
         "principals": {},
-        "bindings": [
-          {
-            "scenario": "assistant-drives-the-list-through-agent-tooling-P1",
-            "arrange": [],
-            "steps": [
-              {
-                "seq": 1,
-                "operation": "Publish",
-                "inputs": [
-                  {
-                    "name": "change",
-                    "value": {
-                      "kind": "literal",
-                      "model": {
-                        "json": {
-                          "listRef": "list-assistant-1"
-                        }
-                      }
-                    },
-                    "schemaRef": ""
-                  }
-                ],
-                "expect": {
-                  "kind": "succeeds",
-                  "model": {}
-                },
-                "probes": null
-              }
-            ]
+        "subjects": {},
+        "holes": {
+          "assistant-drives-the-list-through-agent-tooling-P1/env": {
+            "kind": "env",
+            "model": {
+              "steps": []
+            }
           },
-          {
-            "scenario": "capture-a-todo-P1",
-            "arrange": [],
-            "steps": [
-              {
-                "seq": 1,
-                "operation": "Publish",
-                "inputs": [
-                  {
-                    "name": "change",
-                    "value": {
-                      "kind": "literal",
-                      "model": {
-                        "json": {
-                          "listRef": "list-capture-1"
-                        }
-                      }
-                    },
-                    "schemaRef": ""
-                  }
-                ],
-                "expect": {
-                  "kind": "succeeds",
-                  "model": {}
-                },
-                "probes": null
-              }
-            ]
+          "assistant-drives-the-list-through-agent-tooling-P1/s1/expect": {
+            "kind": "succeeds",
+            "model": {}
           },
-          {
-            "scenario": "clear-finished-todos-P1",
-            "arrange": [],
-            "steps": [
-              {
-                "seq": 1,
-                "operation": "Publish",
-                "inputs": [
-                  {
-                    "name": "change",
-                    "value": {
-                      "kind": "literal",
-                      "model": {
-                        "json": {
-                          "listRef": "list-clear-1"
-                        }
-                      }
-                    },
-                    "schemaRef": ""
-                  }
-                ],
-                "expect": {
-                  "kind": "succeeds",
-                  "model": {}
-                },
-                "probes": null
+          "assistant-drives-the-list-through-agent-tooling-P1/s1/in/change": {
+            "kind": "literal",
+            "model": {
+              "json": {
+                "listRef": "list-assistant-1"
               }
-            ]
+            }
           },
-          {
-            "scenario": "mark-a-todo-done-or-remaining-P1",
-            "arrange": [],
-            "steps": [
-              {
-                "seq": 1,
-                "operation": "Publish",
-                "inputs": [
-                  {
-                    "name": "change",
-                    "value": {
-                      "kind": "literal",
-                      "model": {
-                        "json": {
-                          "listRef": "list-mark-1"
-                        }
-                      }
-                    },
-                    "schemaRef": ""
-                  }
-                ],
-                "expect": {
-                  "kind": "succeeds",
-                  "model": {}
-                },
-                "probes": null
-              }
-            ]
+          "assistant-drives-the-list-through-agent-tooling-P1/setup": {
+            "kind": "setup",
+            "model": {
+              "calls": []
+            }
           },
-          {
-            "scenario": "mark-all-todos-done-or-all-remaining-P1",
-            "arrange": [],
-            "steps": [
-              {
-                "seq": 1,
-                "operation": "Publish",
-                "inputs": [
-                  {
-                    "name": "change",
-                    "value": {
-                      "kind": "literal",
-                      "model": {
-                        "json": {
-                          "listRef": "list-markall-1"
-                        }
-                      }
-                    },
-                    "schemaRef": ""
-                  }
-                ],
-                "expect": {
-                  "kind": "succeeds",
-                  "model": {}
-                },
-                "probes": null
-              }
-            ]
+          "capture-a-todo-P1/env": {
+            "kind": "env",
+            "model": {
+              "steps": []
+            }
           },
-          {
-            "scenario": "remove-a-todo-P1",
-            "arrange": [],
-            "steps": [
-              {
-                "seq": 1,
-                "operation": "Publish",
-                "inputs": [
-                  {
-                    "name": "change",
-                    "value": {
-                      "kind": "literal",
-                      "model": {
-                        "json": {
-                          "listRef": "list-remove-1"
-                        }
-                      }
-                    },
-                    "schemaRef": ""
-                  }
-                ],
-                "expect": {
-                  "kind": "succeeds",
-                  "model": {}
-                },
-                "probes": null
-              }
-            ]
+          "capture-a-todo-P1/s1/expect": {
+            "kind": "succeeds",
+            "model": {}
           },
-          {
-            "scenario": "reword-a-todo-P1",
-            "arrange": [],
-            "steps": [
-              {
-                "seq": 1,
-                "operation": "Publish",
-                "inputs": [
-                  {
-                    "name": "change",
-                    "value": {
-                      "kind": "literal",
-                      "model": {
-                        "json": {
-                          "listRef": "list-reword-1"
-                        }
-                      }
-                    },
-                    "schemaRef": ""
-                  }
-                ],
-                "expect": {
-                  "kind": "succeeds",
-                  "model": {}
-                },
-                "probes": null
+          "capture-a-todo-P1/s1/in/change": {
+            "kind": "literal",
+            "model": {
+              "json": {
+                "listRef": "list-capture-1"
               }
-            ]
+            }
           },
-          {
-            "scenario": "reword-a-todo-P2",
-            "arrange": [],
-            "steps": [
-              {
-                "seq": 1,
-                "operation": "Publish",
-                "inputs": [
-                  {
-                    "name": "change",
-                    "value": {
-                      "kind": "literal",
-                      "model": {
-                        "json": {
-                          "listRef": "list-reword-2"
-                        }
-                      }
-                    },
-                    "schemaRef": ""
-                  }
-                ],
-                "expect": {
-                  "kind": "succeeds",
-                  "model": {}
-                },
-                "probes": null
-              }
-            ]
+          "capture-a-todo-P1/setup": {
+            "kind": "setup",
+            "model": {
+              "calls": []
+            }
           },
-          {
-            "scenario": "work-the-kept-list-P2",
-            "arrange": [],
-            "steps": [
-              {
-                "seq": 1,
-                "operation": "Publish",
-                "inputs": [
-                  {
-                    "name": "change",
-                    "value": {
-                      "kind": "literal",
-                      "model": {
-                        "json": {
-                          "listRef": "list-work-2"
-                        }
-                      }
-                    },
-                    "schemaRef": ""
-                  }
-                ],
-                "expect": {
-                  "kind": "succeeds",
-                  "model": {}
-                },
-                "probes": null
-              }
-            ]
+          "clear-finished-todos-P1/env": {
+            "kind": "env",
+            "model": {
+              "steps": []
+            }
           },
-          {
-            "scenario": "work-the-kept-list-P5",
-            "arrange": [],
-            "steps": [
-              {
-                "seq": 1,
-                "operation": "Publish",
-                "inputs": [
-                  {
-                    "name": "change",
-                    "value": {
-                      "kind": "literal",
-                      "model": {
-                        "json": {
-                          "listRef": "list-work-5"
-                        }
-                      }
-                    },
-                    "schemaRef": ""
-                  }
-                ],
-                "expect": {
-                  "kind": "succeeds",
-                  "model": {}
-                },
-                "probes": null
+          "clear-finished-todos-P1/s1/expect": {
+            "kind": "succeeds",
+            "model": {}
+          },
+          "clear-finished-todos-P1/s1/in/change": {
+            "kind": "literal",
+            "model": {
+              "json": {
+                "listRef": "list-clear-1"
               }
-            ]
+            }
+          },
+          "clear-finished-todos-P1/setup": {
+            "kind": "setup",
+            "model": {
+              "calls": []
+            }
+          },
+          "mark-a-todo-done-or-remaining-P1/env": {
+            "kind": "env",
+            "model": {
+              "steps": []
+            }
+          },
+          "mark-a-todo-done-or-remaining-P1/s1/expect": {
+            "kind": "succeeds",
+            "model": {}
+          },
+          "mark-a-todo-done-or-remaining-P1/s1/in/change": {
+            "kind": "literal",
+            "model": {
+              "json": {
+                "listRef": "list-mark-1"
+              }
+            }
+          },
+          "mark-a-todo-done-or-remaining-P1/setup": {
+            "kind": "setup",
+            "model": {
+              "calls": []
+            }
+          },
+          "mark-all-todos-done-or-all-remaining-P1/env": {
+            "kind": "env",
+            "model": {
+              "steps": []
+            }
+          },
+          "mark-all-todos-done-or-all-remaining-P1/s1/expect": {
+            "kind": "succeeds",
+            "model": {}
+          },
+          "mark-all-todos-done-or-all-remaining-P1/s1/in/change": {
+            "kind": "literal",
+            "model": {
+              "json": {
+                "listRef": "list-markall-1"
+              }
+            }
+          },
+          "mark-all-todos-done-or-all-remaining-P1/setup": {
+            "kind": "setup",
+            "model": {
+              "calls": []
+            }
+          },
+          "remove-a-todo-P1/env": {
+            "kind": "env",
+            "model": {
+              "steps": []
+            }
+          },
+          "remove-a-todo-P1/s1/expect": {
+            "kind": "succeeds",
+            "model": {}
+          },
+          "remove-a-todo-P1/s1/in/change": {
+            "kind": "literal",
+            "model": {
+              "json": {
+                "listRef": "list-remove-1"
+              }
+            }
+          },
+          "remove-a-todo-P1/setup": {
+            "kind": "setup",
+            "model": {
+              "calls": []
+            }
+          },
+          "reword-a-todo-P1/env": {
+            "kind": "env",
+            "model": {
+              "steps": []
+            }
+          },
+          "reword-a-todo-P1/s1/expect": {
+            "kind": "succeeds",
+            "model": {}
+          },
+          "reword-a-todo-P1/s1/in/change": {
+            "kind": "literal",
+            "model": {
+              "json": {
+                "listRef": "list-reword-1"
+              }
+            }
+          },
+          "reword-a-todo-P1/setup": {
+            "kind": "setup",
+            "model": {
+              "calls": []
+            }
+          },
+          "reword-a-todo-P2/env": {
+            "kind": "env",
+            "model": {
+              "steps": []
+            }
+          },
+          "reword-a-todo-P2/s1/expect": {
+            "kind": "succeeds",
+            "model": {}
+          },
+          "reword-a-todo-P2/s1/in/change": {
+            "kind": "literal",
+            "model": {
+              "json": {
+                "listRef": "list-reword-2"
+              }
+            }
+          },
+          "reword-a-todo-P2/setup": {
+            "kind": "setup",
+            "model": {
+              "calls": []
+            }
+          },
+          "work-the-kept-list-P2/env": {
+            "kind": "env",
+            "model": {
+              "steps": []
+            }
+          },
+          "work-the-kept-list-P2/s1/expect": {
+            "kind": "succeeds",
+            "model": {}
+          },
+          "work-the-kept-list-P2/s1/in/change": {
+            "kind": "literal",
+            "model": {
+              "json": {
+                "listRef": "list-work-2"
+              }
+            }
+          },
+          "work-the-kept-list-P2/setup": {
+            "kind": "setup",
+            "model": {
+              "calls": []
+            }
+          },
+          "work-the-kept-list-P5/env": {
+            "kind": "env",
+            "model": {
+              "steps": []
+            }
+          },
+          "work-the-kept-list-P5/s1/expect": {
+            "kind": "succeeds",
+            "model": {}
+          },
+          "work-the-kept-list-P5/s1/in/change": {
+            "kind": "literal",
+            "model": {
+              "json": {
+                "listRef": "list-work-5"
+              }
+            }
+          },
+          "work-the-kept-list-P5/setup": {
+            "kind": "setup",
+            "model": {
+              "calls": []
+            }
+          },
+          "assistant-drives-the-list-through-agent-tooling-P1/s1/effect": {
+            "kind": "choose",
+            "model": {
+              "option": "probe:message-bus.ReadListChanged",
+              "holes": {
+                "assistant-drives-the-list-through-agent-tooling-P1/s1/effect/expect": {
+                  "kind": "returns",
+                  "model": {
+                    "value": {
+                      "listRef": "list-assistant-1"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "assistant-drives-the-list-through-agent-tooling-P1/s2/expect": {
+            "kind": "returns",
+            "model": {
+              "value": {
+                "listRef": "list-assistant-1"
+              }
+            }
+          },
+          "capture-a-todo-P1/s1/effect": {
+            "kind": "choose",
+            "model": {
+              "option": "probe:message-bus.ReadListChanged",
+              "holes": {
+                "capture-a-todo-P1/s1/effect/expect": {
+                  "kind": "returns",
+                  "model": {
+                    "value": {
+                      "listRef": "list-capture-1"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "clear-finished-todos-P1/s1/effect": {
+            "kind": "choose",
+            "model": {
+              "option": "probe:message-bus.ReadListChanged",
+              "holes": {
+                "clear-finished-todos-P1/s1/effect/expect": {
+                  "kind": "returns",
+                  "model": {
+                    "value": {
+                      "listRef": "list-clear-1"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "mark-a-todo-done-or-remaining-P1/s1/effect": {
+            "kind": "choose",
+            "model": {
+              "option": "probe:message-bus.ReadListChanged",
+              "holes": {
+                "mark-a-todo-done-or-remaining-P1/s1/effect/expect": {
+                  "kind": "returns",
+                  "model": {
+                    "value": {
+                      "listRef": "list-mark-1"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "mark-all-todos-done-or-all-remaining-P1/s1/effect": {
+            "kind": "choose",
+            "model": {
+              "option": "probe:message-bus.ReadListChanged",
+              "holes": {
+                "mark-all-todos-done-or-all-remaining-P1/s1/effect/expect": {
+                  "kind": "returns",
+                  "model": {
+                    "value": {
+                      "listRef": "list-markall-1"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "remove-a-todo-P1/s1/effect": {
+            "kind": "choose",
+            "model": {
+              "option": "probe:message-bus.ReadListChanged",
+              "holes": {
+                "remove-a-todo-P1/s1/effect/expect": {
+                  "kind": "returns",
+                  "model": {
+                    "value": {
+                      "listRef": "list-remove-1"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "reword-a-todo-P1/s1/effect": {
+            "kind": "choose",
+            "model": {
+              "option": "probe:message-bus.ReadListChanged",
+              "holes": {
+                "reword-a-todo-P1/s1/effect/expect": {
+                  "kind": "returns",
+                  "model": {
+                    "value": {
+                      "listRef": "list-reword-1"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "reword-a-todo-P2/s1/effect": {
+            "kind": "choose",
+            "model": {
+              "option": "probe:message-bus.ReadListChanged",
+              "holes": {
+                "reword-a-todo-P2/s1/effect/expect": {
+                  "kind": "returns",
+                  "model": {
+                    "value": {
+                      "listRef": "list-reword-2"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "work-the-kept-list-P2/s1/effect": {
+            "kind": "choose",
+            "model": {
+              "option": "probe:message-bus.ReadListChanged",
+              "holes": {
+                "work-the-kept-list-P2/s1/effect/expect": {
+                  "kind": "returns",
+                  "model": {
+                    "value": {
+                      "listRef": "list-work-2"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "work-the-kept-list-P5/s1/effect": {
+            "kind": "choose",
+            "model": {
+              "option": "probe:message-bus.ReadListChanged",
+              "holes": {
+                "work-the-kept-list-P5/s1/effect/expect": {
+                  "kind": "returns",
+                  "model": {
+                    "value": {
+                      "listRef": "list-work-5"
+                    }
+                  }
+                }
+              }
+            }
           }
-        ]
+        }
       }
     }
   },
@@ -7017,7 +7161,7 @@
       "expires": "2099-12-31"
     },
     {
-      "rule": "TP-DISCRIMINATE",
+      "rule": "DISC",
       "reason": "a replayed paid run: its design predates binding model v2 (FPC plan 2)",
       "expires": "2099-12-31"
     },

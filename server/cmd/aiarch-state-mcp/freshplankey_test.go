@@ -54,6 +54,9 @@ func run008State(t *testing.T) []byte {
 	return out
 }
 
+// run008Contracts is the contract key of each RUN-008 component whose plan the fixture keeps.
+var run008Contracts = map[string]string{run008Component: run008Contract, "list-record-access": "listRecordAccess"}
+
 func run008Plan(t *testing.T, name string) map[string]any {
 	t.Helper()
 	raw, err := os.ReadFile(filepath.Join("testdata", "fresh", "run008.plan."+name+".json"))
@@ -64,8 +67,9 @@ func run008Plan(t *testing.T, name string) map[string]any {
 	if err := json.Unmarshal(raw, &plan); err != nil {
 		t.Fatal(err)
 	}
-	if plan["component"] != name {
-		t.Fatalf("the fixture must keep the kebab id RUN-008's agent recorded, got %v", plan["component"])
+	// RUN-008's agent filed its plans under the kebab ids; a fill names its contract key (S6, Task 6.12).
+	if want := run008Contracts[name]; plan["contract"] != want {
+		t.Fatalf("the %s plan must be the fill of contract %q, got %v", name, want, plan["contract"])
 	}
 	return plan
 }
@@ -364,11 +368,28 @@ func assertDigestsCrossTheBoundary(t *testing.T, proj projectstate.Project, dige
 }
 
 // A rule the document waives refuses a test plan's write no more than any other write: the plan
-// gate applies the same severity policies as writeGate (writeGatePolicies). RUN-008's plan trips
-// TP-STATE, which the replayed run waives; with the waiver it records, and without it the same
-// record is refused naming TP-STATE (so the waiver, not an absent finding, is what admits it).
+// gate applies the same severity policies as writeGate (writeGatePolicies). RUN-008's plan, its second
+// rewording scenario asserting what its first does, trips DISC/separate (the two take different branches
+// and no assertion tells them apart), which the replayed run waives; with the waiver it records, and
+// without it the same record is refused naming DISC (so the waiver, not an absent finding, is what
+// admits it).
 func TestPlanWrite_WaivedRuleIsNotRefused(t *testing.T) {
 	plan := run008Plan(t, run008Component)
+	const first, second = "fix-a-todo-s-wording-P1/", "fix-a-todo-s-wording-P2/"
+	holes := plan["holes"].(map[string]any)
+	for id, fill := range holes {
+		if rest, ok := strings.CutPrefix(id, first); ok {
+			raw, err := json.Marshal(fill)
+			if err != nil {
+				t.Fatal(err)
+			}
+			var same any
+			if err := json.Unmarshal([]byte(strings.ReplaceAll(string(raw), first, second)), &same); err != nil {
+				t.Fatal(err)
+			}
+			holes[second+rest] = same
+		}
+	}
 	record := func(t *testing.T, state []byte) error {
 		t.Helper()
 		repo := bornRepo(t, state)
@@ -387,20 +408,20 @@ func TestPlanWrite_WaivedRuleIsNotRefused(t *testing.T) {
 		}
 		var kept []projectstate.RuleWaiver
 		for _, w := range proj.RuleWaivers {
-			if w.Rule != "TP-STATE" {
+			if w.Rule != "DISC" {
 				kept = append(kept, w)
 			}
 		}
 		if len(kept) == len(proj.RuleWaivers) {
-			t.Fatal("RUN-008 no longer waives TP-STATE: the test has nothing to remove")
+			t.Fatal("RUN-008 no longer waives DISC: the test has nothing to remove")
 		}
 		proj.RuleWaivers = kept
 		state, err := projectstate.EncodeProjectJSON(proj)
 		if err != nil {
 			t.Fatal(err)
 		}
-		if err := record(t, state); err == nil || !strings.Contains(err.Error(), "[TP-STATE]") {
-			t.Fatalf("without the waiver the plan must be refused naming TP-STATE, got %v", err)
+		if err := record(t, state); err == nil || !strings.Contains(err.Error(), "[DISC]") {
+			t.Fatalf("without the waiver the plan must be refused naming DISC, got %v", err)
 		}
 	})
 }

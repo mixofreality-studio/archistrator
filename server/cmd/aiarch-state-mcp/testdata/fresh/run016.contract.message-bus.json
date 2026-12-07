@@ -34,6 +34,15 @@
         ],
         "result": null,
         "error": true
+      },
+      {
+        "name": "ReadListChanged",
+        "params": [],
+        "result": {
+          "$ref": "#/$defs/ListChanged"
+        },
+        "error": false,
+        "readOnly": true
       }
     ]
   }

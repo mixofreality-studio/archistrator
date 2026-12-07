@@ -191,8 +191,9 @@ func TestRun010ManagerRecordKeepsTheLabelsResolved(t *testing.T) {
 }
 
 // RUN-010's Manager, with the operations the actor calls into its clients name. Its deps are
-// derived from the System when it is recorded.
-var run010ManagerOps = []string{"AddTodo", "RewordTodo", "DiscardTodo", "SetTodoDone", "ToggleAll", "ClearCompleted", "ReviewList"}
+// derived from the System when it is recorded. ReadListStore is the read the design migration drew into
+// it (OBS-E/no-reader at find-my-list-still-there-when-i-come-back a0: DrawRead into list-manager).
+var run010ManagerOps = []string{"AddTodo", "RewordTodo", "DiscardTodo", "SetTodoDone", "ToggleAll", "ClearCompleted", "ReviewList", "ReadListStore"}
 
 func run010ManagerContract(t *testing.T) map[string]any {
 	t.Helper()
