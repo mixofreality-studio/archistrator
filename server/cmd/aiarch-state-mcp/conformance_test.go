@@ -151,7 +151,7 @@ func TestConformanceFixture_RecordsThroughVerbs(t *testing.T) {
 				}
 			}
 
-			for _, mapKey := range uiDesignOrder(fx) {
+			for _, mapKey := range slices.Sorted(maps.Keys(fx.PhaseArtifacts.UIDesign)) {
 				s.ComponentID, s.ActivityID = mapKey, "C-"+mapKey
 				if err := s.recordPhaseArtifact(mapKey, map[string]any{"uiDesign": fx.PhaseArtifacts.UIDesign[mapKey]}); err != nil {
 					t.Fatalf("recordPhaseArtifact(uiDesign %s): %v", mapKey, err)

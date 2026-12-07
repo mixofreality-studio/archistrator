@@ -53,7 +53,7 @@ func newPlanRigReal(t *testing.T) planRig {
 			t.Fatalf("recordServiceContract(%s): %v", key, err)
 		}
 	}
-	for _, mapKey := range uiDesignOrder(fx) {
+	for _, mapKey := range slices.Sorted(maps.Keys(fx.PhaseArtifacts.UIDesign)) {
 		s.ComponentID, s.ActivityID = mapKey, "C-"+mapKey
 		if err := s.recordPhaseArtifact(mapKey, map[string]any{"uiDesign": fx.PhaseArtifacts.UIDesign[mapKey]}); err != nil {
 			t.Fatalf("recordPhaseArtifact(uiDesign %s): %v", mapKey, err)
@@ -533,13 +533,4 @@ func TestCheckTestPlan_ErrorsElsewhereDoNotBlockThePlan(t *testing.T) {
 	if recordErr := r.record(r.plan(t)); recordErr != nil {
 		t.Fatalf("the record is held to an Error outside the plan: %v", recordErr)
 	}
-}
-
-// uiDesignOrder is the order the fixture's UI designs are recordable in, one record at a time: the web
-// app's first. Recorded before it, the MCP App's design is refused by the whole-document gate for
-// DISC-E/no-kill on every todoMcpApp op.
-func uiDesignOrder(fx conformanceFixtureDoc) []string {
-	keys := slices.Sorted(maps.Keys(fx.PhaseArtifacts.UIDesign))
-	slices.Reverse(keys)
-	return keys
 }

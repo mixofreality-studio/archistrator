@@ -7292,6 +7292,11 @@ func StalePlans(p *Project, keys []string) ([]string, error) {
 //
 // It FAILS CLOSED: a document that does not encode or decode for the forms is an error, never "no
 // plan is stale", so a caller cannot read a broken document as current.
+//
+// A plan's verdict is memoized by the content of the document it was judged in (staleFormsMemo): a
+// form costs the whole derivation, about 9 s for the own project's 33 plans, and every EncodeProject
+// asks again of a document that has mostly not changed. A document that differs in any byte of its
+// canonical encoding is judged afresh.
 func StaleForms(p *Project, keys []string) (map[string]string, error) {
 	named := func(k string) bool { return keys == nil || slices.Contains(keys, k) }
 	if p.PhaseArtifacts == nil {
@@ -7312,6 +7317,38 @@ func StaleForms(p *Project, keys []string) (map[string]string, error) {
 	if err != nil {
 		return nil, fmt.Errorf("stale plans: encode the document: %w", err)
 	}
+	doc := sha256.Sum256(raw)
+	verdicts := map[string]staleForm{}
+	var judge []string
+	for _, k := range want {
+		if v, ok := staleFormsMemo.get(doc, k); ok {
+			verdicts[k] = v
+		} else {
+			judge = append(judge, k)
+		}
+	}
+	if len(judge) > 0 {
+		judged, err := judgeStaleForms(raw, recorded, judge)
+		if err != nil {
+			return nil, err
+		}
+		for k, v := range judged {
+			staleFormsMemo.put(doc, k, v)
+			verdicts[k] = v
+		}
+	}
+	out := map[string]string{}
+	for k, v := range verdicts {
+		if v.stale {
+			out[k] = v.owed
+		}
+	}
+	return out, nil
+}
+
+// judgeStaleForms is StaleForms's verdict on each plan of keys in the encoded document raw, whose
+// recorded formDigests are recorded: every form built over one testplan.Analysis.
+func judgeStaleForms(raw []byte, recorded map[string]string, keys []string) (map[string]staleForm, error) {
 	mp, ok, err := methodcheck.DecodeProject(raw)
 	if err != nil {
 		return nil, fmt.Errorf("stale plans: decode the document for its forms: %w", err)
@@ -7320,16 +7357,62 @@ func StaleForms(p *Project, keys []string) (map[string]string, error) {
 		return nil, fmt.Errorf("stale plans: the document records plans but decodes as no project")
 	}
 	a := testplan.NewAnalysis(mp)
-	out := map[string]string{}
-	for _, k := range want {
+	out := map[string]staleForm{}
+	for _, k := range keys {
+		var v staleForm
 		form, err := a.Form(k)
 		if err != nil {
-			out[k] = ""
+			v = staleForm{stale: true}
 		} else if form.Digest != recorded[k] {
-			out[k] = form.Digest
+			v = staleForm{stale: true, owed: form.Digest}
 		}
+		out[k] = v
 	}
 	return out, nil
+}
+
+// staleForm is one plan's StaleForms verdict: whether it is stale, and the digest of the form it owes
+// ("" when its form no longer derives).
+type staleForm struct {
+	stale bool
+	owed  string
+}
+
+// staleFormsMemoDocs is how many documents' verdicts staleFormsMemo keeps: the walk reads main and an
+// activity branch or two at a time, so a handful covers the documents a worker judges in turn.
+const staleFormsMemoDocs = 8
+
+// staleFormsMemo is StaleForms's memo: by the sha256 of a document's canonical encoding, each plan's
+// verdict in it. It keeps the staleFormsMemoDocs documents judged last, dropping the oldest.
+var staleFormsMemo = &staleFormsCache{byDoc: map[[sha256.Size]byte]map[string]staleForm{}}
+
+type staleFormsCache struct {
+	mu    sync.Mutex
+	byDoc map[[sha256.Size]byte]map[string]staleForm
+	order [][sha256.Size]byte // oldest first
+}
+
+func (c *staleFormsCache) get(doc [sha256.Size]byte, key string) (staleForm, bool) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	v, ok := c.byDoc[doc][key]
+	return v, ok
+}
+
+func (c *staleFormsCache) put(doc [sha256.Size]byte, key string, v staleForm) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	m, ok := c.byDoc[doc]
+	if !ok {
+		if len(c.order) == staleFormsMemoDocs {
+			delete(c.byDoc, c.order[0])
+			c.order = c.order[1:]
+		}
+		m = map[string]staleForm{}
+		c.byDoc[doc] = m
+		c.order = append(c.order, doc)
+	}
+	m[key] = v
 }
 
 // recordedFormDigests is the formDigest of every recorded plan, the acceptance plan's under

@@ -239,7 +239,7 @@ func TestRecordPhaseArtifact_TestPlanRunsTier1(t *testing.T) {
 		}
 		return []review.AdmissionProblem{{Consumer: "testgen", Path: "server/internal/x/x_scenarios.gen_test.go", Message: "9:9: boom", Severity: review.AdmissionLocal, Tier: review.AdmissionTier1}}
 	})
-	for _, mapKey := range uiDesignOrder(fx) {
+	for _, mapKey := range slices.Sorted(maps.Keys(fx.PhaseArtifacts.UIDesign)) {
 		s.ComponentID, s.ActivityID = mapKey, "C-"+mapKey
 		if err := s.recordPhaseArtifact(mapKey, map[string]any{"uiDesign": fx.PhaseArtifacts.UIDesign[mapKey]}); err != nil {
 			t.Fatalf("recordPhaseArtifact(uiDesign %s): %v", mapKey, err)
@@ -337,7 +337,7 @@ func recordWholeFixture(t *testing.T) {
 			t.Fatalf("recordServiceContract(%s): %v", key, err)
 		}
 	}
-	for _, mapKey := range uiDesignOrder(fx) {
+	for _, mapKey := range slices.Sorted(maps.Keys(fx.PhaseArtifacts.UIDesign)) {
 		s.ComponentID, s.ActivityID = mapKey, "C-"+mapKey
 		if err := s.recordPhaseArtifact(mapKey, map[string]any{"uiDesign": fx.PhaseArtifacts.UIDesign[mapKey]}); err != nil {
 			t.Fatal(err)
