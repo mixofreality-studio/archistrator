@@ -92,7 +92,7 @@ func applySeverityPolicies(proj projectstate.Project, ambient projectstate.Artif
 	if hasAmbient {
 		findings = applySlotScopeDowngradesTyped(ambient, findings, typed)
 	}
-	return projectstate.ApplyRuleWaivers(proj.RuleWaivers, waiverToday(), findings)
+	return projectstate.ApplyRuleWaivers(proj.RuleWaivers, waiverToday(), findings, typed)
 }
 
 // writeGatePolicies is the severity policies every state write applies, in whole-document mode (no

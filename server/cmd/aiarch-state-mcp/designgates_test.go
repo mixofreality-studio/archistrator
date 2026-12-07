@@ -179,8 +179,9 @@ func runCheckOn(t *testing.T, root string, check review.SpecCheck) (string, stri
 	return res[0].Status, string(log)
 }
 
-// Another contract's plan with TP-* Errors of its own does not fail this contract's plan check: each
-// rule:tp:<c> judges the findings located in plan c (validate.PlanWriteGate), as c's write does.
+// Another contract's plan with Errors of its own (a fill that answers none of its holes) does not fail
+// this contract's plan check: each rule:tp:<c> judges the findings located in plan c
+// (validate.PlanWriteGate), as c's write does.
 func TestPlanCheck_NotFailedByAnotherPlansErrors(t *testing.T) {
 	r := newPlanRig(t)
 	r.as(t)
@@ -192,7 +193,7 @@ func TestPlanCheck_NotFailedByAnotherPlansErrors(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	proj.PhaseArtifacts.TestPlan[other] = projectstate.TestPlanRecord{Component: other, Bindings: []projectstate.ScenarioBinding{}}
+	proj.PhaseArtifacts.TestPlan[other] = projectstate.TestPlanRecord{Contract: other, FormDigest: "stale", Holes: map[string]projectstate.Fill{}}
 	raw, err := projectstate.EncodeProjectJSON(proj)
 	if err != nil {
 		t.Fatal(err)
@@ -200,9 +201,9 @@ func TestPlanCheck_NotFailedByAnotherPlansErrors(t *testing.T) {
 	if err := r.s.writeProjectBytes(raw); err != nil {
 		t.Fatal(err)
 	}
-	// Non-vacuity: the other plan's own check is red on its unbound scenarios.
-	if status, log := runCheckOn(t, r.s.StateRoot, tpCheck(other)); status != checkFail || !strings.Contains(log, "TP-BOUND") {
-		t.Fatalf("the unbound %s plan's check is %s, want a TP-BOUND fail:\n%s", other, status, log)
+	// Non-vacuity: the other plan's own check is red on its unanswered holes.
+	if status, log := runCheckOn(t, r.s.StateRoot, tpCheck(other)); status != checkFail || !strings.Contains(log, "STALE/missing") {
+		t.Fatalf("the empty %s plan's check is %s, want a STALE/missing fail:\n%s", other, status, log)
 	}
 	if status, log := runCheckOn(t, r.s.StateRoot, tpCheck(planKey)); status != checkPass {
 		t.Errorf("rule:tp:%s is red on %s's plan (status %s):\n%s", planKey, other, status, log)

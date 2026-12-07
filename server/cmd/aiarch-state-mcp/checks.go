@@ -31,6 +31,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"syscall"
@@ -261,7 +262,7 @@ func (r checkRunner) runRule(ctx context.Context, c review.SpecCheck) CheckResul
 	}
 	kept := 0
 	for _, f := range o.findings {
-		if !findingInScope(f, scope, ambient, hasAmbient, c.Source.RulePrefixes) {
+		if !findingInScope(f, scope, ambient, hasAmbient, c.Source) {
 			continue
 		}
 		kept++
@@ -332,13 +333,15 @@ func scopeFindings(root string, scope ruleScope, ambient projectstate.ArtifactKi
 	return nil, fmt.Errorf("rule check: unknown scope %T", scope)
 }
 
-// findingInScope reports whether a rule check of scope keeps f.
-func findingInScope(f methodcheck.Finding, scope ruleScope, ambient projectstate.ArtifactKind, hasAmbient bool, prefixes []string) bool {
+// findingInScope reports whether a rule check of scope, reading source's rule ids and prefixes, keeps
+// f. A plan check keeps its plan's findings (located there by the plan's write gate, each at its hole)
+// whose rule is one it names: the plan families by exact id, never a design twin.
+func findingInScope(f methodcheck.Finding, scope ruleScope, ambient projectstate.ArtifactKind, hasAmbient bool, source review.SpecCheckSource) bool {
 	switch v := scope.(type) {
 	case documentScope:
-		return ruleInScope(string(f.RuleID), ambient, hasAmbient, prefixes)
+		return ruleInScope(string(f.RuleID), ambient, hasAmbient, source.RuleIDs, source.RulePrefixes)
 	case planScope:
-		return true
+		return ruleInScope(string(f.RuleID), 0, false, source.RuleIDs, source.RulePrefixes)
 	case contractScope:
 		return strings.HasPrefix(string(f.RuleID), contractRulePrefix) && sectionOf(f) == "serviceContracts."+v.contract
 	}
@@ -365,17 +368,17 @@ func planCheckFindings(root, contract string) ([]methodcheck.Finding, error) {
 // Error outside the prefixes is invisible to the scoped findings yet fatal to the write the
 // task is about to make. It logs those Errors and sets status to checkFail when there are any.
 func appendWriteGateAgreement(root string, c review.SpecCheck, hasAmbient bool, log *bytes.Buffer, status *string) error {
-	if hasAmbient || len(c.Source.RulePrefixes) == 0 {
+	if hasAmbient || (len(c.Source.RuleIDs) == 0 && len(c.Source.RulePrefixes) == 0) {
 		return nil
 	}
-	outside, err := writeGateErrorsOutside(root, c.Source.RulePrefixes)
+	outside, err := writeGateErrorsOutside(root, c.Source.RuleIDs, c.Source.RulePrefixes)
 	if err != nil {
 		return err
 	}
 	if len(outside) > 0 {
 		*status = checkFail
 		fmt.Fprintf(log, "the state write gate also refuses (%d Error(s) outside %s):\n",
-			len(outside), strings.Join(c.Source.RulePrefixes, ", "))
+			len(outside), strings.Join(append(slices.Clone(c.Source.RuleIDs), c.Source.RulePrefixes...), ", "))
 		for _, f := range outside {
 			log.WriteString(formatGateFinding(f) + "\n")
 		}
@@ -384,9 +387,9 @@ func appendWriteGateAgreement(root string, c review.SpecCheck, hasAmbient bool, 
 }
 
 // missingPlanLine is the log line a contract-scoped check (rule:tp:<contractKey>) fails with
-// when its contract has no plan record: methodcheck runs TP-BOUND only over components that
-// HAVE a testPlan entry, so a contract with none yields no finding and the TP-* rules pass
-// vacuously. Empty for an unscoped check or a recorded plan.
+// when its contract has no plan record: the plan gate judges only a recorded plan, so a contract
+// with none yields no finding and its check would pass vacuously. Empty for an unscoped check or
+// a recorded plan.
 func missingPlanLine(root string, scope ruleScope) (string, error) {
 	ps, ok := scope.(planScope)
 	if !ok {
@@ -397,7 +400,7 @@ func missingPlanLine(root string, scope ruleScope) (string, error) {
 	if err != nil || has {
 		return "", err
 	}
-	return fmt.Sprintf("no test plan recorded for %s: record one binding every projected scenario (recordTestPlan); a Defect in testingState is not a test plan\n", contract), nil
+	return fmt.Sprintf("no test plan recorded for %s: fill its plan form (getTestPlanForm) and record the fill (recordPhaseArtifact); a Defect in testingState is not a test plan\n", contract), nil
 }
 
 // testPlanRecorded reports whether the checkout's committed state document has contract as a
@@ -431,10 +434,10 @@ func testPlanRecorded(root, contract string) (bool, error) {
 }
 
 // writeGateErrorsOutside is the checkout's write-gate Errors (writeGateErrors over its
-// committed state document) whose rule id is outside prefixes. A document that does not exist
-// or is empty has none; one that does not decode is the same hard failure validateFindings
-// reports.
-func writeGateErrorsOutside(root string, prefixes []string) ([]methodcheck.Finding, error) {
+// committed state document) whose rule id is neither one of ids nor under one of prefixes. A
+// document that does not exist or is empty has none; one that does not decode is the same hard
+// failure validateFindings reports.
+func writeGateErrorsOutside(root string, ids, prefixes []string) ([]methodcheck.Finding, error) {
 	path := filepath.Join(root, statePathPrefix, projectFile)
 	raw, err := os.ReadFile(path) //nolint:gosec // path is the caller's checkout root joined to a constant
 	if err != nil {
@@ -456,7 +459,7 @@ func writeGateErrorsOutside(root string, prefixes []string) ([]methodcheck.Findi
 	}
 	var outside []methodcheck.Finding
 	for _, f := range errs {
-		if !hasRulePrefix(string(f.RuleID), prefixes) {
+		if !ruleMatches(string(f.RuleID), ids, prefixes) {
 			outside = append(outside, f)
 		}
 	}
@@ -466,18 +469,24 @@ func writeGateErrorsOutside(root string, prefixes []string) ([]methodcheck.Findi
 // ruleInScope reports whether a finding's rule belongs to the check. A check with a RuleSlot
 // keeps exactly the findings AttributeRule gives that slot, the same attribution the
 // slot-scoped severity policy uses, so the draft check and the write agree on what the slot
-// owns. Only a check with no RuleSlot (the TP-/ATP- checks) is scoped by prefix.
-func ruleInScope(id string, ambient projectstate.ArtifactKind, hasAmbient bool, prefixes []string) bool {
+// owns. A check with no RuleSlot (the plan checks, the contract check) is scoped by its exact rule
+// ids and its prefixes (ruleMatches).
+func ruleInScope(id string, ambient projectstate.ArtifactKind, hasAmbient bool, ids, prefixes []string) bool {
 	if hasAmbient {
 		kind, class := projectstate.AttributeRule(id)
 		return class == projectstate.AttribSlot && kind == ambient
 	}
-	return hasRulePrefix(id, prefixes)
+	return ruleMatches(id, ids, prefixes)
 }
 
-// hasRulePrefix reports whether id is in scope; no prefixes means every rule.
-func hasRulePrefix(id string, prefixes []string) bool {
-	if len(prefixes) == 0 {
+// ruleMatches reports whether id is in scope: it equals one of ids or starts with one of prefixes. An id
+// is matched exactly because a plan family is the prefix of its design twin ("OBS" of "OBS-E"). No ids
+// and no prefixes means every rule.
+func ruleMatches(id string, ids, prefixes []string) bool {
+	if len(ids) == 0 && len(prefixes) == 0 {
+		return true
+	}
+	if slices.Contains(ids, id) {
 		return true
 	}
 	for _, p := range prefixes {

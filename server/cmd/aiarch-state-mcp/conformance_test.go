@@ -51,6 +51,10 @@ func conformanceBirthRaw(t *testing.T, raw []byte) []byte {
 	}
 	delete(doc, "serviceContracts")
 	delete(doc, "phaseArtifacts")
+	// Nothing is constructed at birth: the fixture records every building activity done (its plans
+	// call each other's components), which would close the contracts-pending window over the very
+	// contracts the verbs go on to record.
+	delete(doc, "activityExecution")
 	stripped, err := json.Marshal(doc)
 	if err != nil {
 		t.Fatal(err)
@@ -146,7 +150,7 @@ func TestConformanceFixture_RecordsThroughVerbs(t *testing.T) {
 				}
 			}
 
-			for _, mapKey := range slices.Sorted(maps.Keys(fx.PhaseArtifacts.UIDesign)) {
+			for _, mapKey := range uiDesignOrder(fx) {
 				s.ComponentID, s.ActivityID = mapKey, "C-"+mapKey
 				if err := s.recordPhaseArtifact(mapKey, map[string]any{"uiDesign": fx.PhaseArtifacts.UIDesign[mapKey]}); err != nil {
 					t.Fatalf("recordPhaseArtifact(uiDesign %s): %v", mapKey, err)

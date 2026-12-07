@@ -1059,29 +1059,42 @@ export interface ProbeView {
   expect: ExpectView;
 }
 
-/** One projected stimulus, bound: concrete inputs, the expectation, its probes. */
-export interface StepBindingView {
+/**
+ * One projected stimulus as the generator lowers the committed fill: concrete inputs, the expected
+ * outcome (absent on a browser step, which states none), the effect probes.
+ */
+export interface LoweredStepView {
   seq: number;
   operation: string;
+  /** The principal key the step runs as; '' for none. */
+  principal: string;
   inputs: TestArgView[];
-  expect: ExpectView;
+  expect?: ExpectView;
   probes: ProbeView[];
-  /** expectedOutput node ids the binding declares unobservable, with no probe. */
-  unobservable: string[];
-  /** true ⇒ the generated step delegates arrange/assert to the hooks file. */
-  hook: boolean;
 }
 
-/** Why a scenario is bound as a skip (§3.1): only an un-integrated upstream. */
+/** One setup call made before the first step: a free one of the fill, or a Precondition's mint. */
+export interface LoweredCallView {
+  component: string;
+  operation: string;
+  /** The principal or extra-subject key the call runs as; '' for none. */
+  as: string;
+  inputs: TestArgView[];
+  expect: ExpectView;
+}
+
+/** Why the platform does not run a scenario (a derived skip), and what it waits for. */
 export interface SkipReasonView {
   reason: string;
   until: string;
 }
 
-/** The committed binding of one projected scenario (§3). */
-export interface ScenarioBindingView {
-  scenario: string;
-  steps: StepBindingView[];
+/** One projected scenario's plan as the generator lowers the committed fill (test-plan redesign §8). */
+export interface LoweredScenarioView {
+  setup: LoweredCallView[];
+  /** The environment steps, as text. */
+  env: string[];
+  steps: LoweredStepView[];
   skip?: SkipReasonView;
 }
 
@@ -1158,7 +1171,7 @@ export interface UseCaseCoverageView {
 /**
  * One deterministic scenario projected onto a component
  * (framework-go/scenario.ForComponent): the stimuli into it, what is observed
- * after each, and the committed binding for it when the test plan has one.
+ * after each, and its lowered plan when the test plan has a fill.
  */
 export interface ScenarioView {
   id: string;
@@ -1167,7 +1180,7 @@ export interface ScenarioView {
   path: string[];
   guards: ScenarioGuardView[];
   stimuli: ScenarioStimulusView[];
-  binding?: ScenarioBindingView;
+  lowered?: LoweredScenarioView;
 }
 
 /** One scenario's verdict in a run, from the venue's results.json (§6.1). */
@@ -1247,6 +1260,8 @@ export interface SpecCheckView {
   /** What the check runs; members that do not apply to its kind are absent. */
   source: {
     rulePrefixes?: string[];
+    /** Exact rule ids the check keeps (the plan families), beside any prefixes. */
+    ruleIds?: string[];
     ruleSlot?: string;
     argv?: string[];
     dir?: string;

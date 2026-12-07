@@ -3,13 +3,16 @@
 package internal_test
 
 import (
+	"maps"
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 	"time"
 
 	"github.com/mixofreality-studio/archistrator-platform/framework-go-app-generator/appgen"
 	"github.com/mixofreality-studio/archistrator-platform/framework-go/methodcheck"
+	"github.com/mixofreality-studio/archistrator-platform/framework-go/testplan"
 	"github.com/mixofreality-studio/archistrator-platform/framework-go/validate"
 	"github.com/mixofreality-studio/archistrator/server/internal/resourceaccess/projectstate"
 )
@@ -74,7 +77,10 @@ func TestMethodDesignArtifacts(t *testing.T) {
 	})
 }
 
-// ownRuleWaivers is the project's ruleWaivers as a methodcheck finding policy.
+// ownRuleWaivers is the project's ruleWaivers as a methodcheck finding policy. A finding the
+// platform owns is never waived (projectstate.ApplyRuleWaivers): the policy sees only the flattened
+// findings, so it re-derives the typed finding behind each one from validate.Run under the gate's own
+// options, in the flattening's order (methodcheck, design, then each plan's in contract key order).
 func ownRuleWaivers(t *testing.T, root string) func([]methodcheck.Finding) []methodcheck.Finding {
 	t.Helper()
 	raw, err := os.ReadFile(filepath.Join(root, ".aiarch", "state", "project.json"))
@@ -85,8 +91,24 @@ func ownRuleWaivers(t *testing.T, root string) func([]methodcheck.Finding) []met
 	if err != nil || !ok {
 		t.Fatalf("decode the project: ok=%v err=%v", ok, err)
 	}
+	r, err := validate.Run(raw, validate.Options{Method: methodcheck.ValidateOptions{SupportedSurfaces: appgen.SupportedSurfaces()}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	typed := make([]*testplan.Finding, len(r.Method))
+	for i := range r.Plan {
+		typed = append(typed, &r.Plan[i])
+	}
+	for _, c := range slices.Sorted(maps.Keys(r.Plans)) {
+		for i := range r.Plans[c] {
+			typed = append(typed, &r.Plans[c][i])
+		}
+	}
 	return func(findings []methodcheck.Finding) []methodcheck.Finding {
-		return projectstate.ApplyRuleWaivers(proj.RuleWaivers, time.Now().UTC(), findings)
+		if len(findings) != len(typed) {
+			t.Fatalf("the gate flattened %d findings, the typed run %d: the waiver policy cannot tell the platform's", len(findings), len(typed))
+		}
+		return projectstate.ApplyRuleWaivers(proj.RuleWaivers, time.Now().UTC(), findings, typed)
 	}
 }
 

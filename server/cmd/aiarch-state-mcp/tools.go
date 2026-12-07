@@ -375,13 +375,23 @@ func composedVerbs(s *Session) []composedVerb {
 		{name: "recordPhaseArtifact", modes: construct, register: func(srv *mcp.Server) {
 			mcp.AddTool(srv, &mcp.Tool{
 				Name: "recordPhaseArtifact",
-				Description: "Record a non-contract phase artifact (SRS, UI design, integration note, provisioning spec, deploy note, doc outline/note) into the project state under the given mapKey (the component/surface/resource/doc name). " +
+				Description: "Record a non-contract phase artifact (SRS, UI design, integration note, provisioning spec, deploy note, doc outline/note, test plan) into the project state under the given mapKey (the component/surface/resource/doc name). " +
+					"A test plan (testPlan) is the complete fill of the contract's plan form (getTestPlanForm), recorded under the contract key exactly; it is held to the gate checkTestPlan runs, so check it first. " +
 					"Set EXACTLY ONE field of the payload. Validated through the server codec + the Method CI rules before it is accepted; on failure it writes nothing and returns the errors. Finish with publishDraft.",
 			}, textHandler(func(_ context.Context, in recordPhaseArtifactInput) (string, error) {
 				if err := s.recordPhaseArtifact(in.MapKey, in.Payload); err != nil {
 					return "", err
 				}
 				return s.withAdmissionNotes("The phase artifact passed validation and was written. Call publishDraft to commit it."), nil
+			}))
+		}},
+		{name: getTestPlanFormTool, modes: construct, register: func(srv *mcp.Server) {
+			mcp.AddTool(srv, &mcp.Tool{
+				Name:        getTestPlanFormTool,
+				Description: getTestPlanFormDescription,
+				Annotations: &mcp.ToolAnnotations{ReadOnlyHint: true},
+			}, textHandler(func(_ context.Context, in getTestPlanFormInput) (string, error) {
+				return s.getTestPlanForm(in)
 			}))
 		}},
 		{name: checkTestPlanTool, modes: construct, register: func(srv *mcp.Server) { registerCheckTestPlan(srv, s) }},
@@ -400,8 +410,8 @@ func composedVerbs(s *Session) []composedVerb {
 		{name: "reportPlanDefect", modes: construct, register: func(srv *mcp.Server) {
 			mcp.AddTool(srv, &mcp.Tool{
 				Name: "reportPlanDefect",
-				Description: "Allege that named scenarios of this activity's test plan have a wrong binding, citing the contract or use-case clause each contradicts. You may not change the plan: the system re-opens it for a blind test-engineer and the review rules on fault. " +
-					"It takes effect only if this attempt's run fails exactly the scenarios you name, with every other check green. Call publishDraft after it.",
+				Description: "Allege that named holes of this activity's committed test plan (its fill of the plan form) are answered wrongly, by their hole ids, citing the contract or use-case clause each answer contradicts. You may not change the plan: the system re-opens it for a blind test-engineer and the review rules on fault. " +
+					"It takes effect only if this attempt's run fails exactly the scenarios those holes belong to, with every other check green. Call publishDraft after it.",
 			}, textHandler(func(_ context.Context, in reportPlanDefectInput) (string, error) {
 				if err := s.reportPlanDefect(in); err != nil {
 					return "", err

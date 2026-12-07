@@ -318,6 +318,9 @@ export function stimulusDiagram(row: StimulusRow): StimulusDiagram {
         rows: [owedRow('owed', 'expected', 'a result or an error — not bound yet')],
       });
       break;
+    case 'none':
+      // A browser step states no outcome of its own: the page shows it (its replies, below).
+      break;
     default:
       assertNever(e);
   }

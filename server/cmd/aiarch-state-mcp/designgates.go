@@ -8,17 +8,23 @@ package main
 // attributes a design finding to the slot its owner names rather than guessing from the rule id.
 
 import (
+	"maps"
+	"slices"
 	"strings"
 
+	"github.com/mixofreality-studio/archistrator-platform/framework-go-app-generator/testgen"
 	"github.com/mixofreality-studio/archistrator-platform/framework-go/methodcheck"
 	"github.com/mixofreality-studio/archistrator-platform/framework-go/testplan"
 	"github.com/mixofreality-studio/archistrator-platform/framework-go/validate"
 	"github.com/mixofreality-studio/archistrator/server/internal/resourceaccess/projectstate"
 )
 
-// validateOptions is what every enforcement point tells framework-go/validate about the platform.
+// validateOptions is what every enforcement point tells framework-go/validate about the platform:
+// the methodcheck options, and phase 7 of every plan's check (testgen.Tier1: lower, emit and
+// typecheck the fill), so a plan the generator cannot emit is refused at its record and reported by
+// every whole-document gate.
 func validateOptions() validate.Options {
-	return validate.Options{Method: methodcheckOptions()}
+	return validate.Options{Method: methodcheckOptions(), Tier1: testgen.Tier1}
 }
 
 // typedIndex is, for a flattened finding list, the typed finding each one was rendered from, by
@@ -34,22 +40,43 @@ func (x typedIndex) at(i int) (testplan.Finding, bool) {
 	return *x[i], true
 }
 
-// documentFindings is validate.Run over raw: every finding flattened (validate.ProjectJSON's order:
-// the methodcheck findings, then each typed finding rendered), and the typed finding each one was
-// rendered from, by position.
+// documentFindings is validate.Run over raw: every finding flattened in validate.ProjectJSON's order
+// (the methodcheck findings, then each design finding rendered, then each recorded plan's findings in
+// contract key order, located in that plan), and the typed finding each one was rendered from, by
+// position.
 func documentFindings(raw []byte) ([]methodcheck.Finding, typedIndex, error) {
 	r, err := validate.Run(raw, validateOptions())
 	if err != nil {
 		return nil, nil, err
 	}
-	out := make([]methodcheck.Finding, 0, len(r.Method)+len(r.Plan))
-	idx := make(typedIndex, len(r.Method), len(r.Method)+len(r.Plan))
-	out = append(out, r.Method...)
+	out := slices.Clone(r.Method)
+	idx := make(typedIndex, len(r.Method))
 	for i := range r.Plan {
 		out = append(out, r.Plan[i].ToMethodcheck())
 		idx = append(idx, &r.Plan[i])
 	}
+	for _, c := range slices.Sorted(maps.Keys(r.Plans)) {
+		fs := r.Plans[c]
+		for i := range fs {
+			out = append(out, inPlan(c, fs[i]))
+			idx = append(idx, &fs[i])
+		}
+	}
 	return out, idx, nil
+}
+
+// inPlan renders a finding of contract c's plan with its location prefixed by the plan's, as
+// validate.ProjectJSON renders it: a hole id is unique only within its plan.
+func inPlan(c string, f testplan.Finding) methodcheck.Finding {
+	m := f.ToMethodcheck()
+	loc := *m.Location
+	section := "phaseArtifacts.testPlan." + c
+	if c == testplan.AcceptanceKey {
+		section = "phaseArtifacts.acceptancePlan"
+	}
+	loc.Section = section + " " + loc.Section
+	m.Location = &loc
+	return m
 }
 
 // errorsOf is the Error findings of a policy-applied list and, aligned with them, the typed finding

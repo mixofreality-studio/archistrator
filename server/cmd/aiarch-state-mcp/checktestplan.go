@@ -1,42 +1,47 @@
 package main
 
-// checktestplan.go — checkTestPlan, the no-write dry run of the test plan record. The test engineer
-// calls it until a plan has no findings, then records the plan once with recordPhaseArtifact. It is
-// planGate (recordtestplan.go) and nothing else: recordPhaseArtifact calls the same function, so a
-// plan this verb passes is a plan the record verb's plan gate admits, and a finding it reports is
-// the one the record would refuse with. It never writes: not the document, not the checkout, not a
-// refusal sidecar.
+// checktestplan.go — checkTestPlan, the no-write dry run of a plan's record. The test engineer fills
+// the contract's plan form (getTestPlanForm), calls this until it reports nothing, then records the
+// fill once with recordPhaseArtifact. Without partial it is the plan gate and nothing else
+// (planGate, recordtestplan.go): recordPhaseArtifact calls the same function, so a fill this verb
+// passes is one the record admits, and a finding it reports is the one the record refuses with. With
+// partial, the holes not filled yet are one summary finding instead of one each, so a large form can be
+// filled scenario by scenario; the record never takes a partial fill. It never writes: not the
+// document, not the checkout, not a refusal sidecar.
 
 import (
 	"bytes"
 	"context"
 	"encoding/json"
 	"fmt"
-	"regexp"
 	"strings"
 
 	"github.com/mixofreality-studio/archistrator-platform/framework-go-app-generator/appgen"
+	"github.com/mixofreality-studio/archistrator-platform/framework-go-app-generator/testgen"
 	projectmodel "github.com/mixofreality-studio/archistrator-platform/framework-go-projectmodel"
 	"github.com/mixofreality-studio/archistrator-platform/framework-go/methodcheck"
+	"github.com/mixofreality-studio/archistrator-platform/framework-go/testplan"
 	"github.com/mixofreality-studio/archistrator/server/internal/resourceaccess/projectstate"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
-// checkTestPlanInput is the dry run's input: the component the plan is for, and the plan record
-// exactly as recordPhaseArtifact's testPlan field takes it.
+// checkTestPlanInput is the dry run's input: the contract whose form the fill answers, the fill
+// exactly as recordPhaseArtifact's testPlan field takes it, and whether holes may still be missing.
 type checkTestPlanInput struct {
-	Component string          `json:"component" jsonschema:"the component the plan is for (its contract key, or its slot-5 id); the same name recordPhaseArtifact takes as mapKey"`
-	Plan      json.RawMessage `json:"plan" jsonschema:"the test plan record, the same payload recordPhaseArtifact's testPlan field takes"`
+	Contract string          `json:"contract"`
+	Fill     json.RawMessage `json:"fill"`
+	Partial  bool            `json:"partial"`
 }
 
 // checkTestPlanTool is the verb's name on the aiarch-state MCP server.
 const checkTestPlanTool = "checkTestPlan"
 
 // checkTestPlanDescription is the verb's description.
-const checkTestPlanDescription = "Check a test plan without writing it. Returns every finding at once, grouped by scenario. " +
-	"Call it until it reports nothing, then record the plan once with recordPhaseArtifact."
+const checkTestPlanDescription = "Check a fill of a contract's plan form (getTestPlanForm) without writing it. Returns every finding at once, grouped by hole. " +
+	"With partial: true the holes you have not filled yet are counted in one line, so you can fill the form scenario by scenario. " +
+	"Call it until it reports nothing without partial, then record the fill once with recordPhaseArtifact (testPlan, under the contract key)."
 
-// registerCheckTestPlan registers the verb. The plan reaches the gate as the exact bytes the caller
+// registerCheckTestPlan registers the verb. The fill reaches the gate as the exact bytes the caller
 // sent (the low-level AddTool leaves the arguments alone), as the record verb's plan does.
 func registerCheckTestPlan(srv *mcp.Server, s *Session) {
 	tool := &mcp.Tool{
@@ -45,10 +50,11 @@ func registerCheckTestPlan(srv *mcp.Server, s *Session) {
 		InputSchema: map[string]any{
 			"type": "object",
 			"properties": map[string]any{
-				"component": map[string]any{"type": "string", "description": "the component the plan is for: its contract key, or its slot-5 id (the name recordPhaseArtifact takes as mapKey)"},
-				"plan":      map[string]any{"type": "object", "description": "the test plan record, the same payload recordPhaseArtifact's testPlan field takes; its shape is " + testPlanShape},
+				"contract": map[string]any{"type": "string", "description": "the serviceContracts key whose plan form the fill answers (exactly the mapKey recordPhaseArtifact takes), or " + testplan.AcceptanceKey + " for the acceptance plan"},
+				"fill":     map[string]any{"type": "object", "description": "the fill, the same payload recordPhaseArtifact's testPlan field takes: " + testPlanShape},
+				"partial":  map[string]any{"type": "boolean", "description": "true while you fill the form part by part: the missing holes are one summary line"},
 			},
-			"required":             []string{"component", "plan"},
+			"required":             []string{"contract", "fill"},
 			"additionalProperties": false,
 		},
 		Annotations: &mcp.ToolAnnotations{ReadOnlyHint: true},
@@ -65,9 +71,6 @@ func registerCheckTestPlan(srv *mcp.Server, s *Session) {
 		if err := dec.Decode(&in); err != nil {
 			return fail(fmt.Errorf("validating \"arguments\": %w", err))
 		}
-		if p := bytes.TrimSpace(in.Plan); len(p) == 0 || p[0] != '{' {
-			return fail(fmt.Errorf("validating \"arguments\": \"plan\" must be a JSON object"))
-		}
 		out, err := s.checkTestPlan(in)
 		if err != nil {
 			return fail(err)
@@ -76,97 +79,111 @@ func registerCheckTestPlan(srv *mcp.Server, s *Session) {
 	})
 }
 
-// checkTestPlan runs the plan gate over the checkout's document and reports what it finds. It
-// writes nothing.
+// checkTestPlan runs the plan gate over the checkout's document with the fill in it and reports what
+// it finds. It writes nothing.
 func (s *Session) checkTestPlan(in checkTestPlanInput) (string, error) {
-	component := strings.TrimSpace(in.Component)
-	if component == "" {
-		return "", fmt.Errorf("checkTestPlan needs the component the plan is for")
-	}
-	if len(strings.TrimSpace(string(in.Plan))) == 0 {
-		return "", fmt.Errorf("checkTestPlan needs the plan record")
+	key := strings.TrimSpace(in.Contract)
+	if key == "" {
+		return "", fmt.Errorf("checkTestPlan needs the contract whose plan form the fill answers")
 	}
 	_, raw, err := s.readProject()
 	if err != nil {
 		return "", err
 	}
-	// gatePlanDoc is planGate's body, which also hands back the candidate document the record verb
-	// goes on to hold to the generators.
-	_, _, candidate, findings, err := gatePlanDoc(raw, component, in.Plan)
+	if err := planKeyRefusal(raw, key); err != nil {
+		return "", err
+	}
+	var v planVerdict
+	if in.Partial {
+		v, err = partialPlanGate(raw, key, in.Fill)
+	} else {
+		v, err = planGate(raw, key, in.Fill)
+	}
 	if err != nil {
 		return "", err
 	}
-	if len(findings) > 0 {
-		return fmt.Sprintf("%d finding(s); fix them all, then call checkTestPlan again:\n%s", len(findings), renderPlanFindings(findings)), nil
+	if len(v.errors) > 0 {
+		return fmt.Sprintf("%d finding(s); fix them all, then call checkTestPlan again:\n%s", len(v.errors), renderPlanFindings(v.errors, v.typedErrors)), nil
+	}
+	if in.Partial {
+		return "No findings, and no hole is missing: check once more without partial, then record." + warningsNote(v), nil
 	}
 	// What recordPhaseArtifact also holds the candidate to, in its order, without writing: every
-	// generator loads the state through projectmodel.Load, the server reads it back, Tier 1. A
-	// finding elsewhere in the document does not refuse the plan's record (planOwnGate), so it is
-	// not reported here either.
-	if _, err := projectmodel.Load(candidate); err != nil {
+	// generator loads the state through projectmodel.Load, the server reads it back, Tier 1.
+	if _, err := projectmodel.Load(v.candidate); err != nil {
 		return "", fmt.Errorf("the test plan would leave a state no generator can load; fix every problem below and check again:\n%w", err)
 	}
-	if _, _, err := projectstate.DecodeProjectJSON(candidate, s.ProjectID); err != nil {
+	if _, _, err := projectstate.DecodeProjectJSON(v.candidate, s.ProjectID); err != nil {
 		return "", fmt.Errorf("the test plan change would be rejected by the server on read-back: %w", err)
 	}
-	if err := s.admitTier1("test plan", candidate, string(appgen.KindTestPlan)); err != nil {
+	if err := s.admitTier1("test plan", v.candidate, string(appgen.KindTestPlan)); err != nil {
 		return "", err
 	}
-	return "No findings: the plan passes. Record it once with recordPhaseArtifact.", nil
+	return "No findings: the plan passes. Record it once with recordPhaseArtifact." + warningsNote(v), nil
 }
 
-// unboundSummaryMarker is what a TP-BOUND "no binding" finding's message carries.
-const unboundSummaryMarker = " has no binding for scenario "
-
-var (
-	// stepSection is how a finding on one step is led, in its location or its message: "<component> <scenario> step <n>[ probe ...]".
-	stepSection = regexp.MustCompile(`^\S+ (\S+) step \d+`)
-	// boundMessage is a finding on one binding named in its message: binds "<id>" twice, binds unknown scenario "<id>".
-	boundMessage = regexp.MustCompile(`binds (?:unknown scenario )?"([^"]+)"`)
-	// unboundMessage is a TP-BOUND finding on a scenario with no binding.
-	unboundMessage = regexp.MustCompile(`has no binding for scenario (\S+)$`)
-)
-
-// findingScenario is the scenario a finding is about ("" when it is about the plan as a whole).
-func findingScenario(f methodcheck.Finding) string {
-	if f.Location != nil {
-		if m := stepSection.FindStringSubmatch(f.Location.Section); m != nil {
-			return m[1]
-		}
+// warningsNote lists the verdict's warnings, which refuse nothing.
+func warningsNote(v planVerdict) string {
+	if len(v.warnings) == 0 {
+		return ""
 	}
-	if m := stepSection.FindStringSubmatch(f.Message); m != nil {
-		return m[1]
-	}
-	for _, re := range []*regexp.Regexp{boundMessage, unboundMessage} {
-		if m := re.FindStringSubmatch(f.Message); m != nil {
-			return m[1]
-		}
-	}
-	return ""
+	return fmt.Sprintf("\n%d warning(s), which refuse nothing:\n%s", len(v.warnings), renderPlanFindings(v.warnings, v.typedWarnings))
 }
 
-// renderPlanFindings groups the findings by scenario, one "scenario <id>:" block each, in the order
-// the scenarios first appear; the findings about the plan as a whole come under "plan:". While any
-// finding other than a TP-BOUND "no binding" one exists, those collapse to one line: the verdict is
-// unchanged, only the text shrinks, and the unbound scenarios are listed once the rest is fixed.
-func renderPlanFindings(fs []methodcheck.Finding) string {
-	isUnbound := func(f methodcheck.Finding) bool {
-		return f.RuleID == "TP-BOUND" && strings.Contains(f.Message, unboundSummaryMarker)
+// partialPlanGate is planGate with the holes not filled yet summarized (testplan.CheckOptions.Partial):
+// testplan.Check over the candidate document with phase 7 and the recorded fills, as
+// validate.PlanWriteGate runs it, keeping the findings that gate keeps (the plan's and the platform's,
+// never a design artifact's), under the same write policies.
+func partialPlanGate(raw []byte, key string, fill json.RawMessage) (planVerdict, error) {
+	candidate, err := withPlan(raw, key, fill)
+	if err != nil {
+		return planVerdict{}, err
 	}
-	var unbound int
-	for _, f := range fs {
-		if isUnbound(f) {
-			unbound++
-		}
+	p, ok, err := methodcheck.DecodeProject(candidate)
+	if err != nil || !ok {
+		return planVerdict{}, fmt.Errorf("the test plan gate: the document does not load: ok=%v %w", ok, err)
 	}
-	collapse := unbound > 0 && unbound < len(fs)
-	var order []string
-	groups := map[string][]methodcheck.Finding{}
-	for _, f := range fs {
-		if collapse && isUnbound(f) {
+	proj, ok, err := projectstate.DecodeProjectJSON(raw, "")
+	if err != nil || !ok {
+		return planVerdict{}, fmt.Errorf("the test plan gate: decode the document: ok=%v %w", ok, err)
+	}
+	fs := testplan.Check(p, key, fill, testplan.CheckOptions{Partial: true, Tier1: testgen.Tier1(candidate), Plans: testplan.RecordedFills(candidate)})
+	var findings []methodcheck.Finding
+	var typed typedIndex
+	for i := range fs {
+		if designOwned(fs[i]) {
 			continue
 		}
-		id := findingScenario(f)
+		findings = append(findings, fs[i].ToMethodcheck())
+		typed = append(typed, &fs[i])
+	}
+	return splitVerdict(candidate, writeGatePolicies(proj, findings, typed), typed), nil
+}
+
+// designOwned: a finding a design artifact owns (the use cases', a detailed design's, the
+// architecture's), which the whole-document gate reports and which never refuses a plan.
+func designOwned(f testplan.Finding) bool {
+	switch f.Owner().(type) {
+	case testplan.UseCases, testplan.DetailedDesign, testplan.Architecture:
+		return true
+	case testplan.ThisPlan, testplan.Platform:
+	}
+	return false
+}
+
+// renderPlanFindings groups the findings by hole (SPEC §5.8), one "hole <id>:" block each, in the order
+// the holes first appear; the findings on no hole (the record's own fields, a contract) come under
+// "plan:". The typed finding each was rendered from names its hole.
+func renderPlanFindings(fs []methodcheck.Finding, typed typedIndex) string {
+	var order []string
+	groups := map[string][]methodcheck.Finding{}
+	for i, f := range fs {
+		id := ""
+		if t, ok := typed.at(i); ok {
+			if h, isHole := t.At().(testplan.HoleLocus); isHole && h.Hole != testplan.RecordHole {
+				id = string(h.Hole)
+			}
+		}
 		if _, ok := groups[id]; !ok {
 			order = append(order, id)
 		}
@@ -177,41 +194,10 @@ func renderPlanFindings(fs []methodcheck.Finding) string {
 		if id == "" {
 			b.WriteString("plan:\n")
 		} else {
-			fmt.Fprintf(&b, "scenario %s:\n", id)
+			fmt.Fprintf(&b, "hole %s:\n", id)
 		}
 		b.WriteString(formatFindings(groups[id]))
 		b.WriteString("\n")
 	}
-	if collapse {
-		fmt.Fprintf(&b, "%d scenarios have no binding yet (listed once the findings above are fixed)\n", unbound)
-	}
 	return strings.TrimRight(b.String(), "\n")
-}
-
-// planGateRefusal holds a testPlan payload of recordPhaseArtifact to planGate, the gate
-// checkTestPlan runs, over the checkout's document. nil means the plan is admitted.
-func (s *Session) planGateRefusal(mapKey string, payload map[string]any) error {
-	var rec json.RawMessage
-	for k, v := range payload {
-		if !strings.EqualFold(k, "testPlan") {
-			continue
-		}
-		b, err := json.Marshal(v)
-		if err != nil {
-			return fmt.Errorf("re-encode the test plan: %w", err)
-		}
-		rec = b
-	}
-	_, raw, err := s.readProject()
-	if err != nil {
-		return err
-	}
-	findings, err := planGate(raw, strings.TrimSpace(mapKey), rec)
-	if err != nil {
-		return err
-	}
-	if len(findings) > 0 {
-		return fmt.Errorf("the test plan violates %d Method rule(s) that the required CI check enforces — fix them and record again:\n%s", len(findings), renderPlanFindings(findings))
-	}
-	return nil
 }

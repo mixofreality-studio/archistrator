@@ -104,11 +104,12 @@ import type {
 import type { EvidenceRefRow, Layer, RecordOriginRow } from './types';
 import type { PendingDependencyReason, PendingResumeRow } from './types';
 import type {
+  LoweredCallView,
+  LoweredScenarioView,
+  LoweredStepView,
   ProbeView,
-  ScenarioBindingView,
   ScenarioResultView,
   ScenarioView,
-  StepBindingView,
   TestArgView,
   ExpectView,
   TestRunPanelView,
@@ -849,22 +850,32 @@ function mapProbe(w: Schemas['DeliveryProbeView']): ProbeView {
   };
 }
 
-function mapStepBinding(w: Schemas['DeliveryStepBindingView']): StepBindingView {
+function mapLoweredStep(w: Schemas['DeliveryLoweredStepView']): LoweredStepView {
   return {
     seq: w.seq,
     operation: w.operation,
+    principal: w.principal,
     inputs: arr(w.inputs).map(mapTestArg),
-    expect: mapExpect(w.expect),
+    ...(w.expect !== undefined ? { expect: mapExpect(w.expect) } : {}),
     probes: arr(w.probes).map(mapProbe),
-    unobservable: arr(w.unobservable),
-    hook: w.hook,
   };
 }
 
-export function mapScenarioBinding(w: Schemas['DeliveryScenarioBindingView']): ScenarioBindingView {
+function mapLoweredCall(w: Schemas['DeliveryLoweredCallView']): LoweredCallView {
   return {
-    scenario: w.scenario,
-    steps: arr(w.steps).map(mapStepBinding),
+    component: w.component,
+    operation: w.operation,
+    as: w.as,
+    inputs: arr(w.inputs).map(mapTestArg),
+    expect: mapExpect(w.expect),
+  };
+}
+
+export function mapLoweredScenario(w: Schemas['DeliveryLoweredScenarioView']): LoweredScenarioView {
+  return {
+    setup: arr(w.setup).map(mapLoweredCall),
+    env: arr(w.env),
+    steps: arr(w.steps).map(mapLoweredStep),
     ...(w.skip !== undefined ? { skip: { reason: w.skip.reason, until: w.skip.until } } : {}),
   };
 }
@@ -895,7 +906,7 @@ export function mapScenarioView(w: Schemas['DeliveryScenarioView']): ScenarioVie
         immediate: r.immediate,
       })),
     })),
-    ...(w.binding !== undefined ? { binding: mapScenarioBinding(w.binding) } : {}),
+    ...(w.lowered !== undefined ? { lowered: mapLoweredScenario(w.lowered) } : {}),
   };
 }
 
@@ -999,6 +1010,7 @@ const MODEL_SOURCES = ['projectOverride', 'charter'] as const;
 function mapSpecCheck(w: Schemas['DeliveryTaskSpecCheckView']): SpecCheckView {
   const s = w.source;
   const rulePrefixes = arr(s.rulePrefixes);
+  const ruleIds = arr(s.ruleIds);
   const argv = arr(s.argv);
   return {
     id: w.id,
@@ -1006,6 +1018,7 @@ function mapSpecCheck(w: Schemas['DeliveryTaskSpecCheckView']): SpecCheckView {
     title: w.title,
     source: {
       ...(rulePrefixes.length > 0 ? { rulePrefixes } : {}),
+      ...(ruleIds.length > 0 ? { ruleIds } : {}),
       ...(s.ruleSlot !== undefined ? { ruleSlot: s.ruleSlot } : {}),
       ...(argv.length > 0 ? { argv } : {}),
       ...(s.dir !== undefined ? { dir: s.dir } : {}),

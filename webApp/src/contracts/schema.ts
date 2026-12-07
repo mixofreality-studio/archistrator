@@ -880,6 +880,31 @@ export interface components {
       ordinal: number;
       section: string;
     };
+    /** @description One setup call: a free one of the fill, or a Precondition's mint. */
+    DeliveryLoweredCallView: {
+      as: string;
+      component: string;
+      expect: components['schemas']['DeliveryExpectView'];
+      inputs: null | components['schemas']['DeliveryTestArgView'][];
+      operation: string;
+    };
+    /** @description A scenario's plan as the generator lowers it (testgen.Lower over the plan form and the recorded fill): the setup calls, the environment steps, and each step's inputs, expected outcome and probes; a platform-derived skip when the scenario does not run. */
+    DeliveryLoweredScenarioView: {
+      env: null | string[];
+      setup: null | components['schemas']['DeliveryLoweredCallView'][];
+      skip?: components['schemas']['DeliverySkipReasonView'];
+      steps: null | components['schemas']['DeliveryLoweredStepView'][];
+    };
+    /** @description One step of a lowered scenario. */
+    DeliveryLoweredStepView: {
+      /** @description Absent on a browser step: the page shows, it never returns. */
+      expect?: components['schemas']['DeliveryExpectView'];
+      inputs: null | components['schemas']['DeliveryTestArgView'][];
+      operation: string;
+      principal: string;
+      probes: null | components['schemas']['DeliveryProbeView'][];
+      seq: number;
+    };
     DeliveryNoteComment: {
       /** @description Where the comment is anchored in the artifact under review, as a JSONPath. */
       jsonPath: string;
@@ -1240,11 +1265,6 @@ export interface components {
     DeliveryRuleID: string;
     /** @enum {integer} */
     DeliverySDPDecision: 0 | 1 | 2;
-    DeliveryScenarioBindingView: {
-      scenario: string;
-      skip?: components['schemas']['DeliverySkipReasonView'];
-      steps: null | components['schemas']['DeliveryStepBindingView'][];
-    };
     DeliveryScenarioGuardView: {
       at: string;
       guard: string;
@@ -1273,11 +1293,11 @@ export interface components {
       replies: null | components['schemas']['DeliveryReplyView'][];
       seq: number;
     };
-    /** @description One deterministic scenario projected onto a component (framework-go/scenario.ForComponent): the stimuli into it, the replies each actor stimulus is answered with, and the committed binding for it when the test plan has one. */
+    /** @description One deterministic scenario projected onto a component (framework-go/scenario.ForComponent): the stimuli into it, the replies each actor stimulus is answered with, and, when the test plan has a fill, the scenario as the generator lowers it. */
     DeliveryScenarioView: {
-      binding?: components['schemas']['DeliveryScenarioBindingView'];
       guards: null | components['schemas']['DeliveryScenarioGuardView'][];
       id: string;
+      lowered?: components['schemas']['DeliveryLoweredScenarioView'];
       path: null | string[];
       stimuli: null | components['schemas']['DeliveryScenarioStimulusView'][];
       title: string;
@@ -1308,15 +1328,6 @@ export interface components {
       projectId: components['schemas']['DeliveryProjectID'];
       session?: components['schemas']['DeliverySessionRef'];
       version: components['schemas']['DeliveryVersion'];
-    };
-    DeliveryStepBindingView: {
-      expect: components['schemas']['DeliveryExpectView'];
-      hook: boolean;
-      inputs: null | components['schemas']['DeliveryTestArgView'][];
-      operation: string;
-      probes: null | components['schemas']['DeliveryProbeView'][];
-      seq: number;
-      unobservable: null | string[];
     };
     DeliverySubagentSpan: {
       /** Format: date-time */
@@ -1406,6 +1417,8 @@ export interface components {
       argv?: null | string[];
       contract?: string;
       dir?: string;
+      /** @description Exact rule ids the check keeps (an id is kept iff it equals one of these or starts with one of rulePrefixes): the plan families OBS, PRE, RUNAS, DISC, VALUE, STALE, which a prefix would confuse with their design twins (OBS-E, ...). */
+      ruleIds?: null | string[];
       rulePrefixes?: null | string[];
       ruleSlot?: string;
       scenario?: string;

@@ -39,7 +39,7 @@ import (
 	"github.com/mixofreality-studio/archistrator-platform/framework-go-app-generator/modelgen"
 	projectmodel "github.com/mixofreality-studio/archistrator-platform/framework-go-projectmodel"
 	"github.com/mixofreality-studio/archistrator-platform/framework-go/methodcheck"
-	"github.com/mixofreality-studio/archistrator-platform/framework-go/scenario"
+	"github.com/mixofreality-studio/archistrator-platform/framework-go/testplan"
 	"github.com/mixofreality-studio/archistrator/server/internal/resourceaccess/projectstate"
 )
 
@@ -47,7 +47,7 @@ import (
 // tagged union — exactly one field set) plus the mapKey it is stored under (the
 // component/surface/resource/doc name).
 type recordPhaseArtifactInput struct {
-	MapKey  string         `json:"mapKey" jsonschema:"the map key this artifact is stored under (the component/surface/resource/doc name; a testPlan is filed under its contract key)"`
+	MapKey  string         `json:"mapKey" jsonschema:"the map key this artifact is stored under (the component/surface/resource/doc name; a testPlan is filed under its serviceContracts key, exactly)"`
 	Payload map[string]any `json:"payload" jsonschema:"a PhaseArtifactPayload with EXACTLY ONE phase-artifact field set (e.g. SRS, UIDesign, IntegrationNote, ProvisioningSpec, DeployNote, DocOutline, DocNote). A text record's markdown goes in content: SRS and IntegrationNote {component, content}, UXRequirements and UIDesign {surface, content}, ProvisioningSpec and DeployNote {resource, content}, DocOutline and DocNote {doc, content}; a testPlan is {component, bindings}. A key the record does not declare is refused, never dropped"`
 }
 
@@ -520,7 +520,7 @@ func markReadOnlyOperations(sc *projectstate.ServiceContract) {
 // contractShape is the input recordServiceContract takes, named in its refusals and its tool
 // description. The goPackage, the layer and a Manager's deps are derived from the System, so the
 // shape leaves them out.
-const contractShape = "{title, $defs, interface:{name, operations:[{name, params:[{name, schema}], result, error, blocking}]}}"
+const contractShape = "{title, $defs, interface:{name, operations:[{name, params:[{name, schema}], result, error, blocking}]}, errorModel:{def, discriminator}, errorKinds:{<code>:<kind>}}"
 
 // goPackageFromSystem sets a built contract's Go package from its component, as layerFromSystem
 // sets its layer: internal/<layer>/<leaf>, the layout every app's components follow (modelgen and
@@ -809,9 +809,23 @@ func contractComponent(p projectstate.Project, componentID string) (projectstate
 
 // recordPhaseArtifact routes a phase-artifact payload into .phaseArtifacts under mapKey,
 // via the same server routing (ApplyPhaseArtifactPayload). Requires the ambient activity.
+//
+// A test plan (or the acceptance plan) is held to the plan gate first, over the fill exactly as sent:
+// checkTestPlan's gate, so the dry run and this verb cannot give different verdicts on the same fill,
+// and a fill that does not decode is refused with the same findings, hole by hole. A contract's plan
+// is then held to no whole-document gate (planOwnGate): a design finding elsewhere is refused at its
+// own record. The acceptance plan keeps the whole-document gate its task's rule:atp check agrees with
+// (ISS-028-2).
 func (s *Session) recordPhaseArtifact(mapKey string, payload map[string]any) error {
 	if s.ActivityID == "" {
 		return fmt.Errorf("recordPhaseArtifact needs the ambient activity (AIARCH_ACTIVITY_ID); this construct job has none")
+	}
+	if key, fill, ok, err := planPayload(mapKey, payload); err != nil {
+		return err
+	} else if ok {
+		if err := s.planGateRefusal(key, fill); err != nil {
+			return err
+		}
 	}
 	pl, err := decodePhaseArtifactPayload(payload)
 	if err != nil {
@@ -831,30 +845,62 @@ func (s *Session) recordPhaseArtifact(mapKey string, payload map[string]any) err
 			// filed as .phaseArtifacts.acceptancePlan and the key it is spoken of by is acceptance.
 			key = projectstate.AcceptanceContract
 		}
-		if pl.TestPlan != nil {
-			var err error
-			if key, err = testPlanKey(p.ServiceContracts, key); err != nil {
-				return err
-			}
-			pl.TestPlan.Component = key
-		}
 		projectstate.ApplyPhaseArtifactPayload(p, key, pl)
 		if pl.UIDesign != nil {
 			return projectstate.RecordBrowserContract(p, s.ComponentID)
 		}
 		return nil
 	}, gate, func(p *projectstate.Project) error {
-		// After the Method-rule gate: a residual a design slot owns is reported by its rule.
+		// After the Method-rule gate: an empty fill may not pass on an empty form over the recorded
+		// contracts.
 		if pl.AcceptancePlan != nil {
 			return projectstate.VacuousAcceptancePlanRefusal(p, *pl.AcceptancePlan)
 		}
-		if pl.TestPlan != nil {
-			// checkTestPlan's own gate, over the checkout the write is about to replace: the dry
-			// run and this verb cannot give different verdicts on the same plan.
-			return s.planGateRefusal(mapKey, payload)
-		}
 		return nil
 	}, phaseArtifactKinds(pl)...)
+}
+
+// planPayload is the plan a payload records, if any: the key it is filed under (mapKey for a test
+// plan, acceptance for the acceptance plan) and the fill exactly as the agent sent it. The payload's
+// field names match case-insensitively, as its decode does.
+func planPayload(mapKey string, payload map[string]any) (key string, fill json.RawMessage, ok bool, err error) {
+	for k, v := range payload {
+		switch {
+		case strings.EqualFold(k, "testPlan"):
+			key = strings.TrimSpace(mapKey)
+		case strings.EqualFold(k, "acceptancePlan"):
+			key = testplan.AcceptanceKey
+		default:
+			continue
+		}
+		if fill, err = json.Marshal(v); err != nil {
+			return "", nil, false, fmt.Errorf("re-encode the plan: %w", err)
+		}
+		return key, fill, true, nil
+	}
+	return "", nil, false, nil
+}
+
+// planGateRefusal holds a plan's fill to the plan gate (planGate, recordtestplan.go) over the
+// checkout's document: nil means the fill is admitted. The plan must be filed under a contract key
+// exactly (planKeyRefusal).
+func (s *Session) planGateRefusal(key string, fill json.RawMessage) error {
+	_, raw, err := s.readProject()
+	if err != nil {
+		return err
+	}
+	if err := planKeyRefusal(raw, key); err != nil {
+		return err
+	}
+	v, err := planGate(raw, key, fill)
+	if err != nil {
+		return err
+	}
+	if len(v.errors) > 0 {
+		return fmt.Errorf("the test plan violates %d rule(s) of its plan form that the required CI check enforces; fix them all (checkTestPlan) and record again:\n%s",
+			len(v.errors), renderPlanFindings(v.errors, v.typedErrors))
+	}
+	return nil
 }
 
 // phaseArtifactKinds are the artifact kinds a payload records that a generator reads (Tier 1):
@@ -872,32 +918,6 @@ func phaseArtifactKinds(pl projectstate.PhaseArtifactPayload) []string {
 		kinds = append(kinds, string(appgen.KindAcceptancePlan))
 	}
 	return kinds
-}
-
-// testPlanKey resolves what a caller named a test plan by to the serviceContracts key the plan
-// is filed under: the key names the generated test, its results directory and the checks that
-// read them, so no other spelling may reach the document (methodcheck TP-KEY). A component's
-// slot-5 id is accepted when it resolves to exactly one contract. A component with several
-// facets has one plan per facet, so its id alone is refused, naming them.
-func testPlanKey(contracts map[string]projectstate.ServiceContract, name string) (string, error) {
-	if _, ok := contracts[name]; ok {
-		return name, nil
-	}
-	want := scenario.Normalize(name)
-	var found []string
-	for key, sc := range contracts {
-		if scenario.Normalize(key) == want || scenario.Normalize(sc.Component) == want {
-			found = append(found, key)
-		}
-	}
-	slices.Sort(found)
-	switch len(found) {
-	case 0:
-		return "", fmt.Errorf("no service contract is recorded for test plan %q; a plan is filed under its component's contract key, so record the contract first", name)
-	case 1:
-		return found[0], nil
-	}
-	return "", fmt.Errorf("component %q publishes %d contract facets, and each has its own plan: record this plan under one of %s", name, len(found), strings.Join(found, ", "))
 }
 
 // recordTestingState routes a testing-state payload into .testingState (project-level
@@ -941,15 +961,17 @@ func refuseSystemEvidence(verb string, pl projectstate.PhaseArtifactPayload) err
 	return nil
 }
 
-// reportPlanDefectInput is integration's allegation. The attempt and the plan baseline are not
-// inputs: the verb stamps them, so an agent cannot report for another attempt.
+// reportPlanDefectInput is integration's allegation. The attempt, the scenarios the holes belong to
+// and the plan baseline are not inputs: the verb stamps them, so an agent cannot report for another
+// attempt.
 type reportPlanDefectInput struct {
-	Contract  string   `json:"contract" jsonschema:"the contract key whose test plan holds the scenarios (a .serviceContracts key)"`
-	Scenarios []string `json:"scenarios" jsonschema:"the ids of the scenarios whose binding is wrong; each must have a recorded failing verdict in this attempt's run"`
-	Reason    string   `json:"reason" jsonschema:"the contract or use-case clause the binding contradicts; never an observed value"`
+	Contract  string   `json:"contract" jsonschema:"the contract key whose test plan answers the holes (a .serviceContracts key)"`
+	Holes     []string `json:"holes" jsonschema:"the hole ids of the committed fill whose answer is wrong (as the plan form names them, e.g. add-a-todo-P1/s1/expect); each hole's scenario must have a recorded failing verdict in this attempt's run"`
+	Rationale string   `json:"rationale" jsonschema:"the contract or use-case clause each answer contradicts; never an observed value"`
 }
 
-// reportPlanDefect records integration's allegation that named scenarios' bindings are wrong.
+// reportPlanDefect records integration's allegation that named holes of the committed fill are
+// answered wrongly.
 // It writes through the evidence path: a report changes nothing a rule reads, and a document
 // already red must still be able to carry it. Whether the report takes effect is the Manager's
 // to judge against the attempt's run; this verb refuses only what no run could ever make good.
@@ -958,12 +980,12 @@ func (s *Session) reportPlanDefect(in reportPlanDefectInput) error {
 	if s.ActivityID == "" || s.TaskID == "" || revision == "" {
 		return fmt.Errorf("reportPlanDefect needs the ambient activity, task and attempt; this job has none")
 	}
-	in.Contract, in.Reason = strings.TrimSpace(in.Contract), strings.TrimSpace(in.Reason)
-	if in.Reason == "" {
-		return fmt.Errorf("reportPlanDefect needs a reason citing the contract or use-case clause the binding contradicts")
+	in.Contract, in.Rationale = strings.TrimSpace(in.Contract), strings.TrimSpace(in.Rationale)
+	if in.Rationale == "" {
+		return fmt.Errorf("reportPlanDefect needs a rationale citing the contract or use-case clause each answer contradicts")
 	}
-	if len(in.Scenarios) == 0 {
-		return fmt.Errorf("reportPlanDefect needs the scenarios whose binding is wrong")
+	if len(in.Holes) == 0 {
+		return fmt.Errorf("reportPlanDefect needs the hole ids whose answer is wrong")
 	}
 	return s.applyEvidenceMutation("plan defect report", func(p *projectstate.Project) error {
 		if err := planDefectRouteDeclared(p, s.ActivityID, s.TaskID); err != nil {
@@ -976,16 +998,17 @@ func (s *Session) reportPlanDefect(in reportPlanDefectInput) error {
 		if !slices.Contains(contracts, in.Contract) {
 			return fmt.Errorf("contract %q is not one of this activity's contracts: %s", in.Contract, strings.Join(contracts, ", "))
 		}
-		if err := planBindsScenarios(p, in.Contract, in.Scenarios); err != nil {
+		if err := planAnswersHoles(p, in.Contract, in.Holes); err != nil {
 			return err
 		}
-		baseline, err := projectstate.PlanBindingDigests(p, contracts)
+		baseline, err := projectstate.PlanHoleDigests(p, contracts)
 		if err != nil {
 			return err
 		}
+		holes := slices.Sorted(slices.Values(in.Holes))
 		projectstate.ApplyPhaseArtifactPayload(p, "", projectstate.PhaseArtifactPayload{PlanDefect: &projectstate.PlanDefectReport{
 			ID: revision + ":" + in.Contract, Activity: s.ActivityID, Task: s.TaskID, Revision: revision,
-			Contract: in.Contract, Scenarios: slices.Sorted(slices.Values(in.Scenarios)), Reason: in.Reason, Baseline: baseline,
+			Contract: in.Contract, Holes: holes, Scenarios: projectstate.PlanDefectScenarios(holes), Reason: in.Rationale, Baseline: baseline,
 		}})
 		return nil
 	})
@@ -1022,20 +1045,20 @@ func componentContracts(p *projectstate.Project, componentID string) ([]string, 
 	return methodcheck.ContractsOf(key, components), nil
 }
 
-// planBindsScenarios refuses a scenario the contract's plan does not bind, or names twice.
-func planBindsScenarios(p *projectstate.Project, contract string, scenarios []string) error {
+// planAnswersHoles refuses a hole the contract's committed fill does not answer, or one named twice.
+func planAnswersHoles(p *projectstate.Project, contract string, holes []string) error {
 	if p.PhaseArtifacts == nil {
 		return fmt.Errorf("no test plan is recorded for %s", contract)
 	}
-	bound := map[string]bool{}
-	for _, b := range p.PhaseArtifacts.TestPlan[contract].Bindings {
-		bound[b.Scenario] = true
+	if _, ok := p.PhaseArtifacts.TestPlan[contract]; !ok {
+		return fmt.Errorf("no test plan is recorded for %s", contract)
 	}
-	for _, id := range scenarios {
-		if !bound[id] {
-			return fmt.Errorf("the plan of %s binds no scenario %q (or it is named twice)", contract, id)
+	seen := map[string]bool{}
+	for _, h := range holes {
+		if seen[h] || !projectstate.PlanAnswersHole(p, contract, h) {
+			return fmt.Errorf("the committed plan of %s answers no hole %q (or it is named twice): name holes by the ids the plan form gives them", contract, h)
 		}
-		delete(bound, id)
+		seen[h] = true
 	}
 	return nil
 }
@@ -1091,19 +1114,16 @@ func payloadFieldsSet(pl projectstate.PhaseArtifactPayload) []string {
 	return set
 }
 
-// testPlanShape is a testPlan record's shape, named when one is refused: a strict decode names
-// only the stray key, and agents have put hook on the binding and a bare result string where the expect is a {kind, model} envelope.
-// There is no hook and no unobservable list (TP-HOOK): a record is data, and the platform writes the test.
-const testPlanShape = "{component, principals:{<name>:{subject, roles}}, bindings:[{scenario, arrange:[{kind, model}], " +
-	"steps:[{seq, operation, inputs:[{name, value:{kind:literal|ref, model}}], expect:{kind:returns|fails|succeeds, model:{value}|{code}|{}}, " +
-	"probes:[{for, component, operation, inputs, expect}], before:{kind, model}}], skip:{reason, until}}]}"
+// testPlanShape is a testPlan record's shape, named when one is refused: a plan is the fill of its
+// contract's generated plan form, every answer a {kind, model} envelope of a kind its hole accepts.
+const testPlanShape = "{contract:<the contract key>, formDigest:<the form's digest>, principals:{<actor>:{subject, roles, onBehalfOf, intents}}, " +
+	"subjects:{<key>:{actor, subject, roles}}, holes:{<hole id>:{kind, model}}}: the fill of the contract's plan form (getTestPlanForm), " +
+	"one answer per hole of a kind the hole accepts (literal|ref|omit|returns|fails|succeeds|choose|uiActions|uiObservations|setup|env)"
 
-// acceptancePlanShape is the acceptance plan record's shape, named when one is refused. It is a
-// testPlan without the component (it is one per project) and with the browser actor, and a step's
-// input may be a planRef to the literal a client plan already binds, a probe may run as another actor.
-const acceptancePlanShape = "{principals:{<name>:{subject, roles, onBehalfOf}}, browserActor, bindings:[{scenario:\"<scenario>@<client>\", arrange:[{kind, model}], " +
-	"steps:[{seq, operation, inputs:[{name, value:{kind:literal|ref|planRef, model}}], expect:{kind:returns|fails|succeeds, model:{value}|{code}|{}}, " +
-	"probes:[{for, component, operation, inputs, expect, as}], before:{kind, model}}], skip:{reason, until}}]}; a planRef's model is {component, scenario, seq, input}"
+// acceptancePlanShape is the acceptance plan record's shape, named when one is refused: the same fill,
+// of the acceptance plan form.
+const acceptancePlanShape = "the testPlan shape with contract:\"acceptance\": the fill of the acceptance plan form (getTestPlanForm acceptance), " +
+	"its variants <scenario>@<client>, a shared step's input a ref to a client plan's literal (plan:<component>:<hole>.result)"
 
 // refuseBlankContent: a content-bearing record is its markdown text, which the phases after it
 // read. One recorded with no content records nothing but a passing write.

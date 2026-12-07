@@ -22,7 +22,7 @@ const tpContract = "autoscalerEngine"
 func tpCheck(contract string) review.SpecCheck {
 	c := review.SpecCheck{
 		ID: "rule:tp", Kind: "rule", TimeoutSec: 60,
-		Source: review.SpecCheckSource{RulePrefixes: []string{"TP-"}},
+		Source: review.SpecCheckSource{RuleIDs: []string{"OBS", "PRE", "RUNAS", "DISC", "VALUE", "STALE"}},
 	}
 	if contract != "" {
 		c.ID = "rule:tp:" + contract

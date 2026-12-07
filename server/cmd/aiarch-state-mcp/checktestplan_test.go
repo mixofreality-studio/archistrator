@@ -1,20 +1,26 @@
 package main
 
-// checktestplan_test.go — checkTestPlan is the no-write dry run of the plan gate the record verb runs.
-// The proof is four-fold: it writes nothing, it gives the verdict the record gives, it groups what
-// it finds by scenario, and it drops the per-scenario TP-BOUND lines while other findings exist.
+// checktestplan_test.go — a plan is a fill of its contract's generated plan form (SPEC §5.8).
+// getTestPlanForm hands the engineer the form; checkTestPlan is the no-write dry run of the plan gate
+// the record verb runs. The proof: the form is testplan.Form's, the check writes nothing, it gives the
+// verdict and the findings the record refuses with, it groups what it finds by hole, the record keeps
+// the fill's digest and holes, refuses a fill with holes missing, and files a plan only under a
+// contract key.
 
 import (
-	"bytes"
 	"encoding/json"
 	"io/fs"
 	"maps"
 	"os"
 	"path/filepath"
+	"reflect"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 
+	"github.com/mixofreality-studio/archistrator-platform/framework-go/methodcheck"
+	"github.com/mixofreality-studio/archistrator-platform/framework-go/testplan"
 	"github.com/mixofreality-studio/archistrator/server/internal/engine/review"
 	"github.com/mixofreality-studio/archistrator/server/internal/resourceaccess/projectstate"
 )
@@ -47,7 +53,7 @@ func newPlanRigReal(t *testing.T) planRig {
 			t.Fatalf("recordServiceContract(%s): %v", key, err)
 		}
 	}
-	for _, mapKey := range slices.Sorted(maps.Keys(fx.PhaseArtifacts.UIDesign)) {
+	for _, mapKey := range uiDesignOrder(fx) {
 		s.ComponentID, s.ActivityID = mapKey, "C-"+mapKey
 		if err := s.recordPhaseArtifact(mapKey, map[string]any{"uiDesign": fx.PhaseArtifacts.UIDesign[mapKey]}); err != nil {
 			t.Fatalf("recordPhaseArtifact(uiDesign %s): %v", mapKey, err)
@@ -56,10 +62,10 @@ func newPlanRigReal(t *testing.T) planRig {
 	return planRig{s: s, fg: fg, fx: fx, birth: birth}
 }
 
-// planKey is the engine whose plan the tests mutate: twelve bindings, no principals.
+// planKey is the engine whose plan the tests mutate: sixty holes over twelve scenarios, no principals.
 const planKey = "listRulingEngine"
 
-// plan is a deep copy of the fixture's plan for planKey.
+// plan is a deep copy of the fixture's fill for planKey.
 func (r planRig) plan(t *testing.T) map[string]any {
 	t.Helper()
 	return deepCopy(t, r.fx.PhaseArtifacts.TestPlan[planKey])
@@ -74,34 +80,52 @@ func (r planRig) as(t *testing.T) {
 
 func (r planRig) check(t *testing.T, plan map[string]any) (string, error) {
 	t.Helper()
+	return r.checkAs(t, plan, false)
+}
+
+func (r planRig) checkAs(t *testing.T, plan map[string]any, partial bool) (string, error) {
+	t.Helper()
 	b, err := json.Marshal(plan)
 	if err != nil {
 		t.Fatal(err)
 	}
-	return r.s.checkTestPlan(checkTestPlanInput{Component: planKey, Plan: b})
+	return r.s.checkTestPlan(checkTestPlanInput{Contract: planKey, Fill: b, Partial: partial})
 }
 
 func (r planRig) record(plan map[string]any) error {
 	return r.s.recordPhaseArtifact(planKey, map[string]any{"testPlan": plan})
 }
 
-// bindings returns the plan's bindings.
-func bindingsOf(t *testing.T, plan map[string]any) []any {
+// holesOf is the fill's holes.
+func holesOf(t *testing.T, plan map[string]any) map[string]any {
 	t.Helper()
-	b, ok := plan["bindings"].([]any)
-	if !ok || len(b) == 0 {
-		t.Fatal("the plan has no bindings")
+	h, ok := plan["holes"].(map[string]any)
+	if !ok || len(h) == 0 {
+		t.Fatal("the fill has no holes")
 	}
-	return b
+	return h
 }
 
-// blankExpect makes the first step of the binding assert nothing, which TP-EXPECT refuses.
-func blankExpect(t *testing.T, binding any) string {
+// returnsHoles is the fill's holes answered by a returns, in id order.
+func returnsHoles(t *testing.T, plan map[string]any) []string {
 	t.Helper()
-	bm := binding.(map[string]any)
-	steps := bm["steps"].([]any)
-	steps[0].(map[string]any)["expect"] = map[string]any{"kind": "returns", "model": map[string]any{}}
-	return bm["scenario"].(string)
+	var out []string
+	for id, f := range holesOf(t, plan) {
+		if f.(map[string]any)["kind"] == "returns" {
+			out = append(out, id)
+		}
+	}
+	slices.Sort(out)
+	if len(out) < 2 {
+		t.Fatalf("the fill has %d returns holes; the cases need two", len(out))
+	}
+	return out
+}
+
+// blankReturns makes hole id assert nothing, which VALUE/empty-returns refuses.
+func blankReturns(t *testing.T, plan map[string]any, id string) {
+	t.Helper()
+	holesOf(t, plan)[id] = map[string]any{"kind": "returns", "model": map[string]any{"value": map[string]any{}}}
 }
 
 // snapshot is every file under the checkout and its bytes.
@@ -122,27 +146,70 @@ func snapshot(t *testing.T, root string) map[string]string {
 	return out
 }
 
+// The form the verb returns is testplan.Form of the contract over the checkout's document, as JSON:
+// the engineer reads exactly what the gate judges the fill against.
+func TestGetTestPlanForm_MatchesTestplanForm(t *testing.T) {
+	r := newPlanRig(t)
+	r.as(t)
+	out, err := r.s.getTestPlanForm(getTestPlanFormInput{Contract: planKey})
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, raw, err := r.s.readProject()
+	if err != nil {
+		t.Fatal(err)
+	}
+	p, _, err := methodcheck.DecodeProject(raw)
+	if err != nil {
+		t.Fatal(err)
+	}
+	form, err := testplan.Form(p, planKey)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(form.Scenarios) == 0 || len(form.Scenarios[0].Path) == 0 || len(form.Context.Contract) == 0 {
+		t.Fatalf("the fixture form carries no scenario, path or context: the case proves nothing")
+	}
+	want, err := json.Marshal(form)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got, wantV any
+	if err := json.Unmarshal([]byte(out), &got); err != nil {
+		t.Fatalf("the form is not JSON: %v\n%.300s", err, out)
+	}
+	if err := json.Unmarshal(want, &wantV); err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(got, wantV) {
+		t.Fatalf("getTestPlanForm differs from testplan.Form:\n got %.400s\nwant %.400s", out, want)
+	}
+	if _, err := r.s.getTestPlanForm(getTestPlanFormInput{Contract: "list-ruling-engine"}); err == nil {
+		t.Error("a name that is no contract key must be refused")
+	}
+}
+
 // A check writes nothing: not the document, not any file of the checkout, and it runs no git
-// command (no add, no commit), whether the plan passes or not.
+// command (no add, no commit), whether the fill passes or not.
 func TestCheckTestPlan_WritesNothing(t *testing.T) {
 	r := newPlanRig(t)
 	r.as(t)
 	before, calls, wrote := snapshot(t, r.s.StateRoot), len(r.fg.calls), r.s.wroteState
 
 	failing := r.plan(t)
-	failing["bindings"] = bindingsOf(t, failing)[:0]
+	blankReturns(t, failing, returnsHoles(t, failing)[0])
 	out, err := r.check(t, failing)
-	if err != nil || !strings.Contains(out, "TP-BOUND") {
-		t.Fatalf("the failing plan must be reported, not written: %q, %v", out, err)
+	if err != nil || !strings.Contains(out, "VALUE/empty-returns") {
+		t.Fatalf("the failing fill must be reported, not written: %q, %v", out, err)
 	}
 	out, err = r.check(t, r.plan(t))
 	if err != nil || !strings.Contains(out, "No findings") {
-		t.Fatalf("the fixture's own plan must pass: %q, %v", out, err)
+		t.Fatalf("the fixture's own fill must pass: %q, %v", out, err)
 	}
-	bad := r.plan(t)
-	bad["bogus"] = true
-	if _, err := r.check(t, bad); err == nil {
-		t.Fatal("a plan that does not decode must be refused")
+	partial := r.plan(t)
+	delete(holesOf(t, partial), returnsHoles(t, partial)[0])
+	if out, err = r.checkAs(t, partial, true); err != nil || !strings.Contains(out, "finding(s)") {
+		t.Fatalf("a partial fill is checked and summarized, not written: %q, %v", out, err)
 	}
 
 	if !maps.Equal(before, snapshot(t, r.s.StateRoot)) {
@@ -156,19 +223,38 @@ func TestCheckTestPlan_WritesNothing(t *testing.T) {
 	}
 }
 
-// The dry run and the record verb give one verdict on every plan: the check is clean exactly when
-// the record writes, for a clean plan, a plan that does not decode and a plan a rule refuses.
-func TestCheckTestPlan_SameVerdictAsRecord(t *testing.T) {
+// findingsBlock is the rendered findings a check's report or a record's refusal carries: everything
+// after the line that leads them.
+func findingsBlock(t *testing.T, text string) string {
+	t.Helper()
+	i := strings.Index(text, ":\nhole ")
+	if j := strings.Index(text, ":\nplan:"); j >= 0 && (i < 0 || j < i) {
+		i = j
+	}
+	if i < 0 {
+		t.Fatalf("no rendered findings in %q", text)
+	}
+	return text[i+2:]
+}
+
+// The dry run is the record's gate: for a clean fill, a fill that does not decode, a fill a rule
+// refuses and a fill with a hole missing, the check passes exactly when the record writes, and a
+// refused fill is refused with the very findings the check reports.
+func TestCheckTestPlan_IsRecordGate(t *testing.T) {
 	clean := func(r planRig, t *testing.T) map[string]any { return r.plan(t) }
 	decodeRefused := func(r planRig, t *testing.T) map[string]any {
 		p := r.plan(t)
-		p["scenarios"] = p["bindings"]
-		delete(p, "bindings")
+		holesOf(t, p)[returnsHoles(t, p)[0]] = map[string]any{"kind": "bogus", "model": map[string]any{}}
 		return p
 	}
 	ruleRefused := func(r planRig, t *testing.T) map[string]any {
 		p := r.plan(t)
-		blankExpect(t, bindingsOf(t, p)[0])
+		blankReturns(t, p, returnsHoles(t, p)[0])
+		return p
+	}
+	missing := func(r planRig, t *testing.T) map[string]any {
+		p := r.plan(t)
+		delete(holesOf(t, p), returnsHoles(t, p)[0])
 		return p
 	}
 	for _, c := range []struct {
@@ -179,95 +265,168 @@ func TestCheckTestPlan_SameVerdictAsRecord(t *testing.T) {
 		{"clean", clean, true},
 		{"decode-refused", decodeRefused, false},
 		{"rule-refused", ruleRefused, false},
+		{"hole-missing", missing, false},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			r := newPlanRig(t)
 			r.as(t)
 			plan := c.build(r, t)
 			out, checkErr := r.check(t, plan)
-			passes := checkErr == nil && strings.HasPrefix(out, "No findings")
+			if checkErr != nil {
+				t.Fatalf("a fill is judged by findings, never a refusal of the call: %v", checkErr)
+			}
+			passes := strings.HasPrefix(out, "No findings")
 			recordErr := r.record(plan)
 			if passes != c.want {
-				t.Errorf("check passes = %v, want %v: %q, %v", passes, c.want, out, checkErr)
+				t.Errorf("check passes = %v, want %v: %q", passes, c.want, out)
 			}
 			if wrote := recordErr == nil; wrote != passes {
-				t.Errorf("check passes = %v but record wrote = %v (record: %v; check: %q, %v)", passes, wrote, recordErr, out, checkErr)
+				t.Fatalf("check passes = %v but record wrote = %v (record: %v; check: %q)", passes, wrote, recordErr, out)
+			}
+			if !passes && findingsBlock(t, out) != findingsBlock(t, recordErr.Error()) {
+				t.Errorf("the record refuses with other findings than the check reports:\ncheck:\n%s\nrecord:\n%s", out, recordErr)
 			}
 		})
 	}
 }
 
-// Two findings on two bindings are two "scenario <id>:" blocks, each holding its own finding.
-func TestCheckTestPlan_GroupsByScenario(t *testing.T) {
+// Two findings on two holes are two "hole <id>:" blocks, each holding its own finding.
+func TestCheckTestPlan_GroupsByHole(t *testing.T) {
 	r := newPlanRig(t)
 	r.as(t)
 	plan := r.plan(t)
-	bs := bindingsOf(t, plan)
-	first, second := blankExpect(t, bs[0]), blankExpect(t, bs[1])
+	ids := returnsHoles(t, plan)[:2]
+	for _, id := range ids {
+		blankReturns(t, plan, id)
+	}
 	out, err := r.check(t, plan)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if n := strings.Count(out, "\nscenario "); n != 2 || !strings.Contains(out, "finding(s)") {
-		t.Fatalf("want two scenario blocks, got %d:\n%s", n, out)
+	if n := strings.Count(out, "\nhole "); n != 2 || !strings.Contains(out, "2 finding(s)") {
+		t.Fatalf("want two hole blocks, got %d:\n%s", n, out)
 	}
-	for _, id := range []string{first, second} {
-		i := strings.Index(out, "scenario "+id+":\n")
+	for _, id := range ids {
+		i := strings.Index(out, "hole "+id+":\n")
 		if i < 0 {
 			t.Fatalf("no block for %s:\n%s", id, out)
 		}
 		block := out[i:]
-		if j := strings.Index(block[1:], "\nscenario "); j >= 0 {
+		if j := strings.Index(block[1:], "\nhole "); j >= 0 {
 			block = block[:j+1]
 		}
-		if !strings.Contains(block, "[TP-EXPECT") {
-			t.Errorf("the block for %s holds no TP-EXPECT finding:\n%s", id, block)
+		if !strings.Contains(block, "VALUE/empty-returns") {
+			t.Errorf("the block for %s holds no VALUE/empty-returns finding:\n%s", id, block)
 		}
 	}
 }
 
-// While any other finding exists the unbound scenarios are one summary line; alone they are one
-// line each. Only the text shrinks: the unbound scenarios still refuse the plan either way.
-func TestCheckTestPlan_TPBoundCollapsedWhenOtherFindings(t *testing.T) {
+// The record never takes a partial fill: a fill with holes left out is refused and nothing is written,
+// though the same fill's partial check reports nothing but the one line counting the missing holes.
+func TestRecordPhaseArtifact_RefusesPartialFill(t *testing.T) {
 	r := newPlanRig(t)
 	r.as(t)
-	const unbound = 5
+	plan := r.plan(t)
+	missing := returnsHoles(t, plan)
+	for _, id := range missing {
+		delete(holesOf(t, plan), id)
+	}
+	out, err := r.checkAs(t, plan, true)
+	if err != nil || !strings.HasPrefix(out, "1 finding(s)") || !strings.Contains(out, strconv.Itoa(len(missing))+" holes are not filled yet") {
+		t.Fatalf("the partial check must count the %d missing holes in one finding and report nothing else: %q, %v", len(missing), out, err)
+	}
+	err = r.record(plan)
+	if err == nil || !strings.Contains(err.Error(), "VALUE/shape") || !strings.Contains(err.Error(), "hole "+missing[0]+":") {
+		t.Fatalf("a partial fill must be refused naming the missing holes, got %v", err)
+	}
+	proj, _, rerr := r.s.readProject()
+	if rerr != nil {
+		t.Fatal(rerr)
+	}
+	if proj.PhaseArtifacts != nil {
+		if _, ok := proj.PhaseArtifacts.TestPlan[planKey]; ok {
+			t.Error("the refused partial fill was written")
+		}
+	}
+}
 
-	alone := r.plan(t)
-	alone["bindings"] = bindingsOf(t, alone)[unbound:]
-	out, err := r.check(t, alone)
+// The record keeps the fill as given: its form digest, which is the current form's, and every hole's
+// answer.
+func TestRecordPhaseArtifact_StoresDigestAndHoles(t *testing.T) {
+	r := newPlanRig(t)
+	r.as(t)
+	plan := r.plan(t)
+	if err := r.record(plan); err != nil {
+		t.Fatal(err)
+	}
+	proj, raw, err := r.s.readProject()
 	if err != nil {
 		t.Fatal(err)
 	}
-	if n := strings.Count(out, "[TP-BOUND]"); n != unbound || strings.Contains(out, "have no binding yet") {
-		t.Fatalf("%d unbound alone must be %d lines, got %d:\n%s", unbound, unbound, n, out)
+	rec, ok := proj.PhaseArtifacts.TestPlan[planKey]
+	if !ok {
+		t.Fatal("the plan was not written")
 	}
-
-	mixed := r.plan(t)
-	mixed["bindings"] = bindingsOf(t, mixed)[unbound:]
-	blankExpect(t, bindingsOf(t, mixed)[0])
-	out, err = r.check(t, mixed)
+	p, _, err := methodcheck.DecodeProject(raw)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if n := strings.Count(out, "[TP-BOUND]"); n != 0 {
-		t.Errorf("TP-BOUND lines survive next to another finding:\n%s", out)
+	form, err := testplan.Form(p, planKey)
+	if err != nil {
+		t.Fatal(err)
 	}
-	if n := strings.Count(out, "5 scenarios have no binding yet (listed once the findings above are fixed)"); n != 1 {
-		t.Errorf("want exactly one summary line, got %d:\n%s", n, out)
+	if rec.Contract != planKey || rec.FormDigest != form.Digest || rec.FormDigest != plan["formDigest"] {
+		t.Errorf("stored contract %q digest %q, want %q and the form's %q", rec.Contract, rec.FormDigest, planKey, form.Digest)
 	}
-	if !strings.Contains(out, "[TP-EXPECT") {
-		t.Errorf("the other finding is missing:\n%s", out)
+	want := holesOf(t, plan)
+	if got := slices.Sorted(maps.Keys(rec.Holes)); !slices.Equal(got, slices.Sorted(maps.Keys(want))) {
+		t.Fatalf("stored holes %v, want %v", got, slices.Sorted(maps.Keys(want)))
 	}
-	if bytes.Contains([]byte(out), []byte("no binding for scenario")) {
-		t.Errorf("a per-scenario unbound line survives:\n%s", out)
+	for id, f := range rec.Holes {
+		b, err := projectstate.MarshalFill(f)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var got any
+		if err := json.Unmarshal(b, &got); err != nil {
+			t.Fatal(err)
+		}
+		if !reflect.DeepEqual(got, want[id]) {
+			t.Errorf("hole %s stored as %s, want %v", id, b, want[id])
+		}
+	}
+}
+
+// TP-KEY is unrepresentable: a plan is filed only under a serviceContracts key, exactly, so the
+// component's slot-5 id (which once resolved to its key) is refused before anything is judged, by
+// the check and the record alike.
+func TestRecordPhaseArtifact_KeyMustBeContract(t *testing.T) {
+	r := newPlanRig(t)
+	r.as(t)
+	id := conformanceComponentOf(t, r.birth, planKey).ID
+	if id == planKey {
+		t.Fatal("the fixture's id equals its key: the case proves nothing")
+	}
+	err := r.s.recordPhaseArtifact(id, map[string]any{"testPlan": r.plan(t)})
+	if err == nil || !strings.Contains(err.Error(), "no serviceContracts key") || !strings.Contains(err.Error(), planKey) {
+		t.Fatalf("a plan under the component id must be refused naming the keys, got %v", err)
+	}
+	b, _ := json.Marshal(r.plan(t))
+	if _, err := r.s.checkTestPlan(checkTestPlanInput{Contract: id, Fill: b}); err == nil || !strings.Contains(err.Error(), "no serviceContracts key") {
+		t.Fatalf("the check must refuse the same key, got %v", err)
+	}
+	proj, _, rerr := r.s.readProject()
+	if rerr != nil {
+		t.Fatal(rerr)
+	}
+	if proj.PhaseArtifacts != nil && len(proj.PhaseArtifacts.TestPlan) > 0 {
+		t.Errorf("a plan was written: %v", slices.Sorted(maps.Keys(proj.PhaseArtifacts.TestPlan)))
 	}
 }
 
 // Check and record share Tier 1 and projectmodel.Load too, and this case leaves admission to the
 // real generators (no stub): the same appgen.json the generators cannot parse refuses the plan in
-// both, and a clean module admits it in both. (A plan-caused testgen refusal needs a plan the Method
-// rules pass and testgen cannot emit; none is known, so the cause is the module's config.)
+// both, and a clean module admits it in both.
 func TestCheckTestPlan_SameVerdictAsRecord_RealAdmission(t *testing.T) {
 	for _, c := range []struct {
 		name    string
@@ -299,9 +458,8 @@ func TestCheckTestPlan_SameVerdictAsRecord_RealAdmission(t *testing.T) {
 }
 
 // When the checkout already carries an Error elsewhere in the document (here a methodcheck design
-// rule over the System), a clean plan still passes and records: a plan's write is held only to the
-// findings located in that plan (SPEC §5.1), and the check and the record agree on it. Before S5
-// the record's whole-document gate refused it and the check named the existing Errors.
+// rule over the System), a clean fill still passes and records: a plan's write is held only to the
+// findings located in that plan (SPEC §5.1), and the check and the record agree on it.
 func TestCheckTestPlan_ErrorsElsewhereDoNotBlockThePlan(t *testing.T) {
 	r := newPlanRig(t)
 	r.as(t)
@@ -331,22 +489,11 @@ func TestCheckTestPlan_ErrorsElsewhereDoNotBlockThePlan(t *testing.T) {
 	}
 }
 
-// The record's own component may be the slot-5 id while mapKey is the contract key: what must agree
-// is the key each resolves to, and a refusal names both.
-func TestCheckTestPlan_ComponentResolvesThroughTheKey(t *testing.T) {
-	r := newPlanRig(t)
-	r.as(t)
-	plan := r.plan(t)
-	plan["component"] = conformanceComponentOf(t, r.birth, planKey).ID
-	if plan["component"] == planKey {
-		t.Fatal("the fixture's id equals its key: the case proves nothing")
-	}
-	if out, err := r.check(t, plan); err != nil || !strings.HasPrefix(out, "No findings") {
-		t.Fatalf("an id spelling of the same component must pass: %q, %v", out, err)
-	}
-	plan["component"] = "todoListAccess"
-	_, err := r.check(t, plan)
-	if err == nil || !strings.Contains(err.Error(), `plan.component "todoListAccess" resolves to "todoListAccess", mapKey to "`+planKey+`"`) {
-		t.Fatalf("want both resolved keys named, got %v", err)
-	}
+// uiDesignOrder is the order the fixture's UI designs are recordable in, one record at a time: the web
+// app's first. Recorded before it, the MCP App's design is refused by the whole-document gate for
+// DISC-E/no-kill on every todoMcpApp op.
+func uiDesignOrder(fx conformanceFixtureDoc) []string {
+	keys := slices.Sorted(maps.Keys(fx.PhaseArtifacts.UIDesign))
+	slices.Reverse(keys)
+	return keys
 }

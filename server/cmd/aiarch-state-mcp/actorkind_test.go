@@ -1,7 +1,7 @@
 package main
 
 // actorkind_test.go — the app-side schema mirror of methodcheck's Actor.Kind and
-// TestPrincipal.OnBehalfOf (FPC plan 2, Task 2.13c decision 3, GC-5). The $defs the app
+// Principal.OnBehalfOf (FPC plan 2, Task 2.13c decision 3, GC-5). The $defs the app
 // carries for projectStateAccess are what an agent's recordTestPlan / use-case drafts are
 // validated against, so they must say what methodcheck decodes: a closed actor kind and an
 // optional delegation subject on a test principal.
@@ -23,13 +23,18 @@ func ownDefSchema(t *testing.T, def string) *jsonschema.Resolved {
 	if err != nil {
 		t.Fatal(err)
 	}
-	var anyProject projectstate.ProjectID
-	proj, _, err := projectstate.DecodeProjectJSON(raw, anyProject)
-	if err != nil {
+	// The $defs are read off the document itself, not through the codec: a schema check needs no
+	// decodable plan.
+	var doc struct {
+		ServiceContracts map[string]struct {
+			Defs map[string]json.RawMessage `json:"$defs"`
+		} `json:"serviceContracts"`
+	}
+	if err := json.Unmarshal(raw, &doc); err != nil {
 		t.Fatal(err)
 	}
 	defs := map[string]*jsonschema.Schema{}
-	for name, d := range proj.ServiceContracts["projectStateAccess"].Defs {
+	for name, d := range doc.ServiceContracts["projectStateAccess"].Defs {
 		var s jsonschema.Schema
 		if err := json.Unmarshal(d, &s); err != nil {
 			t.Fatalf("$defs.%s is not a JSON Schema: %v", name, err)
@@ -44,8 +49,8 @@ func ownDefSchema(t *testing.T, def string) *jsonschema.Resolved {
 	return resolved
 }
 
-func TestTestPrincipal_OnBehalfOfRoundTrips(t *testing.T) {
-	var pr projectstate.TestPrincipal
+func TestPrincipal_OnBehalfOfRoundTrips(t *testing.T) {
+	var pr projectstate.Principal
 	if err := json.Unmarshal([]byte(`{"subject":"agent-1","roles":["architect"],"onBehalfOf":"alice"}`), &pr); err != nil {
 		t.Fatal(err)
 	}
@@ -64,28 +69,28 @@ func TestTestPrincipal_OnBehalfOfRoundTrips(t *testing.T) {
 		t.Fatalf("marshalled principal = %s, want onBehalfOf alice", out)
 	}
 	// Absent stays absent: a human principal carries no delegation claim.
-	out, _ = json.Marshal(projectstate.TestPrincipal{Subject: "alice", Roles: []string{}})
+	out, _ = json.Marshal(projectstate.Principal{Subject: "alice", Roles: []string{}})
 	if json.Valid(out) && string(out) != `{"subject":"alice","roles":[]}` {
 		t.Fatalf("a principal with no delegation marshals %s", out)
 	}
 
-	schema := ownDefSchema(t, "TestPrincipal")
+	schema := ownDefSchema(t, "Principal")
 	if !validates(t, schema, `{"subject":"agent-1","roles":[],"onBehalfOf":"alice"}`) {
-		t.Error("TestPrincipal schema refuses onBehalfOf")
+		t.Error("Principal schema refuses onBehalfOf")
 	}
 	if !validates(t, schema, `{"subject":"alice","roles":[]}`) {
-		t.Error("TestPrincipal schema must keep onBehalfOf optional")
+		t.Error("Principal schema must keep onBehalfOf optional")
 	}
 	if validates(t, schema, `{"subject":"agent-1","roles":[],"onBehalfOf":7}`) {
-		t.Error("TestPrincipal schema accepts a non-string onBehalfOf")
+		t.Error("Principal schema accepts a non-string onBehalfOf")
 	}
 }
 
 // A delegated agent's intents are what the delegating human lets it do (FPC plan 3, Task 3.0): the
 // scenario host writes them into the agent's Claims["delegations"] grant, and a grant with no
 // intents has no reach. The app's $defs mirror must carry them, or the codec drops the field.
-func TestTestPrincipal_IntentsRoundTrips(t *testing.T) {
-	var pr projectstate.TestPrincipal
+func TestPrincipal_IntentsRoundTrips(t *testing.T) {
+	var pr projectstate.Principal
 	if err := json.Unmarshal([]byte(`{"subject":"agent-1","roles":["agent"],"onBehalfOf":"alice","intents":["read","add"]}`), &pr); err != nil {
 		t.Fatal(err)
 	}
@@ -103,18 +108,18 @@ func TestTestPrincipal_IntentsRoundTrips(t *testing.T) {
 		t.Fatalf("marshalled principal = %s, want both intents (%v)", out, err)
 	}
 
-	schema := ownDefSchema(t, "TestPrincipal")
+	schema := ownDefSchema(t, "Principal")
 	if !validates(t, schema, `{"subject":"agent-1","roles":[],"onBehalfOf":"alice","intents":["read"]}`) {
-		t.Error("TestPrincipal schema refuses intents")
+		t.Error("Principal schema refuses intents")
 	}
 	if !validates(t, schema, `{"subject":"agent-1","roles":[],"onBehalfOf":"alice"}`) {
-		t.Error("TestPrincipal schema must keep intents optional")
+		t.Error("Principal schema must keep intents optional")
 	}
 	if validates(t, schema, `{"subject":"agent-1","roles":[],"onBehalfOf":"alice","intents":"read"}`) {
-		t.Error("TestPrincipal schema accepts intents that are not a list")
+		t.Error("Principal schema accepts intents that are not a list")
 	}
 	if validates(t, schema, `{"subject":"agent-1","roles":[],"onBehalfOf":"alice","intents":[7]}`) {
-		t.Error("TestPrincipal schema accepts a non-string intent")
+		t.Error("Principal schema accepts a non-string intent")
 	}
 }
 

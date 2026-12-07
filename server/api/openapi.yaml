@@ -1544,6 +1544,96 @@ components:
                 - ordinal
                 - section
             type: object
+        DeliveryLoweredCallView:
+            additionalProperties: false
+            description: 'One setup call: a free one of the fill, or a Precondition''s mint.'
+            properties:
+                as:
+                    type: string
+                component:
+                    type: string
+                expect:
+                    $ref: '#/components/schemas/DeliveryExpectView'
+                inputs:
+                    items:
+                        $ref: '#/components/schemas/DeliveryTestArgView'
+                    type:
+                        - "null"
+                        - array
+                operation:
+                    type: string
+            required:
+                - component
+                - operation
+                - as
+                - inputs
+                - expect
+            type: object
+        DeliveryLoweredScenarioView:
+            additionalProperties: false
+            description: 'A scenario''s plan as the generator lowers it (testgen.Lower over the plan form and the recorded fill): the setup calls, the environment steps, and each step''s inputs, expected outcome and probes; a platform-derived skip when the scenario does not run.'
+            properties:
+                env:
+                    items:
+                        type: string
+                    type:
+                        - "null"
+                        - array
+                setup:
+                    items:
+                        $ref: '#/components/schemas/DeliveryLoweredCallView'
+                    type:
+                        - "null"
+                        - array
+                skip:
+                    $ref: '#/components/schemas/DeliverySkipReasonView'
+                    type:
+                        - "null"
+                steps:
+                    items:
+                        $ref: '#/components/schemas/DeliveryLoweredStepView'
+                    type:
+                        - "null"
+                        - array
+            required:
+                - setup
+                - env
+                - steps
+            type: object
+        DeliveryLoweredStepView:
+            additionalProperties: false
+            description: One step of a lowered scenario.
+            properties:
+                expect:
+                    $ref: '#/components/schemas/DeliveryExpectView'
+                    description: 'Absent on a browser step: the page shows, it never returns.'
+                    type:
+                        - "null"
+                inputs:
+                    items:
+                        $ref: '#/components/schemas/DeliveryTestArgView'
+                    type:
+                        - "null"
+                        - array
+                operation:
+                    type: string
+                principal:
+                    type: string
+                probes:
+                    items:
+                        $ref: '#/components/schemas/DeliveryProbeView'
+                    type:
+                        - "null"
+                        - array
+                seq:
+                    type: integer
+            required:
+                - seq
+                - operation
+                - principal
+                - inputs
+                - probes
+            type: object
         DeliveryNoteComment:
             additionalProperties: false
             properties:
@@ -2541,25 +2631,6 @@ components:
                 - SDPCommit
                 - SDPRejectAll
             x-go-base: int
-        DeliveryScenarioBindingView:
-            additionalProperties: false
-            properties:
-                scenario:
-                    type: string
-                skip:
-                    $ref: '#/components/schemas/DeliverySkipReasonView'
-                    type:
-                        - "null"
-                steps:
-                    items:
-                        $ref: '#/components/schemas/DeliveryStepBindingView'
-                    type:
-                        - "null"
-                        - array
-            required:
-                - scenario
-                - steps
-            type: object
         DeliveryScenarioGuardView:
             additionalProperties: false
             properties:
@@ -2646,12 +2717,8 @@ components:
             type: object
         DeliveryScenarioView:
             additionalProperties: false
-            description: 'One deterministic scenario projected onto a component (framework-go/scenario.ForComponent): the stimuli into it, the replies each actor stimulus is answered with, and the committed binding for it when the test plan has one.'
+            description: 'One deterministic scenario projected onto a component (framework-go/scenario.ForComponent): the stimuli into it, the replies each actor stimulus is answered with, and, when the test plan has a fill, the scenario as the generator lowers it.'
             properties:
-                binding:
-                    $ref: '#/components/schemas/DeliveryScenarioBindingView'
-                    type:
-                        - "null"
                 guards:
                     items:
                         $ref: '#/components/schemas/DeliveryScenarioGuardView'
@@ -2660,6 +2727,10 @@ components:
                         - array
                 id:
                     type: string
+                lowered:
+                    $ref: '#/components/schemas/DeliveryLoweredScenarioView'
+                    type:
+                        - "null"
                 path:
                     items:
                         type: string
@@ -2784,44 +2855,6 @@ components:
             required:
                 - projectId
                 - version
-            type: object
-        DeliveryStepBindingView:
-            additionalProperties: false
-            properties:
-                expect:
-                    $ref: '#/components/schemas/DeliveryExpectView'
-                hook:
-                    type: boolean
-                inputs:
-                    items:
-                        $ref: '#/components/schemas/DeliveryTestArgView'
-                    type:
-                        - "null"
-                        - array
-                operation:
-                    type: string
-                probes:
-                    items:
-                        $ref: '#/components/schemas/DeliveryProbeView'
-                    type:
-                        - "null"
-                        - array
-                seq:
-                    type: integer
-                unobservable:
-                    items:
-                        type: string
-                    type:
-                        - "null"
-                        - array
-            required:
-                - seq
-                - operation
-                - inputs
-                - expect
-                - probes
-                - unobservable
-                - hook
             type: object
         DeliverySubagentSpan:
             additionalProperties: false
@@ -3037,6 +3070,14 @@ components:
                     type: string
                 dir:
                     type: string
+                ruleIds:
+                    description: 'Exact rule ids the check keeps (an id is kept iff it equals one of these or starts with one of rulePrefixes): the plan families OBS, PRE, RUNAS, DISC, VALUE, STALE, which a prefix would confuse with their design twins (OBS-E, ...).'
+                    items:
+                        type: string
+                    type:
+                        - "null"
+                        - array
+                    x-go-name: RuleIDs
                 rulePrefixes:
                     items:
                         type: string

@@ -180,9 +180,7 @@ func TestTaskSpecForATPIsStateOnlyWithATPRules(t *testing.T) {
 		if c.Kind == projectstate.CheckKindAdmission {
 			continue
 		}
-		if !slices.Equal(c.Source.RulePrefixes, []string{"ATP-", "TP-"}) {
-			t.Errorf("rule prefixes = %v, want ATP- and TP-", c.Source.RulePrefixes)
-		}
+		assertPlanFamilies(t, c, nil)
 	}
 	if !strings.Contains(s.Prompt.Text, "N-ATP") {
 		t.Errorf("the prompt must be rendered with the activity id as its one argument, got %.200q", s.Prompt.Text)

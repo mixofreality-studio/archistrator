@@ -18,14 +18,14 @@ import (
 func TestWaiver_DowngradesNamedRuleUntilExpiry(t *testing.T) {
 	proj := minimalProject()
 	proj.RuleWaivers = []projectstate.RuleWaiver{
-		{Rule: "TP-PROBE", Reason: "ruling 8: own-project rebinding scheduled", Expires: "2026-12-31"},
-		{Rule: "TP-STATE", Reason: "no expiry given", Expires: "someday"},
+		{Rule: "OBS", Reason: "ruling 8: own-project rebinding scheduled", Expires: "2026-12-31"},
+		{Rule: "PRE", Reason: "no expiry given", Expires: "someday"},
 	}
 	findings := func() []methodcheck.Finding {
 		return []methodcheck.Finding{
-			{RuleID: "TP-PROBE", Severity: methodcheck.SeverityError, Message: "probe"},
-			{RuleID: "TP-STATE", Severity: methodcheck.SeverityError, Message: "state"},
-			{RuleID: "TP-HOOK", Severity: methodcheck.SeverityError, Message: "hook"},
+			{RuleID: "OBS", Severity: methodcheck.SeverityError, Message: "probe"},
+			{RuleID: "PRE", Severity: methodcheck.SeverityError, Message: "state"},
+			{RuleID: "DISC", Severity: methodcheck.SeverityError, Message: "hook"},
 		}
 	}
 	at := func(day string) func() time.Time {

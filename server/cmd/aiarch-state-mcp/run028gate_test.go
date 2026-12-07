@@ -1,8 +1,8 @@
 package main
 
-// run028gate_test.go pins ISS-028-2: a state-recording task's prefix-scoped rule check (rule:tp,
-// rule:atp) agrees with the state write gate. The RUN-028 System carries 8
-// UC-OUTCOME-AT-ASKING-SURFACE Errors outside ATP-/TP-; the check passed while every
+// run028gate_test.go pins ISS-028-2: a state-recording task's scoped rule check (rule:tp,
+// rule:atp, by the plan families' ids) agrees with the state write gate. The RUN-028 System carries 8
+// UC-OUTCOME-AT-ASKING-SURFACE Errors outside the plan families; the check passed while every
 // recordPhaseArtifact of the acceptance plan was refused for them.
 
 import (
@@ -21,7 +21,7 @@ import (
 func atpCheck() review.SpecCheck {
 	return review.SpecCheck{
 		ID: "rule:atp", Kind: "rule", TimeoutSec: 60,
-		Source: review.SpecCheckSource{RulePrefixes: []string{"ATP-", "TP-"}},
+		Source: review.SpecCheckSource{RuleIDs: []string{"OBS", "PRE", "RUNAS", "DISC", "VALUE", "STALE"}},
 	}
 }
 
@@ -62,9 +62,7 @@ func TestRun028RuleATPAgreesWithTheWriteGate(t *testing.T) {
 	// The write is refused, naming the rule.
 	s, _ := seedProject(t, proj, jobModeConstruct, 0)
 	s.ActivityID = "N-ATP"
-	werr := s.recordPhaseArtifact("acceptance", map[string]any{
-		"acceptancePlan": map[string]any{"principals": map[string]any{}, "bindings": []any{}},
-	})
+	werr := s.recordPhaseArtifact("acceptance", map[string]any{"acceptancePlan": formSkeleton(t, s, "acceptance")})
 	if werr == nil || !strings.Contains(werr.Error(), "UC-OUTCOME-AT-ASKING-SURFACE") {
 		t.Fatalf("the write must be refused naming UC-OUTCOME-AT-ASKING-SURFACE, got: %v", werr)
 	}

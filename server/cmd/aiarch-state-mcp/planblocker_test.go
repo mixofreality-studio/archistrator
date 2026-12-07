@@ -13,10 +13,13 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/mixofreality-studio/archistrator-platform/framework-go-conformance"
+	"github.com/mixofreality-studio/archistrator-platform/framework-go/methodcheck"
 	"github.com/mixofreality-studio/archistrator-platform/framework-go/testplan"
 	"github.com/mixofreality-studio/archistrator-platform/framework-go/validate"
 	methodassets "github.com/mixofreality-studio/archistrator-platform/method-assets"
 
+	"github.com/mixofreality-studio/archistrator/server/internal/engine/review"
 	"github.com/mixofreality-studio/archistrator/server/internal/resourceaccess/agenticjob"
 	"github.com/mixofreality-studio/archistrator/server/internal/resourceaccess/projectstate"
 )
@@ -147,9 +150,9 @@ func TestReportPlanBlocker_RefusedWhilePlanOwnedFindingExists(t *testing.T) {
 	if err != nil || len(got) != 1 || got[0].Ref != busObsERef {
 		t.Fatalf("the design finding alone must be admitted once, got %v, %v", got, err)
 	}
-	// A warning (STALE-EXTRA) is the plan's but blocks nothing, so it does not refuse the report; naming
+	// A warning (STALE/extra) is the plan's but blocks nothing, so it does not refuse the report; naming
 	// one does.
-	warn := projectstate.BlockerCandidate{Ref: "STALE-EXTRA@hole x", Owner: testplan.ThisPlan{}, InScope: true}
+	warn := projectstate.BlockerCandidate{Ref: "STALE/extra@hole x", Owner: testplan.ThisPlan{}, InScope: true}
 	if _, err := projectstate.AdmitBlockerRefs([]projectstate.BlockerCandidate{warn, run[0]}, []string{busObsERef}, own, reporterKey); err != nil {
 		t.Errorf("a plan-owned warning refused the report: %v", err)
 	}
@@ -264,16 +267,16 @@ func assertBusBlocker(t *testing.T, r planRig, revision string) {
 	}
 }
 
-// S5: every methodcheck TP-* finding located in the offered plan is the plan's own, so a plan with
-// one is refused (naming it), however true the design findings it names are.
-func TestReportPlanBlocker_RefusedWhileTPFindingExists(t *testing.T) {
+// A finding the plan gate locates in the offered fill is the plan's own, so a fill with one is refused
+// (naming it), however true the design findings it names are.
+func TestReportPlanBlocker_RefusedWhilePlanFindingExists(t *testing.T) {
 	r := blockedRig(t, "C-list-manager:stp:4")
 	assertBusObsE(t, r)
 	bad := r.ownPlan(t)
-	blankExpect(t, bindingsOf(t, bad)[0])
+	blankReturns(t, bad, returnsHoles(t, bad)[0])
 	_, err := r.report(t, bad, busObsERef)
-	if err == nil || !strings.Contains(err.Error(), "finding(s) of its own") || !strings.Contains(err.Error(), "TP-EXPECT") {
-		t.Fatalf("a plan with a TP-EXPECT finding must be refused naming it, got %v", err)
+	if err == nil || !strings.Contains(err.Error(), "finding(s) of its own") || !strings.Contains(err.Error(), "VALUE/empty-returns") {
+		t.Fatalf("a fill with a VALUE finding must be refused naming it, got %v", err)
 	}
 	if got := r.blockers(t); len(got) != 0 {
 		t.Errorf("a refused report wrote %d blocker(s)", len(got))
@@ -460,8 +463,7 @@ func TestReportPlanDefect_RefusedFromStp(t *testing.T) {
 			t.Fatal("the stp declares no send-back route: the case proves nothing")
 		}
 	}
-	scenario := bindingsOf(t, r.plan(t))[0].(map[string]any)["scenario"].(string)
-	in := reportPlanDefectInput{Contract: planKey, Scenarios: []string{scenario}, Reason: "the binding contradicts the contract"}
+	in := reportPlanDefectInput{Contract: planKey, Holes: returnsHoles(t, r.plan(t))[:1], Rationale: "the expected result contradicts the contract"}
 	if err := r.s.reportPlanDefect(in); err == nil || !strings.Contains(err.Error(), `no test plan for task "stp" to send back to`) {
 		t.Fatalf("reportPlanDefect from the stp must be refused, got %v", err)
 	}
@@ -479,5 +481,150 @@ func TestReportPlanDefect_RefusedFromStp(t *testing.T) {
 				t.Errorf("ReopensTestPlan(%s) = %v, want %v", tc.task, !tc.want, tc.want)
 			}
 		}
+	}
+}
+
+// Integration's allegation names HoleIDs of the committed fill: an unknown hole is refused and nothing
+// is written; a known one is recorded with the scenario it belongs to (what the attempt's run must
+// fail) and a baseline digest per answer, keyed by contract and hole.
+func TestReportPlanDefect_NamesHoleIDs(t *testing.T) {
+	r := blockedRigAs(t, "C-list-ruling-engine:stp:6", planKey)
+	if err := r.record(r.plan(t)); err != nil {
+		t.Fatal(err)
+	}
+	r.s.TaskID = "integration"
+	const revision = "C-list-ruling-engine:integration:2"
+	t.Setenv(envRevision, revision)
+	hole := returnsHoles(t, r.plan(t))[0]
+	assertUnknownHolesRefused(t, r, hole)
+	if err := r.s.reportPlanDefect(reportPlanDefectInput{Contract: planKey, Holes: []string{hole}, Rationale: "clause 2 refuses a blank title"}); err != nil {
+		t.Fatal(err)
+	}
+	proj, _, err := r.s.readProject()
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := proj.TestingState.PlanDefects
+	scn, _, _ := strings.Cut(hole, "/")
+	if len(got) != 1 || !reflect.DeepEqual(got[0].Holes, []string{hole}) || !reflect.DeepEqual(got[0].Scenarios, []string{scn}) ||
+		got[0].Revision != revision || got[0].Reason != "clause 2 refuses a blank title" {
+		t.Fatalf("the report = %+v", got)
+	}
+	if got[0].Baseline[planKey+":"+hole] == "" || len(got[0].Baseline) < len(holesOf(t, r.plan(t))) {
+		t.Errorf("the baseline digests %d answers and none for %s: %v", len(got[0].Baseline), hole, got[0].Baseline[planKey+":"+hole])
+	}
+}
+
+// assertUnknownHolesRefused: a hole the committed fill does not answer (an unknown scenario's, a
+// misspelt one, a principal of an actor the plan has none for) and an empty list are refused, and a
+// refused report writes nothing.
+func assertUnknownHolesRefused(t *testing.T, r planRig, hole string) {
+	t.Helper()
+	for _, bad := range [][]string{{"no-such-scenario/s1/expect"}, {hole, hole + "x"}, {"principal/team-member"}} {
+		err := r.s.reportPlanDefect(reportPlanDefectInput{Contract: planKey, Holes: bad, Rationale: "the answer contradicts the contract"})
+		if err == nil || !strings.Contains(err.Error(), "no hole") {
+			t.Errorf("holes %v must be refused as unknown, got %v", bad, err)
+		}
+	}
+	if err := r.s.reportPlanDefect(reportPlanDefectInput{Contract: planKey, Rationale: "r"}); err == nil {
+		t.Error("a report naming no hole must be refused")
+	}
+	proj, _, err := r.s.readProject()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if proj.TestingState != nil && len(proj.TestingState.PlanDefects) != 0 {
+		t.Fatalf("a refused report wrote %d defect(s)", len(proj.TestingState.PlanDefects))
+	}
+}
+
+// Under rule:tp:<c> the plan families are kept by exact id: OBS is in scope, its design twins
+// (OBS-E, PRE-E, RUNAS-E, DISC-E) are not, which a prefix match would admit.
+func TestRuleInScope_ExactIdsDoNotAdmitDesignTwins(t *testing.T) {
+	contract := planKey
+	c := review.SpecCheck{ID: "rule:tp:" + contract, Kind: "rule", Source: review.SpecCheckSource{
+		RuleIDs: []string{"OBS", "PRE", "RUNAS", "DISC", "VALUE", "STALE"}, Contract: &contract,
+	}}
+	scope := scopeOf(c)
+	if _, ok := scope.(planScope); !ok {
+		t.Fatalf("rule:tp:%s judges scope %T, want its plan", contract, scope)
+	}
+	for id, want := range map[string]bool{
+		"OBS": true, "PRE": true, "RUNAS": true, "DISC": true, "VALUE": true, "STALE": true,
+		"OBS-E": false, "PRE-E": false, "RUNAS-E": false, "DISC-E": false, "VALUE-X": false, "CONTRACT-OP": false,
+	} {
+		if got := ruleInScope(id, 0, false, c.Source.RuleIDs, c.Source.RulePrefixes); got != want {
+			t.Errorf("ruleInScope(%s) = %v, want %v", id, got, want)
+		}
+		f := methodcheck.Finding{RuleID: methodcheck.RuleID(id), Severity: methodcheck.SeverityError}
+		if got := findingInScope(f, scope, 0, false, c.Source); got != want {
+			t.Errorf("findingInScope(%s) = %v, want %v", id, got, want)
+		}
+	}
+	// A prefix still admits by prefix, and an id list and a prefix list together admit either.
+	if !ruleInScope("CONTRACT-OP", 0, false, []string{"OBS"}, []string{"CONTRACT-"}) || ruleInScope("OBS-E", 0, false, []string{"OBS"}, []string{"CONTRACT-"}) {
+		t.Error("ids and prefixes together must admit exactly an id or a prefix match")
+	}
+}
+
+// A waiver is the project's exception to its own design: it never waives a finding the platform owns.
+// A VALUE waiver downgrades the plan's own VALUE Error, but not VALUE/emit (a generator gap) nor the
+// OBS/no-host Warning (an acceptance host gap) under an OBS waiver.
+func TestApplyRuleWaivers_NeverWaivesAPlatformFinding(t *testing.T) {
+	emit := testplan.EmitFinding("add-a-todo-P1/s1/expect", "the generator cannot emit it")
+	r := newPlanRig(t)
+	r.as(t)
+	bad := r.plan(t)
+	blankReturns(t, bad, returnsHoles(t, bad)[0])
+	_, raw, err := r.s.readProject()
+	if err != nil {
+		t.Fatal(err)
+	}
+	p, _, err := methodcheck.DecodeProject(raw)
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, _ := json.Marshal(bad)
+	own := testplan.Check(p, planKey, b, testplan.CheckOptions{})
+	if len(own) == 0 {
+		t.Fatal("the blanked returns raised no finding: the case proves nothing")
+	}
+	var noHost *testplan.Finding
+	fixture, err := conformance.Fixture("todomvc")
+	if err != nil {
+		t.Fatal(err)
+	}
+	res, err := validate.Run(fixture, validateOptions())
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i := range res.Plan {
+		if res.Plan[i].Code == "OBS/no-host" {
+			noHost = &res.Plan[i]
+			break
+		}
+	}
+	if noHost == nil {
+		t.Fatal("the todomvc acceptance plan carries no OBS/no-host: the case proves nothing")
+	}
+	typed := []*testplan.Finding{&emit, &own[0], noHost}
+	findings := []methodcheck.Finding{emit.ToMethodcheck(), own[0].ToMethodcheck(), noHost.ToMethodcheck()}
+	waivers := []projectstate.RuleWaiver{
+		{Rule: "VALUE", Expires: "2099-12-31", Reason: "test"},
+		{Rule: "OBS", Expires: "2099-12-31", Reason: "test"},
+	}
+	out := projectstate.ApplyRuleWaivers(waivers, waiverToday(), findings, typed)
+	if out[0].Severity != methodcheck.SeverityError || strings.Contains(out[0].Message, "downgraded") {
+		t.Errorf("VALUE/emit was waived: %+v", out[0])
+	}
+	if out[1].Severity != methodcheck.SeverityWarning || !strings.Contains(out[1].Message, "waived until") {
+		t.Errorf("the plan's own VALUE Error was not waived: %+v", out[1])
+	}
+	if strings.Contains(out[2].Message, "downgraded") {
+		t.Errorf("OBS/no-host was waived: %+v", out[2])
+	}
+	// Without the typed index nothing is known to be the platform's, as for a methodcheck finding.
+	if plain := projectstate.ApplyRuleWaivers(waivers, waiverToday(), findings[:1], nil); plain[0].Severity != methodcheck.SeverityWarning {
+		t.Errorf("an untyped VALUE Error was not waived: %+v", plain[0])
 	}
 }

@@ -16,6 +16,7 @@ import (
 	"go.temporal.io/sdk/temporal"
 	"go.temporal.io/sdk/workflow"
 
+	"github.com/mixofreality-studio/archistrator-platform/framework-go-app-generator/testgen"
 	fweng "github.com/mixofreality-studio/archistrator-platform/framework-go/engine"
 	fwmanager "github.com/mixofreality-studio/archistrator-platform/framework-go/manager"
 	"github.com/mixofreality-studio/archistrator-platform/framework-go/testplan"
@@ -8169,7 +8170,7 @@ func (wf *csWorkflows) judgePlanDefectReport(
 	if found {
 		judged = &run
 	}
-	current, err := projectstate.PlanBindingDigests(&proj, reportedContracts(reports))
+	current, err := projectstate.PlanHoleDigests(&proj, reportedContracts(reports))
 	if err != nil {
 		obs.Diagnostic += " (the plan defect report was refused: " + err.Error() + ")"
 		return obs
@@ -8248,9 +8249,9 @@ func reportedContracts(reports []projectstate.PlanDefectReport) []string {
 // planDefectNote is the steer the plan is sent back with: a claim to check, not evidence.
 func planDefectNote(reports []projectstate.PlanDefectReport) string {
 	var b strings.Builder
-	b.WriteString("Integration reports plan defects. Treat each as a claim to check against the contract and use case; a binding that follows from them stands.")
+	b.WriteString("Integration reports plan defects. Treat each as a claim to check against the contract and use case; an answer that follows from them stands.")
 	for _, r := range reports {
-		fmt.Fprintf(&b, " %s [%s]: %s", r.Contract, strings.Join(r.Scenarios, ", "), r.Reason)
+		fmt.Fprintf(&b, " %s holes [%s]: %s", r.Contract, strings.Join(r.Holes, ", "), r.Reason)
 	}
 	return b.String()
 }
@@ -8354,7 +8355,7 @@ func (wf *csWorkflows) openPlanDefectRound(
 	return nil
 }
 
-// replanGateHeld holds the plan's gate on a re-plan that changed a binding the report did not
+// replanGateHeld holds the plan's gate on a re-plan that changed an answer the report did not
 // name, or that has no baseline to be compared with, landing the hold on the round the way the
 // testing gate does. Only a gate in the wake of a system send-back has anything to compare: it
 // asks the ledger, so a human redraft of the same gate is not held.
@@ -8386,7 +8387,7 @@ func (wf *csWorkflows) replanGateHeld(
 	sent := latestAttemptID(row, lc.Tasks[source].ID)
 	reports, _ := planDefectReportsAt(&proj, string(in.ActivityID), sent)
 	contracts, _ := gateContracts(&proj, in.Activity.ComponentID)
-	current, err := projectstate.PlanBindingDigests(&proj, contracts)
+	current, err := projectstate.PlanHoleDigests(&proj, contracts)
 	if err != nil {
 		return false, err
 	}
@@ -8443,8 +8444,8 @@ func latestAttemptID(row projectstate.ActivityExecution, task string) string {
 	return id
 }
 
-// replanHold returns "" when the re-derived plan changed only what the reports named, else why
-// not. A binding added or dropped counts as changed. No baseline means nothing can be compared,
+// replanHold returns "" when the re-derived plan changed only the holes the reports named, else why
+// not. An answer added or dropped counts as changed. No baseline means nothing can be compared,
 // which holds too.
 func replanHold(reports []projectstate.PlanDefectReport, current map[string]string) string {
 	var baseline map[string]string
@@ -8453,8 +8454,8 @@ func replanHold(reports []projectstate.PlanDefectReport, current map[string]stri
 		if r.Baseline != nil {
 			baseline = r.Baseline
 		}
-		for _, id := range r.Scenarios {
-			named[r.Contract+":"+id] = true
+		for _, h := range r.Holes {
+			named[r.Contract+":"+h] = true
 		}
 	}
 	if baseline == nil {
@@ -8475,7 +8476,7 @@ func replanHold(reports []projectstate.PlanDefectReport, current map[string]stri
 		return ""
 	}
 	slices.Sort(changed)
-	return "this re-plan changed binding(s) the plan defect report did not name: " + strings.Join(changed, ", ")
+	return "this re-plan changed answer(s) the plan defect report did not name: " + strings.Join(changed, ", ")
 }
 
 // ---------------------------------------------------------------------------
@@ -9440,7 +9441,7 @@ func (wf *csWorkflows) readmitPlanBlockersLocal(
 		for _, f := range r.Findings {
 			refs = append(refs, f.Ref)
 		}
-		admitted, err := projectstate.AdmitPlanBlocker(raw, validate.Options{}, componentID, r.Contract, refs)
+		admitted, err := projectstate.AdmitPlanBlocker(raw, validate.Options{Tier1: testgen.Tier1}, componentID, r.Contract, refs)
 		if err != nil {
 			return planBlockerReadmission{Refusal: r.Contract + ": " + err.Error()}, nil
 		}

@@ -46,15 +46,33 @@ const (
 	varTask     = "srs"
 )
 
-// varianceRepo is the project's repo: main carries the todomvc conformance fixture, and the working
-// copy sits on another branch so pushes to main are accepted. runs, when set, are check runs the
-// activity branch holds (the venue records them there), each as {revision, [[checkId, status]...]}.
-func varianceRepo(t *testing.T, runs map[string][][2]string) string {
+// unexecutedTodomvc is the todomvc conformance fixture with no activity run yet: the fixture records
+// every building activity done (so its plans' calls into other components run), and an activity a
+// test walks must not be one that has already exited.
+func unexecutedTodomvc(t *testing.T) []byte {
 	t.Helper()
 	raw, err := conformance.Fixture("todomvc")
 	if err != nil {
 		t.Fatal(err)
 	}
+	var top map[string]json.RawMessage
+	if err := json.Unmarshal(raw, &top); err != nil {
+		t.Fatal(err)
+	}
+	delete(top, "activityExecution")
+	out, err := json.MarshalIndent(top, "", "  ")
+	if err != nil {
+		t.Fatal(err)
+	}
+	return out
+}
+
+// varianceRepo is the project's repo: main carries the todomvc conformance fixture, and the working
+// copy sits on another branch so pushes to main are accepted. runs, when set, are check runs the
+// activity branch holds (the venue records them there), each as {revision, [[checkId, status]...]}.
+func varianceRepo(t *testing.T, runs map[string][][2]string) string {
+	t.Helper()
+	raw := unexecutedTodomvc(t)
 	dir := filepath.Join(t.TempDir(), "variance")
 	if err := os.MkdirAll(filepath.Join(dir, ".aiarch", "state"), 0o755); err != nil {
 		t.Fatal(err)
@@ -90,8 +108,8 @@ func varianceRepo(t *testing.T, runs map[string][][2]string) string {
 				"specHash": "h", "artifact": "a", "results": rs,
 			})
 		}
-		top["testingState"], err = json.Marshal(map[string]any{"checkRuns": recorded})
-		if err != nil {
+		var err error
+		if top["testingState"], err = json.Marshal(map[string]any{"checkRuns": recorded}); err != nil {
 			t.Fatal(err)
 		}
 		out, err := json.MarshalIndent(top, "", "  ")

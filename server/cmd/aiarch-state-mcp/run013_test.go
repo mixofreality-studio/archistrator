@@ -12,6 +12,7 @@ package main
 
 import (
 	"encoding/json"
+	"github.com/mixofreality-studio/archistrator-platform/framework-go-conformance"
 	"os"
 	"path/filepath"
 	"strings"
@@ -130,10 +131,13 @@ func lenientRecords(t *testing.T) map[string]lenientRecord {
 func TestRecordPhaseArtifactRefusesArchivedLenientPayloads(t *testing.T) {
 	recs := lenientRecords(t)
 	for name, wantKey := range map[string]string{
-		"run012IntegrationNoteSummary":  "summary",
-		"run012IntegrationNoteMarkdown": "markdown",
-		"run012TestPlanScenarios":       "scenarios",
-		"run008SrsSections":             "callers",
+		"run012IntegrationNoteSummary":  `"summary"`,
+		"run012IntegrationNoteMarkdown": `"markdown"`,
+		// RUN-013's state records no todoListAccess contract: a plan has nothing to be filed under
+		// before its contract is (the stray key is named by the plan gate once it is:
+		// TestGateTestPlanRecordRefusesAnUnknownField).
+		"run012TestPlanScenarios": "no serviceContracts key",
+		"run008SrsSections":       `"callers"`,
 	} {
 		t.Run(name, func(t *testing.T) {
 			rec, ok := recs[name]
@@ -142,11 +146,8 @@ func TestRecordPhaseArtifactRefusesArchivedLenientPayloads(t *testing.T) {
 			}
 			s := run013Session(t)
 			err := s.recordPhaseArtifact(rec.MapKey, rec.Payload)
-			if err == nil || !strings.Contains(err.Error(), `"`+wantKey+`"`) {
+			if err == nil || !strings.Contains(err.Error(), wantKey) {
 				t.Fatalf("%s (%s) must be refused naming %q, got: %v", name, rec.Trace, wantKey, err)
-			}
-			if _, plan := rec.Payload["testPlan"]; plan && !strings.Contains(err.Error(), testPlanShape) {
-				t.Fatalf("a refused testPlan must name its shape, got: %v", err)
 			}
 			if s.wroteState {
 				t.Fatal("a refused record must write nothing")
@@ -186,13 +187,18 @@ func TestRecordPhaseArtifactRefusesBlankContent(t *testing.T) {
 	}
 }
 
-// The venue's record-test-plan gate decodes the record as strictly as the verb.
+// The venue's record-test-plan gate judges the record as strictly as the verb: it is the same gate.
 func TestGateTestPlanRecordRefusesAnUnknownField(t *testing.T) {
 	rec, err := json.Marshal(lenientRecords(t)["run012TestPlanScenarios"].Payload["testPlan"])
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, _, err := gateTestPlanRecord(run013Raw(t), "todo-list-access", rec); err == nil || !strings.Contains(err.Error(), `"scenarios"`) || !strings.Contains(err.Error(), testPlanShape) {
-		t.Fatalf("a plan under scenarios must be refused naming the key, got: %v", err)
+	// The todomvc conformance state records the todoListAccess contract the payload names.
+	raw, err := conformance.Fixture("todomvc")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := gateTestPlanRecord(raw, "todoListAccess", rec); err == nil || !strings.Contains(err.Error(), `unknown field "component"`) || !strings.Contains(err.Error(), "VALUE/shape") {
+		t.Fatalf("an archived binding-shape plan must be refused naming its stray field, got: %v", err)
 	}
 }

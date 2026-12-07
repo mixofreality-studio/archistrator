@@ -3114,8 +3114,9 @@ type PhaseArtifactPayload struct {
 	DocNote          *DocNoteRecord
 	// AcceptancePlan is the project's one acceptance plan (Amendment C). It belongs to no
 	// component, so it is no map entry and the mapKey does not apply: it is always filed as
-	// .phaseArtifacts.acceptancePlan (the record verb forces the key acceptance).
-	AcceptancePlan *AcceptancePlanRecord
+	// .phaseArtifacts.acceptancePlan (the record verb forces the key acceptance). It is a fill of
+	// the acceptance form, the same record a contract's plan is.
+	AcceptancePlan *TestPlanRecord
 	// TestingState fields (project-level singletons / slices). CheckRun REPLACES a
 	// recorded run with the same ID (the venue re-records a run it re-ran) and appends
 	// otherwise.
@@ -4545,10 +4546,10 @@ type ProjectEnvelope struct {
 	// without this member it decoded a project with no runs on it. omitempty keeps every
 	// payload without a testing state byte-identical to before.
 	TestingState *TestingState `json:"testingState,omitempty"`
-	// PlanBindingDigests stands in for .phaseArtifacts.testPlan across this boundary, where the
+	// PlanHoleDigests stands in for .phaseArtifacts.testPlan across this boundary, where the
 	// plans themselves would risk the payload limit. A plan's review compares them against a plan
-	// defect report's baseline (PlanBindingDigests). omitempty keeps a planless payload as it was.
-	PlanBindingDigests map[string]string `json:"planBindingDigests,omitempty"`
+	// defect report's baseline (PlanHoleDigests). omitempty keeps a planless payload as it was.
+	PlanHoleDigests map[string]string `json:"planHoleDigests,omitempty"`
 	// UpstreamDefects cross this boundary for the reporting activity's walk, which reads them
 	// off its branch. omitempty keeps a payload without one byte-identical to before.
 	UpstreamDefects []UpstreamDefectReport `json:"upstreamDefects,omitempty"`
@@ -4588,11 +4589,11 @@ func EncodeProject(p Project) (ProjectEnvelope, error) {
 	out.TestingState = p.TestingState
 	out.UpstreamDefects = p.UpstreamDefects
 	if p.PhaseArtifacts != nil && len(p.PhaseArtifacts.TestPlan) > 0 {
-		digests, err := PlanBindingDigests(&p, slices.Sorted(maps.Keys(p.PhaseArtifacts.TestPlan)))
+		digests, err := PlanHoleDigests(&p, slices.Sorted(maps.Keys(p.PhaseArtifacts.TestPlan)))
 		if err != nil {
 			return ProjectEnvelope{}, err
 		}
-		out.PlanBindingDigests = digests
+		out.PlanHoleDigests = digests
 	}
 	out.ModuleDir = p.ModuleDir
 	out.WorkspaceRepos = p.WorkspaceRepos
@@ -4636,7 +4637,7 @@ func (e ProjectEnvelope) Decode() (Project, error) {
 	p.ActivityExecution = activityExecutionOrLegacy(e.ActivityExecution, e.LegacyActivityConstruction)
 	p.ServiceContracts = e.ServiceContracts
 	p.TestingState = e.TestingState
-	p.PlanDigests = e.PlanBindingDigests
+	p.PlanDigests = e.PlanHoleDigests
 	p.UpstreamDefects = e.UpstreamDefects
 	p.ModuleDir = e.ModuleDir
 	p.WorkspaceRepos = e.WorkspaceRepos
@@ -6081,6 +6082,14 @@ type ServiceContract struct {
 	Defs map[string]json.RawMessage `json:"$defs,omitempty"`
 	// Interface is the component's interface (the RPC surface): name, layer, ops.
 	Interface ContractInterface `json:"interface"`
+	// ErrorModel points at the contract's error model: the $def, and its discriminator property,
+	// whose string enum is the codes the contract fails with (projectmodel.ErrorModel; the plan
+	// gate holds a Fails or a failNext code to it). Nil when the contract declares none; omitted
+	// then, so a document without one round-trips unchanged.
+	ErrorModel *projectmodel.ErrorModel `json:"errorModel,omitempty"`
+	// ErrorKinds maps each code of the error model that is not a platform error kind to the kind it
+	// reaches a caller as (CONTRACT-ERROR-KIND; projectmodel.Contract.ErrorKinds).
+	ErrorKinds map[string]string `json:"errorKinds,omitempty"`
 	// Notes is freeform human-authored commentary attached to the contract entry
 	// (e.g. drift/annotation notes from a review pass). It is NEVER produced by
 	// schemagen and is not part of the contract document proper (title/$defs/
@@ -6166,10 +6175,9 @@ type ContractParam struct {
 
 // SRSRecord is the Requirements phase artifact for a service or deployment activity.
 
-// TestPlanRecord is the TestPlan phase artifact (per-service/frontend slice): the
-// typed bindings of every scenario projected onto the component (spec §3), authored by
-// the test engineer against listComponentScenarios. There is no system-level test plan
-// any more (spec §7).
+// TestPlanRecord is the TestPlan phase artifact (per-service/frontend slice): the test
+// engineer's fill of the contract's generated plan form (test-plan redesign SPEC §5.9).
+// There is no system-level test plan any more (spec §7).
 
 // IntegrationNoteRecord is the Integration phase artifact produced when the
 // senior-developer integrates the component and merges the integration PR.
@@ -6215,13 +6223,13 @@ type DefectRecord struct {
 	Note       string     `json:"note,omitempty"`
 }
 
-// CheckRun, CheckResult, TestArg, Expect, Probe, StepBinding, SkipReason and
-// ScenarioBinding are GENERATED from $defs (contract.gen.go): a CheckRun is one venue
-// run of a task's computed checks (agent task spec; it replaces the deterministic
-// component testing wave's TestRun), recorded by the venue; a
-// TestPlanRecord is the typed set of bindings, one per projected scenario. The former
-// hand-written TestStep/TestCase/TestScenario/SystemTestPlan (the N-STP system test
-// plan) are retired with the activity that authored them (spec §7).
+// CheckRun, CheckResult, TestPlanRecord and the Fill sum are GENERATED from $defs
+// (contract.gen.go): a CheckRun is one venue run of a task's computed checks (agent task
+// spec; it replaces the deterministic component testing wave's TestRun), recorded by the
+// venue; a TestPlanRecord is the fill of a contract's plan form, one answer per hole (its
+// codec is the test plan record section below). The former hand-written
+// TestStep/TestCase/TestScenario/SystemTestPlan (the N-STP system test plan) are retired
+// with the activity that authored them (spec §7).
 
 // HarnessModule is the output of the N-STH activity (§1c TestVariantHarness).
 type HarnessModule struct {
@@ -6264,16 +6272,35 @@ type TestingState struct {
 // binding already upheld. Both outlive a continue-as-new and a fresh run, being on the branch.
 type PlanDefectReport struct {
 	// ID is "<revision>:<contract>", so a repeat under one attempt replaces.
-	ID        string   `json:"id"`
-	Activity  string   `json:"activity"`
-	Task      string   `json:"task"`
-	Revision  string   `json:"revision"`
-	Contract  string   `json:"contract"`
+	ID       string `json:"id"`
+	Activity string `json:"activity"`
+	Task     string `json:"task"`
+	Revision string `json:"revision"`
+	Contract string `json:"contract"`
+	// Holes are the HoleIDs of the committed fill the report alleges are answered wrongly.
+	Holes []string `json:"holes"`
+	// Scenarios are the scenarios those holes belong to (PlanDefectScenarios), stamped by the verb:
+	// the scenarios the attempt's run must have failed for the report to be admitted.
 	Scenarios []string `json:"scenarios"`
 	Reason    string   `json:"reason"`
-	// Baseline digests every binding of every contract of the component when the report was
-	// made, keyed "<contract>:<scenario>".
+	// Baseline digests every answer of every plan of the component when the report was made, keyed
+	// "<contract>:<hole>" (PlanHoleDigests).
 	Baseline map[string]string `json:"baseline"`
+}
+
+// PlanDefectScenarios is the scenarios the named holes belong to, sorted and once each: a hole of a
+// scenario is "<scenario>/...", and a plan-wide hole (principal/<actor>, subjects) belongs to none.
+func PlanDefectScenarios(holes []string) []string {
+	seen := map[string]bool{}
+	for _, h := range holes {
+		if strings.HasPrefix(h, "principal/") || h == string(testplan.SubjectsHole) {
+			continue
+		}
+		if scn, _, ok := strings.Cut(h, "/"); ok && scn != "" {
+			seen[scn] = true
+		}
+	}
+	return slices.Sorted(maps.Keys(seen))
 }
 
 // ---------------------------------------------------------------------------------
@@ -6401,7 +6428,8 @@ type BlockerCandidate struct {
 	// Ref is "<code>@<location section>", what a report names the finding by (preflight F-14).
 	Ref   string
 	Owner testplan.Owner
-	// IsError is whether the finding fails the gate (every testplan finding but STALE-EXTRA).
+	// IsError is whether the finding fails the gate (every testplan finding but the STALE/extra and
+	// OBS/no-host Warnings).
 	IsError bool
 	// InScope is whether the finding sits where the reported plan reads: on one of the reporting
 	// component's contracts or a contract it calls, or in a use case its component takes part in, or
@@ -6675,7 +6703,9 @@ func AdmitPlanBlocker(raw []byte, o validate.Options, componentID, contract stri
 	if err != nil {
 		return nil, fmt.Errorf("the Method coherence check failed: %w", err)
 	}
-	return AdmitBlockerRefs(BlockerCandidates(&p, componentID, r.Plan), refs, own, contract)
+	// The design findings, and the reported plan's own: a platform gap there (a generator that cannot
+	// emit the plan) is a blocker, and one the plan owns refuses the report.
+	return AdmitBlockerRefs(BlockerCandidates(&p, componentID, append(slices.Clone(r.Plan), r.Plans[contract]...)), refs, own, contract)
 }
 
 // ReviewGateOf is the review task of lc that judges a dispatch producing artifactKind, "" when lc
@@ -6983,7 +7013,7 @@ const DiscriminateCheckID = CheckKindCommand + ":test-discriminate"
 //   - A named check the run holds no result for is refused.
 //   - Every reported contract has a green scenario: all red points at wiring or an unfilled hook,
 //     so a one-scenario contract takes the ordinary path, which is the safe direction.
-//   - A binding an earlier trip upheld, unchanged since, is settled: integration must fix the
+//   - An answer an earlier trip upheld, unchanged since, is settled: integration must fix the
 //     component.
 func AdmitPlanDefects(reports, prior []PlanDefectReport, run *CheckRun, current map[string]string) error {
 	if run == nil {
@@ -7070,15 +7100,15 @@ func discriminateEvidenceRefusal(res CheckResult, named map[string]bool) error {
 	return nil
 }
 
-// planDefectUpheld refuses a scenario an earlier report named whose binding has not changed
-// since: the plan's review already ruled on it.
+// planDefectUpheld refuses a hole an earlier report named whose answer has not changed since: the
+// plan's review already ruled on it.
 func planDefectUpheld(reports, prior []PlanDefectReport, current map[string]string) error {
 	for _, r := range reports {
-		for _, id := range r.Scenarios {
-			key := r.Contract + ":" + id
+		for _, h := range r.Holes {
+			key := r.Contract + ":" + h
 			for _, p := range prior {
-				if p.Contract == r.Contract && slices.Contains(p.Scenarios, id) && p.Baseline[key] == current[key] {
-					return errors.New("the binding of " + id + " was reported before and upheld; integration must fix the component")
+				if p.Contract == r.Contract && slices.Contains(p.Holes, h) && p.Baseline[key] == current[key] {
+					return errors.New("the answer to hole " + h + " was reported before and upheld; integration must fix the component")
 				}
 			}
 		}
@@ -7212,9 +7242,10 @@ func resolveUpstreamNode(cuc *CoreUseCases, ref UpstreamNodeRef) (UpstreamNode, 
 	return UpstreamNode{}, fmt.Errorf("no committed use case is named or identified %q", ref.UseCase)
 }
 
-// PlanBindingDigests digests each binding of the named contracts' plans, keyed
-// "<contract>:<scenario>". Equal digests mean the binding did not change.
-func PlanBindingDigests(p *Project, contracts []string) (map[string]string, error) {
+// PlanHoleDigests digests every answer of the named contracts' plans, keyed "<contract>:<hole>": each
+// hole's fill, each principal (principal/<actor>) and the extra subjects (subjects). Equal digests
+// mean the answer did not change.
+func PlanHoleDigests(p *Project, contracts []string) (map[string]string, error) {
 	out := map[string]string{}
 	if p.PhaseArtifacts == nil {
 		// Read through the envelope, which carries the digests and not the plans.
@@ -7227,22 +7258,70 @@ func PlanBindingDigests(p *Project, contracts []string) (map[string]string, erro
 		return out, nil
 	}
 	for _, contract := range contracts {
-		for _, b := range p.PhaseArtifacts.TestPlan[contract].Bindings {
-			digest, err := bindingDigest(b)
+		rec, ok := p.PhaseArtifacts.TestPlan[contract]
+		if !ok {
+			continue
+		}
+		answers, err := planAnswers(rec)
+		if err != nil {
+			return nil, fmt.Errorf("digest the %s plan: %w", contract, err)
+		}
+		for hole, answer := range answers {
+			digest, err := answerDigest(answer)
 			if err != nil {
-				return nil, fmt.Errorf("digest the binding of %s %s: %w", contract, b.Scenario, err)
+				return nil, fmt.Errorf("digest hole %s of the %s plan: %w", hole, contract, err)
 			}
-			out[contract+":"+b.Scenario] = digest
+			out[contract+":"+hole] = digest
 		}
 	}
 	return out, nil
 }
 
-// bindingDigest digests a binding's content. Absent, null and empty read alike: a binding read
-// back through a workflow's data converter may spell an empty list differently from the one the
-// state tool read off the branch, and that is not a change to the binding.
-func bindingDigest(b ScenarioBinding) (string, error) {
-	raw, err := json.Marshal(b)
+// planAnswers is every answer of a plan by the hole it answers: each hole's fill (its envelope), each
+// principal under principal/<actor>, and the extra subjects under subjects when there are any.
+func planAnswers(rec TestPlanRecord) (map[string]any, error) {
+	answers := map[string]any{}
+	for hole, f := range rec.Holes {
+		raw, err := marshalFill(f)
+		if err != nil {
+			return nil, fmt.Errorf("hole %s: %w", hole, err)
+		}
+		answers[hole] = raw
+	}
+	for actor, pr := range rec.Principals {
+		answers[string(testplan.PrincipalHole(actor))] = pr
+	}
+	if len(rec.Subjects) > 0 {
+		answers[string(testplan.SubjectsHole)] = rec.Subjects
+	}
+	return answers, nil
+}
+
+// PlanAnswersHole reports whether hole is answered by the contract's committed plan: a hole of its
+// fill, a principal/<actor> of its principals, or subjects when it has extra subjects.
+func PlanAnswersHole(p *Project, contract, hole string) bool {
+	if p.PhaseArtifacts == nil {
+		return false
+	}
+	rec, ok := p.PhaseArtifacts.TestPlan[contract]
+	if !ok {
+		return false
+	}
+	if _, ok := rec.Holes[hole]; ok {
+		return true
+	}
+	if actor, ok := strings.CutPrefix(hole, "principal/"); ok {
+		_, has := rec.Principals[actor]
+		return has
+	}
+	return hole == string(testplan.SubjectsHole) && len(rec.Subjects) > 0
+}
+
+// answerDigest digests one answer's content. Absent, null and empty read alike: an answer read back
+// through a workflow's data converter may spell an empty list differently from the one the state tool
+// read off the branch, and that is not a change to the answer.
+func answerDigest(answer any) (string, error) {
+	raw, err := json.Marshal(answer)
 	if err != nil {
 		return "", err
 	}
@@ -7539,7 +7618,7 @@ type Project struct {
 	// (system test plan, harness, perf rig, quality gates, test runs, defects). Additive,
 	// nil until the first testing activity produces output.
 	// PlanDigests is the digests a project read through the envelope carries in place of its
-	// plans (PlanBindingDigests); nil on a project read off the document, which has the plans.
+	// plans (PlanHoleDigests); nil on a project read off the document, which has the plans.
 	PlanDigests  map[string]string `json:"-"`
 	TestingState *TestingState     `json:"testingState,omitempty"`
 
@@ -13779,11 +13858,11 @@ func SystemAcceptanceResidual(p *Project) ([]scenario.Residual, error) {
 	return scenario.AcceptanceResidual(all, clients), nil
 }
 
-// VacuousAcceptancePlanRefusal refuses an acceptance plan that binds nothing while the committed
-// design's own residual is non-empty: an empty plan may not pass on an empty projection of the
-// recorded contracts. It is nil when rec has at least one binding.
-func VacuousAcceptancePlanRefusal(p *Project, rec AcceptancePlanRecord) error {
-	if len(rec.Bindings) > 0 {
+// VacuousAcceptancePlanRefusal refuses an acceptance plan that answers no hole while the committed
+// design's own residual is non-empty: an empty fill may not pass on an empty form over the recorded
+// contracts. It is nil when rec answers at least one hole.
+func VacuousAcceptancePlanRefusal(p *Project, rec TestPlanRecord) error {
+	if len(rec.Holes) > 0 {
 		return nil
 	}
 	residual, err := SystemAcceptanceResidual(p)
@@ -13808,8 +13887,8 @@ func VacuousAcceptancePlanRefusal(p *Project, rec AcceptancePlanRecord) error {
 		named = ids[:10]
 		more = fmt.Sprintf(" and %d more", len(ids)-10)
 	}
-	return fmt.Errorf("the acceptance plan binds nothing while the committed design has %d residual acceptance variants no single client plan covers: %s%s; call listAcceptanceScenarios after the client and manager contracts are recorded and bind each variant",
-		len(ids), strings.Join(named, ", "), more)
+	return fmt.Errorf("the acceptance plan answers nothing while the committed design has %d residual acceptance variants no single client plan covers: %s%s; record the client and manager contracts first, then fill the acceptance plan form (getTestPlanForm %s)",
+		len(ids), strings.Join(named, ", "), more, AcceptanceContract)
 }
 
 // AcceptanceScenarios is the residual variants themselves, sorted by variant id: what the
@@ -15132,6 +15211,9 @@ func machineClientContract(p *Project, c *Component, key, manager string, ops []
 	sc.Component, sc.Layer, sc.Title = key, "Client", key+derivedContractMark+manager
 	sc.Interface.Name, sc.Interface.Layer = c.Name+strings.TrimSuffix(source.Interface.Name, "Manager"), "client"
 	sc.Deps, sc.Infra = nil, nil
+	// A Client declares no error model of its own: the Manager's travels with the Manager's
+	// contract, and its $def is no part of the exposed operations' schemas.
+	sc.ErrorModel, sc.ErrorKinds = nil, nil
 	return sc, nil
 }
 
@@ -15174,7 +15256,12 @@ func OperationReadOnly(layer, operation string) bool {
 // ApplyRuleWaivers downgrades to Warning every Error finding of a rule that a waiver names, for as
 // long as the waiver holds: today is on or before its expires day (YYYY-MM-DD). A waiver with no
 // readable expiry holds for nothing, so a typo fails closed. The downgraded message says why.
-func ApplyRuleWaivers(waivers []RuleWaiver, today time.Time, findings []methodcheck.Finding) []methodcheck.Finding {
+//
+// typed is, by position, the testplan finding each finding was rendered from (nil, or short, for a
+// methodcheck finding). A finding the platform owns (testplan.Platform: a generator or harness gap)
+// is never waived: a waiver is the project's exception to its own design, and no exception of the
+// project's cures the platform's gap.
+func ApplyRuleWaivers(waivers []RuleWaiver, today time.Time, findings []methodcheck.Finding, typed []*testplan.Finding) []methodcheck.Finding {
 	if len(waivers) == 0 {
 		return findings
 	}
@@ -15188,12 +15275,21 @@ func ApplyRuleWaivers(waivers []RuleWaiver, today time.Time, findings []methodch
 	out := make([]methodcheck.Finding, len(findings))
 	for i, f := range findings {
 		out[i] = f
-		if w, ok := held[string(f.RuleID)]; ok && f.Severity == methodcheck.SeverityError {
+		if w, ok := held[string(f.RuleID)]; ok && f.Severity == methodcheck.SeverityError && !platformOwned(typed, i) {
 			out[i].Severity = methodcheck.SeverityWarning
 			out[i].Message += " [downgraded to warning: waived until " + w.Expires + ": " + w.Reason + "]"
 		}
 	}
 	return out
+}
+
+// platformOwned reports whether the finding at position i was rendered from one the platform owns.
+func platformOwned(typed []*testplan.Finding, i int) bool {
+	if i >= len(typed) || typed[i] == nil {
+		return false
+	}
+	_, ok := typed[i].Owner().(testplan.Platform)
+	return ok
 }
 
 // decodeStrictJSON decodes raw into v refusing any field v does not declare and any trailing data.
@@ -15235,206 +15331,283 @@ func decodeSum[T any](raw []byte, what string, factory func(string) (T, bool)) (
 	return v, nil
 }
 
-// MarshalJSON writes the argument with its value as a {"kind","model"} envelope.
-func (a TestArg) MarshalJSON() ([]byte, error) {
-	value, err := MarshalTestArgValue(a.Value)
-	if err != nil {
-		return nil, err
-	}
-	return json.Marshal(struct {
-		Name      string          `json:"name"`
-		Value     json.RawMessage `json:"value"`
-		SchemaRef string          `json:"schemaRef"`
-	}{a.Name, value, a.SchemaRef})
-}
+// ---- the test plan record (SPEC §5.9) ----
+//
+// A TestPlanRecord is the engineer's fill of a contract's plan form, and the acceptance plan is one too.
+// Its one strict codec is framework-go's (testplan.DecodePlan: an unknown field at any level, an unknown
+// fill kind or a missing required field is refused), so a record is first held to it and only then
+// read into these generated types, envelope by envelope. A record this RA reads is therefore exactly one
+// the generators read, and one the platform refuses never enters the aggregate.
 
-// UnmarshalJSON strictly decodes an argument; its value is one of the TestArgValue variants.
-func (a *TestArg) UnmarshalJSON(raw []byte) error {
+// UnmarshalJSON decodes a plan record, refused unless testplan.DecodePlan admits it.
+func (r *TestPlanRecord) UnmarshalJSON(raw []byte) error {
+	if _, err := testplan.DecodePlan(raw); err != nil {
+		return err
+	}
 	var aux struct {
-		Name      string          `json:"name"`
-		Value     json.RawMessage `json:"value"`
-		SchemaRef string          `json:"schemaRef"`
+		Contract   string                     `json:"contract"`
+		FormDigest string                     `json:"formDigest"`
+		Principals map[string]Principal       `json:"principals"`
+		Subjects   map[string]ExtraSubject    `json:"subjects"`
+		Holes      map[string]json.RawMessage `json:"holes"`
+		AuthoredAt *time.Time                 `json:"authoredAt"`
 	}
 	if err := decodeStrictJSON(raw, &aux); err != nil {
-		return err
+		return fmt.Errorf("test plan: %w", err)
 	}
-	v, err := decodeSum(aux.Value, "input "+strconv.Quote(aux.Name)+" value", newTestArgValueForKind)
+	holes, err := decodeFillMap(aux.Holes, "hole")
 	if err != nil {
-		return err
+		return fmt.Errorf("test plan: %w", err)
 	}
-	*a = TestArg{Name: aux.Name, Value: v, SchemaRef: aux.SchemaRef}
+	*r = TestPlanRecord{Contract: aux.Contract, FormDigest: aux.FormDigest, Principals: aux.Principals,
+		Subjects: aux.Subjects, Holes: holes, AuthoredAt: aux.AuthoredAt}
 	return nil
 }
 
-// decodeExpect strictly decodes an expect's {"kind","model"} envelope into one of the Expect variants.
-func decodeExpect(raw []byte, what string) (Expect, error) {
-	return decodeSum(raw, what, newExpectForKind)
-}
-
-// MarshalJSON writes the step with its expect (and before) as {"kind","model"} envelopes.
-func (b StepBinding) MarshalJSON() ([]byte, error) {
-	expect, err := MarshalExpect(b.Expect)
+// MarshalJSON writes a plan record with every fill as its {"kind","model"} envelope; the maps the
+// schema requires are written even when empty.
+func (r TestPlanRecord) MarshalJSON() ([]byte, error) {
+	holes, err := marshalFillMap(r.Holes)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("test plan %s: %w", r.Contract, err)
 	}
-	var before json.RawMessage
-	if b.Before != nil {
-		if before, err = MarshalExpect(*b.Before); err != nil {
-			return nil, err
-		}
+	principals, subjects := r.Principals, r.Subjects
+	if principals == nil {
+		principals = map[string]Principal{}
+	}
+	if subjects == nil {
+		subjects = map[string]ExtraSubject{}
 	}
 	return json.Marshal(struct {
-		Seq       int             `json:"seq"`
-		Operation string          `json:"operation"`
-		Inputs    []TestArg       `json:"inputs"`
-		Expect    json.RawMessage `json:"expect"`
-		Probes    []Probe         `json:"probes"`
-		Before    json.RawMessage `json:"before,omitempty"`
-	}{b.Seq, b.Operation, b.Inputs, expect, b.Probes, before})
+		Contract   string                     `json:"contract"`
+		FormDigest string                     `json:"formDigest"`
+		Principals map[string]Principal       `json:"principals"`
+		Subjects   map[string]ExtraSubject    `json:"subjects"`
+		Holes      map[string]json.RawMessage `json:"holes"`
+		AuthoredAt *time.Time                 `json:"authoredAt,omitempty"`
+	}{r.Contract, r.FormDigest, principals, subjects, holes, r.AuthoredAt})
 }
 
-// UnmarshalJSON strictly decodes a step, its expect and before each through the Expect envelope.
-func (b *StepBinding) UnmarshalJSON(raw []byte) error {
-	var aux struct {
-		Seq       int             `json:"seq"`
-		Operation string          `json:"operation"`
-		Inputs    []TestArg       `json:"inputs"`
-		Expect    json.RawMessage `json:"expect"`
-		Probes    []Probe         `json:"probes"`
-		Before    json.RawMessage `json:"before"`
-	}
-	if err := decodeStrictJSON(raw, &aux); err != nil {
-		return err
-	}
-	what := fmt.Sprintf("step %d (%s)", aux.Seq, aux.Operation)
-	expect, err := decodeExpect(aux.Expect, what+" expect")
-	if err != nil {
-		return err
-	}
-	var before *Expect
-	if len(aux.Before) > 0 {
-		v, err := decodeExpect(aux.Before, what+" before")
-		if err != nil {
-			return err
-		}
-		before = &v
-	}
-	*b = StepBinding{Seq: aux.Seq, Operation: aux.Operation, Inputs: aux.Inputs, Expect: expect, Probes: aux.Probes, Before: before}
-	return nil
+// decodeFill strictly decodes one fill's {"kind","model"} envelope; a variant that nests fills decodes
+// them through its own UnmarshalJSON.
+func decodeFill(raw []byte, what string) (Fill, error) {
+	return decodeSum(raw, what, newFillForKind)
 }
 
-// MarshalJSON writes the probe with its expect as a {"kind","model"} envelope.
-func (p Probe) MarshalJSON() ([]byte, error) {
-	expect, err := MarshalExpect(p.Expect)
-	if err != nil {
-		return nil, err
-	}
-	return json.Marshal(struct {
-		For       string          `json:"for"`
-		Component string          `json:"component"`
-		Operation string          `json:"operation"`
-		Inputs    []TestArg       `json:"inputs"`
-		Expect    json.RawMessage `json:"expect"`
-		As        *string         `json:"as,omitempty"`
-	}{p.For, p.Component, p.Operation, p.Inputs, expect, p.As})
-}
-
-// UnmarshalJSON strictly decodes a probe, its expect through the Expect envelope.
-func (p *Probe) UnmarshalJSON(raw []byte) error {
-	var aux struct {
-		For       string          `json:"for"`
-		Component string          `json:"component"`
-		Operation string          `json:"operation"`
-		Inputs    []TestArg       `json:"inputs"`
-		Expect    json.RawMessage `json:"expect"`
-		As        *string         `json:"as"`
-	}
-	if err := decodeStrictJSON(raw, &aux); err != nil {
-		return err
-	}
-	expect, err := decodeExpect(aux.Expect, fmt.Sprintf("probe %s.%s expect", aux.Component, aux.Operation))
-	if err != nil {
-		return err
-	}
-	*p = Probe{For: aux.For, Component: aux.Component, Operation: aux.Operation, Inputs: aux.Inputs, Expect: expect, As: aux.As}
-	return nil
-}
-
-// MarshalJSON writes the arrange call with its expect as a {"kind","model"} envelope.
-func (c ContractCall) MarshalJSON() ([]byte, error) {
-	expect, err := MarshalExpect(c.Expect)
-	if err != nil {
-		return nil, err
-	}
-	return json.Marshal(struct {
-		Component string          `json:"component"`
-		Operation string          `json:"operation"`
-		Inputs    []TestArg       `json:"inputs"`
-		Expect    json.RawMessage `json:"expect"`
-		As        *string         `json:"as,omitempty"`
-	}{c.Component, c.Operation, c.Inputs, expect, c.As})
-}
-
-// UnmarshalJSON strictly decodes an arrange call, its expect through the Expect envelope.
-func (c *ContractCall) UnmarshalJSON(raw []byte) error {
-	var aux struct {
-		Component string          `json:"component"`
-		Operation string          `json:"operation"`
-		Inputs    []TestArg       `json:"inputs"`
-		Expect    json.RawMessage `json:"expect"`
-		As        *string         `json:"as"`
-	}
-	if err := decodeStrictJSON(raw, &aux); err != nil {
-		return err
-	}
-	expect, err := decodeExpect(aux.Expect, fmt.Sprintf("arrange call %s.%s expect", aux.Component, aux.Operation))
-	if err != nil {
-		return err
-	}
-	*c = ContractCall{Component: aux.Component, Operation: aux.Operation, Inputs: aux.Inputs, Expect: expect, As: aux.As}
-	return nil
-}
-
-// MarshalJSON writes the binding with each arrange call as a {"kind","model"} envelope; an absent
-// arrange is the empty list, as the schema requires it.
-func (b ScenarioBinding) MarshalJSON() ([]byte, error) {
-	arrange := make([]json.RawMessage, 0, len(b.Arrange))
-	for _, c := range b.Arrange {
-		raw, err := MarshalArrangeCall(c)
+// decodeFillMap decodes a map of fills (a record's holes, a choice's holes, a setup call's inputs),
+// naming the key whose fill does not decode.
+func decodeFillMap(raws map[string]json.RawMessage, what string) (map[string]Fill, error) {
+	out := make(map[string]Fill, len(raws))
+	for _, k := range slices.Sorted(maps.Keys(raws)) {
+		f, err := decodeFill(raws[k], what+" "+strconv.Quote(k))
 		if err != nil {
 			return nil, err
 		}
-		arrange = append(arrange, raw)
+		out[k] = f
 	}
-	return json.Marshal(struct {
-		Scenario string            `json:"scenario"`
-		Arrange  []json.RawMessage `json:"arrange"`
-		Steps    []StepBinding     `json:"steps"`
-		Skip     *SkipReason       `json:"skip,omitempty"`
-	}{b.Scenario, arrange, b.Steps, b.Skip})
+	return out, nil
 }
 
-// UnmarshalJSON strictly decodes a binding, each arrange call through its envelope.
-func (b *ScenarioBinding) UnmarshalJSON(raw []byte) error {
+// marshalFill writes one fill's envelope; a nil fill answers nothing and is refused.
+func marshalFill(f Fill) (json.RawMessage, error) {
+	if f == nil {
+		return nil, errors.New("a nil fill answers nothing")
+	}
+	return MarshalFill(f)
+}
+
+// marshalFillMap writes a map of fills as envelopes, always an object.
+func marshalFillMap(fs map[string]Fill) (map[string]json.RawMessage, error) {
+	out := make(map[string]json.RawMessage, len(fs))
+	for k, f := range fs {
+		raw, err := marshalFill(f)
+		if err != nil {
+			return nil, fmt.Errorf("%q: %w", k, err)
+		}
+		out[k] = raw
+	}
+	return out, nil
+}
+
+// MarshalJSON writes the choice with its own holes as envelopes.
+func (c Choose) MarshalJSON() ([]byte, error) {
+	holes, err := marshalFillMap(c.Holes)
+	if err != nil {
+		return nil, fmt.Errorf("choice %s: %w", c.Option, err)
+	}
+	return json.Marshal(struct {
+		Option string                     `json:"option"`
+		Holes  map[string]json.RawMessage `json:"holes"`
+	}{c.Option, holes})
+}
+
+// UnmarshalJSON decodes the choice, its own holes through their envelopes.
+func (c *Choose) UnmarshalJSON(raw []byte) error {
 	var aux struct {
-		Scenario string            `json:"scenario"`
-		Arrange  []json.RawMessage `json:"arrange"`
-		Steps    []StepBinding     `json:"steps"`
-		Skip     *SkipReason       `json:"skip"`
+		Option string                     `json:"option"`
+		Holes  map[string]json.RawMessage `json:"holes"`
 	}
 	if err := decodeStrictJSON(raw, &aux); err != nil {
-		return fmt.Errorf("binding %q: %w", aux.Scenario, err)
+		return err
 	}
-	arrange := make([]ArrangeCall, 0, len(aux.Arrange))
-	for i, r := range aux.Arrange {
-		c, err := decodeSum(r, fmt.Sprintf("binding %q arrange[%d]", aux.Scenario, i), newArrangeCallForKind)
-		if err != nil {
-			return err
-		}
-		arrange = append(arrange, c)
+	holes, err := decodeFillMap(aux.Holes, "option "+strconv.Quote(aux.Option)+" hole")
+	if err != nil {
+		return err
 	}
-	*b = ScenarioBinding{Scenario: aux.Scenario, Arrange: arrange, Steps: aux.Steps, Skip: aux.Skip}
+	*c = Choose{Option: aux.Option, Holes: holes}
 	return nil
+}
+
+// MarshalJSON writes the setup call with its inputs and its expect as envelopes.
+func (c SetupCall) MarshalJSON() ([]byte, error) {
+	inputs, err := marshalFillMap(c.Inputs)
+	if err != nil {
+		return nil, fmt.Errorf("setup call %s: %w", c.Op, err)
+	}
+	expect, err := marshalFill(c.Expect)
+	if err != nil {
+		return nil, fmt.Errorf("setup call %s expect: %w", c.Op, err)
+	}
+	return json.Marshal(struct {
+		Op     string                     `json:"op"`
+		As     *string                    `json:"as,omitempty"`
+		Inputs map[string]json.RawMessage `json:"inputs"`
+		Expect json.RawMessage            `json:"expect"`
+	}{c.Op, c.As, inputs, expect})
+}
+
+// UnmarshalJSON decodes the setup call, its inputs and its expect through their envelopes.
+func (c *SetupCall) UnmarshalJSON(raw []byte) error {
+	var aux struct {
+		Op     string                     `json:"op"`
+		As     *string                    `json:"as"`
+		Inputs map[string]json.RawMessage `json:"inputs"`
+		Expect json.RawMessage            `json:"expect"`
+	}
+	if err := decodeStrictJSON(raw, &aux); err != nil {
+		return err
+	}
+	inputs, err := decodeFillMap(aux.Inputs, "setup call "+aux.Op+" input")
+	if err != nil {
+		return err
+	}
+	expect, err := decodeFill(aux.Expect, "setup call "+aux.Op+" expect")
+	if err != nil {
+		return err
+	}
+	*c = SetupCall{Op: aux.Op, As: aux.As, Inputs: inputs, Expect: expect}
+	return nil
+}
+
+// MarshalJSON writes the environment list, each step as its envelope.
+func (e Env) MarshalJSON() ([]byte, error) {
+	steps, err := marshalEach(e.Steps, MarshalEnvStep)
+	if err != nil {
+		return nil, err
+	}
+	return json.Marshal(struct {
+		Steps []json.RawMessage `json:"steps"`
+	}{steps})
+}
+
+// UnmarshalJSON decodes the environment list through each step's envelope.
+func (e *Env) UnmarshalJSON(raw []byte) error {
+	var aux struct {
+		Steps []json.RawMessage `json:"steps"`
+	}
+	if err := decodeStrictJSON(raw, &aux); err != nil {
+		return err
+	}
+	steps, err := decodeEach(aux.Steps, "env step", newEnvStepForKind)
+	if err != nil {
+		return err
+	}
+	*e = Env{Steps: steps}
+	return nil
+}
+
+// MarshalJSON writes a browser step's actions, each as its envelope.
+func (a UIActions) MarshalJSON() ([]byte, error) {
+	items, err := marshalEach(a.Items, MarshalUIAction)
+	if err != nil {
+		return nil, err
+	}
+	return json.Marshal(struct {
+		Items []json.RawMessage `json:"items"`
+	}{items})
+}
+
+// UnmarshalJSON decodes a browser step's actions through each one's envelope.
+func (a *UIActions) UnmarshalJSON(raw []byte) error {
+	var aux struct {
+		Items []json.RawMessage `json:"items"`
+	}
+	if err := decodeStrictJSON(raw, &aux); err != nil {
+		return err
+	}
+	items, err := decodeEach(aux.Items, "UI action", newUIActionForKind)
+	if err != nil {
+		return err
+	}
+	*a = UIActions{Items: items}
+	return nil
+}
+
+// MarshalJSON writes what the user is shown, each observable as its envelope.
+func (o UIObservations) MarshalJSON() ([]byte, error) {
+	items, err := marshalEach(o.Items, MarshalUIObservable)
+	if err != nil {
+		return nil, err
+	}
+	return json.Marshal(struct {
+		Items []json.RawMessage `json:"items"`
+	}{items})
+}
+
+// UnmarshalJSON decodes what the user is shown through each observable's envelope.
+func (o *UIObservations) UnmarshalJSON(raw []byte) error {
+	var aux struct {
+		Items []json.RawMessage `json:"items"`
+	}
+	if err := decodeStrictJSON(raw, &aux); err != nil {
+		return err
+	}
+	items, err := decodeEach(aux.Items, "UI observable", newUIObservableForKind)
+	if err != nil {
+		return err
+	}
+	*o = UIObservations{Items: items}
+	return nil
+}
+
+// marshalEach writes each value of a sum list as its envelope, always an array; a nil value is refused.
+func marshalEach[T comparable](vs []T, marshal func(T) ([]byte, error)) ([]json.RawMessage, error) {
+	var zero T
+	out := make([]json.RawMessage, 0, len(vs))
+	for i, v := range vs {
+		if v == zero {
+			return nil, fmt.Errorf("item %d is nil", i)
+		}
+		raw, err := marshal(v)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, raw)
+	}
+	return out, nil
+}
+
+// decodeEach strictly decodes a sum list, each item through its envelope.
+func decodeEach[T any](raws []json.RawMessage, what string, factory func(string) (T, bool)) ([]T, error) {
+	out := make([]T, 0, len(raws))
+	for i, r := range raws {
+		v, err := decodeSum(r, fmt.Sprintf("%s %d", what, i), factory)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, v)
+	}
+	return out, nil
 }
 
 // ---- readOnly from the designed call chain (ISS-033-1) ----

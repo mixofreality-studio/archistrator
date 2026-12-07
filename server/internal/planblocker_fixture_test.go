@@ -8,7 +8,6 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/mixofreality-studio/archistrator-platform/framework-go-conformance"
 	"github.com/mixofreality-studio/archistrator-platform/framework-go/testplan"
 	"github.com/mixofreality-studio/archistrator-platform/framework-go/validate"
 
@@ -60,13 +59,10 @@ func pbRecursiveDef(top map[string]any) {
 	}
 }
 
-// pbDoc is the fixture with mutate applied, as bytes.
+// pbDoc is the fixture, with no activity run yet (unexecutedTodomvc), with mutate applied, as bytes.
 func pbDoc(t *testing.T, mutate func(map[string]any)) []byte {
 	t.Helper()
-	raw, err := conformance.Fixture("todomvc")
-	if err != nil {
-		t.Fatal(err)
-	}
+	raw := unexecutedTodomvc(t)
 	var top map[string]any
 	if err := json.Unmarshal(raw, &top); err != nil {
 		t.Fatal(err)

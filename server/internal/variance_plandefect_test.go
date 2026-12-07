@@ -36,6 +36,7 @@ import (
 const (
 	pdContract  = "todoListAccess"
 	pdScenario  = "add-a-todo-P1"
+	pdHole      = pdScenario + "/s1/expect"
 	pdFingerprt = "same-net-diff"
 )
 
@@ -60,7 +61,7 @@ func pdReport(n int, baseline map[string]string) map[string]any {
 	rev := pdAttempt(n)
 	return map[string]any{
 		"id": rev + ":" + pdContract, "activity": varActivity, "task": "integration", "revision": rev,
-		"contract": pdContract, "scenarios": []string{pdScenario}, "reason": "the binding contradicts the contract",
+		"contract": pdContract, "holes": []string{pdHole}, "scenarios": []string{pdScenario}, "reason": "the answer contradicts the contract",
 		"baseline": baseline,
 	}
 }
@@ -92,10 +93,10 @@ func pdRepo(t *testing.T, runs int, reports []int) string {
 	if err := json.Unmarshal(raw, &proj); err != nil {
 		t.Fatal(err)
 	}
-	// The baseline is the plan as it stands, so a re-plan that changes nothing is a binding upheld.
-	baseline, err := projectstate.PlanBindingDigests(&proj, []string{pdContract})
-	if err != nil || len(baseline) == 0 {
-		t.Fatalf("the fixture's plan of %s has no bindings to digest: %v", pdContract, err)
+	// The baseline is the plan as it stands, so a re-plan that changes nothing is an answer upheld.
+	baseline, err := projectstate.PlanHoleDigests(&proj, []string{pdContract})
+	if err != nil || baseline[pdContract+":"+pdHole] == "" {
+		t.Fatalf("the fixture's plan of %s has no answer to %s to digest: %v", pdContract, pdHole, err)
 	}
 	var checkRuns, planDefects []map[string]any
 	for n := 1; n <= runs; n++ {

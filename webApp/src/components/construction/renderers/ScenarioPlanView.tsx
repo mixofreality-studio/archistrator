@@ -84,9 +84,9 @@ export function ScenarioPlanView({
   }
 
   const bound = scenarios.filter(
-    (s) => s.binding !== undefined && s.binding.skip === undefined
+    (s) => s.lowered !== undefined && s.lowered.skip === undefined
   ).length;
-  const skipped = scenarios.filter((s) => s.binding?.skip !== undefined).length;
+  const skipped = scenarios.filter((s) => s.lowered?.skip !== undefined).length;
   const unbound = scenarios.length - bound - skipped;
   const counts = [
     `${String(bound)} bound`,

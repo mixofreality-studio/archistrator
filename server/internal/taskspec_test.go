@@ -198,13 +198,50 @@ func assertStpChecks(t *testing.T, stp review.TaskSpec, keys []string) {
 		t.Fatalf("stp spec: %+v %+v, want checks %v", stp.EditScope, stp.Checks, wantIDs)
 	}
 	for _, k := range keys {
-		for id, prefix := range map[string]string{"rule:tp:" + k: "TP-", "rule:contract:" + k: "CONTRACT-"} {
-			c := checkByID(t, stp, id)
-			if !slices.Equal(c.Source.RulePrefixes, []string{prefix}) || c.Source.Contract == nil || *c.Source.Contract != k {
-				t.Fatalf("stp check %s: prefixes %v contract %v, want %s and %q", c.ID, c.Source.RulePrefixes, c.Source.Contract, prefix, k)
-			}
+		c := checkByID(t, stp, "rule:contract:"+k)
+		if !slices.Equal(c.Source.RulePrefixes, []string{"CONTRACT-"}) || len(c.Source.RuleIDs) != 0 || c.Source.Contract == nil || *c.Source.Contract != k {
+			t.Fatalf("stp check %s: prefixes %v ids %v contract %v, want CONTRACT- and %q", c.ID, c.Source.RulePrefixes, c.Source.RuleIDs, c.Source.Contract, k)
 		}
+		assertPlanFamilies(t, checkByID(t, stp, "rule:tp:"+k), &k)
 	}
+}
+
+// planFamilies are the test plan's rule ids, which a plan check keeps exactly (SPEC §5.10): a prefix
+// "OBS" would also keep the design twin OBS-E, so the families are ids, never prefixes.
+var planFamilies = []string{"OBS", "PRE", "RUNAS", "DISC", "VALUE", "STALE"}
+
+// assertPlanFamilies holds a plan's rule check to the six families by exact id, no prefix, scoped to
+// contract (nil: the document).
+func assertPlanFamilies(t *testing.T, c review.SpecCheck, contract *string) {
+	t.Helper()
+	if !slices.Equal(c.Source.RuleIDs, planFamilies) || len(c.Source.RulePrefixes) != 0 {
+		t.Fatalf("check %s: ids %v prefixes %v, want ids %v and no prefix", c.ID, c.Source.RuleIDs, c.Source.RulePrefixes, planFamilies)
+	}
+	if (contract == nil) != (c.Source.Contract == nil) || (contract != nil && *c.Source.Contract != *contract) {
+		t.Fatalf("check %s: contract %v, want %v", c.ID, c.Source.Contract, contract)
+	}
+}
+
+// The review engine's plan checks keep the six plan families by exact id and no prefix: rule:tp:<c>
+// for each contract of an stp (findings scoped to c's plan by their hole), rule:tp for a component
+// with no contract, and rule:atp for the acceptance plan.
+func TestReviewEngine_RuleTPUsesFamilies(t *testing.T) {
+	p := todomvcProject(t)
+	stp := deriveSpec(t, p, "C-list-manager", "stp")
+	key := "listManager"
+	assertPlanFamilies(t, checkByID(t, stp, "rule:tp:"+key), &key)
+	list, ok := p.ActivityList.Model.(*projectstate.ActivityList)
+	if !ok || list == nil {
+		t.Fatal("the fixture's activity list did not decode")
+	}
+	list.Activities = append(list.Activities, projectstate.ActivityItem{
+		Name: "N-ATP", Title: "Use-case acceptance test plan", EffortDays: 5, WorkerClass: "test-engineer", RiskBucket: 2,
+	})
+	atp, err := deriveSpecErr(p, "N-ATP", "stp")
+	if err != nil {
+		t.Fatal(err)
+	}
+	assertPlanFamilies(t, checkByID(t, atp, "rule:atp"), nil)
 }
 
 func TestTaskSpecForFrontendIntegration(t *testing.T) {

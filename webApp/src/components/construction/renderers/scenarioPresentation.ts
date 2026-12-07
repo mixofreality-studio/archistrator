@@ -39,7 +39,7 @@ import type {
   ScenarioView,
   ServiceContract,
   ServiceContracts,
-  StepBindingView,
+  LoweredStepView,
   System,
   TestArgView,
   UseCase,
@@ -137,7 +137,9 @@ export interface InputRow {
 export type ExpectRow =
   | ExpectView
   /** the step is not bound at all. */
-  | { kind: 'missing' };
+  | { kind: 'missing' }
+  /** the step states no outcome of its own (a browser step: the page shows it). */
+  | { kind: 'none' };
 
 /**
  * An expectation as a reader says it: the value a `returns` expects, `fails with <code>` ('any
@@ -177,7 +179,6 @@ export interface StimulusRow {
   replies: ReplyRow[];
   /** Probes the binding states for nodes that are not this stimulus' replies. */
   alsoProves: Expectation[];
-  hook: boolean;
   bound: boolean;
   skipped: boolean;
   /** The binding fields still owed, human-readable ([] = complete). */
@@ -385,11 +386,10 @@ function probeText(p: ProbeView): string {
   return `${p.component}.${p.operation}(${argList(p.inputs)}) → ${expectText(p.expect)}`;
 }
 
-function proofFor(node: string, step: StepBindingView | undefined): Proof {
+function proofFor(node: string, step: LoweredStepView | undefined): Proof {
   if (step === undefined) return { kind: 'unbound' };
   const probe = step.probes.find((p) => p.for === node);
   if (probe !== undefined) return { kind: 'probe', text: probeText(probe), probe };
-  if (step.unobservable.includes(node)) return { kind: 'unobservable' };
   return { kind: 'missing' };
 }
 
@@ -406,8 +406,8 @@ function stimulusRow(
   uc: UseCase | undefined,
   nodes: Map<string, ActivityNode>
 ): StimulusRow {
-  const skipped = s.binding?.skip !== undefined;
-  const step = skipped ? undefined : s.binding?.steps.find((x) => x.seq === st.seq);
+  const skipped = s.lowered?.skip !== undefined;
+  const step = skipped ? undefined : s.lowered?.steps.find((x) => x.seq === st.seq);
   const bound = step !== undefined;
   const caller = resolveParty(ctx, uc, st.input.from);
   const via = st.input.via.filter((v) => v !== st.input.from).map((v) => resolveParty(ctx, uc, v));
@@ -439,7 +439,8 @@ function stimulusRow(
     named(a.name, a.schemaRef.replace(/^#\/\$defs\//, ''));
   }
 
-  const expect: ExpectRow = step === undefined ? { kind: 'missing' } : step.expect;
+  const expect: ExpectRow =
+    step === undefined ? { kind: 'missing' } : (step.expect ?? { kind: 'none' });
 
   const replies: ReplyRow[] = st.replies.map((r) => ({
     node: r.node,
@@ -460,22 +461,12 @@ function stimulusRow(
       proof: { kind: 'probe', text: probeText(p), probe: p },
     });
   }
-  for (const u of step?.unobservable ?? []) {
-    if (covered.has(u)) continue;
-    covered.add(u);
-    alsoProves.push({
-      node: u,
-      text: nodeExpectationText(nodes.get(u), u),
-      to: '',
-      proof: { kind: 'unobservable' },
-    });
-  }
 
   const missing: string[] = [];
   if (!skipped) {
     if (step === undefined) {
       // Nothing bound: name every field the binding owes, not just "binding".
-      missing.push(s.binding === undefined ? 'binding' : `step ${String(st.seq)}`);
+      missing.push(s.lowered === undefined ? 'plan' : `step ${String(st.seq)}`);
       if (op.length === 0) missing.push('operation');
       for (const i of inputs) missing.push(`input ${i.name}`);
       missing.push('expected result or error');
@@ -506,7 +497,6 @@ function stimulusRow(
     expect,
     replies,
     alsoProves,
-    hook: step?.hook ?? false,
     bound,
     skipped,
     missing,
@@ -542,7 +532,7 @@ function summarizeExpect(e: ExpectView): ExpectView {
   }
 }
 
-function stepDetail(row: StimulusRow, step: StepBindingView | undefined): StepDetail {
+function stepDetail(row: StimulusRow, step: LoweredStepView | undefined): StepDetail {
   const proves = row.replies.map((r) => `${r.text} → ${replyAddressee(r)}`);
   const expect = step?.expect;
   return {
@@ -698,7 +688,7 @@ function buildChain(
     stimulusByEdgeSeq.set(seq, stimulus);
     if (!edgeIndexByStimulus.has(stimulus)) edgeIndexByStimulus.set(stimulus, i);
     statusBySeq.set(seq, row.bound || row.skipped ? 'planned' : 'red');
-    const step = s.binding?.steps.find((x) => x.seq === stimulus);
+    const step = s.lowered?.steps.find((x) => x.seq === stimulus);
     detailBySeq.set(seq, stepDetail(row, row.skipped ? undefined : step));
   });
 

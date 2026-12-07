@@ -45,6 +45,9 @@ func contractPrefixes(t *testing.T, raw []byte) [][]byte {
 		for k := 0; k <= len(keys); k++ {
 			d := maps.Clone(doc)
 			delete(d, "phaseArtifacts")
+			// Contracts still being recorded are of activities not yet run: the fixture records every
+			// building activity done, which would close the contracts-pending window under test.
+			delete(d, "activityExecution")
 			have := map[string]json.RawMessage{}
 			for _, key := range keys[:k] {
 				have[key] = contracts[key]

@@ -141,8 +141,13 @@ func pdDisc(status string, survivors, broken []string) projectstate.CheckResult 
 	return r
 }
 
+// pdReport is one report naming each scenario's first expect hole (<scenario>/s1/expect).
 func pdReport(scenarios ...string) []projectstate.PlanDefectReport {
-	return []projectstate.PlanDefectReport{{ID: "r1:" + pdContract, Contract: pdContract, Scenarios: scenarios, Baseline: map[string]string{}}}
+	holes := make([]string, 0, len(scenarios))
+	for _, s := range scenarios {
+		holes = append(holes, s+"/s1/expect")
+	}
+	return []projectstate.PlanDefectReport{{ID: "r1:" + pdContract, Contract: pdContract, Holes: holes, Scenarios: projectstate.PlanDefectScenarios(holes), Baseline: map[string]string{}}}
 }
 
 func pdRun(results ...projectstate.CheckResult) *projectstate.CheckRun {
@@ -151,7 +156,7 @@ func pdRun(results ...projectstate.CheckResult) *projectstate.CheckRun {
 
 func TestAdmitPlanDefects(t *testing.T) {
 	noVerdict := true
-	upheldPrior := []projectstate.PlanDefectReport{{Contract: pdContract, Scenarios: []string{"a"}, Baseline: map[string]string{pdContract + ":a": "d1"}}}
+	upheldPrior := []projectstate.PlanDefectReport{{Contract: pdContract, Holes: []string{"a/s1/expect"}, Scenarios: []string{"a"}, Baseline: map[string]string{pdContract + ":a/s1/expect": "d1"}}}
 	cases := []struct {
 		name    string
 		reports []projectstate.PlanDefectReport
@@ -244,11 +249,11 @@ func TestAdmitPlanDefects(t *testing.T) {
 			want: "every scenario of " + pdContract + " failed", today: "same (refused)"},
 		{name: "upheld unchanged refused", reports: pdReport("a"), prior: upheldPrior,
 			run:     pdRun(pdScenario("a", "fail"), pdScenario("b", "pass")),
-			current: map[string]string{pdContract + ":a": "d1"},
+			current: map[string]string{pdContract + ":a/s1/expect": "d1"},
 			want:    "upheld", today: "same (refused)"},
 		{name: "changed binding since is admitted", reports: pdReport("a"), prior: upheldPrior,
 			run:     pdRun(pdScenario("a", "fail"), pdScenario("b", "pass")),
-			current: map[string]string{pdContract + ":a": "d2"},
+			current: map[string]string{pdContract + ":a/s1/expect": "d2"},
 			want:    "", today: "same"},
 	}
 	for _, c := range cases {

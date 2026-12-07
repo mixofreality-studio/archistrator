@@ -293,15 +293,19 @@ func withPlans(p methodcheck.Project, plans map[string][]byte) (methodcheck.Proj
 	}
 	pa.TestPlan = maps.Clone(pa.TestPlan)
 	if pa.TestPlan == nil {
-		pa.TestPlan = map[string]methodcheck.TestPlanRecord{}
+		pa.TestPlan = map[string]json.RawMessage{}
 	}
 	for key, raw := range plans {
-		var rec methodcheck.TestPlanRecord
-		if err := json.Unmarshal(raw, &rec); err != nil {
+		rec, err := testplan.DecodePlan(raw)
+		if err != nil {
 			return p, fmt.Errorf("plan %s: %w", key, err)
 		}
-		rec.Component = key
-		pa.TestPlan[key] = rec
+		rec.Contract = key
+		b, err := json.Marshal(rec)
+		if err != nil {
+			return p, fmt.Errorf("plan %s: %w", key, err)
+		}
+		pa.TestPlan[key] = b
 	}
 	p.PhaseArtifacts = &pa
 	return p, nil

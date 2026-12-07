@@ -7,8 +7,8 @@ package main
 // escape a finding its own plan owns by calling this verb.
 //
 //   - The plan the agent offers must have no finding of its own: it is held to the record verb's own
-//     plan gate (gatePlanDoc), and in S5 every methodcheck TP-*/ATP-* finding located in it is the
-//     plan's (Owner ThisPlan, preflight F-14).
+//     plan gate (planGate), and no Error it locates in the fill may be the plan's (Owner ThisPlan); a
+//     platform gap there (a generator that cannot emit the fill) is a blocker like a design finding.
 //   - Every finding the report names, "<code>@<locus>", must be a finding of a fresh validate.Run over
 //     the committed state with that plan in it, and an Error.
 //   - No finding of that run may be owned by the plan (Owner ThisPlan).
@@ -30,6 +30,8 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
+	"github.com/mixofreality-studio/archistrator-platform/framework-go/methodcheck"
+	"github.com/mixofreality-studio/archistrator-platform/framework-go/testplan"
 	"github.com/mixofreality-studio/archistrator/server/internal/resourceaccess/projectstate"
 )
 
@@ -64,7 +66,7 @@ func registerReportPlanBlocker(srv *mcp.Server, s *Session) {
 			"type": "object",
 			"properties": map[string]any{
 				"contract":    map[string]any{"type": "string", "description": "the contract key whose test plan is blocked (one of this activity's contracts)"},
-				"plan":        map[string]any{"type": "object", "description": "the best plan you can write, the same payload recordPhaseArtifact's testPlan field takes; it must have no finding of its own"},
+				"plan":        map[string]any{"type": "object", "description": "the best fill of the plan form you can write, the same payload recordPhaseArtifact's testPlan field takes; it must have no finding of its own"},
 				"findingRefs": map[string]any{"type": "array", "items": map[string]any{"type": "string"}, "description": "each blocking finding as <code>@<locus>, exactly as the gate names it"},
 				"rationale":   map[string]any{"type": "string", "description": "why the plan cannot be written honestly until the named findings are cleared"},
 			},
@@ -156,19 +158,31 @@ func (s *Session) refuseNonPlanTask(p *projectstate.Project) error {
 }
 
 // admitPlanBlockerOn holds the report to the gates over raw, the committed document: the plan the
-// report offers must pass its own plan gate, and the named findings are admitted and routed over a
-// fresh whole-document run with that plan in it (projectstate.AdmitPlanBlocker, which the delivery
-// Manager runs again over the attempt's branch before it acts on the report).
+// report offers must have no Error of its own under its plan gate, and the named findings are
+// admitted and routed over a fresh whole-document run with that plan in it
+// (projectstate.AdmitPlanBlocker, which the delivery Manager runs again over the attempt's branch
+// before it acts on the report).
 func (s *Session) admitPlanBlockerOn(raw []byte, in reportPlanBlockerInput) ([]projectstate.PlanBlockerFinding, error) {
-	_, _, candidate, planErrs, err := gatePlanDoc(raw, in.Contract, in.Plan)
+	if err := planKeyRefusal(raw, in.Contract); err != nil {
+		return nil, err
+	}
+	v, err := planGate(raw, in.Contract, in.Plan)
 	if err != nil {
 		return nil, err
 	}
-	if len(planErrs) > 0 {
-		return nil, fmt.Errorf("the plan has %d finding(s) of its own, which only the plan can clear: a plan finding is never a blocker. Fix them (checkTestPlan) and report again only if design findings remain:\n%s",
-			len(planErrs), renderPlanFindings(planErrs))
+	var own []methodcheck.Finding
+	var ownTyped typedIndex
+	for i, f := range v.errors {
+		t, typed := v.typedErrors.at(i)
+		if _, mine := t.Owner().(testplan.ThisPlan); mine || !typed {
+			own, ownTyped = append(own, f), append(ownTyped, v.typedErrors[i])
+		}
 	}
-	return projectstate.AdmitPlanBlocker(candidate, validateOptions(), s.ComponentID, in.Contract, in.FindingRefs)
+	if len(own) > 0 {
+		return nil, fmt.Errorf("the plan has %d finding(s) of its own, which only the plan can clear: a plan finding is never a blocker. Fix them (checkTestPlan) and report again only if design findings remain:\n%s",
+			len(own), renderPlanFindings(own, ownTyped))
+	}
+	return projectstate.AdmitPlanBlocker(v.candidate, validateOptions(), s.ComponentID, in.Contract, in.FindingRefs)
 }
 
 // filePlatformDefects files a platform defect for every platform gap the report routes: no artifact of

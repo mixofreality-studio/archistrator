@@ -1595,29 +1595,34 @@ func contractRuleCheck(contract string) SpecCheck {
 	}
 }
 
-// tpRuleCheck is the test plan's rule check (TP-*). Given a contract it requires that contract's
-// recorded plan (a missing one fails) and runs the TP-* findings over it; given "" it is the
-// unscoped check over the whole document, for a component that owns no contract.
+// planRuleFamilies are the test plan's rule ids (SPEC §5.10: a plan finding's RuleID is its family),
+// which a plan check keeps by exact id: as a prefix, "OBS" would also keep its design twin OBS-E (and
+// PRE-E, RUNAS-E, DISC-E likewise), which the design's own checks judge.
+func planRuleFamilies() []string { return []string{"OBS", "PRE", "RUNAS", "DISC", "VALUE", "STALE"} }
+
+// tpRuleCheck is the test plan's rule check (the plan families). Given a contract it requires that
+// contract's recorded plan (a missing one fails) and runs the findings the plan's write gate locates in
+// it, each at its hole; given "" it is the unscoped check over the whole document, for a component that
+// owns no contract.
 func tpRuleCheck(contract string) SpecCheck {
 	if contract == "" {
 		return SpecCheck{
-			ID: "rule:tp", Kind: checkKindRule, Title: "Test plan rules (TP-*)",
-			Source: SpecCheckSource{RulePrefixes: []string{"TP-"}}, TimeoutSec: ruleCheckTimeoutSec,
+			ID: "rule:tp", Kind: checkKindRule, Title: "Test plan rules (OBS, PRE, RUNAS, DISC, VALUE, STALE)",
+			Source: SpecCheckSource{RuleIDs: planRuleFamilies()}, TimeoutSec: ruleCheckTimeoutSec,
 		}
 	}
 	return SpecCheck{
-		ID: "rule:tp:" + contract, Kind: checkKindRule, Title: "Test plan rules (TP-*) for " + contract,
-		Source: SpecCheckSource{RulePrefixes: []string{"TP-"}, Contract: &contract}, TimeoutSec: ruleCheckTimeoutSec,
+		ID: "rule:tp:" + contract, Kind: checkKindRule, Title: "Test plan rules (OBS, PRE, RUNAS, DISC, VALUE, STALE) for " + contract,
+		Source: SpecCheckSource{RuleIDs: planRuleFamilies(), Contract: &contract}, TimeoutSec: ruleCheckTimeoutSec,
 	}
 }
 
-// atpRuleCheck is the acceptance plan's rule check (ATP-*, with TP-* over every bound step). The
-// plan's own task is gated by it, and the milestone's job runs it again at run time, where a skip
-// whose `until` activity has since landed is an Error.
+// atpRuleCheck is the acceptance plan's rule check (the plan families over the acceptance fill). The
+// plan's own task is gated by it, and the milestone's job runs it again at run time.
 func atpRuleCheck() SpecCheck {
 	return SpecCheck{
-		ID: "rule:atp", Kind: checkKindRule, Title: "Acceptance plan rules (ATP-*, TP-*)",
-		Source: SpecCheckSource{RulePrefixes: []string{"ATP-", "TP-"}}, TimeoutSec: ruleCheckTimeoutSec,
+		ID: "rule:atp", Kind: checkKindRule, Title: "Acceptance plan rules (OBS, PRE, RUNAS, DISC, VALUE, STALE)",
+		Source: SpecCheckSource{RuleIDs: planRuleFamilies()}, TimeoutSec: ruleCheckTimeoutSec,
 	}
 }
 

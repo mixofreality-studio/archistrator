@@ -18,7 +18,9 @@ import (
 )
 
 // refusedRun028Write makes the RUN-028 acceptance-plan write the gate refuses for
-// UC-OUTCOME-AT-ASKING-SURFACE, on a session whose sidecar is sidecar ("" for none).
+// UC-OUTCOME-AT-ASKING-SURFACE, on a session whose sidecar is sidecar ("" for none). The fill answers
+// the (empty: no contract is recorded) acceptance form, so the plan gate admits it and the
+// whole-document gate is what refuses.
 func refusedRun028Write(t *testing.T, sidecar string) error {
 	t.Helper()
 	raw, err := os.ReadFile(filepath.Join(run028Root, statePathPrefix, projectFile))
@@ -32,9 +34,7 @@ func refusedRun028Write(t *testing.T, sidecar string) error {
 	s, _ := seedProject(t, proj, jobModeConstruct, 0)
 	s.ActivityID = "N-ATP"
 	s.RefusalsFile = sidecar
-	return s.recordPhaseArtifact("acceptance", map[string]any{
-		"acceptancePlan": map[string]any{"principals": map[string]any{}, "bindings": []any{}},
-	})
+	return s.recordPhaseArtifact("acceptance", map[string]any{"acceptancePlan": formSkeleton(t, s, "acceptance")})
 }
 
 func readRefusals(t *testing.T, path string) []agenticjob.WriteRefused {

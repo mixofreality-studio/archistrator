@@ -176,7 +176,7 @@ func TestRestage_FreshRunRestagesAPassThatPredatesTheDesignsReopen(t *testing.T)
 	if err != nil {
 		t.Fatal(err)
 	}
-	baseline, err := projectstate.PlanBindingDigests(&proj, []string{pdContract})
+	baseline, err := projectstate.PlanHoleDigests(&proj, []string{pdContract})
 	if err != nil {
 		t.Fatal(err)
 	}

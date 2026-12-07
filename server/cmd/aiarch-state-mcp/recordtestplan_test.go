@@ -2,9 +2,8 @@ package main
 
 // recordtestplan_test.go — the `record-test-plan` ONE-SHOT subcommand: the single
 // writer for one component's test plan (deterministic component testing design, §3).
-// It splices the record into .phaseArtifacts.testPlan[<component>] byte-for-byte and
-// refuses any write that leaves a TP-* error for that component or adds an error the
-// baseline did not have.
+// It splices the record into .phaseArtifacts.testPlan[<contract>] byte-for-byte and
+// refuses any write the plan gate refuses (an Error located in that plan).
 
 import (
 	"bytes"
@@ -13,8 +12,6 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
-
-	"github.com/mixofreality-studio/archistrator/server/internal/resourceaccess/projectstate"
 )
 
 // committedProject is archistrator's own committed state document, the fixture the
@@ -99,24 +96,24 @@ func TestRecordTestPlan_ReRecordingACommittedPlanIsByteIdentical(t *testing.T) {
 	}
 }
 
-// TestRecordTestPlan_RefusesATPErrorForTheComponent: a record that drops the
-// component's bindings leaves TP-BOUND errors for it, so the write is refused and the
-// document is untouched.
-func TestRecordTestPlan_RefusesATPErrorForTheComponent(t *testing.T) {
+// TestRecordTestPlan_RefusesAPlanErrorForTheComponent: a record that answers none of
+// the form's holes leaves Errors in the plan, so the write is refused and the document is
+// untouched.
+func TestRecordTestPlan_RefusesAPlanErrorForTheComponent(t *testing.T) {
 	path, raw := copyCommittedProject(t)
 	var plan map[string]any
 	if err := json.Unmarshal(committedPlan(t, raw, "autoscalerEngine"), &plan); err != nil {
 		t.Fatal(err)
 	}
-	plan["bindings"] = []any{}
-	unbound, err := json.Marshal(plan)
+	plan["holes"] = map[string]any{}
+	unanswered, err := json.Marshal(plan)
 	if err != nil {
 		t.Fatal(err)
 	}
-	rec := writeRecord(t, unbound)
+	rec := writeRecord(t, unanswered)
 	err = runRecordTestPlan([]string{"--project", path, "--component", "autoscalerEngine", "--record", rec}, &bytes.Buffer{})
-	if err == nil || !strings.Contains(err.Error(), "TP-BOUND") || !strings.Contains(err.Error(), "for autoscalerEngine") {
-		t.Fatalf("want a TP-BOUND refusal for autoscalerEngine, got %v", err)
+	if err == nil || !strings.Contains(err.Error(), "VALUE/shape") || !strings.Contains(err.Error(), "for autoscalerEngine") {
+		t.Fatalf("want a VALUE/shape refusal for autoscalerEngine, got %v", err)
 	}
 	got, rerr := os.ReadFile(path)
 	if rerr != nil {
@@ -127,86 +124,30 @@ func TestRecordTestPlan_RefusesATPErrorForTheComponent(t *testing.T) {
 	}
 }
 
-// TestRecordTestPlan_RefusesARecordNamingAnotherComponent: the record's component must
+// TestRecordTestPlan_RefusesARecordNamingAnotherComponent: the record's contract must
 // be the one the writer was asked to record.
 func TestRecordTestPlan_RefusesARecordNamingAnotherComponent(t *testing.T) {
 	path, raw := copyCommittedProject(t)
 	rec := writeRecord(t, committedPlan(t, raw, "autoscalerEngine"))
 	err := runRecordTestPlan([]string{"--project", path, "--component", "reviewEngine", "--record", rec}, &bytes.Buffer{})
-	if err == nil || !strings.Contains(err.Error(), "does not name reviewEngine") {
-		t.Fatalf("want a component-mismatch refusal, got %v", err)
+	if err == nil || !strings.Contains(err.Error(), `the record names contract "autoscalerEngine"`) {
+		t.Fatalf("want a contract-mismatch refusal, got %v", err)
+	}
+}
+
+// The plan's key is the contract's, exactly (TP-KEY is unrepresentable): the writer refuses a kebab
+// id that names a component rather than its contract key, naming the keys, before judging anything.
+func TestRecordTestPlan_RefusesAKebabKey(t *testing.T) {
+	_, raw := copyCommittedProject(t)
+	rec := committedPlan(t, raw, "reviewEngine")
+	_, err := gateTestPlanRecord(raw, "review-engine", rec)
+	if err == nil || !strings.Contains(err.Error(), `"review-engine" is no serviceContracts key`) || !strings.Contains(err.Error(), "reviewEngine") {
+		t.Fatalf("want the kebab key refused naming the contract keys, got %v", err)
 	}
 }
 
 // TestSpliceTestPlan_InsertsANewComponentAtItsSortedPosition: a component with no
 // testPlan key yet is inserted among the sorted keys; every other byte is kept.
-// The plan's key is the contract's: a slot-5 id that resolves to one contract is filed under
-// the contract key with the record's component rewritten, and a component with several facets
-// is refused by name, because one key cannot hold one plan per facet.
-func TestTestPlanKey(t *testing.T) {
-	contracts := map[string]projectstate.ServiceContract{
-		"listRecordAccess":  {Component: "list-record-access"},
-		"webClient":         {Component: "webClient"},
-		"webClientPlan":     {Component: "webClient"},
-		"webClientProjects": {Component: "webClient"},
-	}
-	for _, tc := range []struct{ name, want, wantErr string }{
-		{"listRecordAccess", "listRecordAccess", ""},
-		{"list-record-access", "listRecordAccess", ""},
-		{"webClientPlan", "webClientPlan", ""},
-		{"webClient", "webClient", ""},
-		{"web-client", "", "webClient, webClientPlan, webClientProjects"},
-		{"ghost", "", "record the contract first"},
-	} {
-		got, err := testPlanKey(contracts, tc.name)
-		if tc.wantErr != "" {
-			if err == nil || !strings.Contains(err.Error(), tc.wantErr) {
-				t.Errorf("%s: got %q, %v; want an error naming %q", tc.name, got, err, tc.wantErr)
-			}
-			continue
-		}
-		if err != nil || got != tc.want {
-			t.Errorf("%s: got %q, %v; want %q", tc.name, got, err, tc.want)
-		}
-	}
-}
-
-func TestRecordTestPlan_FilesAKebabRecordUnderTheContractKey(t *testing.T) {
-	_, raw := copyCommittedProject(t)
-	var plan map[string]any
-	if err := json.Unmarshal(committedPlan(t, raw, "reviewEngine"), &plan); err != nil {
-		t.Fatal(err)
-	}
-	plan["component"] = "review-engine"
-	rec, err := json.Marshal(plan)
-	if err != nil {
-		t.Fatal(err)
-	}
-	out, key, err := gateTestPlanRecord(raw, "review-engine", rec)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if key != "reviewEngine" {
-		t.Errorf("key = %q", key)
-	}
-	var doc struct {
-		PhaseArtifacts struct {
-			TestPlan map[string]struct {
-				Component string `json:"component"`
-			} `json:"testPlan"`
-		} `json:"phaseArtifacts"`
-	}
-	if err := json.Unmarshal(out, &doc); err != nil {
-		t.Fatal(err)
-	}
-	if _, kebab := doc.PhaseArtifacts.TestPlan["review-engine"]; kebab {
-		t.Errorf("the kebab key reached the document")
-	}
-	if got := doc.PhaseArtifacts.TestPlan["reviewEngine"].Component; got != "reviewEngine" {
-		t.Errorf("the record's component = %q, want the contract key", got)
-	}
-}
-
 func TestSpliceTestPlan_InsertsANewComponentAtItsSortedPosition(t *testing.T) {
 	doc := "{\n  \"phaseArtifacts\": {\n    \"testPlan\": {\n      \"a\": {\n        \"component\": \"a\"\n      },\n      \"c\": {\n        \"component\": \"c\"\n      }\n    }\n  }\n}\n"
 	got, err := spliceTestPlan([]byte(doc), "b", []byte(`{"component":"b"}`))

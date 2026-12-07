@@ -1,21 +1,17 @@
 package main
 
-// recordtestplan.go — the `record-test-plan` ONE-SHOT subcommand: the single writer
-// for one component's test plan (deterministic component testing design, §3), used
-// while the per-component plans are bound one at a time:
+// recordtestplan.go — the plan gate (SPEC §5.8 "How it is admitted"), and the `record-test-plan`
+// ONE-SHOT subcommand that writes one plan through it:
 //
 //	aiarch-state-mcp record-test-plan --project PATH --component C --record FILE
 //
-// FILE holds one TestPlan record. It is strictly decoded as the PhaseArtifactPayload
-// the recordPhaseArtifact verb takes and held to planGate (the gate checkTestPlan and
-// recordPhaseArtifact share, run over the codec-encoded document). The record is then
-// spliced byte-for-byte into .phaseArtifacts.testPlan[C], and the EXACT bytes about to be
-// written are gated again: re-decoded through the codec and held to the same plan gate.
-// The write is refused when either leaves any Error located in C's plan.
-//
-// The gate is validate.PlanWriteGate, scoped to the plan (SPEC §5.1): while the plans are
-// recorded one at a time the other components' TP-BOUND errors are expected, and a design
-// finding elsewhere in the document is refused at its own record, never at a plan's.
+// A plan is a fill of its contract's generated plan form. The gate puts the fill, exactly as given,
+// into the document under its contract key and holds it to validate.PlanWriteGate: testplan.Check over
+// the fill, phase 7 (Tier 1, testgen.Tier1) included, every finding located in that plan. Only those
+// findings refuse it, by severity, under the severity policies every write applies (the document's
+// rule waivers, which never waive a platform-owned finding); a design finding elsewhere in the document
+// is refused at its own record (SPEC §5.1). checkTestPlan, recordPhaseArtifact, reportPlanBlocker and
+// this subcommand all call it, so the dry run and the writes cannot disagree.
 
 import (
 	"bytes"
@@ -23,10 +19,13 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"maps"
 	"os"
+	"slices"
 	"strings"
 
 	"github.com/mixofreality-studio/archistrator-platform/framework-go/methodcheck"
+	"github.com/mixofreality-studio/archistrator-platform/framework-go/testplan"
 	"github.com/mixofreality-studio/archistrator-platform/framework-go/validate"
 	"github.com/mixofreality-studio/archistrator/server/internal/resourceaccess/projectstate"
 )
@@ -35,8 +34,8 @@ import (
 func runRecordTestPlan(args []string, stdout io.Writer) error {
 	flags := flag.NewFlagSet("record-test-plan", flag.ContinueOnError)
 	project := flags.String("project", "", "the project.json to write (e.g. .aiarch/state/project.json)")
-	component := flags.String("component", "", "the component whose testPlan the record replaces")
-	record := flags.String("record", "", "a file holding one TestPlan record (JSON)")
+	component := flags.String("component", "", "the contract key whose testPlan the record replaces")
+	record := flags.String("record", "", "a file holding one TestPlan record (a fill of the contract's plan form, JSON)")
 	if err := flags.Parse(args); err != nil {
 		return err
 	}
@@ -47,7 +46,6 @@ func runRecordTestPlan(args []string, stdout io.Writer) error {
 			return fmt.Errorf("--%s is required", f.name)
 		}
 	}
-	comp := strings.TrimSpace(*component)
 	raw, err := os.ReadFile(*project)
 	if err != nil {
 		return err
@@ -56,7 +54,8 @@ func runRecordTestPlan(args []string, stdout io.Writer) error {
 	if err != nil {
 		return err
 	}
-	out, key, err := gateTestPlanRecord(raw, comp, rec)
+	key := strings.TrimSpace(*component)
+	out, err := gateTestPlanRecord(raw, key, rec)
 	if err != nil {
 		return err
 	}
@@ -67,165 +66,188 @@ func runRecordTestPlan(args []string, stdout io.Writer) error {
 	return err
 }
 
-// gateTestPlanRecord is the record-test-plan writer's gate: planGate over the record, then the
-// record spliced byte-for-byte into the document. It returns the document to write and the key.
-func gateTestPlanRecord(raw []byte, component string, rec []byte) ([]byte, string, error) {
-	key, canon, bad, err := gatePlan(raw, component, rec)
-	if err != nil {
-		return nil, "", err
+// gateTestPlanRecord is the record-test-plan writer's gate: the plan gate over the record, then the
+// record spliced byte-for-byte into the document, whose exact bytes are decoded and gated again. It
+// returns the document to write.
+func gateTestPlanRecord(raw []byte, key string, rec []byte) ([]byte, error) {
+	if err := planKeyRefusal(raw, key); err != nil {
+		return nil, err
 	}
-	if len(bad) > 0 {
-		var b strings.Builder
-		for _, f := range bad {
-			fmt.Fprintf(&b, "  - %s\n", findingKey(f))
-		}
-		return nil, "", fmt.Errorf("%d finding(s) for %s:\n%s", len(bad), key, b.String())
+	if v, err := planGate(raw, key, rec); err != nil {
+		return nil, err
+	} else if len(v.errors) > 0 {
+		return nil, fmt.Errorf("%d finding(s) for %s:\n%s", len(v.errors), key, renderPlanFindings(v.errors, v.typedErrors))
 	}
-	out, err := spliceTestPlan(raw, key, canon)
-	if err != nil {
-		return nil, "", err
-	}
-	if _, ok, err := projectstate.DecodeProjectJSON(out, ""); err != nil {
-		return nil, "", fmt.Errorf("read-back decode: %w", err)
-	} else if !ok {
-		return nil, "", fmt.Errorf("read-back decode found no project document")
-	}
-	// planGate judged the codec-encoded document, which is lossy against the committed one; the
-	// bytes that are written are the spliced ones, so they are judged too, by the same gate.
-	bad, err = planWriteErrors(out, key)
-	if err != nil {
-		return nil, "", err
-	}
-	if len(bad) > 0 {
-		var b strings.Builder
-		for _, f := range bad {
-			fmt.Fprintf(&b, "  - %s\n", findingKey(f))
-		}
-		return nil, "", fmt.Errorf("%d finding(s) for %s in the document to be written:\n%s", len(bad), key, b.String())
-	}
-	return out, key, nil
-}
-
-// planGate is THE gate a test plan is held to: decode it strictly, file it under its contract
-// key, put it into the project the way the record verb does, read the document back through the
-// codec, and run the Method coherence check. It returns the findings that refuse the plan (none
-// means the plan is admitted); err is a refusal that is not a rule finding (the plan does not
-// decode, names no contract, or leaves a document the codec refuses). It writes nothing:
-// recordPhaseArtifact and checkTestPlan both call it, so the dry run and the write cannot disagree.
-func planGate(raw []byte, component string, rec []byte) (findings []methodcheck.Finding, err error) {
-	_, _, bad, err := gatePlan(raw, component, rec)
-	return bad, err
-}
-
-// gatePlan is planGate that also returns the key and the canonical record, for the writer that
-// splices the record itself (record-test-plan). It is the one body of the gate. The document is
-// gated through the codec, as the record verb's own write is, so a project with no plan yet (whose
-// encoded text has no testPlan object) is gated like any other.
-func gatePlan(raw []byte, component string, rec []byte) (key string, canon []byte, bad []methodcheck.Finding, err error) {
-	key, canon, _, bad, err = gatePlanDoc(raw, component, rec)
-	return key, canon, bad, err
-}
-
-// gatePlanDoc is gatePlan that also returns the candidate document (the checkout with the plan put in, as
-// the codec encodes it), the bytes the record verb goes on to hold to projectmodel.Load and Tier 1.
-func gatePlanDoc(raw []byte, component string, rec []byte) (key string, canon, candidate []byte, bad []methodcheck.Finding, err error) {
-	var pl projectstate.PhaseArtifactPayload
-	// Strict: agents have sent {component, scenarios}, and a lenient decode kept a plan with no
-	// bindings.
-	if err := decodeDraftStrict([]byte(`{"testPlan":`+string(rec)+`}`), &pl); err != nil {
-		return "", nil, nil, nil, fmt.Errorf("record does not conform to PhaseArtifactPayload: %w — a testPlan's shape is %s", err, testPlanShape)
-	}
-	key, canon, err = canonicalPlanRecord(raw, component, rec, pl.TestPlan)
-	if err != nil {
-		return "", nil, nil, nil, err
-	}
-	proj, ok, err := projectstate.DecodeProjectJSON(raw, "")
-	if err != nil {
-		return "", nil, nil, nil, fmt.Errorf("the committed project state does not decode: %w", err)
-	}
-	if !ok {
-		return "", nil, nil, nil, fmt.Errorf("no project state found")
-	}
-	projectstate.ApplyPhaseArtifactPayload(&proj, key, pl)
-	out, err := projectstate.EncodeProjectJSON(proj)
-	if err != nil {
-		return "", nil, nil, nil, fmt.Errorf("encode project state: %w", err)
-	}
-	if _, ok, err := projectstate.DecodeProjectJSON(out, ""); err != nil {
-		return "", nil, nil, nil, fmt.Errorf("read-back decode: %w", err)
-	} else if !ok {
-		return "", nil, nil, nil, fmt.Errorf("read-back decode found no project document")
-	}
-	bad, err = planWriteErrors(out, key)
-	if err != nil {
-		return "", nil, nil, nil, err
-	}
-	return key, canon, out, bad, nil
-}
-
-// planWriteErrors is validate.PlanWriteGate's Errors for the plan of contract in raw: only the
-// findings located in that plan refuse its write, never a design finding elsewhere in the document,
-// which is refused at its own record (SPEC §5.1, REVIEW §1). A document that cannot hold the plan is
-// an error, not a finding.
-func planWriteErrors(raw []byte, contract string) ([]methodcheck.Finding, error) {
-	findings, err := planGateFindings(raw, contract)
+	out, err := spliceTestPlan(raw, key, rec)
 	if err != nil {
 		return nil, err
 	}
-	return filterErrorFindings(findings), nil
+	if _, ok, err := projectstate.DecodeProjectJSON(out, ""); err != nil {
+		return nil, fmt.Errorf("read-back decode: %w", err)
+	} else if !ok {
+		return nil, fmt.Errorf("read-back decode found no project document")
+	}
+	// The bytes written are the spliced ones, so they are judged too, by the same gate.
+	written, err := judgePlan(out, key, out)
+	if err != nil {
+		return nil, err
+	}
+	if len(written.errors) > 0 {
+		return nil, fmt.Errorf("%d finding(s) for %s in the document to be written:\n%s", len(written.errors), key, renderPlanFindings(written.errors, written.typedErrors))
+	}
+	return out, nil
 }
 
-// planGateFindings is validate.PlanWriteGate's findings for the plan of contract in raw under the
-// severity policies every state write applies (writeGatePolicies: staleness and the document's rule
-// waivers), so a rule the document waives refuses a plan's write no more than any other write. The
+// planVerdict is the plan gate's verdict on one plan: its findings under the write policies, split
+// by severity, each aligned with the typed finding it was rendered from, and the candidate document
+// (the checkout with the plan in it) the record verb goes on to hold to the generators.
+type planVerdict struct {
+	errors, warnings           []methodcheck.Finding
+	typedErrors, typedWarnings typedIndex
+	candidate                  []byte
+}
+
+// planGate is THE gate a plan is held to: the fill, exactly as the caller sent it, put into raw (the
+// checkout's document) under key, and judged by judgePlan under raw's write policies. err is a
+// refusal that is no finding: a document that does not hold the plan, or that the methodcheck rules
+// cannot load.
+func planGate(raw []byte, key string, fill json.RawMessage) (planVerdict, error) {
+	candidate, err := withPlan(raw, key, fill)
+	if err != nil {
+		return planVerdict{}, err
+	}
+	return judgePlan(candidate, key, raw)
+}
+
+// judgePlan is validate.PlanWriteGate over doc for the plan of key, under the write policies of
+// policy (the document whose waivers and staleness apply: the checkout the fill is put into, which
+// decodes whatever the fill is).
+func judgePlan(doc []byte, key string, policy []byte) (planVerdict, error) {
+	findings, typed, err := planGateFindingsTyped(doc, key, policy)
+	if err != nil {
+		return planVerdict{}, err
+	}
+	return splitVerdict(doc, findings, typed), nil
+}
+
+// splitVerdict splits policy-applied findings by severity, each kept with the typed finding it was
+// rendered from.
+func splitVerdict(candidate []byte, findings []methodcheck.Finding, typed typedIndex) planVerdict {
+	v := planVerdict{candidate: candidate}
+	for i, f := range findings {
+		var t *testplan.Finding
+		if i < len(typed) {
+			t = typed[i]
+		}
+		if f.Severity == methodcheck.SeverityError {
+			v.errors, v.typedErrors = append(v.errors, f), append(v.typedErrors, t)
+		} else {
+			v.warnings, v.typedWarnings = append(v.warnings, f), append(v.typedWarnings, t)
+		}
+	}
+	return v
+}
+
+// planGateFindings is planGateFindingsTyped's findings: what a rule check of the plan (rule:tp:<c>)
+// logs.
+func planGateFindings(raw []byte, contract string) ([]methodcheck.Finding, error) {
+	f, _, err := planGateFindingsTyped(raw, contract, raw)
+	return f, err
+}
+
+// planGateFindingsTyped is validate.PlanWriteGate's findings for the plan of contract in raw (Plans:
+// each located in that plan by its HoleLocus; phase 7 with Tier 1) under the severity policies every
+// state write applies (writeGatePolicies over policy: staleness, and the document's rule waivers,
+// which never waive a platform-owned finding), with the typed finding each was rendered from. The
 // app-side cross-artifact findings writeGate adds are not added: they are located elsewhere in the
 // document, which the plan's write is never refused for.
-func planGateFindings(raw []byte, contract string) ([]methodcheck.Finding, error) {
+func planGateFindingsTyped(raw []byte, contract string, policy []byte) ([]methodcheck.Finding, typedIndex, error) {
 	r, err := validate.PlanWriteGate(raw, contract, validateOptions())
 	if err != nil {
-		return nil, fmt.Errorf("the test plan gate: %w", err)
+		return nil, nil, fmt.Errorf("the test plan gate: %w", err)
 	}
-	proj, ok, err := projectstate.DecodeProjectJSON(raw, "")
+	proj, ok, err := projectstate.DecodeProjectJSON(policy, "")
 	if err != nil {
-		return nil, fmt.Errorf("the test plan gate: decode the document: %w", err)
+		return nil, nil, fmt.Errorf("the test plan gate: decode the document: %w", err)
 	}
 	if !ok {
-		return nil, fmt.Errorf("the test plan gate: no project document")
+		return nil, nil, fmt.Errorf("the test plan gate: no project document")
 	}
-	return writeGatePolicies(proj, r.Method, nil), nil
+	fs := r.Plans[contract]
+	findings := make([]methodcheck.Finding, 0, len(fs))
+	typed := make(typedIndex, 0, len(fs))
+	for i := range fs {
+		findings = append(findings, fs[i].ToMethodcheck())
+		typed = append(typed, &fs[i])
+	}
+	return writeGatePolicies(proj, findings, typed), typed, nil
 }
 
-// canonicalPlanRecord resolves the name a plan was recorded under to its contract key, and rewrites
-// the record's component to that key when it differs.
-func canonicalPlanRecord(raw []byte, component string, rec []byte, plan *projectstate.TestPlanRecord) (string, []byte, error) {
+// withPlan is raw with fill filed as the plan of key, exactly as given: under
+// phaseArtifacts.acceptancePlan for the acceptance plan, else phaseArtifacts.testPlan[key]. The fill is
+// not decoded here: a fill that does not decode is the gate's to report, hole by hole (Check's phase 1).
+func withPlan(raw []byte, key string, fill json.RawMessage) ([]byte, error) {
+	if p := bytes.TrimSpace(fill); len(p) == 0 || p[0] != '{' {
+		return nil, fmt.Errorf("the plan must be a JSON object, the fill of the %s plan form", key)
+	}
+	var doc map[string]json.RawMessage
+	if err := json.Unmarshal(raw, &doc); err != nil {
+		return nil, fmt.Errorf("the committed project state does not decode: %w", err)
+	}
+	var pa map[string]json.RawMessage
+	if r, ok := doc["phaseArtifacts"]; ok && string(r) != "null" {
+		if err := json.Unmarshal(r, &pa); err != nil {
+			return nil, fmt.Errorf("the committed phaseArtifacts do not decode: %w", err)
+		}
+	}
+	if pa == nil {
+		pa = map[string]json.RawMessage{}
+	}
+	if key == testplan.AcceptanceKey {
+		pa["acceptancePlan"] = fill
+	} else {
+		var plans map[string]json.RawMessage
+		if r, ok := pa["testPlan"]; ok && string(r) != "null" {
+			if err := json.Unmarshal(r, &plans); err != nil {
+				return nil, fmt.Errorf("the committed test plans do not decode: %w", err)
+			}
+		}
+		if plans == nil {
+			plans = map[string]json.RawMessage{}
+		}
+		plans[key] = fill
+		b, err := json.Marshal(plans)
+		if err != nil {
+			return nil, err
+		}
+		pa["testPlan"] = b
+	}
+	b, err := json.Marshal(pa)
+	if err != nil {
+		return nil, err
+	}
+	doc["phaseArtifacts"] = b
+	return json.Marshal(doc)
+}
+
+// planKeyRefusal refuses a plan filed under anything but a serviceContracts key or the acceptance
+// plan's key: the key names the generated test, its results directory and the checks that read them,
+// so no other spelling may reach the document (TP-KEY, unrepresentable since S6).
+func planKeyRefusal(raw []byte, key string) error {
+	if key == testplan.AcceptanceKey {
+		return nil
+	}
 	var doc struct {
-		ServiceContracts map[string]projectstate.ServiceContract `json:"serviceContracts"`
+		ServiceContracts map[string]json.RawMessage `json:"serviceContracts"`
 	}
 	if err := json.Unmarshal(raw, &doc); err != nil {
-		return "", nil, fmt.Errorf("read the document's contracts: %w", err)
+		return fmt.Errorf("read the document's contracts: %w", err)
 	}
-	key, err := testPlanKey(doc.ServiceContracts, component)
-	if err != nil {
-		return "", nil, err
+	if _, ok := doc.ServiceContracts[key]; ok {
+		return nil
 	}
-	if plan == nil {
-		return "", nil, fmt.Errorf("record's component does not name %s", component)
-	}
-	// The record's own component may be spelled as the contract key or as the slot-5 id; what must
-	// agree is the key each resolves to.
-	planKey, err := testPlanKey(doc.ServiceContracts, plan.Component)
-	if err != nil || planKey != key {
-		return "", nil, fmt.Errorf("record's component does not name %s: plan.component %q resolves to %q, mapKey to %q", component, plan.Component, planKey, key)
-	}
-	if plan.Component == key {
-		return key, rec, nil
-	}
-	plan.Component = key
-	out, err := json.Marshal(plan)
-	if err != nil {
-		return "", nil, fmt.Errorf("re-encode the record: %w", err)
-	}
-	return key, out, nil
+	return fmt.Errorf("%q is no serviceContracts key: a test plan is filed under its contract's key, exactly (one of %s), or under %s for the acceptance plan",
+		key, strings.Join(slices.Sorted(maps.Keys(doc.ServiceContracts)), ", "), testplan.AcceptanceKey)
 }
 
 // findingKey identifies a finding by rule, section and message.

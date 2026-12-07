@@ -22702,6 +22702,134 @@
           ],
           "additionalProperties": false
         },
+        "LoweredCallView": {
+          "type": "object",
+          "description": "One setup call: a free one of the fill, or a Precondition's mint.",
+          "properties": {
+            "component": {
+              "type": "string"
+            },
+            "operation": {
+              "type": "string"
+            },
+            "as": {
+              "type": "string"
+            },
+            "inputs": {
+              "type": [
+                "null",
+                "array"
+              ],
+              "items": {
+                "$ref": "#/$defs/TestArgView"
+              }
+            },
+            "expect": {
+              "$ref": "#/$defs/ExpectView"
+            }
+          },
+          "required": [
+            "component",
+            "operation",
+            "as",
+            "inputs",
+            "expect"
+          ],
+          "additionalProperties": false
+        },
+        "LoweredScenarioView": {
+          "type": "object",
+          "description": "A scenario's plan as the generator lowers it (testgen.Lower over the plan form and the recorded fill): the setup calls, the environment steps, and each step's inputs, expected outcome and probes; a platform-derived skip when the scenario does not run.",
+          "properties": {
+            "setup": {
+              "type": [
+                "null",
+                "array"
+              ],
+              "items": {
+                "$ref": "#/$defs/LoweredCallView"
+              }
+            },
+            "env": {
+              "type": [
+                "null",
+                "array"
+              ],
+              "items": {
+                "type": "string"
+              }
+            },
+            "steps": {
+              "type": [
+                "null",
+                "array"
+              ],
+              "items": {
+                "$ref": "#/$defs/LoweredStepView"
+              }
+            },
+            "skip": {
+              "type": [
+                "null"
+              ],
+              "$ref": "#/$defs/SkipReasonView"
+            }
+          },
+          "required": [
+            "setup",
+            "env",
+            "steps"
+          ],
+          "additionalProperties": false
+        },
+        "LoweredStepView": {
+          "type": "object",
+          "description": "One step of a lowered scenario.",
+          "properties": {
+            "seq": {
+              "type": "integer"
+            },
+            "operation": {
+              "type": "string"
+            },
+            "principal": {
+              "type": "string"
+            },
+            "inputs": {
+              "type": [
+                "null",
+                "array"
+              ],
+              "items": {
+                "$ref": "#/$defs/TestArgView"
+              }
+            },
+            "expect": {
+              "type": [
+                "null"
+              ],
+              "$ref": "#/$defs/ExpectView",
+              "description": "Absent on a browser step: the page shows, it never returns."
+            },
+            "probes": {
+              "type": [
+                "null",
+                "array"
+              ],
+              "items": {
+                "$ref": "#/$defs/ProbeView"
+              }
+            }
+          },
+          "required": [
+            "seq",
+            "operation",
+            "principal",
+            "inputs",
+            "probes"
+          ],
+          "additionalProperties": false
+        },
         "NoteComment": {
           "type": "object",
           "properties": {
@@ -24059,34 +24187,6 @@
           ],
           "x-go-base": "int"
         },
-        "ScenarioBindingView": {
-          "type": "object",
-          "properties": {
-            "scenario": {
-              "type": "string"
-            },
-            "steps": {
-              "type": [
-                "null",
-                "array"
-              ],
-              "items": {
-                "$ref": "#/$defs/StepBindingView"
-              }
-            },
-            "skip": {
-              "type": [
-                "null"
-              ],
-              "$ref": "#/$defs/SkipReasonView"
-            }
-          },
-          "required": [
-            "scenario",
-            "steps"
-          ],
-          "additionalProperties": false
-        },
         "ScenarioGuardView": {
           "type": "object",
           "properties": {
@@ -24207,7 +24307,7 @@
         },
         "ScenarioView": {
           "type": "object",
-          "description": "One deterministic scenario projected onto a component (framework-go/scenario.ForComponent): the stimuli into it, the replies each actor stimulus is answered with, and the committed binding for it when the test plan has one.",
+          "description": "One deterministic scenario projected onto a component (framework-go/scenario.ForComponent): the stimuli into it, the replies each actor stimulus is answered with, and, when the test plan has a fill, the scenario as the generator lowers it.",
           "properties": {
             "id": {
               "type": "string"
@@ -24245,11 +24345,11 @@
                 "$ref": "#/$defs/ScenarioStimulusView"
               }
             },
-            "binding": {
+            "lowered": {
               "type": [
                 "null"
               ],
-              "$ref": "#/$defs/ScenarioBindingView"
+              "$ref": "#/$defs/LoweredScenarioView"
             }
           },
           "required": [
@@ -24401,60 +24501,6 @@
           "required": [
             "projectId",
             "version"
-          ],
-          "additionalProperties": false
-        },
-        "StepBindingView": {
-          "type": "object",
-          "properties": {
-            "seq": {
-              "type": "integer"
-            },
-            "operation": {
-              "type": "string"
-            },
-            "inputs": {
-              "type": [
-                "null",
-                "array"
-              ],
-              "items": {
-                "$ref": "#/$defs/TestArgView"
-              }
-            },
-            "expect": {
-              "$ref": "#/$defs/ExpectView"
-            },
-            "probes": {
-              "type": [
-                "null",
-                "array"
-              ],
-              "items": {
-                "$ref": "#/$defs/ProbeView"
-              }
-            },
-            "unobservable": {
-              "type": [
-                "null",
-                "array"
-              ],
-              "items": {
-                "type": "string"
-              }
-            },
-            "hook": {
-              "type": "boolean"
-            }
-          },
-          "required": [
-            "seq",
-            "operation",
-            "inputs",
-            "expect",
-            "probes",
-            "unobservable",
-            "hook"
           ],
           "additionalProperties": false
         },
@@ -24734,6 +24780,17 @@
               "items": {
                 "type": "string"
               }
+            },
+            "ruleIds": {
+              "type": [
+                "null",
+                "array"
+              ],
+              "items": {
+                "type": "string"
+              },
+              "x-go-name": "RuleIDs",
+              "description": "Exact rule ids the check keeps (an id is kept iff it equals one of these or starts with one of rulePrefixes): the plan families OBS, PRE, RUNAS, DISC, VALUE, STALE, which a prefix would confuse with their design twins (OBS-E, ...)."
             },
             "ruleSlot": {
               "type": "string"
@@ -29894,6 +29951,134 @@
           ],
           "additionalProperties": false
         },
+        "LoweredCallView": {
+          "type": "object",
+          "description": "One setup call: a free one of the fill, or a Precondition's mint.",
+          "properties": {
+            "component": {
+              "type": "string"
+            },
+            "operation": {
+              "type": "string"
+            },
+            "as": {
+              "type": "string"
+            },
+            "inputs": {
+              "type": [
+                "null",
+                "array"
+              ],
+              "items": {
+                "$ref": "#/$defs/TestArgView"
+              }
+            },
+            "expect": {
+              "$ref": "#/$defs/ExpectView"
+            }
+          },
+          "required": [
+            "component",
+            "operation",
+            "as",
+            "inputs",
+            "expect"
+          ],
+          "additionalProperties": false
+        },
+        "LoweredScenarioView": {
+          "type": "object",
+          "description": "A scenario's plan as the generator lowers it (testgen.Lower over the plan form and the recorded fill): the setup calls, the environment steps, and each step's inputs, expected outcome and probes; a platform-derived skip when the scenario does not run.",
+          "properties": {
+            "setup": {
+              "type": [
+                "null",
+                "array"
+              ],
+              "items": {
+                "$ref": "#/$defs/LoweredCallView"
+              }
+            },
+            "env": {
+              "type": [
+                "null",
+                "array"
+              ],
+              "items": {
+                "type": "string"
+              }
+            },
+            "steps": {
+              "type": [
+                "null",
+                "array"
+              ],
+              "items": {
+                "$ref": "#/$defs/LoweredStepView"
+              }
+            },
+            "skip": {
+              "type": [
+                "null"
+              ],
+              "$ref": "#/$defs/SkipReasonView"
+            }
+          },
+          "required": [
+            "setup",
+            "env",
+            "steps"
+          ],
+          "additionalProperties": false
+        },
+        "LoweredStepView": {
+          "type": "object",
+          "description": "One step of a lowered scenario.",
+          "properties": {
+            "seq": {
+              "type": "integer"
+            },
+            "operation": {
+              "type": "string"
+            },
+            "principal": {
+              "type": "string"
+            },
+            "inputs": {
+              "type": [
+                "null",
+                "array"
+              ],
+              "items": {
+                "$ref": "#/$defs/TestArgView"
+              }
+            },
+            "expect": {
+              "type": [
+                "null"
+              ],
+              "$ref": "#/$defs/ExpectView",
+              "description": "Absent on a browser step: the page shows, it never returns."
+            },
+            "probes": {
+              "type": [
+                "null",
+                "array"
+              ],
+              "items": {
+                "$ref": "#/$defs/ProbeView"
+              }
+            }
+          },
+          "required": [
+            "seq",
+            "operation",
+            "principal",
+            "inputs",
+            "probes"
+          ],
+          "additionalProperties": false
+        },
         "NoteComment": {
           "type": "object",
           "properties": {
@@ -31198,34 +31383,6 @@
         "RuleID": {
           "type": "string"
         },
-        "ScenarioBindingView": {
-          "type": "object",
-          "properties": {
-            "scenario": {
-              "type": "string"
-            },
-            "steps": {
-              "type": [
-                "null",
-                "array"
-              ],
-              "items": {
-                "$ref": "#/$defs/StepBindingView"
-              }
-            },
-            "skip": {
-              "type": [
-                "null"
-              ],
-              "$ref": "#/$defs/SkipReasonView"
-            }
-          },
-          "required": [
-            "scenario",
-            "steps"
-          ],
-          "additionalProperties": false
-        },
         "ScenarioGuardView": {
           "type": "object",
           "properties": {
@@ -31346,7 +31503,7 @@
         },
         "ScenarioView": {
           "type": "object",
-          "description": "One deterministic scenario projected onto a component (framework-go/scenario.ForComponent): the stimuli into it, the replies each actor stimulus is answered with, and the committed binding for it when the test plan has one.",
+          "description": "One deterministic scenario projected onto a component (framework-go/scenario.ForComponent): the stimuli into it, the replies each actor stimulus is answered with, and, when the test plan has a fill, the scenario as the generator lowers it.",
           "properties": {
             "id": {
               "type": "string"
@@ -31384,11 +31541,11 @@
                 "$ref": "#/$defs/ScenarioStimulusView"
               }
             },
-            "binding": {
+            "lowered": {
               "type": [
                 "null"
               ],
-              "$ref": "#/$defs/ScenarioBindingView"
+              "$ref": "#/$defs/LoweredScenarioView"
             }
           },
           "required": [
@@ -31540,60 +31697,6 @@
           "required": [
             "projectId",
             "version"
-          ],
-          "additionalProperties": false
-        },
-        "StepBindingView": {
-          "type": "object",
-          "properties": {
-            "seq": {
-              "type": "integer"
-            },
-            "operation": {
-              "type": "string"
-            },
-            "inputs": {
-              "type": [
-                "null",
-                "array"
-              ],
-              "items": {
-                "$ref": "#/$defs/TestArgView"
-              }
-            },
-            "expect": {
-              "$ref": "#/$defs/ExpectView"
-            },
-            "probes": {
-              "type": [
-                "null",
-                "array"
-              ],
-              "items": {
-                "$ref": "#/$defs/ProbeView"
-              }
-            },
-            "unobservable": {
-              "type": [
-                "null",
-                "array"
-              ],
-              "items": {
-                "type": "string"
-              }
-            },
-            "hook": {
-              "type": "boolean"
-            }
-          },
-          "required": [
-            "seq",
-            "operation",
-            "inputs",
-            "expect",
-            "probes",
-            "unobservable",
-            "hook"
           ],
           "additionalProperties": false
         },
@@ -31873,6 +31976,17 @@
               "items": {
                 "type": "string"
               }
+            },
+            "ruleIds": {
+              "type": [
+                "null",
+                "array"
+              ],
+              "items": {
+                "type": "string"
+              },
+              "x-go-name": "RuleIDs",
+              "description": "Exact rule ids the check keeps (an id is kept iff it equals one of these or starts with one of rulePrefixes): the plan families OBS, PRE, RUNAS, DISC, VALUE, STALE, which a prefix would confuse with their design twins (OBS-E, ...)."
             },
             "ruleSlot": {
               "type": "string"
@@ -35917,42 +36031,6 @@
       "railAuthority": true,
       "title": "projectstate contract",
       "$defs": {
-        "AcceptancePlanRecord": {
-          "type": "object",
-          "description": "The acceptance plan: a binding per residual acceptance variant (\u003cscenario\u003e@\u003cclient\u003e, scenario.AcceptanceResidual) plus the principals the bindings act as. Decoded as strictly as a TestPlanRecord.",
-          "properties": {
-            "principals": {
-              "type": "object",
-              "additionalProperties": {
-                "$ref": "#/$defs/TestPrincipal"
-              }
-            },
-            "bindings": {
-              "type": "array",
-              "items": {
-                "$ref": "#/$defs/ScenarioBinding"
-              }
-            },
-            "browserActor": {
-              "type": "string",
-              "description": "The actor whose browser every web step and web probe runs in: one browser identity per launch (ATP-BROWSER). Required when any step or probe is on a browser surface."
-            },
-            "authoredAt": {
-              "type": [
-                "null",
-                "string"
-              ],
-              "format": "date-time",
-              "x-go-import": "time",
-              "x-go-type": "time.Time"
-            }
-          },
-          "required": [
-            "principals",
-            "bindings"
-          ],
-          "additionalProperties": false
-        },
         "ActivityBuildStatus": {
           "type": "integer",
           "enum": [
@@ -36262,7 +36340,7 @@
         },
         "AdvanceClock": {
           "type": "object",
-          "description": "Moves the test clock forward by a Go duration string.",
+          "description": "Moves the harness clock forward by a Go duration string.",
           "properties": {
             "duration": {
               "type": "string"
@@ -36270,113 +36348,6 @@
           },
           "required": [
             "duration"
-          ],
-          "additionalProperties": false
-        },
-        "ArrangeCall": {
-          "description": "One typed setup action run before a scenario's first step.",
-          "oneOf": [
-            {
-              "type": "object",
-              "properties": {
-                "kind": {
-                  "const": "contractCall"
-                },
-                "model": {
-                  "$ref": "#/$defs/ContractCall"
-                }
-              },
-              "required": [
-                "kind",
-                "model"
-              ],
-              "additionalProperties": false
-            },
-            {
-              "type": "object",
-              "properties": {
-                "kind": {
-                  "const": "advanceClock"
-                },
-                "model": {
-                  "$ref": "#/$defs/AdvanceClock"
-                }
-              },
-              "required": [
-                "kind",
-                "model"
-              ],
-              "additionalProperties": false
-            },
-            {
-              "type": "object",
-              "properties": {
-                "kind": {
-                  "const": "failNext"
-                },
-                "model": {
-                  "$ref": "#/$defs/FailNext"
-                }
-              },
-              "required": [
-                "kind",
-                "model"
-              ],
-              "additionalProperties": false
-            }
-          ],
-          "x-go-sumtype": {
-            "iface": "ArrangeCall",
-            "marker": "isArrangeCall",
-            "discriminatorKey": "kind",
-            "kindEnum": "ArrangeKind",
-            "variants": [
-              {
-                "kind": "contractCall",
-                "type": "ContractCall",
-                "kindConst": "ArrangeContractCall"
-              },
-              {
-                "kind": "advanceClock",
-                "type": "AdvanceClock",
-                "kindConst": "ArrangeAdvanceClock"
-              },
-              {
-                "kind": "failNext",
-                "type": "FailNext",
-                "kindConst": "ArrangeFailNext"
-              }
-            ]
-          }
-        },
-        "ArrangeKind": {
-          "type": "string",
-          "enum": [
-            "contractCall",
-            "advanceClock",
-            "failNext"
-          ],
-          "x-enum-varnames": [
-            "ArrangeContractCall",
-            "ArrangeAdvanceClock",
-            "ArrangeFailNext"
-          ]
-        },
-        "ArrangeRef": {
-          "type": "object",
-          "description": "Refers to the result of the binding's arrange contractCall at 0-based index \u003carrange\u003e, at \u003cpath\u003e; it resolves only to an earlier contractCall that declares a result (TP-ARG-REF).",
-          "properties": {
-            "arrange": {
-              "type": "integer",
-              "x-go-type": "int"
-            },
-            "path": {
-              "type": "string"
-            }
-          },
-          "required": [
-            "arrange",
-            "path"
           ],
           "additionalProperties": false
         },
@@ -36721,6 +36692,26 @@
           ],
           "x-go-base": "int"
         },
+        "Choose": {
+          "type": "object",
+          "description": "Picks one of the hole's options and fills every one of the option's own holes.",
+          "properties": {
+            "option": {
+              "type": "string"
+            },
+            "holes": {
+              "type": "object",
+              "additionalProperties": {
+                "$ref": "#/$defs/Fill"
+              }
+            }
+          },
+          "required": [
+            "option",
+            "holes"
+          ],
+          "additionalProperties": false
+        },
         "Classification": {
           "type": "integer",
           "enum": [
@@ -36936,38 +36927,6 @@
             "cli",
             "service"
           ]
-        },
-        "ContractCall": {
-          "type": "object",
-          "description": "Calls a contract operation to build up state.",
-          "properties": {
-            "component": {
-              "type": "string"
-            },
-            "operation": {
-              "type": "string"
-            },
-            "inputs": {
-              "type": "array",
-              "items": {
-                "$ref": "#/$defs/TestArg"
-              }
-            },
-            "expect": {
-              "$ref": "#/$defs/Expect"
-            },
-            "as": {
-              "type": "string",
-              "description": "The plan principal the call is made as: a key of the plan's principals. Required when the called component is a Manager or a Client (the layers that authorize the caller from the call's principal), absent for any other layer [TP-ARRANGE]."
-            }
-          },
-          "required": [
-            "component",
-            "operation",
-            "inputs",
-            "expect"
-          ],
-          "additionalProperties": false
         },
         "ContractInterface": {
           "type": "object",
@@ -37669,6 +37628,88 @@
             "other"
           ]
         },
+        "Env": {
+          "type": "object",
+          "description": "The environment list: steps that change the test's environment, never its stored state.",
+          "properties": {
+            "steps": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/EnvStep"
+              }
+            }
+          },
+          "required": [
+            "steps"
+          ],
+          "additionalProperties": false
+        },
+        "EnvStep": {
+          "description": "One change to the test's environment, as a {kind, model} envelope: advance the harness clock, or make the next call (every call, when every is set) of a drawn component's op fail with a code.",
+          "oneOf": [
+            {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "const": "advanceClock"
+                },
+                "model": {
+                  "$ref": "#/$defs/AdvanceClock"
+                }
+              },
+              "required": [
+                "kind",
+                "model"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "const": "failNext"
+                },
+                "model": {
+                  "$ref": "#/$defs/FailNext"
+                }
+              },
+              "required": [
+                "kind",
+                "model"
+              ],
+              "additionalProperties": false
+            }
+          ],
+          "x-go-sumtype": {
+            "iface": "EnvStep",
+            "marker": "isEnvStep",
+            "discriminatorKey": "kind",
+            "kindEnum": "EnvStepKind",
+            "variants": [
+              {
+                "kind": "advanceClock",
+                "type": "AdvanceClock",
+                "kindConst": "EnvStepKindAdvanceClock"
+              },
+              {
+                "kind": "failNext",
+                "type": "FailNext",
+                "kindConst": "EnvStepKindFailNext"
+              }
+            ]
+          }
+        },
+        "EnvStepKind": {
+          "type": "string",
+          "enum": [
+            "advanceClock",
+            "failNext"
+          ],
+          "x-enum-varnames": [
+            "EnvStepKindAdvanceClock",
+            "EnvStepKindFailNext"
+          ]
+        },
         "EvPoint": {
           "type": "object",
           "properties": {
@@ -37700,9 +37741,153 @@
           ],
           "additionalProperties": false
         },
-        "Expect": {
-          "description": "The outcome a step, probe or arrange call asserts, as a {kind, model} envelope: returns (the operation's result contains the value, a subset match), fails (the operation fails with the error code; an empty code is legal only while the contract declares no error model) or succeeds (a void operation returns without error).",
+        "ExtraSubject": {
+          "type": "object",
+          "description": "One other identity of an actor role.",
+          "properties": {
+            "actor": {
+              "type": "string"
+            },
+            "subject": {
+              "type": "string"
+            },
+            "roles": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          "required": [
+            "actor",
+            "subject",
+            "roles"
+          ],
+          "additionalProperties": false
+        },
+        "FailNext": {
+          "type": "object",
+          "description": "Makes the next call of a component the subject calls, on an op with Error, fail with code.",
+          "properties": {
+            "component": {
+              "type": "string"
+            },
+            "op": {
+              "type": "string"
+            },
+            "code": {
+              "type": "string"
+            },
+            "every": {
+              "type": "boolean",
+              "description": "Sticky: every call of the op fails with code for the rest of the scenario, not just the next."
+            }
+          },
+          "required": [
+            "component",
+            "op",
+            "code"
+          ],
+          "additionalProperties": false
+        },
+        "Fails": {
+          "type": "object",
+          "description": "Asserts the call fails with code; only on an operation with Error.",
+          "properties": {
+            "code": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "code"
+          ],
+          "additionalProperties": false
+        },
+        "FailureReason": {
+          "type": "integer",
+          "enum": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10,
+            11,
+            12
+          ],
+          "x-enum-varnames": [
+            "FailureReasonUnknown",
+            "PipelineFailed",
+            "PipelineCancelled",
+            "PipelineTimedOut",
+            "VarianceExhausted",
+            "EscalationTimedOut",
+            "ComponentUnresolved",
+            "DependencyUnresolved",
+            "DependencyCycle",
+            "ActivityUnclassifiable",
+            "NoProgress",
+            "UpstreamDesignDefect",
+            "PlatformGap"
+          ],
+          "x-go-base": "int"
+        },
+        "Fill": {
+          "description": "One answer to one hole of a plan form, as a {kind, model} envelope (testplan.Fill): a literal value, a ref to an earlier result, an omitted optional parameter, an expected outcome (returns, fails, succeeds), a chosen option with its own holes, a principal, a browser step's UI actions or observations, the setup and environment lists, or the extra subjects.",
           "oneOf": [
+            {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "const": "literal"
+                },
+                "model": {
+                  "$ref": "#/$defs/Literal"
+                }
+              },
+              "required": [
+                "kind",
+                "model"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "const": "ref"
+                },
+                "model": {
+                  "$ref": "#/$defs/Ref"
+                }
+              },
+              "required": [
+                "kind",
+                "model"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "const": "omit"
+                },
+                "model": {
+                  "$ref": "#/$defs/Omit"
+                }
+              },
+              "required": [
+                "kind",
+                "model"
+              ],
+              "additionalProperties": false
+            },
             {
               "type": "object",
               "properties": {
@@ -37750,111 +37935,226 @@
                 "model"
               ],
               "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "const": "choose"
+                },
+                "model": {
+                  "$ref": "#/$defs/Choose"
+                }
+              },
+              "required": [
+                "kind",
+                "model"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "const": "principal"
+                },
+                "model": {
+                  "$ref": "#/$defs/Principal"
+                }
+              },
+              "required": [
+                "kind",
+                "model"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "const": "uiActions"
+                },
+                "model": {
+                  "$ref": "#/$defs/UIActions"
+                }
+              },
+              "required": [
+                "kind",
+                "model"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "const": "uiObservations"
+                },
+                "model": {
+                  "$ref": "#/$defs/UIObservations"
+                }
+              },
+              "required": [
+                "kind",
+                "model"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "const": "setup"
+                },
+                "model": {
+                  "$ref": "#/$defs/Setup"
+                }
+              },
+              "required": [
+                "kind",
+                "model"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "const": "env"
+                },
+                "model": {
+                  "$ref": "#/$defs/Env"
+                }
+              },
+              "required": [
+                "kind",
+                "model"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "const": "subjects"
+                },
+                "model": {
+                  "$ref": "#/$defs/Subjects"
+                }
+              },
+              "required": [
+                "kind",
+                "model"
+              ],
+              "additionalProperties": false
             }
           ],
           "x-go-sumtype": {
-            "iface": "Expect",
-            "marker": "isExpect",
+            "iface": "Fill",
+            "marker": "isFill",
             "discriminatorKey": "kind",
-            "kindEnum": "ExpectKind",
+            "kindEnum": "FillKind",
             "variants": [
+              {
+                "kind": "literal",
+                "type": "Literal",
+                "kindConst": "FillKindLiteral"
+              },
+              {
+                "kind": "ref",
+                "type": "Ref",
+                "kindConst": "FillKindRef"
+              },
+              {
+                "kind": "omit",
+                "type": "Omit",
+                "kindConst": "FillKindOmit"
+              },
               {
                 "kind": "returns",
                 "type": "Returns",
-                "kindConst": "ExpectKindReturns"
+                "kindConst": "FillKindReturns"
               },
               {
                 "kind": "fails",
                 "type": "Fails",
-                "kindConst": "ExpectKindFails"
+                "kindConst": "FillKindFails"
               },
               {
                 "kind": "succeeds",
                 "type": "Succeeds",
-                "kindConst": "ExpectKindSucceeds"
+                "kindConst": "FillKindSucceeds"
+              },
+              {
+                "kind": "choose",
+                "type": "Choose",
+                "kindConst": "FillKindChoose"
+              },
+              {
+                "kind": "principal",
+                "type": "Principal",
+                "kindConst": "FillKindPrincipal"
+              },
+              {
+                "kind": "uiActions",
+                "type": "UIActions",
+                "kindConst": "FillKindUIActions"
+              },
+              {
+                "kind": "uiObservations",
+                "type": "UIObservations",
+                "kindConst": "FillKindUIObservations"
+              },
+              {
+                "kind": "setup",
+                "type": "Setup",
+                "kindConst": "FillKindSetup"
+              },
+              {
+                "kind": "env",
+                "type": "Env",
+                "kindConst": "FillKindEnv"
+              },
+              {
+                "kind": "subjects",
+                "type": "Subjects",
+                "kindConst": "FillKindSubjects"
               }
             ]
           }
         },
-        "ExpectKind": {
+        "FillKind": {
           "type": "string",
           "enum": [
+            "literal",
+            "ref",
+            "omit",
             "returns",
             "fails",
-            "succeeds"
+            "succeeds",
+            "choose",
+            "principal",
+            "uiActions",
+            "uiObservations",
+            "setup",
+            "env",
+            "subjects"
           ],
           "x-enum-varnames": [
-            "ExpectKindReturns",
-            "ExpectKindFails",
-            "ExpectKindSucceeds"
+            "FillKindLiteral",
+            "FillKindRef",
+            "FillKindOmit",
+            "FillKindReturns",
+            "FillKindFails",
+            "FillKindSucceeds",
+            "FillKindChoose",
+            "FillKindPrincipal",
+            "FillKindUIActions",
+            "FillKindUIObservations",
+            "FillKindSetup",
+            "FillKindEnv",
+            "FillKindSubjects"
           ]
-        },
-        "FailNext": {
-          "type": "object",
-          "description": "Makes the next call of an operation fail with the error code.",
-          "properties": {
-            "component": {
-              "type": "string"
-            },
-            "operation": {
-              "type": "string"
-            },
-            "errorCode": {
-              "type": "string"
-            }
-          },
-          "required": [
-            "component",
-            "operation",
-            "errorCode"
-          ],
-          "additionalProperties": false
-        },
-        "Fails": {
-          "type": "object",
-          "properties": {
-            "code": {
-              "type": "string"
-            }
-          },
-          "required": [
-            "code"
-          ],
-          "additionalProperties": false
-        },
-        "FailureReason": {
-          "type": "integer",
-          "enum": [
-            0,
-            1,
-            2,
-            3,
-            4,
-            5,
-            6,
-            7,
-            8,
-            9,
-            10,
-            11,
-            12
-          ],
-          "x-enum-varnames": [
-            "FailureReasonUnknown",
-            "PipelineFailed",
-            "PipelineCancelled",
-            "PipelineTimedOut",
-            "VarianceExhausted",
-            "EscalationTimedOut",
-            "ComponentUnresolved",
-            "DependencyUnresolved",
-            "DependencyCycle",
-            "ActivityUnclassifiable",
-            "NoProgress",
-            "UpstreamDesignDefect",
-            "PlatformGap"
-          ],
-          "x-go-base": "int"
         },
         "Glossary": {
           "type": "object",
@@ -38013,8 +38313,9 @@
           ],
           "x-go-base": "int"
         },
-        "LiteralValue": {
+        "Literal": {
           "type": "object",
+          "description": "A value written out, validated against the hole's schema.",
           "properties": {
             "json": {
               "x-go-type": "json.RawMessage",
@@ -38197,6 +38498,13 @@
           ],
           "additionalProperties": false
         },
+        "Omit": {
+          "type": "object",
+          "description": "Leaves out an optional (pointer) parameter.",
+          "properties": {},
+          "required": [],
+          "additionalProperties": false
+        },
         "OptionActivity": {
           "type": "object",
           "properties": {
@@ -38345,6 +38653,99 @@
         "OwnerScope": {
           "type": "string"
         },
+        "PathIndex": {
+          "type": "object",
+          "description": "An explicit index of an array.",
+          "properties": {
+            "n": {
+              "type": "integer",
+              "x-go-type": "int"
+            }
+          },
+          "required": [
+            "n"
+          ],
+          "additionalProperties": false
+        },
+        "PathMember": {
+          "type": "object",
+          "description": "A named member of an object.",
+          "properties": {
+            "name": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "name"
+          ],
+          "additionalProperties": false
+        },
+        "PathSeg": {
+          "description": "One step into a JSON value, as a {kind, model} envelope: a named member of an object or an explicit index of an array.",
+          "oneOf": [
+            {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "const": "member"
+                },
+                "model": {
+                  "$ref": "#/$defs/PathMember"
+                }
+              },
+              "required": [
+                "kind",
+                "model"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "const": "index"
+                },
+                "model": {
+                  "$ref": "#/$defs/PathIndex"
+                }
+              },
+              "required": [
+                "kind",
+                "model"
+              ],
+              "additionalProperties": false
+            }
+          ],
+          "x-go-sumtype": {
+            "iface": "PathSeg",
+            "marker": "isPathSeg",
+            "discriminatorKey": "kind",
+            "kindEnum": "PathSegKind",
+            "variants": [
+              {
+                "kind": "member",
+                "type": "PathMember",
+                "kindConst": "PathSegKindMember"
+              },
+              {
+                "kind": "index",
+                "type": "PathIndex",
+                "kindConst": "PathSegKindIndex"
+              }
+            ]
+          }
+        },
+        "PathSegKind": {
+          "type": "string",
+          "enum": [
+            "member",
+            "index"
+          ],
+          "x-enum-varnames": [
+            "PathSegKindMember",
+            "PathSegKindIndex"
+          ]
+        },
         "Phase": {
           "type": "integer",
           "enum": [
@@ -38423,8 +38824,8 @@
               "type": [
                 "null"
               ],
-              "$ref": "#/$defs/AcceptancePlanRecord",
-              "description": "The one residual use-case plan (Amendment C): the acceptance variants no single client plan covers, bound once for the whole project. It belongs to no component, so it is a singleton, recorded under the key acceptance."
+              "$ref": "#/$defs/TestPlanRecord",
+              "description": "The one acceptance plan (Amendment C): the fill of the acceptance form, over the residual variants no single client plan covers. It belongs to no component, so it is a singleton, recorded under the key acceptance."
             }
           },
           "additionalProperties": false
@@ -38496,32 +38897,6 @@
           ],
           "additionalProperties": false
         },
-        "PlanRef": {
-          "type": "object",
-          "description": "The literal bound to input \u003cinput\u003e of step \u003cseq\u003e of the client plan \u003ccomponent\u003e/\u003cscenario\u003e. Only the acceptance plan carries one; it is resolved to the literal it names at generation (ATP-REF).",
-          "properties": {
-            "component": {
-              "type": "string"
-            },
-            "scenario": {
-              "type": "string"
-            },
-            "seq": {
-              "type": "integer",
-              "x-go-type": "int"
-            },
-            "input": {
-              "type": "string"
-            }
-          },
-          "required": [
-            "component",
-            "scenario",
-            "seq",
-            "input"
-          ],
-          "additionalProperties": false
-        },
         "PlanningAssumptions": {
           "type": "object",
           "properties": {
@@ -38584,39 +38959,33 @@
           ],
           "additionalProperties": false
         },
-        "Probe": {
+        "Principal": {
           "type": "object",
+          "description": "The identity an actor's calls run as.",
           "properties": {
-            "for": {
+            "subject": {
               "type": "string"
             },
-            "component": {
-              "type": "string"
-            },
-            "operation": {
-              "type": "string"
-            },
-            "inputs": {
+            "roles": {
               "type": "array",
               "items": {
-                "$ref": "#/$defs/TestArg"
+                "type": "string"
               }
             },
-            "expect": {
-              "$ref": "#/$defs/Expect"
-            },
-            "as": {
+            "onBehalfOf": {
               "type": "string",
-              "x-go-name": "As",
-              "description": "The actor the probe runs as (an acceptance plan's cross-actor observation); the step's own actor when empty. ATP-PROBE-AS holds it to the plan's principals."
+              "description": "The subject of the human an agent acts for; required iff the actor is an agent."
+            },
+            "intents": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
             }
           },
           "required": [
-            "for",
-            "component",
-            "operation",
-            "inputs",
-            "expect"
+            "subject",
+            "roles"
           ],
           "additionalProperties": false
         },
@@ -38845,25 +39214,17 @@
           ],
           "additionalProperties": false
         },
-        "RefValue": {
+        "Ref": {
           "type": "object",
-          "description": "Refers to step\u003cstep\u003e.result.\u003cpath\u003e, or to probe\u003cprobe\u003e of that step when probe is set.",
+          "description": "An earlier result.",
           "properties": {
-            "step": {
-              "type": "integer",
-              "x-go-type": "int"
-            },
-            "path": {
-              "type": "string"
-            },
-            "probe": {
-              "type": "integer",
-              "x-go-type": "int"
+            "target": {
+              "type": "string",
+              "description": "One of the hole's ref targets (a RefTargetID such as s2.result.todos[0].id or setup1.result.id)."
             }
           },
           "required": [
-            "step",
-            "path"
+            "target"
           ],
           "additionalProperties": false
         },
@@ -39045,7 +39406,7 @@
         },
         "Returns": {
           "type": "object",
-          "description": "Asserts the result contains value, a JSON value; an empty, null or empty-object value asserts nothing and is refused.",
+          "description": "Asserts the call's result contains value: a non-empty, schema-valid subset of the result.",
           "properties": {
             "value": {
               "x-go-type": "json.RawMessage",
@@ -39305,38 +39666,6 @@
           ],
           "additionalProperties": false
         },
-        "ScenarioBinding": {
-          "type": "object",
-          "properties": {
-            "scenario": {
-              "type": "string"
-            },
-            "arrange": {
-              "type": "array",
-              "items": {
-                "$ref": "#/$defs/ArrangeCall"
-              }
-            },
-            "steps": {
-              "type": "array",
-              "items": {
-                "$ref": "#/$defs/StepBinding"
-              }
-            },
-            "skip": {
-              "type": [
-                "null"
-              ],
-              "$ref": "#/$defs/SkipReason"
-            }
-          },
-          "required": [
-            "scenario",
-            "arrange",
-            "steps"
-          ],
-          "additionalProperties": false
-        },
         "ScenarioKind": {
           "type": "string",
           "enum": [
@@ -39479,19 +39808,48 @@
           ],
           "additionalProperties": false
         },
-        "SkipReason": {
+        "Setup": {
           "type": "object",
+          "description": "The free setup list: real contract calls made before the first step.",
           "properties": {
-            "reason": {
-              "type": "string"
-            },
-            "until": {
-              "type": "string"
+            "calls": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/SetupCall"
+              }
             }
           },
           "required": [
-            "reason",
-            "until"
+            "calls"
+          ],
+          "additionalProperties": false
+        },
+        "SetupCall": {
+          "type": "object",
+          "description": "One real contract call made before the first step.",
+          "properties": {
+            "op": {
+              "type": "string",
+              "description": "setup:\u003ccomponent\u003e.\u003cOp\u003e, one of the setup hole's options."
+            },
+            "as": {
+              "type": "string",
+              "description": "A principal key or an extra-subject key; required iff the callee authorizes."
+            },
+            "inputs": {
+              "type": "object",
+              "additionalProperties": {
+                "$ref": "#/$defs/Fill"
+              }
+            },
+            "expect": {
+              "$ref": "#/$defs/Fill"
+            }
+          },
+          "required": [
+            "op",
+            "inputs",
+            "expect"
           ],
           "additionalProperties": false
         },
@@ -39587,49 +39945,25 @@
           ],
           "additionalProperties": false
         },
-        "StepBinding": {
+        "Subjects": {
           "type": "object",
+          "description": "Other identities of an actor role the plan uses, by key.",
           "properties": {
-            "seq": {
-              "type": "integer",
-              "x-go-type": "int"
-            },
-            "operation": {
-              "type": "string"
-            },
-            "inputs": {
-              "type": "array",
-              "items": {
-                "$ref": "#/$defs/TestArg"
+            "extra": {
+              "type": "object",
+              "additionalProperties": {
+                "$ref": "#/$defs/ExtraSubject"
               }
-            },
-            "expect": {
-              "$ref": "#/$defs/Expect"
-            },
-            "probes": {
-              "type": "array",
-              "items": {
-                "$ref": "#/$defs/Probe"
-              }
-            },
-            "before": {
-              "type": [
-                "null"
-              ],
-              "$ref": "#/$defs/Expect"
             }
           },
           "required": [
-            "seq",
-            "operation",
-            "inputs",
-            "expect",
-            "probes"
+            "extra"
           ],
           "additionalProperties": false
         },
         "Succeeds": {
           "type": "object",
+          "description": "Asserts the call returns without error; only on an operation with no result, or on a setup call.",
           "properties": {},
           "required": [],
           "additionalProperties": false
@@ -39707,155 +40041,38 @@
           ],
           "additionalProperties": false
         },
-        "TestArg": {
-          "type": "object",
-          "properties": {
-            "name": {
-              "type": "string"
-            },
-            "value": {
-              "$ref": "#/$defs/TestArgValue"
-            },
-            "schemaRef": {
-              "type": "string"
-            }
-          },
-          "required": [
-            "name",
-            "value",
-            "schemaRef"
-          ],
-          "additionalProperties": false
-        },
-        "TestArgValue": {
-          "description": "An argument's value: a literal JSON value, a reference to an earlier step's result of the same scenario, or a reference to the result of one of the binding's arrange contract calls.",
-          "oneOf": [
-            {
-              "type": "object",
-              "properties": {
-                "kind": {
-                  "const": "literal"
-                },
-                "model": {
-                  "$ref": "#/$defs/LiteralValue"
-                }
-              },
-              "required": [
-                "kind",
-                "model"
-              ],
-              "additionalProperties": false
-            },
-            {
-              "type": "object",
-              "properties": {
-                "kind": {
-                  "const": "ref"
-                },
-                "model": {
-                  "$ref": "#/$defs/RefValue"
-                }
-              },
-              "required": [
-                "kind",
-                "model"
-              ],
-              "additionalProperties": false
-            },
-            {
-              "type": "object",
-              "properties": {
-                "kind": {
-                  "const": "planRef"
-                },
-                "model": {
-                  "$ref": "#/$defs/PlanRef"
-                }
-              },
-              "required": [
-                "kind",
-                "model"
-              ],
-              "additionalProperties": false
-            },
-            {
-              "type": "object",
-              "properties": {
-                "kind": {
-                  "const": "arrangeRef"
-                },
-                "model": {
-                  "$ref": "#/$defs/ArrangeRef"
-                }
-              },
-              "required": [
-                "kind",
-                "model"
-              ],
-              "additionalProperties": false
-            }
-          ],
-          "x-go-sumtype": {
-            "iface": "TestArgValue",
-            "marker": "isTestArgValue",
-            "discriminatorKey": "kind",
-            "kindEnum": "TestArgValueKind",
-            "variants": [
-              {
-                "kind": "literal",
-                "type": "LiteralValue",
-                "kindConst": "TestArgLiteral"
-              },
-              {
-                "kind": "ref",
-                "type": "RefValue",
-                "kindConst": "TestArgRef"
-              },
-              {
-                "kind": "planRef",
-                "type": "PlanRef",
-                "kindConst": "TestArgPlanRef"
-              },
-              {
-                "kind": "arrangeRef",
-                "type": "ArrangeRef",
-                "kindConst": "TestArgArrangeRef"
-              }
-            ]
-          }
-        },
-        "TestArgValueKind": {
-          "type": "string",
-          "enum": [
-            "literal",
-            "ref",
-            "planRef",
-            "arrangeRef"
-          ],
-          "x-enum-varnames": [
-            "TestArgLiteral",
-            "TestArgRef",
-            "TestArgPlanRef",
-            "TestArgArrangeRef"
-          ]
-        },
         "TestPlanRecord": {
           "type": "object",
+          "description": "A test plan (SPEC 5.9): the engineer's fill of the contract's generated plan form. Recorded under .phaseArtifacts.testPlan[\u003ccontract key\u003e], and, keyed acceptance, as the acceptance plan.",
           "properties": {
-            "component": {
-              "type": "string"
+            "contract": {
+              "type": "string",
+              "description": "The serviceContracts key the plan answers the form of, or acceptance for the acceptance plan."
+            },
+            "formDigest": {
+              "type": "string",
+              "description": "The Digest of the plan form the fill answers (testplan.PlanForm.Digest): a fill of an older form is judged STALE hole by hole."
             },
             "principals": {
               "type": "object",
               "additionalProperties": {
-                "$ref": "#/$defs/TestPrincipal"
-              }
+                "$ref": "#/$defs/Principal"
+              },
+              "description": "The identity each RunAs actor of the form runs as, keyed by exactly the form's actors."
             },
-            "bindings": {
-              "type": "array",
-              "items": {
-                "$ref": "#/$defs/ScenarioBinding"
-              }
+            "subjects": {
+              "type": "object",
+              "additionalProperties": {
+                "$ref": "#/$defs/ExtraSubject"
+              },
+              "description": "Other identities of an actor role the plan uses (e.g. another member), by key."
+            },
+            "holes": {
+              "type": "object",
+              "additionalProperties": {
+                "$ref": "#/$defs/Fill"
+              },
+              "description": "One answer per hole of the form, keyed by its HoleID. The strict codec is testplan.DecodePlan."
             },
             "authoredAt": {
               "type": [
@@ -39868,40 +40085,11 @@
             }
           },
           "required": [
-            "component",
+            "contract",
+            "formDigest",
             "principals",
-            "bindings"
-          ],
-          "additionalProperties": false
-        },
-        "TestPrincipal": {
-          "type": "object",
-          "description": "One named actor identity a binding runs as.",
-          "properties": {
-            "subject": {
-              "type": "string"
-            },
-            "roles": {
-              "type": "array",
-              "items": {
-                "type": "string"
-              }
-            },
-            "onBehalfOf": {
-              "type": "string",
-              "description": "The subject of the human this identity acts for: the delegation claim an agent's calls carry. Required of every principal whose actor is an agent (TP-PRINCIPAL-DELEGATION); absent for a human."
-            },
-            "intents": {
-              "type": "array",
-              "items": {
-                "type": "string"
-              },
-              "description": "What the delegating human lets this agent do, in the app's own vocabulary: the intents of the delegation grant the scenario host writes into the agent's Claims[\"delegations\"]. Read only when onBehalfOf is set (TP-PRINCIPAL-DELEGATION refuses intents with no delegator); a grant with no intents has no reach."
-            }
-          },
-          "required": [
-            "subject",
-            "roles"
+            "subjects",
+            "holes"
           ],
           "additionalProperties": false
         },
@@ -40225,6 +40413,22 @@
             "UIActionHover",
             "UIActionSelect"
           ]
+        },
+        "UIActions": {
+          "type": "object",
+          "description": "A browser step's actions (at least one), on UI-design elements of the step's screen.",
+          "properties": {
+            "items": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/UIAction"
+              }
+            }
+          },
+          "required": [
+            "items"
+          ],
+          "additionalProperties": false
         },
         "UICheck": {
           "type": "object",
@@ -40748,6 +40952,22 @@
             "$ref": "#/$defs/UIObservable"
           },
           "description": "What the step observes: at least one observable. An empty list would assert nothing."
+        },
+        "UIObservations": {
+          "type": "object",
+          "description": "What the user is shown (at least one), on UI-design elements of the asking screen.",
+          "properties": {
+            "items": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/UIObservable"
+              }
+            }
+          },
+          "required": [
+            "items"
+          ],
+          "additionalProperties": false
         },
         "UIPress": {
           "type": "object",
@@ -41824,6 +42044,17 @@
               "items": {
                 "type": "string"
               }
+            },
+            "ruleIds": {
+              "type": [
+                "null",
+                "array"
+              ],
+              "items": {
+                "type": "string"
+              },
+              "x-go-name": "RuleIDs",
+              "description": "Exact rule ids the check keeps (an id is kept iff it equals one of these or starts with one of rulePrefixes): the plan families OBS, PRE, RUNAS, DISC, VALUE, STALE, which a prefix would confuse with their design twins (OBS-E, ...)."
             },
             "ruleSlot": {
               "type": "string",

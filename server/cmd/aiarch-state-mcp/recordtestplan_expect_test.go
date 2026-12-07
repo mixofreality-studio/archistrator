@@ -1,37 +1,36 @@
 package main
 
-// recordtestplan_expect_test.go — a step's expectation is the closed Expect sum
-// ({"kind": returns|fails|succeeds, "model"}): the record verb refuses the old
-// {result, errorExpected, errorCode} bag by naming the three kinds, and a recorded plan
-// carrying every kind reads back byte-identical.
+// recordtestplan_expect_test.go — a step's expectation is a fill of its expect hole, one of the
+// closed outcome kinds ({"kind": returns|fails|succeeds, "model"}): the writer refuses the old
+// {result, errorExpected, errorCode} bag by naming the kinds, and a recorded plan carrying every
+// kind reads back byte-identical.
 
 import (
 	"bytes"
 	"encoding/json"
 	"os"
+	"slices"
 	"strings"
 	"testing"
 
 	"github.com/mixofreality-studio/archistrator/server/internal/resourceaccess/projectstate"
 )
 
-// firstStepExpect returns the expect object of the first step of the first binding of plan that
-// has one, as a pointer into the decoded plan.
-func firstStepExpect(t *testing.T, plan map[string]any) map[string]any {
+// firstExpectHole returns the id of the first (in id order) step expect hole the plan answers.
+func firstExpectHole(t *testing.T, plan map[string]any) string {
 	t.Helper()
-	bindings, _ := plan["bindings"].([]any)
-	for _, b := range bindings {
-		bm, _ := b.(map[string]any)
-		steps, _ := bm["steps"].([]any)
-		for _, s := range steps {
-			sm, _ := s.(map[string]any)
-			if _, ok := sm["expect"].(map[string]any); ok {
-				return sm
-			}
+	holes, _ := plan["holes"].(map[string]any)
+	ids := make([]string, 0, len(holes))
+	for id := range holes {
+		if strings.HasSuffix(id, "/expect") && strings.Count(id, "/") == 2 {
+			ids = append(ids, id)
 		}
 	}
-	t.Fatal("the plan has no step")
-	return nil
+	slices.Sort(ids)
+	if len(ids) == 0 {
+		t.Fatal("the plan answers no step expect hole")
+	}
+	return ids[0]
 }
 
 // TestRecordTestPlan_StringResultRefusedNamingKinds: a plan whose step expects a bare
@@ -42,7 +41,7 @@ func TestRecordTestPlan_StringResultRefusedNamingKinds(t *testing.T) {
 	if err := json.Unmarshal(committedPlan(t, raw, "autoscalerEngine"), &plan); err != nil {
 		t.Fatal(err)
 	}
-	firstStepExpect(t, plan)["expect"] = map[string]any{"result": `{"a":1}`, "errorExpected": false, "errorCode": ""}
+	plan["holes"].(map[string]any)[firstExpectHole(t, plan)] = map[string]any{"result": `{"a":1}`, "errorExpected": false, "errorCode": ""}
 	rec, err := json.Marshal(plan)
 	if err != nil {
 		t.Fatal(err)
@@ -51,7 +50,7 @@ func TestRecordTestPlan_StringResultRefusedNamingKinds(t *testing.T) {
 	if err == nil {
 		t.Fatal(`a plan with "result":"{...}" was recorded`)
 	}
-	if !strings.Contains(err.Error(), "record does not conform") {
+	if !strings.Contains(err.Error(), "VALUE/shape") {
 		t.Fatalf("the record was refused for another reason, not its shape: %.400v", err)
 	}
 	for _, kind := range []string{"returns", "fails", "succeeds"} {

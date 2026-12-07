@@ -71,7 +71,7 @@ func run008Plan(t *testing.T, name string) map[string]any {
 }
 
 func recordedPlans(t *testing.T, repo string) map[string]struct {
-	Component string `json:"component"`
+	Contract string `json:"contract"`
 } {
 	t.Helper()
 	raw, err := os.ReadFile(filepath.Join(repo, ".aiarch/state/project.json"))
@@ -81,7 +81,7 @@ func recordedPlans(t *testing.T, repo string) map[string]struct {
 	var doc struct {
 		PhaseArtifacts struct {
 			TestPlan map[string]struct {
-				Component string `json:"component"`
+				Contract string `json:"contract"`
 			} `json:"testPlan"`
 		} `json:"phaseArtifacts"`
 	}
@@ -91,10 +91,10 @@ func recordedPlans(t *testing.T, repo string) map[string]struct {
 	return doc.PhaseArtifacts.TestPlan
 }
 
-// A plan recorded through the verb under the kebab id lands under the contract key, and
-// integration's real scenario checks then find every verdict, green. The component is the
-// conformance fixture's TodoListAccess, its plan the fixture's own (binding model v2), recorded
-// under the kebab id the way RUN-008's agent filed its plan.
+// A plan is filed only under its contract key (a kebab id, the way RUN-008's agent filed its plan, is
+// refused: TP-KEY is unrepresentable since S6), and integration's real scenario checks then find every
+// verdict under that key, green. The component is the conformance fixture's TodoListAccess, its plan
+// the fixture's own fill.
 func TestFreshPlanRecordedUnderItsIDRunsGreen(t *testing.T) {
 	var top map[string]json.RawMessage
 	if err := json.Unmarshal(freshState(t), &top); err != nil {
@@ -121,16 +121,17 @@ func TestFreshPlanRecordedUnderItsIDRunsGreen(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	plan["component"] = freshComponent // the kebab id; the verb files it under the contract key
-
 	// Every other component is built and integrated; this one's plan is the stp task's to record.
 	repo := integratedRepoFrom(t, state)
 	s := &Session{Mode: jobModeConstruct, StateRoot: repo, ActivityID: freshActivity, TaskID: "stp", ComponentID: freshComponent, git: runGit}
-	if err := s.recordPhaseArtifact(freshComponent, map[string]any{"testPlan": plan}); err != nil {
+	if err := s.recordPhaseArtifact(freshComponent, map[string]any{"testPlan": plan}); err == nil || !strings.Contains(err.Error(), "no serviceContracts key") {
+		t.Fatalf("a plan under the kebab id must be refused, got %v", err)
+	}
+	if err := s.recordPhaseArtifact(freshContract, map[string]any{"testPlan": plan}); err != nil {
 		t.Fatal(err)
 	}
 	plans := recordedPlans(t, repo)
-	if p, ok := plans[freshContract]; !ok || p.Component != freshContract || len(plans) != planned {
+	if p, ok := plans[freshContract]; !ok || p.Contract != freshContract || len(plans) != planned {
 		t.Fatalf("the plan must be filed under the contract key, got %+v", plans)
 	}
 
@@ -168,14 +169,15 @@ func runIntegrationScenarios(t *testing.T, repo string) {
 	}
 }
 
-// The archived list-record-access plan, under its own kebab id, is filed the same way once its
-// contract exists, and refused before: a plan with no contract has nothing to be filed under.
+// The archived list-record-access plan is refused before its contract exists: a plan with no
+// contract has nothing to be filed under. Once the contract is recorded it is filed under the
+// contract key.
 func TestFreshPlanWithoutItsContractIsRefused(t *testing.T) {
 	repo := bornRepo(t, run008State(t))
 	s := &Session{Mode: jobModeConstruct, StateRoot: repo, ActivityID: "C-list-record-access", TaskID: "stp", ComponentID: "list-record-access", git: runGit}
 	plan := run008Plan(t, "list-record-access")
-	err := s.recordPhaseArtifact("list-record-access", map[string]any{"testPlan": plan})
-	if err == nil || !strings.Contains(err.Error(), "record the contract first") {
+	err := s.recordPhaseArtifact("listRecordAccess", map[string]any{"testPlan": plan})
+	if err == nil || !strings.Contains(err.Error(), "no serviceContracts key") {
 		t.Fatalf("got %v, want a refusal", err)
 	}
 	raw, err := os.ReadFile(filepath.Join("testdata", "fresh", "run008.contract.list-record-access.json"))
@@ -190,10 +192,10 @@ func TestFreshPlanWithoutItsContractIsRefused(t *testing.T) {
 	if err := s.recordServiceContract(contract); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.recordPhaseArtifact("list-record-access", map[string]any{"testPlan": plan}); err != nil {
+	if err := s.recordPhaseArtifact("listRecordAccess", map[string]any{"testPlan": plan}); err != nil {
 		t.Fatal(err)
 	}
-	if p, ok := recordedPlans(t, repo)["listRecordAccess"]; !ok || p.Component != "listRecordAccess" {
+	if p, ok := recordedPlans(t, repo)["listRecordAccess"]; !ok || p.Contract != "listRecordAccess" {
 		t.Fatalf("the plan must be filed under the contract key, got %+v", recordedPlans(t, repo))
 	}
 }
@@ -203,11 +205,12 @@ func TestFreshPlanWithoutItsContractIsRefused(t *testing.T) {
 func TestFreshReportPlanDefect(t *testing.T) {
 	repo := bornRepo(t, run008State(t))
 	s := &Session{Mode: jobModeConstruct, StateRoot: repo, ActivityID: run008Activity, TaskID: "stp", ComponentID: run008Component, git: runGit}
-	if err := s.recordPhaseArtifact(run008Component, map[string]any{"testPlan": run008Plan(t, run008Component)}); err != nil {
+	if err := s.recordPhaseArtifact(run008Contract, map[string]any{"testPlan": run008Plan(t, run008Component)}); err != nil {
 		t.Fatal(err)
 	}
 	const scenarioID = "add-a-todo-P1"
-	valid := reportPlanDefectInput{Contract: run008Contract, Scenarios: []string{scenarioID}, Reason: "clause 2 refuses an empty owner"}
+	const holeID = scenarioID + "/s1/expect"
+	valid := reportPlanDefectInput{Contract: run008Contract, Holes: []string{holeID}, Rationale: "clause 2 refuses an empty owner"}
 
 	s.TaskID = "integration"
 	if err := s.reportPlanDefect(valid); err == nil || !strings.Contains(err.Error(), "attempt") {
@@ -215,7 +218,7 @@ func TestFreshReportPlanDefect(t *testing.T) {
 	}
 	const revision = run008Activity + ":integration:3"
 	t.Setenv(envRevision, revision)
-	assertReportRefusals(t, s, scenarioID)
+	assertReportRefusals(t, s, holeID)
 	s.TaskID = "construction"
 	if err := s.reportPlanDefect(valid); err == nil || !strings.Contains(err.Error(), "no test plan") {
 		t.Errorf("a task with no route must be refused, got %v", err)
@@ -227,7 +230,7 @@ func TestFreshReportPlanDefect(t *testing.T) {
 	if err := s.reportPlanDefect(valid); err != nil {
 		t.Fatal(err)
 	}
-	assertReportStamped(t, s, revision, scenarioID)
+	assertReportStamped(t, s, revision, holeID)
 }
 
 // "Binding stands" is a legal answer to a report, and the job fails a run that leaves the branch
@@ -240,7 +243,7 @@ func TestFreshPlanReRecordedUnchangedAdvancesTheBranch(t *testing.T) {
 	}
 	plan := run008Plan(t, run008Component)
 	first := session()
-	if err := first.recordPhaseArtifact(run008Component, map[string]any{"testPlan": plan}); err != nil {
+	if err := first.recordPhaseArtifact(run008Contract, map[string]any{"testPlan": plan}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := first.publishDraft("the plan"); err != nil {
@@ -251,7 +254,7 @@ func TestFreshPlanReRecordedUnchangedAdvancesTheBranch(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		d, err := projectstate.PlanBindingDigests(&proj, []string{run008Contract})
+		d, err := projectstate.PlanHoleDigests(&proj, []string{run008Contract})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -278,17 +281,17 @@ func TestFreshPlanReRecordedUnchangedAdvancesTheBranch(t *testing.T) {
 }
 
 // assertReportRefusals checks what the verb refuses whatever the run says.
-func assertReportRefusals(t *testing.T, s *Session, scenarioID string) {
+func assertReportRefusals(t *testing.T, s *Session, holeID string) {
 	t.Helper()
 	for name, tc := range map[string]struct {
 		in   reportPlanDefectInput
 		want string
 	}{
-		"no reason":           {reportPlanDefectInput{Contract: run008Contract, Scenarios: []string{scenarioID}}, "reason"},
-		"no scenarios":        {reportPlanDefectInput{Contract: run008Contract, Reason: "x"}, "scenarios"},
-		"another contract":    {reportPlanDefectInput{Contract: "ghostAccess", Scenarios: []string{scenarioID}, Reason: "x"}, "not one of this activity's contracts"},
-		"an unbound scenario": {reportPlanDefectInput{Contract: run008Contract, Scenarios: []string{"ghost-P1"}, Reason: "x"}, "binds no scenario"},
-		"a scenario twice":    {reportPlanDefectInput{Contract: run008Contract, Scenarios: []string{scenarioID, scenarioID}, Reason: "x"}, "named twice"},
+		"no rationale":     {reportPlanDefectInput{Contract: run008Contract, Holes: []string{holeID}}, "rationale"},
+		"no holes":         {reportPlanDefectInput{Contract: run008Contract, Rationale: "x"}, "hole ids"},
+		"another contract": {reportPlanDefectInput{Contract: "ghostAccess", Holes: []string{holeID}, Rationale: "x"}, "not one of this activity's contracts"},
+		"an unknown hole":  {reportPlanDefectInput{Contract: run008Contract, Holes: []string{"ghost-P1/s1/expect"}, Rationale: "x"}, "answers no hole"},
+		"a hole twice":     {reportPlanDefectInput{Contract: run008Contract, Holes: []string{holeID, holeID}, Rationale: "x"}, "named twice"},
 	} {
 		if err := s.reportPlanDefect(tc.in); err == nil || !strings.Contains(err.Error(), tc.want) {
 			t.Errorf("%s: got %v, want a refusal naming %q", name, err, tc.want)
@@ -297,8 +300,8 @@ func assertReportRefusals(t *testing.T, s *Session, scenarioID string) {
 }
 
 // assertReportStamped checks the one report on the document: the verb's stamps, a baseline over
-// every binding, and that it alone may write one and that its digests survive the workflow boundary.
-func assertReportStamped(t *testing.T, s *Session, revision, scenarioID string) {
+// every answer, and that it alone may write one and that its digests survive the workflow boundary.
+func assertReportStamped(t *testing.T, s *Session, revision, holeID string) {
 	t.Helper()
 	proj, _, err := s.readProject()
 	if err != nil {
@@ -311,12 +314,12 @@ func assertReportStamped(t *testing.T, s *Session, revision, scenarioID string) 
 	if got.ID != revision+":"+run008Contract || got.Revision != revision || got.Activity != run008Activity || got.Task != "integration" {
 		t.Errorf("the verb's stamps are wrong: %+v", got)
 	}
-	digests, err := projectstate.PlanBindingDigests(&proj, []string{run008Contract})
+	digests, err := projectstate.PlanHoleDigests(&proj, []string{run008Contract})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(digests) == 0 || len(got.Baseline) != len(digests) || got.Baseline[run008Contract+":"+scenarioID] != digests[run008Contract+":"+scenarioID] {
-		t.Errorf("the baseline must digest every binding: %v vs %v", got.Baseline, digests)
+	if len(digests) == 0 || len(got.Baseline) != len(digests) || got.Baseline[run008Contract+":"+holeID] != digests[run008Contract+":"+holeID] {
+		t.Errorf("the baseline must digest every answer: %v vs %v", got.Baseline, digests)
 	}
 	assertOnlyTheSystemWritesEvidence(t, s)
 	assertDigestsCrossTheBoundary(t, proj, digests)
@@ -349,7 +352,7 @@ func assertDigestsCrossTheBoundary(t *testing.T, proj projectstate.Project, dige
 	if err != nil {
 		t.Fatal(err)
 	}
-	same, err := projectstate.PlanBindingDigests(&through, []string{run008Contract})
+	same, err := projectstate.PlanHoleDigests(&through, []string{run008Contract})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -370,7 +373,7 @@ func TestPlanWrite_WaivedRuleIsNotRefused(t *testing.T) {
 		t.Helper()
 		repo := bornRepo(t, state)
 		s := &Session{Mode: jobModeConstruct, StateRoot: repo, ActivityID: run008Activity, TaskID: "stp", ComponentID: run008Component, git: runGit}
-		return s.recordPhaseArtifact(run008Component, map[string]any{"testPlan": plan})
+		return s.recordPhaseArtifact(run008Contract, map[string]any{"testPlan": plan})
 	}
 	t.Run("waived", func(t *testing.T) {
 		if err := record(t, run008State(t)); err != nil {

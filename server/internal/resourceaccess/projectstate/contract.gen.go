@@ -10,13 +10,6 @@ import (
 	"time"
 )
 
-type AcceptancePlanRecord struct {
-	Principals   map[string]TestPrincipal `json:"principals"`
-	Bindings     []ScenarioBinding        `json:"bindings"`
-	BrowserActor *string                  `json:"browserActor,omitempty"`
-	AuthoredAt   *time.Time               `json:"authoredAt,omitempty"`
-}
-
 type ActivityBuildStatus int
 
 const (
@@ -146,109 +139,6 @@ type AgentGaveUp struct {
 	Detail string `json:"detail"`
 }
 
-// ArrangeCall is the generated sealed sum interface for this contract.
-//
-//sumtype:decl
-type ArrangeCall interface {
-	Kind() ArrangeKind
-	isArrangeCall() // unexported marker: seals the sum to this package's variants
-}
-
-func (*ContractCall) isArrangeCall()    {}
-func (*ContractCall) Kind() ArrangeKind { return ArrangeContractCall }
-
-func (*AdvanceClock) isArrangeCall()    {}
-func (*AdvanceClock) Kind() ArrangeKind { return ArrangeAdvanceClock }
-
-func (*FailNext) isArrangeCall()    {}
-func (*FailNext) Kind() ArrangeKind { return ArrangeFailNext }
-
-// ArrangeCallEnvelope is the wire form of a ArrangeCall: the string kind discriminator + the
-// concrete variant's own JSON under "model".
-type ArrangeCallEnvelope struct {
-	Kind  string          `json:"kind"`
-	Model json.RawMessage `json:"model,omitempty"`
-}
-
-// kindStringArrangeCall maps a variant's discriminator value to its wire kind string.
-func kindStringArrangeCall(k ArrangeKind) (string, bool) {
-	switch k {
-	case ArrangeContractCall:
-		return "contractCall", true
-	case ArrangeAdvanceClock:
-		return "advanceClock", true
-	case ArrangeFailNext:
-		return "failNext", true
-	default:
-		return "", false
-	}
-}
-
-// MarshalArrangeCall encodes a ArrangeCall to its {"kind","model"} envelope, byte-identical to
-// the hand-written wire form. A nil value encodes as the zero envelope.
-func MarshalArrangeCall(v ArrangeCall) ([]byte, error) {
-	if v == nil {
-		return json.Marshal(ArrangeCallEnvelope{})
-	}
-	kind, ok := kindStringArrangeCall(v.Kind())
-	if !ok {
-		return nil, fmt.Errorf("marshal ArrangeCall: no wire kind for %v", v.Kind())
-	}
-	raw, err := json.Marshal(v)
-	if err != nil {
-		return nil, fmt.Errorf("marshal ArrangeCall %v: %w", v.Kind(), err)
-	}
-	return json.Marshal(ArrangeCallEnvelope{Kind: kind, Model: raw})
-}
-
-// newArrangeCallForKind returns a freshly-allocated zero-value concrete variant for
-// the wire kind string, suitable for json.Unmarshal, or (nil,false) if unknown.
-func newArrangeCallForKind(kind string) (ArrangeCall, bool) {
-	switch kind {
-	case "contractCall":
-		return &ContractCall{}, true
-	case "advanceClock":
-		return &AdvanceClock{}, true
-	case "failNext":
-		return &FailNext{}, true
-	default:
-		return nil, false
-	}
-}
-
-// UnmarshalArrangeCall decodes a {"kind","model"} envelope back into the concrete
-// variant selected by its kind. An empty model payload decodes to a nil value.
-func UnmarshalArrangeCall(data []byte) (ArrangeCall, error) {
-	var env ArrangeCallEnvelope
-	if err := json.Unmarshal(data, &env); err != nil {
-		return nil, err
-	}
-	if len(env.Model) == 0 {
-		return nil, nil
-	}
-	v, ok := newArrangeCallForKind(env.Kind)
-	if !ok {
-		return nil, fmt.Errorf("unknown kind %q for ArrangeCall", env.Kind)
-	}
-	if err := json.Unmarshal(env.Model, v); err != nil {
-		return nil, fmt.Errorf("unmarshal ArrangeCall %q: %w", env.Kind, err)
-	}
-	return v, nil
-}
-
-type ArrangeKind string
-
-const (
-	ArrangeContractCall ArrangeKind = "contractCall"
-	ArrangeAdvanceClock ArrangeKind = "advanceClock"
-	ArrangeFailNext     ArrangeKind = "failNext"
-)
-
-type ArrangeRef struct {
-	Arrange int    `json:"arrange"`
-	Path    string `json:"path"`
-}
-
 type ArtifactKind int
 
 const (
@@ -370,6 +260,11 @@ const (
 	CheckFail   CheckStatus = 2
 )
 
+type Choose struct {
+	Option string          `json:"option"`
+	Holes  map[string]Fill `json:"holes"`
+}
+
 type Classification int
 
 const (
@@ -433,14 +328,6 @@ type ContainerInstance struct {
 }
 
 type ContainerSurface string
-
-type ContractCall struct {
-	Component string    `json:"component"`
-	Operation string    `json:"operation"`
-	Inputs    []TestArg `json:"inputs"`
-	Expect    Expect    `json:"expect"`
-	As        *string   `json:"as,omitempty"`
-}
 
 type ContractInterface struct {
 	Name       string              `json:"name"`
@@ -612,6 +499,100 @@ const (
 
 type ElementRole string
 
+type Env struct {
+	Steps []EnvStep `json:"steps"`
+}
+
+// EnvStep is the generated sealed sum interface for this contract.
+//
+//sumtype:decl
+type EnvStep interface {
+	Kind() EnvStepKind
+	isEnvStep() // unexported marker: seals the sum to this package's variants
+}
+
+func (*AdvanceClock) isEnvStep()        {}
+func (*AdvanceClock) Kind() EnvStepKind { return EnvStepKindAdvanceClock }
+
+func (*FailNext) isEnvStep()        {}
+func (*FailNext) Kind() EnvStepKind { return EnvStepKindFailNext }
+
+// EnvStepEnvelope is the wire form of a EnvStep: the string kind discriminator + the
+// concrete variant's own JSON under "model".
+type EnvStepEnvelope struct {
+	Kind  string          `json:"kind"`
+	Model json.RawMessage `json:"model,omitempty"`
+}
+
+// kindStringEnvStep maps a variant's discriminator value to its wire kind string.
+func kindStringEnvStep(k EnvStepKind) (string, bool) {
+	switch k {
+	case EnvStepKindAdvanceClock:
+		return "advanceClock", true
+	case EnvStepKindFailNext:
+		return "failNext", true
+	default:
+		return "", false
+	}
+}
+
+// MarshalEnvStep encodes a EnvStep to its {"kind","model"} envelope, byte-identical to
+// the hand-written wire form. A nil value encodes as the zero envelope.
+func MarshalEnvStep(v EnvStep) ([]byte, error) {
+	if v == nil {
+		return json.Marshal(EnvStepEnvelope{})
+	}
+	kind, ok := kindStringEnvStep(v.Kind())
+	if !ok {
+		return nil, fmt.Errorf("marshal EnvStep: no wire kind for %v", v.Kind())
+	}
+	raw, err := json.Marshal(v)
+	if err != nil {
+		return nil, fmt.Errorf("marshal EnvStep %v: %w", v.Kind(), err)
+	}
+	return json.Marshal(EnvStepEnvelope{Kind: kind, Model: raw})
+}
+
+// newEnvStepForKind returns a freshly-allocated zero-value concrete variant for
+// the wire kind string, suitable for json.Unmarshal, or (nil,false) if unknown.
+func newEnvStepForKind(kind string) (EnvStep, bool) {
+	switch kind {
+	case "advanceClock":
+		return &AdvanceClock{}, true
+	case "failNext":
+		return &FailNext{}, true
+	default:
+		return nil, false
+	}
+}
+
+// UnmarshalEnvStep decodes a {"kind","model"} envelope back into the concrete
+// variant selected by its kind. An empty model payload decodes to a nil value.
+func UnmarshalEnvStep(data []byte) (EnvStep, error) {
+	var env EnvStepEnvelope
+	if err := json.Unmarshal(data, &env); err != nil {
+		return nil, err
+	}
+	if len(env.Model) == 0 {
+		return nil, nil
+	}
+	v, ok := newEnvStepForKind(env.Kind)
+	if !ok {
+		return nil, fmt.Errorf("unknown kind %q for EnvStep", env.Kind)
+	}
+	if err := json.Unmarshal(env.Model, v); err != nil {
+		return nil, fmt.Errorf("unmarshal EnvStep %q: %w", env.Kind, err)
+	}
+	return v, nil
+}
+
+type EnvStepKind string
+
+const (
+	EnvStepKindAdvanceClock EnvStepKind = "advanceClock"
+	EnvStepKindFailNext     EnvStepKind = "failNext"
+)
+
 type EvPoint struct {
 	Week       int      `json:"week"`
 	EarnedPct  float64  `json:"earnedPct"`
@@ -620,108 +601,17 @@ type EvPoint struct {
 	AcPct      *float64 `json:"acPct,omitempty"`
 }
 
-// Expect is the generated sealed sum interface for this contract.
-//
-//sumtype:decl
-type Expect interface {
-	Kind() ExpectKind
-	isExpect() // unexported marker: seals the sum to this package's variants
+type ExtraSubject struct {
+	Actor   string   `json:"actor"`
+	Subject string   `json:"subject"`
+	Roles   []string `json:"roles"`
 }
-
-func (*Returns) isExpect()        {}
-func (*Returns) Kind() ExpectKind { return ExpectKindReturns }
-
-func (*Fails) isExpect()        {}
-func (*Fails) Kind() ExpectKind { return ExpectKindFails }
-
-func (*Succeeds) isExpect()        {}
-func (*Succeeds) Kind() ExpectKind { return ExpectKindSucceeds }
-
-// ExpectEnvelope is the wire form of a Expect: the string kind discriminator + the
-// concrete variant's own JSON under "model".
-type ExpectEnvelope struct {
-	Kind  string          `json:"kind"`
-	Model json.RawMessage `json:"model,omitempty"`
-}
-
-// kindStringExpect maps a variant's discriminator value to its wire kind string.
-func kindStringExpect(k ExpectKind) (string, bool) {
-	switch k {
-	case ExpectKindReturns:
-		return "returns", true
-	case ExpectKindFails:
-		return "fails", true
-	case ExpectKindSucceeds:
-		return "succeeds", true
-	default:
-		return "", false
-	}
-}
-
-// MarshalExpect encodes a Expect to its {"kind","model"} envelope, byte-identical to
-// the hand-written wire form. A nil value encodes as the zero envelope.
-func MarshalExpect(v Expect) ([]byte, error) {
-	if v == nil {
-		return json.Marshal(ExpectEnvelope{})
-	}
-	kind, ok := kindStringExpect(v.Kind())
-	if !ok {
-		return nil, fmt.Errorf("marshal Expect: no wire kind for %v", v.Kind())
-	}
-	raw, err := json.Marshal(v)
-	if err != nil {
-		return nil, fmt.Errorf("marshal Expect %v: %w", v.Kind(), err)
-	}
-	return json.Marshal(ExpectEnvelope{Kind: kind, Model: raw})
-}
-
-// newExpectForKind returns a freshly-allocated zero-value concrete variant for
-// the wire kind string, suitable for json.Unmarshal, or (nil,false) if unknown.
-func newExpectForKind(kind string) (Expect, bool) {
-	switch kind {
-	case "returns":
-		return &Returns{}, true
-	case "fails":
-		return &Fails{}, true
-	case "succeeds":
-		return &Succeeds{}, true
-	default:
-		return nil, false
-	}
-}
-
-// UnmarshalExpect decodes a {"kind","model"} envelope back into the concrete
-// variant selected by its kind. An empty model payload decodes to a nil value.
-func UnmarshalExpect(data []byte) (Expect, error) {
-	var env ExpectEnvelope
-	if err := json.Unmarshal(data, &env); err != nil {
-		return nil, err
-	}
-	if len(env.Model) == 0 {
-		return nil, nil
-	}
-	v, ok := newExpectForKind(env.Kind)
-	if !ok {
-		return nil, fmt.Errorf("unknown kind %q for Expect", env.Kind)
-	}
-	if err := json.Unmarshal(env.Model, v); err != nil {
-		return nil, fmt.Errorf("unmarshal Expect %q: %w", env.Kind, err)
-	}
-	return v, nil
-}
-
-type ExpectKind string
-
-const (
-	ExpectKindReturns  ExpectKind = "returns"
-	ExpectKindFails    ExpectKind = "fails"
-	ExpectKindSucceeds ExpectKind = "succeeds"
-)
 
 type FailNext struct {
 	Component string `json:"component"`
-	Operation string `json:"operation"`
-	ErrorCode string `json:"errorCode"`
+	Op        string `json:"op"`
+	Code      string `json:"code"`
+	Every     *bool  `json:"every,omitempty"`
 }
 
 type Fails struct {
@@ -916,6 +806,184 @@ const (
 	PlatformGap            FailureReason = 12
 )
 
+// Fill is the generated sealed sum interface for this contract.
+//
+//sumtype:decl
+type Fill interface {
+	Kind() FillKind
+	isFill() // unexported marker: seals the sum to this package's variants
+}
+
+func (*Literal) isFill()        {}
+func (*Literal) Kind() FillKind { return FillKindLiteral }
+
+func (*Ref) isFill()        {}
+func (*Ref) Kind() FillKind { return FillKindRef }
+
+func (*Omit) isFill()        {}
+func (*Omit) Kind() FillKind { return FillKindOmit }
+
+func (*Returns) isFill()        {}
+func (*Returns) Kind() FillKind { return FillKindReturns }
+
+func (*Fails) isFill()        {}
+func (*Fails) Kind() FillKind { return FillKindFails }
+
+func (*Succeeds) isFill()        {}
+func (*Succeeds) Kind() FillKind { return FillKindSucceeds }
+
+func (*Choose) isFill()        {}
+func (*Choose) Kind() FillKind { return FillKindChoose }
+
+func (*Principal) isFill()        {}
+func (*Principal) Kind() FillKind { return FillKindPrincipal }
+
+func (*UIActions) isFill()        {}
+func (*UIActions) Kind() FillKind { return FillKindUIActions }
+
+func (*UIObservations) isFill()        {}
+func (*UIObservations) Kind() FillKind { return FillKindUIObservations }
+
+func (*Setup) isFill()        {}
+func (*Setup) Kind() FillKind { return FillKindSetup }
+
+func (*Env) isFill()        {}
+func (*Env) Kind() FillKind { return FillKindEnv }
+
+func (*Subjects) isFill()        {}
+func (*Subjects) Kind() FillKind { return FillKindSubjects }
+
+// FillEnvelope is the wire form of a Fill: the string kind discriminator + the
+// concrete variant's own JSON under "model".
+type FillEnvelope struct {
+	Kind  string          `json:"kind"`
+	Model json.RawMessage `json:"model,omitempty"`
+}
+
+// kindStringFill maps a variant's discriminator value to its wire kind string.
+func kindStringFill(k FillKind) (string, bool) {
+	switch k {
+	case FillKindLiteral:
+		return "literal", true
+	case FillKindRef:
+		return "ref", true
+	case FillKindOmit:
+		return "omit", true
+	case FillKindReturns:
+		return "returns", true
+	case FillKindFails:
+		return "fails", true
+	case FillKindSucceeds:
+		return "succeeds", true
+	case FillKindChoose:
+		return "choose", true
+	case FillKindPrincipal:
+		return "principal", true
+	case FillKindUIActions:
+		return "uiActions", true
+	case FillKindUIObservations:
+		return "uiObservations", true
+	case FillKindSetup:
+		return "setup", true
+	case FillKindEnv:
+		return "env", true
+	case FillKindSubjects:
+		return "subjects", true
+	default:
+		return "", false
+	}
+}
+
+// MarshalFill encodes a Fill to its {"kind","model"} envelope, byte-identical to
+// the hand-written wire form. A nil value encodes as the zero envelope.
+func MarshalFill(v Fill) ([]byte, error) {
+	if v == nil {
+		return json.Marshal(FillEnvelope{})
+	}
+	kind, ok := kindStringFill(v.Kind())
+	if !ok {
+		return nil, fmt.Errorf("marshal Fill: no wire kind for %v", v.Kind())
+	}
+	raw, err := json.Marshal(v)
+	if err != nil {
+		return nil, fmt.Errorf("marshal Fill %v: %w", v.Kind(), err)
+	}
+	return json.Marshal(FillEnvelope{Kind: kind, Model: raw})
+}
+
+// newFillForKind returns a freshly-allocated zero-value concrete variant for
+// the wire kind string, suitable for json.Unmarshal, or (nil,false) if unknown.
+func newFillForKind(kind string) (Fill, bool) {
+	switch kind {
+	case "literal":
+		return &Literal{}, true
+	case "ref":
+		return &Ref{}, true
+	case "omit":
+		return &Omit{}, true
+	case "returns":
+		return &Returns{}, true
+	case "fails":
+		return &Fails{}, true
+	case "succeeds":
+		return &Succeeds{}, true
+	case "choose":
+		return &Choose{}, true
+	case "principal":
+		return &Principal{}, true
+	case "uiActions":
+		return &UIActions{}, true
+	case "uiObservations":
+		return &UIObservations{}, true
+	case "setup":
+		return &Setup{}, true
+	case "env":
+		return &Env{}, true
+	case "subjects":
+		return &Subjects{}, true
+	default:
+		return nil, false
+	}
+}
+
+// UnmarshalFill decodes a {"kind","model"} envelope back into the concrete
+// variant selected by its kind. An empty model payload decodes to a nil value.
+func UnmarshalFill(data []byte) (Fill, error) {
+	var env FillEnvelope
+	if err := json.Unmarshal(data, &env); err != nil {
+		return nil, err
+	}
+	if len(env.Model) == 0 {
+		return nil, nil
+	}
+	v, ok := newFillForKind(env.Kind)
+	if !ok {
+		return nil, fmt.Errorf("unknown kind %q for Fill", env.Kind)
+	}
+	if err := json.Unmarshal(env.Model, v); err != nil {
+		return nil, fmt.Errorf("unmarshal Fill %q: %w", env.Kind, err)
+	}
+	return v, nil
+}
+
+type FillKind string
+
+const (
+	FillKindLiteral        FillKind = "literal"
+	FillKindRef            FillKind = "ref"
+	FillKindOmit           FillKind = "omit"
+	FillKindReturns        FillKind = "returns"
+	FillKindFails          FillKind = "fails"
+	FillKindSucceeds       FillKind = "succeeds"
+	FillKindChoose         FillKind = "choose"
+	FillKindPrincipal      FillKind = "principal"
+	FillKindUIActions      FillKind = "uiActions"
+	FillKindUIObservations FillKind = "uiObservations"
+	FillKindSetup          FillKind = "setup"
+	FillKindEnv            FillKind = "env"
+	FillKindSubjects       FillKind = "subjects"
+)
+
 type GateRed struct {
 	Checks []string `json:"checks"`
 }
@@ -983,7 +1051,7 @@ type LifecyclePin struct {
 	AssetsVersion string `json:"assetsVersion"`
 }
 
-type LiteralValue struct {
+type Literal struct {
 	JSON json.RawMessage `json:"json"`
 }
 
@@ -1042,6 +1110,8 @@ type Objective struct {
 	Number    int    `json:"number"`
 	Statement string `json:"statement"`
 }
+
+type Omit map[string]interface{}
 
 type OperatorNoteInput struct {
 	NoteID   string           `json:"noteId"`
@@ -1181,6 +1251,104 @@ const (
 
 type OwnerScope string
 
+type PathIndex struct {
+	N int `json:"n"`
+}
+
+type PathMember struct {
+	Name string `json:"name"`
+}
+
+// PathSeg is the generated sealed sum interface for this contract.
+//
+//sumtype:decl
+type PathSeg interface {
+	Kind() PathSegKind
+	isPathSeg() // unexported marker: seals the sum to this package's variants
+}
+
+func (*PathMember) isPathSeg()        {}
+func (*PathMember) Kind() PathSegKind { return PathSegKindMember }
+
+func (*PathIndex) isPathSeg()        {}
+func (*PathIndex) Kind() PathSegKind { return PathSegKindIndex }
+
+// PathSegEnvelope is the wire form of a PathSeg: the string kind discriminator + the
+// concrete variant's own JSON under "model".
+type PathSegEnvelope struct {
+	Kind  string          `json:"kind"`
+	Model json.RawMessage `json:"model,omitempty"`
+}
+
+// kindStringPathSeg maps a variant's discriminator value to its wire kind string.
+func kindStringPathSeg(k PathSegKind) (string, bool) {
+	switch k {
+	case PathSegKindMember:
+		return "member", true
+	case PathSegKindIndex:
+		return "index", true
+	default:
+		return "", false
+	}
+}
+
+// MarshalPathSeg encodes a PathSeg to its {"kind","model"} envelope, byte-identical to
+// the hand-written wire form. A nil value encodes as the zero envelope.
+func MarshalPathSeg(v PathSeg) ([]byte, error) {
+	if v == nil {
+		return json.Marshal(PathSegEnvelope{})
+	}
+	kind, ok := kindStringPathSeg(v.Kind())
+	if !ok {
+		return nil, fmt.Errorf("marshal PathSeg: no wire kind for %v", v.Kind())
+	}
+	raw, err := json.Marshal(v)
+	if err != nil {
+		return nil, fmt.Errorf("marshal PathSeg %v: %w", v.Kind(), err)
+	}
+	return json.Marshal(PathSegEnvelope{Kind: kind, Model: raw})
+}
+
+// newPathSegForKind returns a freshly-allocated zero-value concrete variant for
+// the wire kind string, suitable for json.Unmarshal, or (nil,false) if unknown.
+func newPathSegForKind(kind string) (PathSeg, bool) {
+	switch kind {
+	case "member":
+		return &PathMember{}, true
+	case "index":
+		return &PathIndex{}, true
+	default:
+		return nil, false
+	}
+}
+
+// UnmarshalPathSeg decodes a {"kind","model"} envelope back into the concrete
+// variant selected by its kind. An empty model payload decodes to a nil value.
+func UnmarshalPathSeg(data []byte) (PathSeg, error) {
+	var env PathSegEnvelope
+	if err := json.Unmarshal(data, &env); err != nil {
+		return nil, err
+	}
+	if len(env.Model) == 0 {
+		return nil, nil
+	}
+	v, ok := newPathSegForKind(env.Kind)
+	if !ok {
+		return nil, fmt.Errorf("unknown kind %q for PathSeg", env.Kind)
+	}
+	if err := json.Unmarshal(env.Model, v); err != nil {
+		return nil, fmt.Errorf("unmarshal PathSeg %q: %w", env.Kind, err)
+	}
+	return v, nil
+}
+
+type PathSegKind string
+
+const (
+	PathSegKindMember PathSegKind = "member"
+	PathSegKindIndex  PathSegKind = "index"
+)
+
 type Phase int
 
 const (
@@ -1199,7 +1367,7 @@ type PhaseArtifacts struct {
 	DeployNote       map[string]DeployNoteRecord       `json:"deployNote,omitempty"`
 	DocOutline       map[string]DocOutlineRecord       `json:"docOutline,omitempty"`
 	DocNote          map[string]DocNoteRecord          `json:"docNote,omitempty"`
-	AcceptancePlan   *AcceptancePlanRecord             `json:"acceptancePlan,omitempty"`
+	AcceptancePlan   *TestPlanRecord                   `json:"acceptancePlan,omitempty"`
 }
 
 type PlanBlockerFinding struct {
@@ -1216,13 +1384,6 @@ type PlanBlockerReport struct {
 	Contract  string               `json:"contract"`
 	Rationale string               `json:"rationale"`
 	Findings  []PlanBlockerFinding `json:"findings"`
-}
-
-type PlanRef struct {
-	Component string `json:"component"`
-	Scenario  string `json:"scenario"`
-	Seq       int    `json:"seq"`
-	Input     string `json:"input"`
 }
 
 type PlanningAssumptions struct {
@@ -1244,13 +1405,11 @@ type PlatformStop struct {
 	Capability string `json:"capability"`
 }
 
-type Probe struct {
-	For       string    `json:"for"`
-	Component string    `json:"component"`
-	Operation string    `json:"operation"`
-	Inputs    []TestArg `json:"inputs"`
-	Expect    Expect    `json:"expect"`
-	As        *string   `json:"as,omitempty"`
+type Principal struct {
+	Subject    string   `json:"subject"`
+	Roles      []string `json:"roles"`
+	OnBehalfOf *string  `json:"onBehalfOf,omitempty"`
+	Intents    []string `json:"intents,omitempty"`
 }
 
 type Profile struct {
@@ -1315,10 +1474,8 @@ type RateLimited struct {
 	Detail string `json:"detail"`
 }
 
-type RefValue struct {
-	Step  int    `json:"step"`
-	Path  string `json:"path"`
-	Probe *int   `json:"probe,omitempty"`
+type Ref struct {
+	Target string `json:"target"`
 }
 
 type RefusedFinding struct {
@@ -1507,13 +1664,6 @@ type ScalingPolicy struct {
 	TargetUtilizationPct int64 `json:"targetUtilizationPct"`
 }
 
-type ScenarioBinding struct {
-	Scenario string        `json:"scenario"`
-	Arrange  []ArrangeCall `json:"arrange"`
-	Steps    []StepBinding `json:"steps"`
-	Skip     *SkipReason   `json:"skip,omitempty"`
-}
-
 type ScenarioKind string
 
 type ScheduleKind int
@@ -1556,9 +1706,15 @@ type SettlementTerms struct {
 	Schedule             ScheduleKind    `json:"schedule"`
 }
 
-type SkipReason struct {
-	Reason string `json:"reason"`
-	Until  string `json:"until"`
+type Setup struct {
+	Calls []SetupCall `json:"calls"`
+}
+
+type SetupCall struct {
+	Op     string          `json:"op"`
+	As     *string         `json:"as,omitempty"`
+	Inputs map[string]Fill `json:"inputs"`
+	Expect Fill            `json:"expect"`
 }
 
 type SoftwareSystemInstance struct {
@@ -1590,15 +1746,6 @@ type StandardCheck struct {
 	Items []CheckItem `json:"items"`
 }
 
-type StepBinding struct {
-	Seq       int       `json:"seq"`
-	Operation string    `json:"operation"`
-	Inputs    []TestArg `json:"inputs"`
-	Expect    Expect    `json:"expect"`
-	Probes    []Probe   `json:"probes"`
-	Before    *Expect   `json:"before,omitempty"`
-}
-
 type SubjectKind string
 
 const (
@@ -1610,6 +1757,10 @@ const (
 type SubjectRef struct {
 	Kind SubjectKind `json:"kind"`
 	Ref  string      `json:"ref"`
+}
+
+type Subjects struct {
+	Extra map[string]ExtraSubject `json:"extra"`
 }
 
 type Succeeds map[string]interface{}
@@ -1643,130 +1794,13 @@ type TaskAttemptInput struct {
 	Cause        *FailureCause `json:"cause,omitempty"`
 }
 
-type TestArg struct {
-	Name      string       `json:"name"`
-	Value     TestArgValue `json:"value"`
-	SchemaRef string       `json:"schemaRef"`
-}
-
-// TestArgValue is the generated sealed sum interface for this contract.
-//
-//sumtype:decl
-type TestArgValue interface {
-	Kind() TestArgValueKind
-	isTestArgValue() // unexported marker: seals the sum to this package's variants
-}
-
-func (*LiteralValue) isTestArgValue()        {}
-func (*LiteralValue) Kind() TestArgValueKind { return TestArgLiteral }
-
-func (*RefValue) isTestArgValue()        {}
-func (*RefValue) Kind() TestArgValueKind { return TestArgRef }
-
-func (*PlanRef) isTestArgValue()        {}
-func (*PlanRef) Kind() TestArgValueKind { return TestArgPlanRef }
-
-func (*ArrangeRef) isTestArgValue()        {}
-func (*ArrangeRef) Kind() TestArgValueKind { return TestArgArrangeRef }
-
-// TestArgValueEnvelope is the wire form of a TestArgValue: the string kind discriminator + the
-// concrete variant's own JSON under "model".
-type TestArgValueEnvelope struct {
-	Kind  string          `json:"kind"`
-	Model json.RawMessage `json:"model,omitempty"`
-}
-
-// kindStringTestArgValue maps a variant's discriminator value to its wire kind string.
-func kindStringTestArgValue(k TestArgValueKind) (string, bool) {
-	switch k {
-	case TestArgLiteral:
-		return "literal", true
-	case TestArgRef:
-		return "ref", true
-	case TestArgPlanRef:
-		return "planRef", true
-	case TestArgArrangeRef:
-		return "arrangeRef", true
-	default:
-		return "", false
-	}
-}
-
-// MarshalTestArgValue encodes a TestArgValue to its {"kind","model"} envelope, byte-identical to
-// the hand-written wire form. A nil value encodes as the zero envelope.
-func MarshalTestArgValue(v TestArgValue) ([]byte, error) {
-	if v == nil {
-		return json.Marshal(TestArgValueEnvelope{})
-	}
-	kind, ok := kindStringTestArgValue(v.Kind())
-	if !ok {
-		return nil, fmt.Errorf("marshal TestArgValue: no wire kind for %v", v.Kind())
-	}
-	raw, err := json.Marshal(v)
-	if err != nil {
-		return nil, fmt.Errorf("marshal TestArgValue %v: %w", v.Kind(), err)
-	}
-	return json.Marshal(TestArgValueEnvelope{Kind: kind, Model: raw})
-}
-
-// newTestArgValueForKind returns a freshly-allocated zero-value concrete variant for
-// the wire kind string, suitable for json.Unmarshal, or (nil,false) if unknown.
-func newTestArgValueForKind(kind string) (TestArgValue, bool) {
-	switch kind {
-	case "literal":
-		return &LiteralValue{}, true
-	case "ref":
-		return &RefValue{}, true
-	case "planRef":
-		return &PlanRef{}, true
-	case "arrangeRef":
-		return &ArrangeRef{}, true
-	default:
-		return nil, false
-	}
-}
-
-// UnmarshalTestArgValue decodes a {"kind","model"} envelope back into the concrete
-// variant selected by its kind. An empty model payload decodes to a nil value.
-func UnmarshalTestArgValue(data []byte) (TestArgValue, error) {
-	var env TestArgValueEnvelope
-	if err := json.Unmarshal(data, &env); err != nil {
-		return nil, err
-	}
-	if len(env.Model) == 0 {
-		return nil, nil
-	}
-	v, ok := newTestArgValueForKind(env.Kind)
-	if !ok {
-		return nil, fmt.Errorf("unknown kind %q for TestArgValue", env.Kind)
-	}
-	if err := json.Unmarshal(env.Model, v); err != nil {
-		return nil, fmt.Errorf("unmarshal TestArgValue %q: %w", env.Kind, err)
-	}
-	return v, nil
-}
-
-type TestArgValueKind string
-
-const (
-	TestArgLiteral    TestArgValueKind = "literal"
-	TestArgRef        TestArgValueKind = "ref"
-	TestArgPlanRef    TestArgValueKind = "planRef"
-	TestArgArrangeRef TestArgValueKind = "arrangeRef"
-)
-
 type TestPlanRecord struct {
-	Component  string                   `json:"component"`
-	Principals map[string]TestPrincipal `json:"principals"`
-	Bindings   []ScenarioBinding        `json:"bindings"`
-	AuthoredAt *time.Time               `json:"authoredAt,omitempty"`
-}
-
-type TestPrincipal struct {
-	Subject    string   `json:"subject"`
-	Roles      []string `json:"roles"`
-	OnBehalfOf *string  `json:"onBehalfOf,omitempty"`
-	Intents    []string `json:"intents,omitempty"`
+	Contract   string                  `json:"contract"`
+	FormDigest string                  `json:"formDigest"`
+	Principals map[string]Principal    `json:"principals"`
+	Subjects   map[string]ExtraSubject `json:"subjects"`
+	Holes      map[string]Fill         `json:"holes"`
+	AuthoredAt *time.Time              `json:"authoredAt,omitempty"`
 }
 
 type TestingVariant int
@@ -1955,6 +1989,10 @@ const (
 	UIActionHover    UIActionKind = "hover"
 	UIActionSelect   UIActionKind = "select"
 )
+
+type UIActions struct {
+	Items []UIAction `json:"items"`
+}
 
 type UICheck struct {
 	Target UITarget `json:"target"`
@@ -2192,6 +2230,10 @@ const (
 )
 
 type UIObservation []UIObservable
+
+type UIObservations struct {
+	Items []UIObservable `json:"items"`
+}
 
 type UIPress struct {
 	Target UITarget `json:"target"`

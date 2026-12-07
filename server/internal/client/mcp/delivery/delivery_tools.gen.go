@@ -429,6 +429,9 @@ var contractFieldDescriptions = map[reflect.Type]map[string]string{
 		"client":  "The Client component the actor's first stimulus enters through, as the System spells its id.",
 		"surface": "That Client's surface (web, rest, mcpTools, mcpApp): the way in. Empty when the Client states none.",
 	},
+	reflect.TypeFor[mgr.LoweredStepView](): {
+		"expect": "Absent on a browser step: the page shows, it never returns.",
+	},
 	reflect.TypeFor[mgr.NoteComment](): {
 		"jsonPath": "Where the comment is anchored in the artifact under review, as a JSONPath.",
 		"text":     "The comment, verbatim.",
@@ -536,6 +539,9 @@ var contractFieldDescriptions = map[reflect.Type]map[string]string{
 		"subjectRef": "What this revision judged. The artifact as of a non-latest revision is read from it. Omitted on a reconstructed revision, which has no record of its subject.",
 		"thread":     "The round's comment thread with its replies and resolutions — the same comments the design rails' ArtifactSlot.reviewThread carries, which is a read-through to this until stage 6.",
 		"verdicts":   "Every reviewer's answer in this round, agent and human alike. Empty on a dispatch revision and on a revision reconstructed from a pre-ledger row.",
+	},
+	reflect.TypeFor[mgr.TaskSpecCheckSourceView](): {
+		"ruleIds": "Exact rule ids the check keeps (an id is kept iff it equals one of these or starts with one of rulePrefixes): the plan families OBS, PRE, RUNAS, DISC, VALUE, STALE, which a prefix would confuse with their design twins (OBS-E, ...).",
 	},
 }
 

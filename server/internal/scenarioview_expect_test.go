@@ -5,6 +5,7 @@ import (
 	"reflect"
 	"slices"
 	"sort"
+	"strings"
 	"testing"
 
 	"github.com/mixofreality-studio/archistrator-platform/framework-go/scenario"
@@ -13,12 +14,14 @@ import (
 	"github.com/mixofreality-studio/archistrator/server/internal/resourceaccess/projectstate"
 )
 
-// A bound step's expectation reaches the wire as the {"kind","model"} envelope the contract declares
-// (returns | fails | succeeds), on the step and on each probe, and decodes back to the same view.
+// A lowered step's expectation reaches the wire as the {"kind","model"} envelope the contract declares
+// (returns | fails | succeeds), on the step and on each probe, and decodes back to the same view; a
+// step that states no outcome (a browser step) carries no expect at all.
 func TestScenarioViewExpectEnvelope(t *testing.T) {
-	step := delivery.StepBindingView{
-		Seq: 1, Operation: "Get", Inputs: []delivery.TestArgView{}, Unobservable: []string{},
-		Expect: &delivery.ReturnsView{Value: `{"n":1}`},
+	var returns delivery.ExpectView = &delivery.ReturnsView{Value: `{"n":1}`}
+	step := delivery.LoweredStepView{
+		Seq: 1, Operation: "Get", Principal: "member", Inputs: []delivery.TestArgView{},
+		Expect: &returns,
 		Probes: []delivery.ProbeView{
 			{For: "a", Component: "c", Operation: "Read", Inputs: []delivery.TestArgView{}, Expect: &delivery.FailsView{Code: "NotFound"}},
 			{For: "b", Component: "c", Operation: "Read", Inputs: []delivery.TestArgView{}, Expect: &delivery.SucceedsView{}},
@@ -42,12 +45,62 @@ func TestScenarioViewExpectEnvelope(t *testing.T) {
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("expect envelopes\n got %v\nwant %v", got, want)
 	}
-	var back delivery.StepBindingView
+	var back delivery.LoweredStepView
 	if err := json.Unmarshal(raw, &back); err != nil {
 		t.Fatal(err)
 	}
 	if !reflect.DeepEqual(back, step) {
 		t.Fatalf("round trip\n got %+v\nwant %+v", back, step)
+	}
+	browser := delivery.LoweredStepView{Seq: 2, Operation: "Click", Inputs: []delivery.TestArgView{}, Probes: []delivery.ProbeView{}}
+	raw, err = json.Marshal(browser)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(raw), `"expect"`) {
+		t.Fatalf("a step with no outcome carries an expect: %s", raw)
+	}
+	if err := json.Unmarshal(raw, &back); err != nil || back.Expect != nil {
+		t.Fatalf("round trip of a step with no outcome: %+v, %v", back, err)
+	}
+}
+
+// The scenarios view carries each scenario's plan as the generator lowers the committed fill
+// (testgen.Lower over the plan form): the step's arguments and its expected outcome, the setup and the
+// environment, never the fill's raw holes. The component is named kebab, as an activity names it.
+func TestScenarioViewCarriesTheLoweredPlan(t *testing.T) {
+	proj := *todomvcProject(t)
+	component := "list-ruling-engine"
+	pid := "todomvc"
+	v, err := viewManager(proj, nil).QueryProjectView(viewCtx(), delivery.ProjectViewQuery{Kind: delivery.ProjectViewScenarios, ProjectID: &pid, ComponentID: &component})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(v.Scenarios) == 0 {
+		t.Fatal("the view projects no scenario")
+	}
+	for _, sv := range v.Scenarios {
+		if sv.Lowered == nil {
+			t.Fatalf("%s: the committed fill is not lowered onto the view", sv.Id)
+		}
+		if len(sv.Lowered.Steps) != len(sv.Stimuli) || sv.Lowered.Setup == nil || sv.Lowered.Env == nil {
+			t.Fatalf("%s: lowered %d steps for %d stimuli (setup %v, env %v)", sv.Id, len(sv.Lowered.Steps), len(sv.Stimuli), sv.Lowered.Setup, sv.Lowered.Env)
+		}
+		st := sv.Lowered.Steps[0]
+		if st.Expect == nil || len(st.Inputs) == 0 || st.Inputs[0].Value == "" {
+			t.Fatalf("%s step 1: no arguments or outcome on the view: %+v", sv.Id, st)
+		}
+	}
+	// A component with no recorded plan carries none.
+	proj.PhaseArtifacts.TestPlan = nil
+	v, err = viewManager(proj, nil).QueryProjectView(viewCtx(), delivery.ProjectViewQuery{Kind: delivery.ProjectViewScenarios, ProjectID: &pid, ComponentID: &component})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, sv := range v.Scenarios {
+		if sv.Lowered != nil {
+			t.Fatalf("%s: a plan was lowered with no plan recorded", sv.Id)
+		}
 	}
 }
 

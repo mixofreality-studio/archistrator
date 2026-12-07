@@ -71,11 +71,13 @@ import (
 	"go.temporal.io/sdk/temporal"
 	"go.temporal.io/sdk/workflow"
 
+	"github.com/mixofreality-studio/archistrator-platform/framework-go-app-generator/testgen"
 	fweng "github.com/mixofreality-studio/archistrator-platform/framework-go/engine"
 	fwmanager "github.com/mixofreality-studio/archistrator-platform/framework-go/manager"
 	"github.com/mixofreality-studio/archistrator-platform/framework-go/methodcheck"
 	fwra "github.com/mixofreality-studio/archistrator-platform/framework-go/resourceaccess"
 	"github.com/mixofreality-studio/archistrator-platform/framework-go/scenario"
+	"github.com/mixofreality-studio/archistrator-platform/framework-go/testplan"
 	methodassets "github.com/mixofreality-studio/archistrator-platform/method-assets"
 	billing "github.com/mixofreality-studio/archistrator/server/internal/engine/billing"
 	"github.com/mixofreality-studio/archistrator/server/internal/engine/designhealth"
@@ -14650,7 +14652,7 @@ func taskSpecToContract(s review.TaskSpec) DeliveryTaskSpecView {
 		checks[i] = TaskSpecCheckView{
 			ID: c.ID, Kind: c.Kind, Title: c.Title, TimeoutSec: c.TimeoutSec,
 			Source: TaskSpecCheckSourceView{
-				RulePrefixes: c.Source.RulePrefixes, RuleSlot: c.Source.RuleSlot,
+				RulePrefixes: c.Source.RulePrefixes, RuleIDs: c.Source.RuleIDs, RuleSlot: c.Source.RuleSlot,
 				Argv: c.Source.Argv, Dir: c.Source.Dir, Scenario: c.Source.Scenario,
 				Contract: c.Source.Contract, UseCase: c.Source.UseCase,
 			},
@@ -14679,8 +14681,8 @@ func taskSpecToContract(s review.TaskSpec) DeliveryTaskSpecView {
 }
 
 // queryScenariosView answers the `scenarios` kind: the scenario set projected onto
-// componentId, each carrying the binding the committed test plan gives it (the plan
-// lens of the stp task, spec §6.4).
+// componentId, each carrying its plan as the generator lowers the committed fill (the
+// plan lens of the stp task, spec §6.4; test-plan redesign SPEC §8).
 func (m *deliveryManager) queryScenariosView(rc fwmanager.Context, query ProjectViewQuery, out ProjectView) (ProjectView, error) {
 	id, err := requireProjectID(query, "scenarios")
 	if err != nil {
@@ -14697,7 +14699,7 @@ func (m *deliveryManager) queryScenariosView(rc fwmanager.Context, query Project
 	if err != nil {
 		return out, err
 	}
-	out.Scenarios = scenariosToContract(projected, testPlanBindings(&proj, *query.ComponentID))
+	out.Scenarios = scenariosToContract(projected, loweredScenarios(&proj, *query.ComponentID))
 	return out, nil
 }
 
@@ -15011,39 +15013,77 @@ func testRunFileMIME(p string) string {
 	}
 }
 
-// testPlanBindings is the committed test plan's bindings for one component, by
-// scenario id; nil when the plan has not been authored yet.
-func testPlanBindings(proj *projectstate.Project, component string) map[string]projectstate.ScenarioBinding {
+// committedPlan is the committed test plan of one component's contract, and the contract key it is
+// filed under; false when the plan has not been authored yet. The plan is keyed by the contract
+// ("billingManager"); an activity names its component kebab ("billing-manager"), so the key is joined
+// the way the projection reads the component, normalized, and visited in order so a (malformed)
+// double key is stable.
+func committedPlan(proj *projectstate.Project, component string) (string, projectstate.TestPlanRecord, bool) {
 	if proj == nil || proj.PhaseArtifacts == nil {
-		return nil
+		return "", projectstate.TestPlanRecord{}, false
 	}
-	rec, ok := proj.PhaseArtifacts.TestPlan[component]
-	if !ok {
-		// The plan is keyed by the contract ("billingManager"); an activity names its
-		// component kebab ("billing-manager"). Join the way the projection reads the
-		// component — normalized — so the plan view never reads a bound scenario as
-		// unbound. Keys are visited in order so a (malformed) double key is stable.
-		want := scenario.Normalize(component)
-		for _, key := range slices.Sorted(maps.Keys(proj.PhaseArtifacts.TestPlan)) {
-			if scenario.Normalize(key) == want {
-				rec, ok = proj.PhaseArtifacts.TestPlan[key], true
-				break
-			}
+	if rec, ok := proj.PhaseArtifacts.TestPlan[component]; ok {
+		return component, rec, true
+	}
+	want := scenario.Normalize(component)
+	for _, key := range slices.Sorted(maps.Keys(proj.PhaseArtifacts.TestPlan)) {
+		if scenario.Normalize(key) == want {
+			return key, proj.PhaseArtifacts.TestPlan[key], true
 		}
 	}
+	return "", projectstate.TestPlanRecord{}, false
+}
+
+// loweredScenarios is the committed plan of one component lowered as the generator lowers it
+// (testgen.Lower over the contract's plan form and the recorded fill), by scenario id. It is nil when
+// the plan has not been authored yet, and when the fill no longer lowers over the committed design (a
+// stale or incomplete fill): the view then shows the scenarios with no plan, which is what the
+// generator has for them, and the plan's own check (rule:tp) names why.
+func loweredScenarios(proj *projectstate.Project, component string) map[string]testgen.LoweredScenario {
+	key, rec, ok := committedPlan(proj, component)
 	if !ok {
 		return nil
 	}
-	out := make(map[string]projectstate.ScenarioBinding, len(rec.Bindings))
-	for _, b := range rec.Bindings {
-		out[b.Scenario] = b
+	plan, err := lowerPlan(proj, key, rec)
+	if err != nil {
+		return nil
+	}
+	out := make(map[string]testgen.LoweredScenario, len(plan.Scenarios))
+	for _, s := range plan.Scenarios {
+		out[s.ID] = s
 	}
 	return out
 }
 
-// scenariosToContract maps the projection onto the wire, attaching each scenario's
-// binding when the plan has one. Slices are never nil on the wire.
-func scenariosToContract(projected []scenario.Scenario, bindings map[string]projectstate.ScenarioBinding) []ScenarioView {
+// lowerPlan lowers the recorded fill rec of contract key over the plan form the committed design
+// derives (testplan.Form), read as the generators read the document.
+func lowerPlan(proj *projectstate.Project, key string, rec projectstate.TestPlanRecord) (testgen.LoweredPlan, error) {
+	raw, err := projectstate.EncodeProjectJSON(*proj)
+	if err != nil {
+		return testgen.LoweredPlan{}, err
+	}
+	p, ok, err := methodcheck.DecodeProject(raw)
+	if err != nil || !ok {
+		return testgen.LoweredPlan{}, fmt.Errorf("decode the project for the plan form: ok=%v %w", ok, err)
+	}
+	form, err := testplan.Form(p, key)
+	if err != nil {
+		return testgen.LoweredPlan{}, err
+	}
+	b, err := json.Marshal(rec)
+	if err != nil {
+		return testgen.LoweredPlan{}, err
+	}
+	fill, err := testplan.DecodePlan(b)
+	if err != nil {
+		return testgen.LoweredPlan{}, err
+	}
+	return testgen.Lower(form, fill)
+}
+
+// scenariosToContract maps the projection onto the wire, attaching each scenario's lowered plan
+// when the committed plan lowers it. Slices are never nil on the wire.
+func scenariosToContract(projected []scenario.Scenario, lowered map[string]testgen.LoweredScenario) []ScenarioView {
 	out := make([]ScenarioView, 0, len(projected))
 	for _, sc := range projected {
 		v := ScenarioView{
@@ -15066,13 +15106,80 @@ func scenariosToContract(projected []scenario.Scenario, bindings map[string]proj
 				Replies: repliesToContract(st.Replies),
 			})
 		}
-		if b, ok := bindings[sc.ID]; ok {
-			bv := bindingToContract(b)
-			v.Binding = &bv
+		if ls, ok := lowered[sc.ID]; ok {
+			lv := loweredToContract(ls)
+			v.Lowered = &lv
 		}
 		out = append(out, v)
 	}
 	return out
+}
+
+// loweredToContract is a lowered scenario on the wire: its setup calls, its environment steps, its
+// steps with their arguments, expected outcome and probes, and the platform's skip when it has one.
+func loweredToContract(ls testgen.LoweredScenario) LoweredScenarioView {
+	v := LoweredScenarioView{
+		Setup: make([]LoweredCallView, 0, len(ls.Setup)),
+		Env:   make([]string, 0, len(ls.Env)),
+		Steps: make([]LoweredStepView, 0, len(ls.Steps)),
+	}
+	for _, c := range ls.Setup {
+		v.Setup = append(v.Setup, LoweredCallView{
+			Component: c.Component, Operation: c.Op, As: c.As,
+			Inputs: argsToContract(c.Inputs), Expect: expectToContract(c.Expect),
+		})
+	}
+	for _, e := range ls.Env {
+		v.Env = append(v.Env, envStepText(e))
+	}
+	for _, st := range ls.Steps {
+		sv := LoweredStepView{
+			Seq: int64(st.Seq), Operation: st.Op, Principal: st.Principal,
+			Inputs: argsToContract(st.Inputs), Probes: make([]ProbeView, 0, len(st.Probes)),
+		}
+		if e := expectToContract(st.Expect); e != nil {
+			sv.Expect = &e
+		}
+		for _, p := range st.Probes {
+			sv.Probes = append(sv.Probes, ProbeView{
+				For: "effect", Component: p.Component, Operation: p.Op,
+				Inputs: argsToContract(p.Inputs), Expect: expectToContract(p.Expect),
+			})
+		}
+		v.Steps = append(v.Steps, sv)
+	}
+	if ls.Skip != nil {
+		skip := skipToContract(ls.Skip)
+		v.Skip = &skip
+	}
+	return v
+}
+
+// skipToContract is the platform's derived skip on the wire: why the scenario does not run, and what
+// it waits for.
+func skipToContract(s testplan.DerivedSkip) SkipReasonView {
+	switch v := s.(type) {
+	case testplan.WaitsOn:
+		return SkipReasonView{Reason: "it calls " + v.Component + ", which has not integrated yet", Until: v.Blocking}
+	case testplan.NoHost:
+		return SkipReasonView{Reason: "the harness cannot run it through " + v.Surface + " (no " + v.Capability + ")", Until: "the platform gains " + v.Capability}
+	}
+	return SkipReasonView{}
+}
+
+// envStepText is one environment step as the plan view reads it.
+func envStepText(e testplan.EnvStep) string {
+	switch v := e.(type) {
+	case testplan.AdvanceClock:
+		return "advance the clock by " + v.Duration
+	case testplan.FailNext:
+		when := "the next call of"
+		if v.Every {
+			when = "every call of"
+		}
+		return when + " " + v.Component + "." + v.Op + " fails with " + v.Code
+	}
+	return ""
 }
 
 func guardsToContract(gs []scenario.Guard) []ScenarioGuardView {
@@ -15093,128 +15200,155 @@ func repliesToContract(rs []scenario.Reply) []ReplyView {
 	return out
 }
 
-func bindingToContract(b projectstate.ScenarioBinding) ScenarioBindingView {
-	v := ScenarioBindingView{Scenario: b.Scenario, Steps: make([]StepBindingView, 0, len(b.Steps))}
-	for _, st := range b.Steps {
-		sv := StepBindingView{
-			Seq:       int64(st.Seq),
-			Operation: st.Operation,
-			Inputs:    argsToContract(st.Inputs),
-			Expect:    expectToContract(st.Expect),
-			Probes:    make([]ProbeView, 0, len(st.Probes)),
-			// EARMARK (FPC plan 2 Task 2.11): binding model v2 deleted the hook and unobservable
-			// members of a step, but this view contract and the webApp scenario browser still
-			// carry them. Dropping them is a view-contract change with a UI half, which needs its
-			// own reviewed UI pass; until then they read as the empty answer.
-			Unobservable: []string{},
-			Hook:         false,
-		}
-		for _, p := range st.Probes {
-			sv.Probes = append(sv.Probes, ProbeView{
-				For: p.For, Component: p.Component, Operation: p.Operation,
-				Inputs: argsToContract(p.Inputs), Expect: expectToContract(p.Expect),
-			})
-		}
-		v.Steps = append(v.Steps, sv)
-	}
-	if b.Skip != nil {
-		v.Skip = &SkipReasonView{Reason: b.Skip.Reason, Until: b.Skip.Until}
-	}
-	return v
-}
-
-func argsToContract(args []projectstate.TestArg) []TestArgView {
+// argsToContract is a call's arguments on the wire, each as the text of its value.
+func argsToContract(args []testgen.LoweredArg) []TestArgView {
 	out := make([]TestArgView, 0, len(args))
 	for _, a := range args {
-		out = append(out, TestArgView{Name: a.Name, Value: argValueText(a.Value), SchemaRef: a.SchemaRef})
+		switch v := a.(type) {
+		case testgen.ArgLiteral:
+			out = append(out, TestArgView{Name: v.Name, Value: literalText(v.JSON)})
+		case testgen.ArgRef:
+			out = append(out, TestArgView{Name: v.Name, Value: refText(v.From, v.Path)})
+		}
 	}
 	return out
 }
 
-// argValueText renders a binding value for the scenario view: a literal as its JSON text (a string
-// without its quotes), a step reference or an arrange reference as the result it reads, a plan
-// reference as the input it borrows.
-func argValueText(v projectstate.TestArgValue) string {
-	switch t := v.(type) {
-	case *projectstate.LiteralValue:
-		var s string
-		if json.Unmarshal(t.JSON, &s) == nil {
-			return s
-		}
-		return string(t.JSON)
-	case *projectstate.RefValue:
-		if t.Probe != nil {
-			return fmt.Sprintf("step%d.probe%d.%s", t.Step, *t.Probe, t.Path)
-		}
-		return fmt.Sprintf("step%d.result.%s", t.Step, t.Path)
-	case *projectstate.ArrangeRef:
-		return fmt.Sprintf("arrange%d.result.%s", t.Arrange, t.Path)
-	case *projectstate.PlanRef:
-		return fmt.Sprintf("plan(%s/%s step%d.%s)", t.Component, t.Scenario, t.Seq, t.Input)
-	case nil:
-		return ""
+// literalText is a literal argument as the scenario view shows it: a string without its quotes, any
+// other JSON value as its text.
+func literalText(raw json.RawMessage) string {
+	var s string
+	if json.Unmarshal(raw, &s) == nil {
+		return s
 	}
-	return ""
+	return string(raw)
 }
 
-// expectToContract carries a recorded expectation onto the view as the same closed sum: a returns
-// keeps its value as JSON text, a fails its error code, a succeeds nothing.
-func expectToContract(e projectstate.Expect) ExpectView {
-	switch t := e.(type) {
-	case *projectstate.Returns:
+// refText is a reference to an earlier result as the plan form names it (s<seq>.result.<path>,
+// setup<i>.result…, probe<seq>.<n>.result…, plan:<component>:<hole>.result…).
+func refText(from testplan.RefSource, path []testplan.PathSeg) string {
+	var b strings.Builder
+	switch s := from.(type) {
+	case testplan.StepResult:
+		b.WriteString("s" + strconv.Itoa(s.Seq))
+	case testplan.SetupResult:
+		b.WriteString("setup" + strconv.Itoa(s.Index))
+	case testplan.ProbeResult:
+		b.WriteString("probe" + strconv.Itoa(s.Seq) + "." + strconv.Itoa(s.N))
+	case testplan.PlanLiteral:
+		b.WriteString("plan:" + s.Component + ":" + string(s.Hole))
+	}
+	b.WriteString(".result")
+	for _, seg := range path {
+		switch p := seg.(type) {
+		case testplan.Member:
+			b.WriteString("." + p.Name)
+		case testplan.Index:
+			b.WriteString("[" + strconv.Itoa(p.N) + "]")
+		}
+	}
+	return b.String()
+}
+
+// expectToContract carries an expected outcome onto the view as the same closed sum: a returns
+// keeps its value as JSON text, a fails its error code, a succeeds nothing. Any other fill is no
+// outcome (a browser step states none) and is nil.
+func expectToContract(f testplan.Fill) ExpectView {
+	switch t := f.(type) {
+	case testplan.Returns:
 		var b bytes.Buffer
 		if json.Compact(&b, t.Value) != nil {
 			return &ReturnsView{Value: string(t.Value)}
 		}
 		return &ReturnsView{Value: b.String()}
-	case *projectstate.Fails:
+	case testplan.Fails:
 		return &FailsView{Code: t.Code}
-	case *projectstate.Succeeds:
+	case testplan.Succeeds:
 		return &SucceedsView{}
-	case nil:
+	case testplan.Literal, testplan.Ref, testplan.Omit, testplan.Choose, testplan.Principal,
+		testplan.UIActions, testplan.UIObservations, testplan.Setup, testplan.Env, testplan.Subjects, nil:
 		return nil
 	}
 	return nil
 }
 
-// MarshalJSON writes the step with its expect as the {"kind","model"} envelope the wire contract
-// declares: a sum held in an interface field would otherwise encode as the bare variant.
-func (s StepBindingView) MarshalJSON() ([]byte, error) {
-	expect, err := MarshalExpectView(s.Expect)
+// MarshalJSON writes the step with its expect, when it has one, as the {"kind","model"} envelope the
+// wire contract declares: a sum held in an interface field would otherwise encode as the bare variant.
+func (s LoweredStepView) MarshalJSON() ([]byte, error) {
+	var expect json.RawMessage
+	if s.Expect != nil && *s.Expect != nil {
+		raw, err := MarshalExpectView(*s.Expect)
+		if err != nil {
+			return nil, err
+		}
+		expect = raw
+	}
+	return json.Marshal(struct {
+		Seq       int64           `json:"seq"`
+		Operation string          `json:"operation"`
+		Principal string          `json:"principal"`
+		Inputs    []TestArgView   `json:"inputs"`
+		Expect    json.RawMessage `json:"expect,omitempty"`
+		Probes    []ProbeView     `json:"probes"`
+	}{s.Seq, s.Operation, s.Principal, s.Inputs, expect, s.Probes})
+}
+
+// UnmarshalJSON is MarshalJSON's inverse (a view crosses a Temporal boundary as JSON).
+func (s *LoweredStepView) UnmarshalJSON(raw []byte) error {
+	var aux struct {
+		Seq       int64           `json:"seq"`
+		Operation string          `json:"operation"`
+		Principal string          `json:"principal"`
+		Inputs    []TestArgView   `json:"inputs"`
+		Expect    json.RawMessage `json:"expect"`
+		Probes    []ProbeView     `json:"probes"`
+	}
+	if err := json.Unmarshal(raw, &aux); err != nil {
+		return err
+	}
+	*s = LoweredStepView{Seq: aux.Seq, Operation: aux.Operation, Principal: aux.Principal, Inputs: aux.Inputs, Probes: aux.Probes}
+	if len(aux.Expect) > 0 && string(aux.Expect) != "null" {
+		expect, err := UnmarshalExpectView(aux.Expect)
+		if err != nil {
+			return fmt.Errorf("step %d expect: %w", aux.Seq, err)
+		}
+		s.Expect = &expect
+	}
+	return nil
+}
+
+// MarshalJSON writes the setup call with its expect as the {"kind","model"} envelope.
+func (c LoweredCallView) MarshalJSON() ([]byte, error) {
+	expect, err := MarshalExpectView(c.Expect)
 	if err != nil {
 		return nil, err
 	}
 	return json.Marshal(struct {
-		Seq          int64           `json:"seq"`
-		Operation    string          `json:"operation"`
-		Inputs       []TestArgView   `json:"inputs"`
-		Expect       json.RawMessage `json:"expect"`
-		Probes       []ProbeView     `json:"probes"`
-		Unobservable []string        `json:"unobservable"`
-		Hook         bool            `json:"hook"`
-	}{s.Seq, s.Operation, s.Inputs, expect, s.Probes, s.Unobservable, s.Hook})
+		Component string          `json:"component"`
+		Operation string          `json:"operation"`
+		As        string          `json:"as"`
+		Inputs    []TestArgView   `json:"inputs"`
+		Expect    json.RawMessage `json:"expect"`
+	}{c.Component, c.Operation, c.As, c.Inputs, expect})
 }
 
-// UnmarshalJSON is MarshalJSON's inverse (a view crosses a Temporal boundary as JSON).
-func (s *StepBindingView) UnmarshalJSON(raw []byte) error {
+// UnmarshalJSON is MarshalJSON's inverse.
+func (c *LoweredCallView) UnmarshalJSON(raw []byte) error {
 	var aux struct {
-		Seq          int64           `json:"seq"`
-		Operation    string          `json:"operation"`
-		Inputs       []TestArgView   `json:"inputs"`
-		Expect       json.RawMessage `json:"expect"`
-		Probes       []ProbeView     `json:"probes"`
-		Unobservable []string        `json:"unobservable"`
-		Hook         bool            `json:"hook"`
+		Component string          `json:"component"`
+		Operation string          `json:"operation"`
+		As        string          `json:"as"`
+		Inputs    []TestArgView   `json:"inputs"`
+		Expect    json.RawMessage `json:"expect"`
 	}
 	if err := json.Unmarshal(raw, &aux); err != nil {
 		return err
 	}
 	expect, err := UnmarshalExpectView(aux.Expect)
 	if err != nil {
-		return fmt.Errorf("step %d expect: %w", aux.Seq, err)
+		return fmt.Errorf("setup call %s.%s expect: %w", aux.Component, aux.Operation, err)
 	}
-	*s = StepBindingView{Seq: aux.Seq, Operation: aux.Operation, Inputs: aux.Inputs, Expect: expect,
-		Probes: aux.Probes, Unobservable: aux.Unobservable, Hook: aux.Hook}
+	*c = LoweredCallView{Component: aux.Component, Operation: aux.Operation, As: aux.As, Inputs: aux.Inputs, Expect: expect}
 	return nil
 }
 

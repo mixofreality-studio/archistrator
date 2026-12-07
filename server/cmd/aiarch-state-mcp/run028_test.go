@@ -81,7 +81,7 @@ func TestRegistryRuleIsOwnedByItsLatestPrerequisite(t *testing.T) {
 		if kind, class := projectstate.AttributeRule(string(id)); class != projectstate.AttribSlot || kind != want {
 			t.Errorf("rule %s: AttributeRule = (%v, %v), want (%v, AttribSlot): owned by its latest prerequisite %q", id, kind, class, want, latest)
 		}
-		if !ruleInScope(string(id), want, true, projectstate.RulePrefixesFor(want)) {
+		if !ruleInScope(string(id), want, true, nil, projectstate.RulePrefixesFor(want)) {
 			t.Errorf("rule %s: a rule check with RuleSlot %s drops it", id, want.WireName())
 		}
 		f := []methodcheck.Finding{{RuleID: id, Severity: methodcheck.SeverityError}}

@@ -97,6 +97,7 @@ type SpecCheck struct {
 
 type SpecCheckSource struct {
 	RulePrefixes []string `json:"rulePrefixes,omitempty"`
+	RuleIDs      []string `json:"ruleIds,omitempty"`
 	RuleSlot     *string  `json:"ruleSlot,omitempty"`
 	Argv         []string `json:"argv,omitempty"`
 	Dir          *string  `json:"dir,omitempty"`

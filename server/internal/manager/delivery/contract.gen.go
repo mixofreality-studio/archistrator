@@ -736,6 +736,30 @@ type Location struct {
 	Section string `json:"section"`
 }
 
+type LoweredCallView struct {
+	Component string        `json:"component"`
+	Operation string        `json:"operation"`
+	As        string        `json:"as"`
+	Inputs    []TestArgView `json:"inputs"`
+	Expect    ExpectView    `json:"expect"`
+}
+
+type LoweredScenarioView struct {
+	Setup []LoweredCallView `json:"setup"`
+	Env   []string          `json:"env"`
+	Steps []LoweredStepView `json:"steps"`
+	Skip  *SkipReasonView   `json:"skip,omitempty"`
+}
+
+type LoweredStepView struct {
+	Seq       int64         `json:"seq"`
+	Operation string        `json:"operation"`
+	Principal string        `json:"principal"`
+	Inputs    []TestArgView `json:"inputs"`
+	Expect    *ExpectView   `json:"expect,omitempty"`
+	Probes    []ProbeView   `json:"probes"`
+}
+
 type NoteComment struct {
 	JSONPath string `json:"jsonPath"`
 	Text     string `json:"text"`
@@ -1103,12 +1127,6 @@ const (
 	SDPRejectAll       SDPDecision = 2
 )
 
-type ScenarioBindingView struct {
-	Scenario string            `json:"scenario"`
-	Steps    []StepBindingView `json:"steps"`
-	Skip     *SkipReasonView   `json:"skip,omitempty"`
-}
-
 type ScenarioGuardView struct {
 	At    string `json:"at"`
 	Guard string `json:"guard"`
@@ -1146,7 +1164,7 @@ type ScenarioView struct {
 	Path    []string               `json:"path"`
 	Guards  []ScenarioGuardView    `json:"guards"`
 	Stimuli []ScenarioStimulusView `json:"stimuli"`
-	Binding *ScenarioBindingView   `json:"binding,omitempty"`
+	Lowered *LoweredScenarioView   `json:"lowered,omitempty"`
 }
 
 type ServiceContract struct {
@@ -1183,16 +1201,6 @@ type StartProjectResult struct {
 	ProjectID ProjectID   `json:"projectId"`
 	Version   Version     `json:"version"`
 	Session   *SessionRef `json:"session,omitempty"`
-}
-
-type StepBindingView struct {
-	Seq          int64         `json:"seq"`
-	Operation    string        `json:"operation"`
-	Inputs       []TestArgView `json:"inputs"`
-	Expect       ExpectView    `json:"expect"`
-	Probes       []ProbeView   `json:"probes"`
-	Unobservable []string      `json:"unobservable"`
-	Hook         bool          `json:"hook"`
 }
 
 type SubagentSpan struct {
@@ -1265,6 +1273,7 @@ type TaskRevisionView struct {
 
 type TaskSpecCheckSourceView struct {
 	RulePrefixes []string `json:"rulePrefixes,omitempty"`
+	RuleIDs      []string `json:"ruleIds,omitempty"`
 	RuleSlot     *string  `json:"ruleSlot,omitempty"`
 	Argv         []string `json:"argv,omitempty"`
 	Dir          *string  `json:"dir,omitempty"`

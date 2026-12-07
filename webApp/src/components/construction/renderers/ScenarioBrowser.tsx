@@ -66,7 +66,7 @@ const BINDING_TIP: Record<'bound' | 'partial' | 'unbound' | 'skipped', string> =
 
 /** The binding's standing, as a chip: bound / n/m bound / unbound / skipped. */
 function bindingChip(s: ScenarioView, t: Tokens): ReactNode {
-  const b = s.binding;
+  const b = s.lowered;
   let label: string;
   let fg: string;
   let bg: string;
@@ -421,6 +421,12 @@ function ExpectedResult({ row, t }: { row: StimulusRow; t: Tokens }): ReactNode 
           Owed: a result or an expected error.
         </Typography>
       );
+    case 'none':
+      return (
+        <Typography sx={{ fontFamily: t.body, fontSize: 12.5, color: t.muted }}>
+          No outcome of its own: the page shows it.
+        </Typography>
+      );
     default:
       return assertNever(e);
   }
@@ -489,16 +495,6 @@ function StimulusCard({
           )}
         </Typography>
         <Box sx={{ flexGrow: 1 }} />
-        {row.hook ? (
-          <Tooltip title="Hooked: the generated test hands this step's setup and checks to a hand-written hooks file instead of generating them.">
-            <Chip
-              label="hand-written setup"
-              size="small"
-              sx={{ height: 22, fontSize: 11, bgcolor: t.paperAlt, color: t.ink }}
-              tabIndex={0}
-            />
-          </Tooltip>
-        ) : null}
       </Box>
       {/* line 2: where on the path, the guard, the alternative callers — and the
           toggle that places this stimulus on the path and call-chain diagrams */}
@@ -915,15 +911,15 @@ export function ScenarioBrowser({
             renderItem={(s) => <ScenarioHeaderCard p={p} s={s} statusChip={statusChip} t={t} />}
           />
 
-          {active.binding?.skip !== undefined ? (
+          {active.lowered?.skip !== undefined ? (
             <Typography sx={{ fontFamily: t.body, fontSize: 12, color: t.ink }}>
               <Box component="span" sx={{ fontWeight: 700, color: t.awaitingFg }}>
                 Skipped:{' '}
               </Box>
-              {active.binding.skip.reason} — until {active.binding.skip.until}. A skipped scenario
+              {active.lowered.skip.reason} — until {active.lowered.skip.until}. A skipped scenario
               is not a pass; the testing gate counts it.
             </Typography>
-          ) : active.binding === undefined ? (
+          ) : active.lowered === undefined ? (
             <Typography
               data-testid={UI_IDENTIFIERS.Construction.SCENARIO_UNBOUND}
               sx={{ fontFamily: t.body, fontSize: 12, color: t.dangerFg }}
