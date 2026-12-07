@@ -12,6 +12,9 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/mixofreality-studio/archistrator-platform/framework-go/testplan"
+	"github.com/mixofreality-studio/archistrator/server/internal/resourceaccess/projectstate"
 )
 
 // committedProject is archistrator's own committed state document, the fixture the
@@ -24,6 +27,40 @@ func copyCommittedProject(t *testing.T) (string, []byte) {
 	t.Helper()
 	raw, err := os.ReadFile(committedProject)
 	if err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(t.TempDir(), "project.json")
+	if err := os.WriteFile(path, raw, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	return path, raw
+}
+
+// copyCommittedProjectUnwaived is copyCommittedProject without the own project's VALUE waivers
+// (ruling 8: its converted plans leave holes unfilled, each a waived VALUE/shape), so the plan gate
+// refuses a VALUE finding as it refuses one on any other project. The copy is re-encoded through the
+// codec, which the committed document is canonical under.
+func copyCommittedProjectUnwaived(t *testing.T) (string, []byte) {
+	t.Helper()
+	raw, err := os.ReadFile(committedProject)
+	if err != nil {
+		t.Fatal(err)
+	}
+	proj, _, err := projectstate.DecodeProjectJSON(raw, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	kept := proj.RuleWaivers[:0:0]
+	for _, w := range proj.RuleWaivers {
+		if w.Rule != string(testplan.VALUE) {
+			kept = append(kept, w)
+		}
+	}
+	if len(kept) == len(proj.RuleWaivers) {
+		t.Fatal("the own project no longer waives VALUE: copy it with copyCommittedProject")
+	}
+	proj.RuleWaivers = kept
+	if raw, err = projectstate.EncodeProjectJSON(proj); err != nil {
 		t.Fatal(err)
 	}
 	path := filepath.Join(t.TempDir(), "project.json")
@@ -100,7 +137,7 @@ func TestRecordTestPlan_ReRecordingACommittedPlanIsByteIdentical(t *testing.T) {
 // the form's holes leaves Errors in the plan, so the write is refused and the document is
 // untouched.
 func TestRecordTestPlan_RefusesAPlanErrorForTheComponent(t *testing.T) {
-	path, raw := copyCommittedProject(t)
+	path, raw := copyCommittedProjectUnwaived(t)
 	var plan map[string]any
 	if err := json.Unmarshal(committedPlan(t, raw, "autoscalerEngine"), &plan); err != nil {
 		t.Fatal(err)
@@ -127,7 +164,7 @@ func TestRecordTestPlan_RefusesAPlanErrorForTheComponent(t *testing.T) {
 // TestRecordTestPlan_RefusesARecordNamingAnotherComponent: the record's contract must
 // be the one the writer was asked to record.
 func TestRecordTestPlan_RefusesARecordNamingAnotherComponent(t *testing.T) {
-	path, raw := copyCommittedProject(t)
+	path, raw := copyCommittedProjectUnwaived(t)
 	rec := writeRecord(t, committedPlan(t, raw, "autoscalerEngine"))
 	err := runRecordTestPlan([]string{"--project", path, "--component", "reviewEngine", "--record", rec}, &bytes.Buffer{})
 	if err == nil || !strings.Contains(err.Error(), `the record names contract "autoscalerEngine"`) {
