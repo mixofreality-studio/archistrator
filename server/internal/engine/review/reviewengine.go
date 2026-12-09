@@ -1950,13 +1950,11 @@ func (tp *taskProject) frontendScopeAndChecks(integration bool, componentID stri
 	if integration {
 		// A surface's contract is derived when its UI design is recorded. Unrecorded, its scenarios are
 		// still projected from the views (an alternative client is its own stimulus target), but there
-		// is no contract to generate their tests from: the integration has nothing to prove.
-		recorded := slices.ContainsFunc(contracts, func(c string) bool {
-			_, ok := tp.doc.ServiceContracts[c]
-			return ok
-		})
-		if !recorded {
-			return SpecEditScope{}, nil, fmt.Errorf("browser surface %q has no recorded contract: record its UI design, so its contract is derived from the actor calls into it", componentID)
+		// is no contract to generate their tests from: the integration has nothing to prove. Every
+		// contract of the surface is owed, not one of them: a facet recorded beside the surface's own
+		// unrecorded contract (the key the System names it by) is half a surface.
+		if missing := tp.unrecordedSurfaceContracts(componentID, contracts); len(missing) > 0 {
+			return SpecEditScope{}, nil, fmt.Errorf("browser surface %q has no recorded contract: record its UI design, so its contract is derived from the actor calls into it (unrecorded: %s)", componentID, strings.Join(missing, ", "))
 		}
 		paths := append(slices.Clone(surface), tp.packageGlobs(tp.goPackagesOf(contracts))...)
 		slices.Sort(paths)
@@ -1998,6 +1996,27 @@ func (tp *taskProject) frontendScopeAndChecks(integration bool, componentID stri
 	scope.Extra = slices.Compact(scope.Extra)
 	sortChecks(checks)
 	return scope, checks, nil
+}
+
+// unrecordedSurfaceContracts is, of a browser surface's contracts (its own, under the key the System
+// names it by, and every facet of contracts filed under it), those the document does not record, in
+// name order. A surface with no contract at all owes its key.
+func (tp *taskProject) unrecordedSurfaceContracts(componentID string, contracts []string) []string {
+	want := slices.Clone(contracts)
+	if key, ok := tp.contractKeyOf(componentID); ok && !slices.Contains(want, key) {
+		want = append(want, key)
+	}
+	if len(want) == 0 {
+		return []string{componentID}
+	}
+	var missing []string
+	for _, c := range want {
+		if _, ok := tp.doc.ServiceContracts[c]; !ok {
+			missing = append(missing, c)
+		}
+	}
+	slices.Sort(missing)
+	return missing
 }
 
 // webScenariosArgv is the command that runs a browser surface's generated Playwright project under

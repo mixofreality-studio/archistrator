@@ -807,6 +807,33 @@ func TestFreshBrowserSurfaceWithNoContractHasNoSpec(t *testing.T) {
 	}
 }
 
+// A multi-facet browser surface is integrated only when ALL of its contracts are recorded: its own (the
+// key the System names it by) and every facet filed under it. A facet recorded beside the surface's own
+// unrecorded contract is half a surface, and its integration spec is refused naming the missing
+// contract; with both recorded it is derived.
+func TestFreshBrowserSurfaceWithAFacetButNotItsOwnContractHasNoSpec(t *testing.T) {
+	var anyProject projectstate.ProjectID
+	proj, _, err := projectstate.DecodeProjectJSON(composedState(t), anyProject)
+	if err != nil {
+		t.Fatal(err)
+	}
+	own, ok := proj.ServiceContracts["todoWebApp"]
+	if !ok {
+		t.Fatal("the composed state records no todoWebApp contract")
+	}
+	facet := own
+	facet.Component = "todoWebApp"
+	proj.ServiceContracts["todoWebAppFacet"] = facet
+	if _, err := deriveTaskSpec(&proj, freshSurfaceActivity, "integration"); err != nil {
+		t.Fatalf("with every contract of the surface recorded the spec is derived: %v", err)
+	}
+	delete(proj.ServiceContracts, "todoWebApp")
+	_, err = deriveTaskSpec(&proj, freshSurfaceActivity, "integration")
+	if err == nil || !strings.Contains(err.Error(), "no recorded contract: record its UI design") || !strings.Contains(err.Error(), "todoWebApp)") {
+		t.Errorf("a facet beside the surface's unrecorded own contract must refuse naming todoWebApp, got %v", err)
+	}
+}
+
 // stripCallsInto removes every call into the component surface from the System's dynamic views.
 func stripCallsInto(sys *projectstate.System, surface string) {
 	for i := range sys.DynamicViews {
