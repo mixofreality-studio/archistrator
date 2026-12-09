@@ -17,6 +17,7 @@ import (
 	projectmodel "github.com/mixofreality-studio/archistrator-platform/framework-go-projectmodel"
 	"github.com/mixofreality-studio/archistrator-platform/framework-go/methodcheck"
 	"github.com/mixofreality-studio/archistrator-platform/framework-go/testplan"
+	"github.com/mixofreality-studio/archistrator-platform/framework-go/testplan/migrate"
 	"github.com/mixofreality-studio/archistrator-platform/framework-go/validate"
 	"github.com/mixofreality-studio/archistrator/server/internal/engine/review"
 	"github.com/mixofreality-studio/archistrator/server/internal/resourceaccess/projectstate"
@@ -187,17 +188,14 @@ func TestOwnProject_PlansDecodeAsFills(t *testing.T) {
 	if err != nil {
 		t.Fatalf("the server codec refuses the own project: %v", err)
 	}
-	findings, typed, err := documentFindings(raw)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if errs := filterErrorFindings(applyGateSeverityPoliciesTyped(proj, 0, false, findings, typed)); len(errs) > 0 {
-		t.Errorf("the own project carries %d Error(s) after its waivers:\n%s", len(errs), formatFindings(errs))
-	}
-
+	// One whole-document derivation serves both the gate's verdict and the typed findings judged below.
 	r, err := validate.Run(raw, validateOptions())
 	if err != nil {
 		t.Fatal(err)
+	}
+	findings, typed := flattenResult(r)
+	if errs := filterErrorFindings(applyGateSeverityPoliciesTyped(proj, 0, false, findings, typed)); len(errs) > 0 {
+		t.Errorf("the own project carries %d Error(s) after its waivers:\n%s", len(errs), formatFindings(errs))
 	}
 	for _, f := range r.Plan {
 		if f.Family == testplan.STALE {
@@ -264,34 +262,12 @@ func assertOnlyUnfilledValueShape(t *testing.T, k string, fs []testplan.Finding,
 	return values
 }
 
-// unfilledHoles is every hole of form the fill rec does not answer, as migrate.ConvertPlan lists it: a
-// principal per RunAs actor, then every top-level hole of every scenario that accepts a fill.
+// unfilledHoles is every hole of form the fill rec does not answer: migrate.Unfilled, the list
+// migrate.ConvertPlan returns as unfilled.
 func unfilledHoles(form testplan.PlanForm, rec testplan.TestPlanRecord) map[testplan.HoleID]bool {
 	out := map[testplan.HoleID]bool{}
-	for _, h := range form.Principals {
-		actor, _ := strings.CutPrefix(string(h.ID), "principal/")
-		if _, ok := rec.Principals[actor]; !ok {
-			out[h.ID] = true
-		}
-	}
-	for _, sf := range form.Scenarios {
-		top := []testplan.Hole{sf.Setup, sf.Env}
-		if sf.Browser != nil {
-			top = append(top, *sf.Browser)
-		}
-		top = append(top, sf.Pre...)
-		for _, st := range sf.Steps {
-			top = append(append(top, st.Inputs...), st.Expect)
-			if st.Effect != nil {
-				top = append(top, *st.Effect)
-			}
-			top = append(top, st.Replies...)
-		}
-		for _, h := range top {
-			if _, ok := rec.Holes[h.ID]; !ok && len(h.Accepts) > 0 {
-				out[h.ID] = true
-			}
-		}
+	for _, id := range migrate.Unfilled(form, rec) {
+		out[id] = true
 	}
 	return out
 }

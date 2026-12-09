@@ -13,7 +13,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/mixofreality-studio/archistrator-platform/framework-go/testplan"
+	"github.com/mixofreality-studio/archistrator-platform/framework-go-conformance"
+
 	"github.com/mixofreality-studio/archistrator/server/internal/resourceaccess/projectstate"
 )
 
@@ -36,31 +37,20 @@ func copyCommittedProject(t *testing.T) (string, []byte) {
 	return path, raw
 }
 
-// copyCommittedProjectUnwaived is copyCommittedProject without the own project's VALUE waivers
-// (ruling 8: its converted plans leave holes unfilled, each a waived VALUE/shape), so the plan gate
-// refuses a VALUE finding as it refuses one on any other project. The copy is re-encoded through the
-// codec, which the committed document is canonical under.
-func copyCommittedProjectUnwaived(t *testing.T) (string, []byte) {
+// copyTodomvcProject copies the conformance todomvc fixture (every plan a complete fill), in the codec's
+// canonical form as a committed document is, into a temp dir and returns the copy's path and its bytes.
+func copyTodomvcProject(t *testing.T) (string, []byte) {
 	t.Helper()
-	raw, err := os.ReadFile(committedProject)
+	fixture, err := conformance.Fixture("todomvc")
 	if err != nil {
 		t.Fatal(err)
 	}
-	proj, _, err := projectstate.DecodeProjectJSON(raw, "")
+	proj, _, err := projectstate.DecodeProjectJSON(fixture, "")
 	if err != nil {
 		t.Fatal(err)
 	}
-	kept := proj.RuleWaivers[:0:0]
-	for _, w := range proj.RuleWaivers {
-		if w.Rule != string(testplan.VALUE) {
-			kept = append(kept, w)
-		}
-	}
-	if len(kept) == len(proj.RuleWaivers) {
-		t.Fatal("the own project no longer waives VALUE: copy it with copyCommittedProject")
-	}
-	proj.RuleWaivers = kept
-	if raw, err = projectstate.EncodeProjectJSON(proj); err != nil {
+	raw, err := projectstate.EncodeProjectJSON(proj)
+	if err != nil {
 		t.Fatal(err)
 	}
 	path := filepath.Join(t.TempDir(), "project.json")
@@ -137,7 +127,7 @@ func TestRecordTestPlan_ReRecordingACommittedPlanIsByteIdentical(t *testing.T) {
 // the form's holes leaves Errors in the plan, so the write is refused and the document is
 // untouched.
 func TestRecordTestPlan_RefusesAPlanErrorForTheComponent(t *testing.T) {
-	path, raw := copyCommittedProjectUnwaived(t)
+	path, raw := copyCommittedProject(t)
 	var plan map[string]any
 	if err := json.Unmarshal(committedPlan(t, raw, "autoscalerEngine"), &plan); err != nil {
 		t.Fatal(err)
@@ -164,7 +154,7 @@ func TestRecordTestPlan_RefusesAPlanErrorForTheComponent(t *testing.T) {
 // TestRecordTestPlan_RefusesARecordNamingAnotherComponent: the record's contract must
 // be the one the writer was asked to record.
 func TestRecordTestPlan_RefusesARecordNamingAnotherComponent(t *testing.T) {
-	path, raw := copyCommittedProjectUnwaived(t)
+	path, raw := copyCommittedProject(t)
 	rec := writeRecord(t, committedPlan(t, raw, "autoscalerEngine"))
 	err := runRecordTestPlan([]string{"--project", path, "--component", "reviewEngine", "--record", rec}, &bytes.Buffer{})
 	if err == nil || !strings.Contains(err.Error(), `the record names contract "autoscalerEngine"`) {

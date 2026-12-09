@@ -771,20 +771,49 @@ func rewriteActorLabels(sys *projectstate.System, surface, label string) {
 	}
 }
 
-// With no contract, a browser surface's integration has nothing to prove, and an empty gate must
-// not pass: its spec is refused, naming the way out.
+// A browser surface whose views no longer call it has no scenario, and an empty gate must not pass:
+// its integration spec is refused, naming the way out. Its construction owes no scenarios.
 func TestFreshBrowserSurfaceWithNoScenariosHasNoSpec(t *testing.T) {
 	var anyProject projectstate.ProjectID
 	proj, _, err := projectstate.DecodeProjectJSON(composedState(t), anyProject)
 	if err != nil {
 		t.Fatal(err)
 	}
-	delete(proj.ServiceContracts, "todoWebApp")
+	sys, _ := proj.SystemDesign.Model.(*projectstate.System)
+	stripCallsInto(sys, "todo-web-app")
 	if _, err := deriveTaskSpec(&proj, freshSurfaceActivity, "integration"); err == nil || !strings.Contains(err.Error(), "no scenario to integrate against") {
 		t.Errorf("got %v", err)
 	}
 	if _, err := deriveTaskSpec(&proj, freshSurfaceActivity, "construction"); err != nil {
 		t.Errorf("only integration owes scenarios: %v", err)
+	}
+}
+
+// A browser surface whose contract is not recorded (its UI design is not) has no contract to generate
+// tests from: its integration spec is refused, naming the UI design, though the views still project
+// scenarios onto it (an alternative client is its own stimulus target). Its construction is not.
+func TestFreshBrowserSurfaceWithNoContractHasNoSpec(t *testing.T) {
+	var anyProject projectstate.ProjectID
+	proj, _, err := projectstate.DecodeProjectJSON(composedState(t), anyProject)
+	if err != nil {
+		t.Fatal(err)
+	}
+	delete(proj.ServiceContracts, "todoWebApp")
+	if _, err := deriveTaskSpec(&proj, freshSurfaceActivity, "integration"); err == nil || !strings.Contains(err.Error(), "no recorded contract: record its UI design") {
+		t.Errorf("got %v", err)
+	}
+	if _, err := deriveTaskSpec(&proj, freshSurfaceActivity, "construction"); err != nil {
+		t.Errorf("only integration owes a contract: %v", err)
+	}
+}
+
+// stripCallsInto removes every call into the component surface from the System's dynamic views.
+func stripCallsInto(sys *projectstate.System, surface string) {
+	for i := range sys.DynamicViews {
+		for j := range sys.DynamicViews[i].Steps {
+			step := &sys.DynamicViews[i].Steps[j]
+			step.Calls = slices.DeleteFunc(step.Calls, func(c projectstate.TraceCall) bool { return c.To == surface })
+		}
 	}
 }
 

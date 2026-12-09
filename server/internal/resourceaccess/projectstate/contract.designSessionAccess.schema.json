@@ -16,6 +16,15 @@
         "error": true
       },
       {
+        "name": "ReadStalePlansOnBranch",
+        "params": [
+          {"name": "projectID", "schema": {"$ref": "#/$defs/ProjectID"}},
+          {"name": "branch", "schema": {"type": "string"}}
+        ],
+        "result": {"x-go-type": "StalePlanDigests"},
+        "error": true
+      },
+      {
         "name": "StageArtifactForReviewOnBranch",
         "params": [
           {"name": "projectID", "schema": {"$ref": "#/$defs/ProjectID"}},

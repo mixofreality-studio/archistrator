@@ -3,7 +3,8 @@ package main
 // planpolicy_test.go — the write policies around a recorded plan (Task 6.11 fix round 1): a stale plan
 // does not lock the design amendment that made it stale, yet its own record, its rule:tp check and the
 // dry run still refuse it; a platform-owned finding stays an Error through every gate under a waiver of
-// its family; and a plan whose only own Errors are waived is no blocker refusal.
+// its family; and a waiver never covers a plan being written (ruling 2 of Task 6.12): the plan's own
+// waived Errors still refuse its write, its dry run and a blocker report that offers it.
 
 import (
 	"encoding/json"
@@ -118,7 +119,8 @@ func assertDocumentChecksOnAStalePlan(t *testing.T, r planRig, raw []byte) {
 }
 
 // A platform-owned finding stays an Error through the plan gate and the whole-document write gate
-// under a waiver of its family; the plan's own finding of that family is waived in the same document.
+// under a waiver of its family; and the plan's own finding of that family still refuses the plan gate
+// under the same waiver (a waiver never covers a plan being written).
 func TestPlatformFindingIsNeverWaivedEndToEnd(t *testing.T) {
 	r := newPlanRig(t)
 	r.as(t)
@@ -141,17 +143,17 @@ func TestPlatformFindingIsNeverWaivedEndToEnd(t *testing.T) {
 	if err == nil || !strings.Contains(err.Error(), "VALUE/emit") {
 		t.Errorf("the whole-document write gate must refuse with the recorded plan's VALUE/emit, got %v", err)
 	}
-	// Control: the plan's own VALUE Error is waived (the Tier 1 stand-in does not run over it).
+	// The plan's own VALUE Error is not waived either (the Tier 1 stand-in does not run over it).
 	bad := r.plan(t)
 	blankReturns(t, bad, returnsHoles(t, bad)[0])
-	if out, err := r.check(t, bad); err != nil || strings.Contains(out, "finding(s);") || !strings.Contains(out, "VALUE/empty-returns") {
-		t.Errorf("the plan's own VALUE Error must be waived (listed as a warning): %q, %v", out, err)
+	if out, err := r.check(t, bad); err != nil || !strings.Contains(out, "finding(s);") || !strings.Contains(out, "VALUE/empty-returns") {
+		t.Errorf("the plan's own VALUE Error must refuse the plan gate under the waiver: %q, %v", out, err)
 	}
 }
 
-// A plan whose only own Errors its document waives is no refusal of a plan blocker: the admission
-// applies the waivers the plan gate applies.
-func TestReportPlanBlocker_WaivedPlanFindingDoesNotRefuse(t *testing.T) {
+// A plan whose own Error its document waives still refuses a plan blocker: the admission applies the
+// waivers to the design findings only, as the plan gate applies none to the plan's own.
+func TestReportPlanBlocker_WaivedPlanFindingStillRefuses(t *testing.T) {
 	r := blockedRig(t, "C-list-manager:stp:7")
 	assertBusObsE(t, r)
 	r.withWaivers(t, projectstate.RuleWaiver{Rule: "VALUE", Expires: "2099-12-31", Reason: "test"})
@@ -161,7 +163,8 @@ func TestReportPlanBlocker_WaivedPlanFindingDoesNotRefuse(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := r.s.reportPlanBlocker(reportPlanBlockerInput{Contract: r.keyOf(t), Plan: b, FindingRefs: []string{busObsERef}, Rationale: "the bus's only reads block"}); err != nil {
-		t.Fatalf("a plan whose only own Error is waived must not refuse the blocker: %v", err)
+	_, err = r.s.reportPlanBlocker(reportPlanBlockerInput{Contract: r.keyOf(t), Plan: b, FindingRefs: []string{busObsERef}, Rationale: "the bus's only reads block"})
+	if err == nil || !strings.Contains(err.Error(), "VALUE/empty-returns") {
+		t.Fatalf("a plan whose own Error is waived must still refuse the blocker, naming it: %v", err)
 	}
 }

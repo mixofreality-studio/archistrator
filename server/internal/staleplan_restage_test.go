@@ -8,6 +8,7 @@ package internal_test
 // client's plan review once it has landed on main when it has not.
 
 import (
+	"context"
 	"encoding/json"
 	"os"
 	"os/exec"
@@ -227,7 +228,7 @@ func staleOnMain(t *testing.T, url, plan string) bool {
 	if err != nil {
 		t.Fatal(err)
 	}
-	stale, err := projectstate.StalePlans(&p, []string{plan})
+	stale, err := projectstate.StalePlans(context.Background(), &p, []string{plan})
 	if err != nil {
 		t.Fatal(err)
 	}

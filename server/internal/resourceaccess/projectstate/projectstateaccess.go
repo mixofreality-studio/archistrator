@@ -4072,6 +4072,27 @@ func (s *designSessionAccess) ReadProjectOnBranch(rc fwra.Context, projectID Pro
 	return EncodeProject(proj)
 }
 
+// ReadStalePlansOnBranch is StaleForms over the document on branch ("" = main): each recorded plan
+// whose form changed under it, to the digest of the form it owes. It is its own read because the
+// computation derives every plan's form (about 9 s on the own project's first read of a version):
+// only the delivery walk's stale-plan checks need it, so ReadProjectOnBranch's envelope does not carry
+// it. A cancelled rc stops it between forms.
+func (s *designSessionAccess) ReadStalePlansOnBranch(rc fwra.Context, projectID ProjectID, branch string) (StalePlanDigests, error) {
+	proj, err := s.base.ReadProjectOnBranch(rc, projectID, branch)
+	if err != nil {
+		return nil, err
+	}
+	stale, err := StaleForms(rc, &proj, nil)
+	if err != nil {
+		return nil, err
+	}
+	return StalePlanDigests(stale), nil
+}
+
+// StalePlanDigests is ReadStalePlansOnBranch's result: each stale plan's key to the digest of the form
+// it owes ("" when its form no longer derives).
+type StalePlanDigests map[string]string
+
 // StageArtifactForReviewOnBranch decodes the wire envelope into the concrete typed
 // model, then forwards straight to base.
 //
@@ -4552,10 +4573,6 @@ type ProjectEnvelope struct {
 	// plans themselves would risk the payload limit. A plan's review compares them against a plan
 	// defect report's baseline (PlanHoleDigests). omitempty keeps a planless payload as it was.
 	PlanHoleDigests map[string]string `json:"planHoleDigests,omitempty"`
-	// StalePlans stands in for the plans' staleness across this boundary (StaleForms over the full
-	// document): each recorded plan whose form changed under it, to the digest of the form it now owes.
-	// omitempty keeps a payload with no stale plan as it was.
-	StalePlans map[string]string `json:"stalePlans,omitempty"`
 	// UpstreamDefects cross this boundary for the reporting activity's walk, which reads them
 	// off its branch. omitempty keeps a payload without one byte-identical to before.
 	UpstreamDefects []UpstreamDefectReport `json:"upstreamDefects,omitempty"`
@@ -4600,9 +4617,6 @@ func EncodeProject(p Project) (ProjectEnvelope, error) {
 			return ProjectEnvelope{}, err
 		}
 		out.PlanHoleDigests = digests
-		if out.StalePlans, err = StaleForms(&p, nil); err != nil {
-			return ProjectEnvelope{}, err
-		}
 	}
 	out.ModuleDir = p.ModuleDir
 	out.WorkspaceRepos = p.WorkspaceRepos
@@ -4647,7 +4661,6 @@ func (e ProjectEnvelope) Decode() (Project, error) {
 	p.ServiceContracts = e.ServiceContracts
 	p.TestingState = e.TestingState
 	p.PlanDigests = e.PlanHoleDigests
-	p.StaleFormDigests = e.StalePlans
 	p.UpstreamDefects = e.UpstreamDefects
 	p.ModuleDir = e.ModuleDir
 	p.WorkspaceRepos = e.WorkspaceRepos
@@ -6697,8 +6710,10 @@ func overlayKeys[V any](base, over map[string]V, own map[string]bool) map[string
 // the delivery Manager): validate.Run's typed
 // findings, admitted and routed by AdmitBlockerRefs. The verb and the Manager both call it, so a report
 // the Manager acts on is one the gates admit now, whatever the branch document claims its route is.
-// The document's rule waivers apply as at every write (ApplyRuleWaivers, read on today): a finding
-// they downgrade blocks nothing and refuses nothing, and a platform-owned one is never waived.
+// The document's rule waivers apply to the design findings only (ApplyRuleWaivers, read on today): a
+// design finding they downgrade blocks nothing, and a platform-owned one is never waived. The reported
+// plan's own findings are never waived: a waiver covers committed state, never a plan being written
+// (ruling 2 of Task 6.12).
 func AdmitPlanBlocker(raw []byte, o validate.Options, today time.Time, componentID, contract string, refs []string) ([]PlanBlockerFinding, error) {
 	p, ok, err := DecodeProjectJSON(raw, "")
 	if err != nil {
@@ -6724,7 +6739,9 @@ func AdmitPlanBlocker(raw []byte, o validate.Options, today time.Time, component
 	for i := range fs {
 		flat[i], typed[i] = fs[i].ToMethodcheck(), &fs[i]
 	}
-	for i, f := range ApplyRuleWaivers(p.RuleWaivers, today, flat, typed) {
+	design := len(r.Plan)
+	waived := ApplyRuleWaivers(p.RuleWaivers, today, flat[:design], typed[:design])
+	for i, f := range append(waived, flat[design:]...) {
 		cands[i].IsError = f.Severity == methodcheck.SeverityError
 	}
 	return AdmitBlockerRefs(cands, refs, own, contract)
@@ -7275,8 +7292,8 @@ func resolveUpstreamNode(cuc *CoreUseCases, ref UpstreamNodeRef) (UpstreamNode, 
 // StalePlans is, of the named recorded plans (nil: every recorded plan, the acceptance plan under
 // testplan.AcceptanceKey among them), those that fill an older form than the document derives now
 // (StaleForms), sorted.
-func StalePlans(p *Project, keys []string) ([]string, error) {
-	stale, err := StaleForms(p, keys)
+func StalePlans(ctx context.Context, p *Project, keys []string) ([]string, error) {
+	stale, err := StaleForms(ctx, p, keys)
 	if err != nil {
 		return nil, err
 	}
@@ -7286,27 +7303,25 @@ func StalePlans(p *Project, keys []string) ([]string, error) {
 // StaleForms is, of the named recorded plans (nil: every recorded plan, the acceptance plan under
 // testplan.AcceptanceKey among them), each that fills an older form than the document derives now, to
 // the Digest of the form it owes ("" when its form no longer derives): the recorded formDigest is not
-// the current form's. It is THE stale-plan computation: the state tool's write-gate policy and the
-// delivery walk (through the envelope, which carries it in place of the plans) both read it. Every
-// form is built over one testplan.Analysis, the derivation the whole-document gate shares.
+// the current form's. It is THE stale-plan computation: the state tool's write-gate policy reads it,
+// and the delivery walk through its own read (designSessionAccess.ReadStalePlansOnBranch). Every form
+// is built over one testplan.Analysis, the derivation the whole-document gate shares.
 //
 // It FAILS CLOSED: a document that does not encode or decode for the forms is an error, never "no
-// plan is stale", so a caller cannot read a broken document as current.
+// plan is stale", so a caller cannot read a broken document as current; so is a project read through
+// the envelope, which carries no plans to judge; and so is a cancelled ctx, checked between forms.
 //
 // A plan's verdict is memoized by the content of the document it was judged in (staleFormsMemo): a
-// form costs the whole derivation, about 9 s for the own project's 33 plans, and every EncodeProject
-// asks again of a document that has mostly not changed. A document that differs in any byte of its
-// canonical encoding is judged afresh.
-func StaleForms(p *Project, keys []string) (map[string]string, error) {
+// form costs the whole derivation, about 9 s for the own project's 33 plans, and the walk asks again
+// of a document that has mostly not changed. A document that differs in any byte of its canonical
+// encoding is judged afresh.
+func StaleForms(ctx context.Context, p *Project, keys []string) (map[string]string, error) {
 	named := func(k string) bool { return keys == nil || slices.Contains(keys, k) }
 	if p.PhaseArtifacts == nil {
-		out := map[string]string{}
-		for k, d := range p.StaleFormDigests {
-			if named(k) {
-				out[k] = d
-			}
+		if p.PlanDigests != nil {
+			return nil, fmt.Errorf("stale plans: the project was read through the envelope, which carries no plans; read them with designSessionAccess.ReadStalePlansOnBranch")
 		}
-		return out, nil
+		return map[string]string{}, nil
 	}
 	recorded := recordedFormDigests(p.PhaseArtifacts)
 	want := slices.DeleteFunc(slices.Collect(maps.Keys(recorded)), func(k string) bool { return !named(k) })
@@ -7328,7 +7343,7 @@ func StaleForms(p *Project, keys []string) (map[string]string, error) {
 		}
 	}
 	if len(judge) > 0 {
-		judged, err := judgeStaleForms(raw, recorded, judge)
+		judged, err := judgeStaleForms(ctx, raw, recorded, judge)
 		if err != nil {
 			return nil, err
 		}
@@ -7348,7 +7363,7 @@ func StaleForms(p *Project, keys []string) (map[string]string, error) {
 
 // judgeStaleForms is StaleForms's verdict on each plan of keys in the encoded document raw, whose
 // recorded formDigests are recorded: every form built over one testplan.Analysis.
-func judgeStaleForms(raw []byte, recorded map[string]string, keys []string) (map[string]staleForm, error) {
+func judgeStaleForms(ctx context.Context, raw []byte, recorded map[string]string, keys []string) (map[string]staleForm, error) {
 	mp, ok, err := methodcheck.DecodeProject(raw)
 	if err != nil {
 		return nil, fmt.Errorf("stale plans: decode the document for its forms: %w", err)
@@ -7359,7 +7374,11 @@ func judgeStaleForms(raw []byte, recorded map[string]string, keys []string) (map
 	a := testplan.NewAnalysis(mp)
 	out := map[string]staleForm{}
 	for _, k := range keys {
+		if err := ctx.Err(); err != nil {
+			return nil, fmt.Errorf("stale plans: %w", err)
+		}
 		var v staleForm
+		staleFormsDerived.Add(1)
 		form, err := a.Form(k)
 		if err != nil {
 			v = staleForm{stale: true}
@@ -7370,6 +7389,13 @@ func judgeStaleForms(raw []byte, recorded map[string]string, keys []string) (map
 	}
 	return out, nil
 }
+
+// staleFormsDerived counts the forms StaleForms has derived (StaleFormsDerivations).
+var staleFormsDerived atomic.Int64
+
+// StaleFormsDerivations is how many plan forms StaleForms has derived in this process: a verdict the
+// memo answers derives none. The memo's test reads it.
+func StaleFormsDerivations() int64 { return staleFormsDerived.Load() }
 
 // staleForm is one plan's StaleForms verdict: whether it is stale, and the digest of the form it owes
 // ("" when its form no longer derives).
@@ -7805,11 +7831,8 @@ type Project struct {
 	// nil until the first testing activity produces output.
 	// PlanDigests is the digests a project read through the envelope carries in place of its
 	// plans (PlanHoleDigests); nil on a project read off the document, which has the plans.
-	PlanDigests map[string]string `json:"-"`
-	// StaleFormDigests is the stale plans a project read through the envelope carries in place of its
-	// plans (StaleForms); nil on a project read off the document, which has the plans.
-	StaleFormDigests map[string]string `json:"-"`
-	TestingState     *TestingState     `json:"testingState,omitempty"`
+	PlanDigests  map[string]string `json:"-"`
+	TestingState *TestingState     `json:"testingState,omitempty"`
 
 	// UpstreamDefects are design drafts' reports that an upstream artifact's nodes have no
 	// call to make (UpstreamDefectReport). They live on the reporting activity's branch,

@@ -134,7 +134,7 @@ func warningsNote(v planVerdict) string {
 // partialPlanGate is planGate with the holes not filled yet summarized (testplan.CheckOptions.Partial):
 // testplan.Check over the candidate document with phase 7 and the recorded fills, as
 // validate.PlanWriteGate runs it, keeping the findings that gate keeps (the plan's and the platform's,
-// never a design artifact's), under the same write policies.
+// never a design artifact's), under the same plan write policies (planWritePolicies: no waivers).
 func partialPlanGate(raw []byte, key string, fill json.RawMessage) (planVerdict, error) {
 	candidate, err := withPlan(raw, key, fill)
 	if err != nil {
@@ -158,7 +158,7 @@ func partialPlanGate(raw []byte, key string, fill json.RawMessage) (planVerdict,
 		findings = append(findings, fs[i].ToMethodcheck())
 		typed = append(typed, &fs[i])
 	}
-	return splitVerdict(candidate, writeGatePolicies(proj, findings, typed), typed), nil
+	return splitVerdict(candidate, planWritePolicies(proj, findings), typed), nil
 }
 
 // designOwned: a finding a design artifact owns (the use cases', a detailed design's, the

@@ -8,8 +8,8 @@ package main
 // A plan is a fill of its contract's generated plan form. The gate puts the fill, exactly as given,
 // into the document under its contract key and holds it to validate.PlanWriteGate: testplan.Check over
 // the fill, phase 7 (Tier 1, testgen.Tier1) included, every finding located in that plan. Only those
-// findings refuse it, by severity, under the severity policies every write applies (the document's
-// rule waivers, which never waive a platform-owned finding); a design finding elsewhere in the document
+// findings refuse it, by severity, under the plan write's policies (staleness only: the document's rule
+// waivers cover committed state, never a plan being written); a design finding elsewhere in the document
 // is refused at its own record (SPEC §5.1). checkTestPlan, recordPhaseArtifact, reportPlanBlocker and
 // this subcommand all call it, so the dry run and the writes cannot disagree.
 
@@ -162,9 +162,9 @@ func planGate(raw []byte, key string, fill json.RawMessage) (planVerdict, error)
 	return judgePlan(candidate, key, raw)
 }
 
-// judgePlan is validate.PlanWriteGate over doc for the plan of key, under the write policies of
-// policy (the document whose waivers and staleness apply: the checkout the fill is put into, which
-// decodes whatever the fill is).
+// judgePlan is validate.PlanWriteGate over doc for the plan of key, under the plan write policies of
+// policy (the document whose staleness applies: the checkout the fill is put into, which decodes
+// whatever the fill is; its waivers never apply to a plan write).
 func judgePlan(doc []byte, key string, policy []byte) (planVerdict, error) {
 	findings, typed, err := planGateFindingsTyped(doc, key, policy)
 	if err != nil {
@@ -199,9 +199,9 @@ func planGateFindings(raw []byte, contract string) ([]methodcheck.Finding, error
 }
 
 // planGateFindingsTyped is validate.PlanWriteGate's findings for the plan of contract in raw (Plans:
-// each located in that plan by its HoleLocus; phase 7 with Tier 1) under the severity policies every
-// state write applies (writeGatePolicies over policy: staleness, and the document's rule waivers,
-// which never waive a platform-owned finding), with the typed finding each was rendered from. The
+// each located in that plan by its HoleLocus; phase 7 with Tier 1) under the plan write's severity
+// policies (planWritePolicies over policy: staleness, never the document's rule waivers), with the
+// typed finding each was rendered from. The
 // app-side cross-artifact findings writeGate adds are not added: they are located elsewhere in the
 // document, which the plan's write is never refused for.
 func planGateFindingsTyped(raw []byte, contract string, policy []byte) ([]methodcheck.Finding, typedIndex, error) {
@@ -223,7 +223,7 @@ func planGateFindingsTyped(raw []byte, contract string, policy []byte) ([]method
 		findings = append(findings, fs[i].ToMethodcheck())
 		typed = append(typed, &fs[i])
 	}
-	return writeGatePolicies(proj, findings, typed), typed, nil
+	return planWritePolicies(proj, findings), typed, nil
 }
 
 // withPlan is raw with fill filed as the plan of key, exactly as given: under

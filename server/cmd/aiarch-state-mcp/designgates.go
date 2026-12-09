@@ -55,6 +55,12 @@ func documentFindings(raw []byte) ([]methodcheck.Finding, typedIndex, error) {
 	if err != nil {
 		return nil, nil, err
 	}
+	out, idx := flattenResult(r)
+	return out, idx, nil
+}
+
+// flattenResult is documentFindings over a validate.Run result already in hand.
+func flattenResult(r validate.Result) ([]methodcheck.Finding, typedIndex) {
 	out := slices.Clone(r.Method)
 	idx := make(typedIndex, len(r.Method))
 	for i := range r.Plan {
@@ -68,7 +74,7 @@ func documentFindings(raw []byte) ([]methodcheck.Finding, typedIndex, error) {
 			idx = append(idx, &fs[i])
 		}
 	}
-	return out, idx, nil
+	return out, idx
 }
 
 // inPlan renders a finding of contract c's plan with its location prefixed by the plan's, as

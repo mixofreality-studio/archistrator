@@ -22,6 +22,7 @@ package main
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"fmt"
 	"maps"
@@ -133,7 +134,7 @@ func assertConverged(t *testing.T, raw []byte, companions, plans map[string][]by
 	if err != nil {
 		t.Fatal(err)
 	}
-	stale, err := projectstate.StaleForms(&proj, nil)
+	stale, err := projectstate.StaleForms(context.Background(), &proj, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

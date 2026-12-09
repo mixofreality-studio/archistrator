@@ -283,6 +283,13 @@ func (a *genActivities) DesignSessionReadProjectOnBranch(ctx context.Context, pr
 	return v, fwmanager.MapError(err)
 }
 
+// DesignSessionReadStalePlansOnBranch wraps designSessionAccess.readStalePlansOnBranch.
+// Registered as "designSessionAccess.readStalePlansOnBranch".
+func (a *genActivities) DesignSessionReadStalePlansOnBranch(ctx context.Context, projectID projectstate.ProjectID, branch string) (projectstate.StalePlanDigests, error) {
+	v, err := a.DesignSession.ReadStalePlansOnBranch(fwra.Context{Context: ctx, IdempotencyKey: genActivityIdempotencyKey(ctx)}, projectID, branch)
+	return v, fwmanager.MapError(err)
+}
+
 // DesignSessionReconcileBranchFromMain wraps designSessionAccess.reconcileBranchFromMain.
 // Registered as "designSessionAccess.reconcileBranchFromMain".
 func (a *genActivities) DesignSessionReconcileBranchFromMain(ctx context.Context, projectID projectstate.ProjectID, expectedVersion projectstate.Version, branch string, kinds []projectstate.ArtifactKind) (projectstate.Version, error) {

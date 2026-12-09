@@ -565,10 +565,12 @@ TemporalClientDep
 PlanHoleDigests
 PlanAnswersHole
 # StalePlans / StaleForms (Task 6.11 fix rounds 2-3): THE stale-plan computation, which the state
-# tool's write policy and the delivery walk (through the envelope) both read; StaleForms also names the
-# form each stale plan owes, which the walk keys its restage on. Same category.
+# tool's write policy reads and the delivery walk reads through designSessionAccess.ReadStalePlansOnBranch;
+# StaleForms also names the form each stale plan owes, which the walk keys its restage on. Same category.
+# StaleFormsDerivations (Task 6.12): how many forms it derived, the memo's test seam.
 StalePlans
 StaleForms
+StaleFormsDerivations
 PlanDefectScenarios
 ActivityLifecycle
 # UpstreamRouteOf / UpstreamNode / UpstreamDefectID /

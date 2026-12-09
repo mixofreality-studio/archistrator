@@ -37,7 +37,7 @@ func firstExpectHole(t *testing.T, plan map[string]any) string {
 // is refused as VALUE/shape at that expect hole, and the refusal names the {"kind","model"} envelope a
 // fill must be (the codec's refusal of an undecodable fill: the kinds the hole takes are the form's).
 func TestRecordTestPlan_StringResultRefusedNamingKinds(t *testing.T) {
-	path, raw := copyCommittedProjectUnwaived(t)
+	path, raw := copyCommittedProject(t)
 	var plan map[string]any
 	if err := json.Unmarshal(committedPlan(t, raw, "autoscalerEngine"), &plan); err != nil {
 		t.Fatal(err)
@@ -69,10 +69,11 @@ func TestRecordTestPlan_StringResultRefusedNamingKinds(t *testing.T) {
 // TestRecordTestPlan_ExpectSumRoundTrips: plans carrying every expect kind between them are recorded,
 // each read back from the document and decoded, and re-encoded to the byte-identical canonical plan.
 func TestRecordTestPlan_ExpectSumRoundTrips(t *testing.T) {
-	path, raw := copyCommittedProject(t)
-	// Between them, operationsManager's committed plan (a returns and a fails expect) and security's (a
-	// succeeds expect) carry every expect kind; no single converted own plan carries all three.
-	components := []string{"operationsManager", "security"}
+	path, raw := copyTodomvcProject(t)
+	// Between them, the todomvc fixture's listManager plan (a returns and a fails expect) and its
+	// messageBus plan (a succeeds expect) carry every expect kind. The own project's converted plans that
+	// carry fails or succeeds leave holes unfilled, which a plan write refuses (no waiver applies to it).
+	components := []string{"listManager", "messageBus"}
 	for _, kind := range []string{"returns", "fails", "succeeds"} {
 		if !slices.ContainsFunc(components, func(c string) bool {
 			return strings.Contains(string(committedPlan(t, raw, c)), `"kind": "`+kind+`"`)

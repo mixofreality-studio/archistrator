@@ -288,6 +288,13 @@ func (i genInvokers) DesignSessionReadProjectOnBranch(ctx workflow.Context, proj
 	return out, err
 }
 
+// DesignSessionReadStalePlansOnBranch invokes activity "designSessionAccess.readStalePlansOnBranch".
+func (i genInvokers) DesignSessionReadStalePlansOnBranch(ctx workflow.Context, projectID projectstate.ProjectID, branch string) (projectstate.StalePlanDigests, error) {
+	var out projectstate.StalePlanDigests
+	err := workflow.ExecuteActivity(i.options(ctx, "designSessionAccess.readStalePlansOnBranch"), "designSessionAccess.readStalePlansOnBranch", projectID, branch).Get(ctx, &out)
+	return out, err
+}
+
 // DesignSessionReconcileBranchFromMain invokes activity "designSessionAccess.reconcileBranchFromMain".
 func (i genInvokers) DesignSessionReconcileBranchFromMain(ctx workflow.Context, projectID projectstate.ProjectID, expectedVersion projectstate.Version, branch string, kinds []projectstate.ArtifactKind) (projectstate.Version, error) {
 	var out projectstate.Version

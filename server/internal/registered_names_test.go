@@ -143,6 +143,7 @@ var registeredTemporalNamesGolden = []string{
 	"deliveryRoundSweep",
 	"designSessionAccess.commitArtifactWithProvenance",
 	"designSessionAccess.readProjectOnBranch",
+	"designSessionAccess.readStalePlansOnBranch",
 	"designSessionAccess.reconcileBranchFromMain",
 	"designSessionAccess.seedReviewCommentsOnBranch",
 	"designSessionAccess.stageArtifactForReviewOnBranch",

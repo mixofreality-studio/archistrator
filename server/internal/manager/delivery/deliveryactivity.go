@@ -9801,7 +9801,7 @@ func (wf *csWorkflows) railEnabled(ctx workflow.Context, projectID ProjectID) bo
 //
 //   - its own plan, at EVERY dispatch of a task scheduled after the plan's review (construction,
 //     integration, testing): the branch is refreshed from main, and a plan it holds stale
-//     (projectstate.StaleForms, carried by the read's envelope) re-opens the stp/stpReview pair at the
+//     (projectstate.StaleForms, through designSessionAccess.ReadStalePlansOnBranch) re-opens the stp/stpReview pair at the
 //     next revision, so the plan is re-filled before anything is built or run against it. A seeded
 //     first pass takes the same check, and so does a walk running when a peer's amendment lands on
 //     main. One restage per form owed: no loop on an stp that passes without re-filling;
@@ -9871,11 +9871,7 @@ func (wf *csWorkflows) restageOwnStalePlan(
 	if refreshed.RefreshRefused {
 		return nil
 	}
-	branch, err := wf.readActivityBranchProject(ctx, in)
-	if err != nil {
-		return err
-	}
-	stale, err := projectstate.StaleForms(&branch, projectstate.ComponentContracts(&branch, in.Activity.ComponentID))
+	stale, err := wf.ownStalePlans(ctx, in)
 	if err != nil {
 		return err
 	}
@@ -9907,30 +9903,24 @@ func (wf *csWorkflows) restageOwnStalePlan(
 // finished activity's plan goes stale. The unfinished ones are re-opened once the design lands on
 // main (restageStalePlansOnMain), not here: re-filled now, they would fill the old form main still
 // derives.
-func peerPlanRefusal(main, branch *projectstate.Project, componentID string) (string, error) {
+//
+// already and stale are the plans stale on main and on the branch (readStalePlans).
+func peerPlanRefusal(main, branch *projectstate.Project, already, stale projectstate.StalePlanDigests, componentID string) string {
 	own := projectstate.ComponentContracts(branch, componentID)
-	already, err := projectstate.StalePlans(main, nil)
-	if err != nil {
-		return "", err
-	}
-	stale, err := projectstate.StalePlans(branch, nil)
-	if err != nil {
-		return "", err
-	}
-	for _, c := range stale {
-		if slices.Contains(own, c) || slices.Contains(already, c) {
+	for _, c := range slices.Sorted(maps.Keys(stale)) {
+		if _, was := already[c]; slices.Contains(own, c) || was {
 			continue
 		}
 		target, reason := planActivity(main, c)
 		if reason != "" {
-			return "plan " + c + " goes stale: " + reason, nil
+			return "plan " + c + " goes stale: " + reason
 		}
 		if target != "" && activityFinished(main, target) {
 			return "this design makes the test plan of " + c + " stale, and activity " + string(target) +
-				" already passed against the old form: re-opening it would leave its pass stale, so the amendment is held for the operator", nil
+				" already passed against the old form: re-opening it would leave its pass stale, so the amendment is held for the operator"
 		}
 	}
-	return "", nil
+	return ""
 }
 
 // activityFinished: target's row on main is done.
@@ -9976,26 +9966,26 @@ func (wf *csWorkflows) refusePeerStalePlans(ctx workflow.Context, in deliveryAct
 	if err != nil {
 		return err
 	}
-	refused, err := peerPlanRefusal(&main, &branch, in.Activity.ComponentID)
+	already, err := wf.readStalePlans(ctx, in.ProjectID, "")
 	if err != nil {
 		return err
 	}
-	if refused != "" {
+	stale, err := wf.readActivityBranchStalePlans(ctx, in)
+	if err != nil {
+		return err
+	}
+	if refused := peerPlanRefusal(&main, &branch, already, stale, in.Activity.ComponentID); refused != "" {
 		return fmt.Errorf("%s", refused)
 	}
 	return nil
 }
 
-// stalePlanOwners is, of every plan stale on main, the unfinished activities that draft them (to
-// re-open at their plan review) and the finished ones (a pass that now stands on an old form, which
-// the operator must re-open), self excluded: this activity re-checked its own plan before each
-// dispatch.
-func stalePlanOwners(main *projectstate.Project, self ActivityID) (reopen, finished []ActivityID, err error) {
-	stale, err := projectstate.StalePlans(main, nil)
-	if err != nil {
-		return nil, nil, err
-	}
-	for _, c := range stale {
+// stalePlanOwners is, of every plan stale on main (stale, readStalePlans), the unfinished activities
+// that draft them (to re-open at their plan review) and the finished ones (a pass that now stands on an
+// old form, which the operator must re-open), self excluded: this activity re-checked its own plan
+// before each dispatch.
+func stalePlanOwners(main *projectstate.Project, stale projectstate.StalePlanDigests, self ActivityID) (reopen, finished []ActivityID) {
+	for _, c := range slices.Sorted(maps.Keys(stale)) {
 		target, reason := planActivity(main, c)
 		if reason != "" || target == "" || target == self {
 			continue // no activity drafts it yet: its first draft fills the form main derives
@@ -10008,7 +9998,43 @@ func stalePlanOwners(main *projectstate.Project, self ActivityID) (reopen, finis
 			reopen = append(reopen, target)
 		}
 	}
-	return reopen, finished, nil
+	return reopen, finished
+}
+
+// ownStalePlans is, of the plans stale on the activity's branch, its own component's (each to the
+// digest of the form it owes).
+func (wf *csWorkflows) ownStalePlans(ctx workflow.Context, in deliveryActivityInput) (map[string]string, error) {
+	branch, err := wf.readActivityBranchProject(ctx, in)
+	if err != nil {
+		return nil, err
+	}
+	all, err := wf.readActivityBranchStalePlans(ctx, in)
+	if err != nil {
+		return nil, err
+	}
+	stale := map[string]string{}
+	for _, c := range projectstate.ComponentContracts(&branch, in.Activity.ComponentID) {
+		if owed, ok := all[c]; ok {
+			stale[c] = owed
+		}
+	}
+	return stale, nil
+}
+
+// readStalePlans is the plans stale in the document on branch ("" = main): designSessionAccess's own
+// read, which derives their forms (the plain read's envelope carries no plans).
+func (wf *csWorkflows) readStalePlans(ctx workflow.Context, projectID ProjectID, branch string) (projectstate.StalePlanDigests, error) {
+	return wf.Acts.DesignSessionReadStalePlansOnBranch(ctx, projectstate.ProjectID(projectID), branch)
+}
+
+// readActivityBranchStalePlans is readStalePlans on the activity's branch, main when the branch holds
+// no project state (as readActivityBranchProject reads it).
+func (wf *csWorkflows) readActivityBranchStalePlans(ctx workflow.Context, in deliveryActivityInput) (projectstate.StalePlanDigests, error) {
+	stale, err := wf.readStalePlans(ctx, in.ProjectID, activityBranchName(in.ActivityID))
+	if err == nil || !isReadNotFound(err) {
+		return stale, err
+	}
+	return wf.readStalePlans(ctx, in.ProjectID, "")
 }
 
 // restageStalePlansOnMain runs once this activity's work has landed on main: every plan main now holds
@@ -10027,11 +10053,12 @@ func (wf *csWorkflows) restageStalePlansOnMain(ctx workflow.Context, in delivery
 		log.Error("delivery.stalePlan.mainUnread", "activityId", in.ActivityID, "err", err.Error())
 		return
 	}
-	reopen, finished, err := stalePlanOwners(&main, in.ActivityID)
+	stale, err := wf.readStalePlans(ctx, in.ProjectID, "")
 	if err != nil {
 		log.Error("delivery.stalePlan.mainUnjudged", "activityId", in.ActivityID, "err", err.Error())
 		return
 	}
+	reopen, finished := stalePlanOwners(&main, stale, in.ActivityID)
 	for _, target := range finished {
 		log.Warn("delivery.stalePlan.finishedPeerStale", "activityId", in.ActivityID, "target", target)
 	}

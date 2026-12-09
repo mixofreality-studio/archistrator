@@ -99,6 +99,7 @@ var _ projectstate.ActivityExecutionAccess = (*FakeActivityExecutionAccess)(nil)
 // a test needs; calling a method whose Fn is unset panics.
 type FakeDesignSessionAccess struct {
 	ReadProjectOnBranchFn            func(rc fwra.Context, projectID projectstate.ProjectID, branch string) (projectstate.ProjectEnvelope, error)
+	ReadStalePlansOnBranchFn         func(rc fwra.Context, projectID projectstate.ProjectID, branch string) (projectstate.StalePlanDigests, error)
 	StageArtifactForReviewOnBranchFn func(rc fwra.Context, projectID projectstate.ProjectID, expectedVersion projectstate.Version, branch string, model projectstate.ModelEnvelope, idempotencyKey fwra.IdempotencyKey) (projectstate.Version, error)
 	CommitArtifactWithProvenanceFn   func(rc fwra.Context, projectID projectstate.ProjectID, expectedVersion projectstate.Version, kind projectstate.ArtifactKind, approvedBy string, draftedBy string) (projectstate.Version, error)
 	ReconcileBranchFromMainFn        func(rc fwra.Context, projectID projectstate.ProjectID, expectedVersion projectstate.Version, branch string, kinds []projectstate.ArtifactKind, idempotencyKey fwra.IdempotencyKey) (projectstate.Version, error)
@@ -110,6 +111,13 @@ func (f *FakeDesignSessionAccess) ReadProjectOnBranch(rc fwra.Context, projectID
 		panic("FakeDesignSessionAccess.ReadProjectOnBranchFn not set")
 	}
 	return f.ReadProjectOnBranchFn(rc, projectID, branch)
+}
+
+func (f *FakeDesignSessionAccess) ReadStalePlansOnBranch(rc fwra.Context, projectID projectstate.ProjectID, branch string) (projectstate.StalePlanDigests, error) {
+	if f.ReadStalePlansOnBranchFn == nil {
+		panic("FakeDesignSessionAccess.ReadStalePlansOnBranchFn not set")
+	}
+	return f.ReadStalePlansOnBranchFn(rc, projectID, branch)
 }
 
 func (f *FakeDesignSessionAccess) StageArtifactForReviewOnBranch(rc fwra.Context, projectID projectstate.ProjectID, expectedVersion projectstate.Version, branch string, model projectstate.ModelEnvelope, idempotencyKey fwra.IdempotencyKey) (projectstate.Version, error) {

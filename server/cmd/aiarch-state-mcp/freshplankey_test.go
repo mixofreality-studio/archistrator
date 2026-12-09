@@ -11,6 +11,7 @@ import (
 	"maps"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -367,13 +368,29 @@ func assertDigestsCrossTheBoundary(t *testing.T, proj projectstate.Project, dige
 	}
 }
 
-// A rule the document waives refuses a test plan's write no more than any other write: the plan
-// gate applies the same severity policies as writeGate (writeGatePolicies). RUN-008's plan, its second
-// rewording scenario asserting what its first does, trips DISC/separate (the two take different branches
-// and no assertion tells them apart), which the replayed run waives; with the waiver it records, and
-// without it the same record is refused naming DISC (so the waiver, not an absent finding, is what
-// admits it).
-func TestPlanWrite_WaivedRuleIsNotRefused(t *testing.T) {
+// A rule the document waives still refuses a test plan's write: a waiver is a conscious exception to
+// committed state, never to a plan being written (ruling 2 of Task 6.12; under the waivers a wrong-key or
+// emptied plan recorded). RUN-008's plan, its second rewording scenario asserting what its first does,
+// trips DISC/separate (the two take different branches and no assertion tells them apart). The replayed
+// run waives DISC, and the record is refused naming DISC all the same; the plan as RUN-008 filled it
+// records.
+func TestPlanWrite_WaivedRuleIsStillRefused(t *testing.T) {
+	record := func(t *testing.T, plan map[string]any) error {
+		t.Helper()
+		repo := bornRepo(t, run008State(t))
+		s := &Session{Mode: jobModeConstruct, StateRoot: repo, ActivityID: run008Activity, TaskID: "stp", ComponentID: run008Component, git: runGit}
+		return s.recordPhaseArtifact(run008Contract, map[string]any{"testPlan": plan})
+	}
+	proj, _, err := projectstate.DecodeProjectJSON(run008State(t), "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !slices.ContainsFunc(proj.RuleWaivers, func(w projectstate.RuleWaiver) bool { return w.Rule == "DISC" }) {
+		t.Fatal("RUN-008 no longer waives DISC: the test has no waiver to hold the write to")
+	}
+	if err := record(t, run008Plan(t, run008Component)); err != nil {
+		t.Fatalf("RUN-008's plan must record: %v", err)
+	}
 	plan := run008Plan(t, run008Component)
 	const first, second = "fix-a-todo-s-wording-P1/", "fix-a-todo-s-wording-P2/"
 	holes := plan["holes"].(map[string]any)
@@ -390,38 +407,7 @@ func TestPlanWrite_WaivedRuleIsNotRefused(t *testing.T) {
 			holes[second+rest] = same
 		}
 	}
-	record := func(t *testing.T, state []byte) error {
-		t.Helper()
-		repo := bornRepo(t, state)
-		s := &Session{Mode: jobModeConstruct, StateRoot: repo, ActivityID: run008Activity, TaskID: "stp", ComponentID: run008Component, git: runGit}
-		return s.recordPhaseArtifact(run008Contract, map[string]any{"testPlan": plan})
+	if err := record(t, plan); err == nil || !strings.Contains(err.Error(), "[DISC]") {
+		t.Fatalf("a waived rule must still refuse the plan's write, naming DISC; got %v", err)
 	}
-	t.Run("waived", func(t *testing.T) {
-		if err := record(t, run008State(t)); err != nil {
-			t.Fatalf("a plan whose only Errors are waived must record: %v", err)
-		}
-	})
-	t.Run("not waived", func(t *testing.T) {
-		proj, _, err := projectstate.DecodeProjectJSON(run008State(t), "")
-		if err != nil {
-			t.Fatal(err)
-		}
-		var kept []projectstate.RuleWaiver
-		for _, w := range proj.RuleWaivers {
-			if w.Rule != "DISC" {
-				kept = append(kept, w)
-			}
-		}
-		if len(kept) == len(proj.RuleWaivers) {
-			t.Fatal("RUN-008 no longer waives DISC: the test has nothing to remove")
-		}
-		proj.RuleWaivers = kept
-		state, err := projectstate.EncodeProjectJSON(proj)
-		if err != nil {
-			t.Fatal(err)
-		}
-		if err := record(t, state); err == nil || !strings.Contains(err.Error(), "[DISC]") {
-			t.Fatalf("without the waiver the plan must be refused naming DISC, got %v", err)
-		}
-	})
 }

@@ -8781,6 +8781,16 @@ func csReadProjectActivityOptions() workflow.ActivityOptions {
 	}.Options()
 }
 
+// stalePlansActivityOptions is the stale-plan read's preset: a first judgment of a document version
+// derives every plan's form (the own project's 33 take about 9 s), memoized after; NotFound and
+// ContractMisuse are terminal as for the plain read.
+func stalePlansActivityOptions() workflow.ActivityOptions {
+	return fwmanager.ActivityPreset{
+		Timeout:    2 * time.Minute,
+		TerminalRA: []fwra.Kind{fwra.NotFound, fwra.ContractMisuse},
+	}.Options()
+}
+
 // testRunIndexActivityOptions is the testing gate's artifact-index preset: the cloud
 // variant's first index of a run downloads its results zip from GitHub (cached on disk
 // per run after that), so the budget is a transfer's, not a git read's. NotFound and
@@ -9320,6 +9330,9 @@ func deliveryActivityOptions() func(activityName string) (workflow.ActivityOptio
 		// runs (branch "" ⇒ main) — the former ReadProjectActivity preset.
 		"designSessionAccess.readProjectOnBranch": csReadProjectActivityOptions(),
 		"projectStateAccess.readProjectVersion":   csReadProjectActivityOptions(),
+		// The stale-plan read derives every recorded plan's form on a document version it has not
+		// judged yet (about 9 s on the own project), so it gets a derivation's budget, not a read's.
+		"designSessionAccess.readStalePlansOnBranch": stalePlansActivityOptions(),
 		// THE TESTING GATE'S ARTIFACT READ (deterministic component testing,
 		// deliveryactivity.go). Its other read is the activity-branch read above
 		// (designSessionAccess.readProjectOnBranch — the run lives on the activity branch

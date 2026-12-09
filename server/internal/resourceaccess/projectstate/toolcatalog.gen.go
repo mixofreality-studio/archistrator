@@ -371,6 +371,18 @@ func internalToolCatalog() []InternalTool {
 			OutputSchema: json.RawMessage("{\"x-go-type\":\"ProjectEnvelope\"}"),
 		},
 		{
+			Name:         "designSessionReadStalePlansOnBranch",
+			Component:    "projectStateAccess",
+			Layer:        "ResourceAccess",
+			Operation:    "ReadStalePlansOnBranch",
+			Params:       []string{"projectID", "branch"},
+			ReadOnly:     true,
+			AgentHidden:  false,
+			Description:  "ReadStalePlansOnBranch on the designSessionAccess ResourceAccess contract (read-only). Raw generated internal tool.",
+			InputSchema:  json.RawMessage("{\"$defs\":{\"ProjectID\":{\"type\":\"string\"}},\"additionalProperties\":false,\"properties\":{\"branch\":{\"type\":\"string\"},\"projectID\":{\"$ref\":\"#/$defs/ProjectID\"}},\"required\":[\"projectID\",\"branch\"],\"type\":\"object\"}"),
+			OutputSchema: json.RawMessage("{\"x-go-type\":\"StalePlanDigests\"}"),
+		},
+		{
 			Name:         "designSessionReconcileBranchFromMain",
 			Component:    "projectStateAccess",
 			Layer:        "ResourceAccess",

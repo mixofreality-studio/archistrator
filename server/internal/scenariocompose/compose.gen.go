@@ -1170,7 +1170,7 @@ type nullDesignSessionAccess struct {
 // the zero result and a nil error: the null-subject run proving a scenario can fail. A name
 // of this interface that it has no operation for panics, so a typo cannot stub nothing.
 func NullDesignSessionAccess(inner projectstate.DesignSessionAccess, ops ...string) projectstate.DesignSessionAccess {
-	return nullDesignSessionAccess{inner: inner, ops: nullOps("DesignSessionAccess", []string{"ReadProjectOnBranch", "StageArtifactForReviewOnBranch", "CommitArtifactWithProvenance", "ReconcileBranchFromMain", "SeedReviewCommentsOnBranch"}, ops)}
+	return nullDesignSessionAccess{inner: inner, ops: nullOps("DesignSessionAccess", []string{"ReadProjectOnBranch", "ReadStalePlansOnBranch", "StageArtifactForReviewOnBranch", "CommitArtifactWithProvenance", "ReconcileBranchFromMain", "SeedReviewCommentsOnBranch"}, ops)}
 }
 
 func (n nullDesignSessionAccess) ReadProjectOnBranch(rc fwra.Context, p0 projectstate.ProjectID, p1 string) (projectstate.ProjectEnvelope, error) {
@@ -1178,6 +1178,14 @@ func (n nullDesignSessionAccess) ReadProjectOnBranch(rc fwra.Context, p0 project
 		return n.inner.ReadProjectOnBranch(rc, p0, p1)
 	}
 	var zero projectstate.ProjectEnvelope
+	return zero, nil
+}
+
+func (n nullDesignSessionAccess) ReadStalePlansOnBranch(rc fwra.Context, p0 projectstate.ProjectID, p1 string) (projectstate.StalePlanDigests, error) {
+	if !n.ops["ReadStalePlansOnBranch"] {
+		return n.inner.ReadStalePlansOnBranch(rc, p0, p1)
+	}
+	var zero projectstate.StalePlanDigests
 	return zero, nil
 }
 
@@ -1225,6 +1233,14 @@ func (f faultDesignSessionAccess) ReadProjectOnBranch(rc fwra.Context, p0 projec
 		return zero, raFaultError(code)
 	}
 	return f.inner.ReadProjectOnBranch(rc, p0, p1)
+}
+
+func (f faultDesignSessionAccess) ReadStalePlansOnBranch(rc fwra.Context, p0 projectstate.ProjectID, p1 string) (projectstate.StalePlanDigests, error) {
+	if code, ok := f.take("designSessionAccess", "ReadStalePlansOnBranch"); ok {
+		var zero projectstate.StalePlanDigests
+		return zero, raFaultError(code)
+	}
+	return f.inner.ReadStalePlansOnBranch(rc, p0, p1)
 }
 
 func (f faultDesignSessionAccess) StageArtifactForReviewOnBranch(rc fwra.Context, p0 projectstate.ProjectID, p1 projectstate.Version, p2 string, p3 projectstate.ModelEnvelope, p4 fwra.IdempotencyKey) (projectstate.Version, error) {

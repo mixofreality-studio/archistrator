@@ -9683,6 +9683,12 @@
                     "to": "project-state-access",
                     "mode": "sync",
                     "label": "ReadActivityExecution(projectId, activityId) → the activity's row: lifecycle pin, attempts and reviews ledgers, revision n; the ready frontier of the task DAG is derived from it"
+                  },
+                  {
+                    "from": "delivery-manager",
+                    "to": "project-state-access",
+                    "mode": "sync",
+                    "label": "ReadStalePlansOnBranch(projectId, activityBranch) → StalePlanDigests — before each dispatch scheduled after the plan's review, the walk reads which of its plans the branch leaves on an older form and restages the stp to re-fill them (restageOwnStalePlan); at its design review and after its merge it reads those main and the branch leave stale (refusePeerStalePlans, restageStalePlansOnMain)"
                   }
                 ]
               },
@@ -25922,6 +25928,29 @@
             ],
             "result": {
               "x-go-type": "ProjectEnvelope"
+            },
+            "error": true,
+            "readOnly": true,
+            "blocking": false
+          },
+          {
+            "name": "ReadStalePlansOnBranch",
+            "params": [
+              {
+                "name": "projectID",
+                "schema": {
+                  "$ref": "#/$defs/ProjectID"
+                }
+              },
+              {
+                "name": "branch",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            ],
+            "result": {
+              "x-go-type": "StalePlanDigests"
             },
             "error": true,
             "readOnly": true,
@@ -48160,7 +48189,7 @@
     "testPlan": {
       "activityExecutionAccess": {
         "contract": "activityExecutionAccess",
-        "formDigest": "14a5d945258b6bc64bb3e2aefac30ef31c70e04da6089b63a06b9b78b8e294e8",
+        "formDigest": "7693e16c4aa025924ca0f6cc7d904d7e44be571d52684ea4a4dd1c6ba4d6640b",
         "principals": {},
         "subjects": {},
         "holes": {
@@ -48370,7 +48399,7 @@
       },
       "artifactAccess": {
         "contract": "artifactAccess",
-        "formDigest": "0f8e58ef9129a57a55488e85e8a1450504213bdfa574269cc49f2a0bb7c63bd0",
+        "formDigest": "09ba145640ce0c86b84bdf123cc4f88a777e46a65c35baa1f4c6a5c783278b0a",
         "principals": {},
         "subjects": {},
         "holes": {}
@@ -49289,7 +49318,7 @@
       },
       "deliveryManager": {
         "contract": "deliveryManager",
-        "formDigest": "944659035fd5d4716370c2a27a30bfad3d17d2b9e1987c6a3767ab4388443ca1",
+        "formDigest": "0fd26cf7f9d4a12f263fd5b9c893a11bfbfa27de8c1eb4194913c7f345bf39ce",
         "principals": {},
         "subjects": {},
         "holes": {}
@@ -49382,14 +49411,14 @@
       },
       "designSessionAccess": {
         "contract": "designSessionAccess",
-        "formDigest": "d4a284caccddf6a73192d4860713e1d2b8313f30d398c7c366111beeb52938af",
+        "formDigest": "1373f5a94d57c1af909ce911a9ef599426118fe94bfe971a5427d9e6c0103f54",
         "principals": {},
         "subjects": {},
         "holes": {}
       },
       "episodeAccess": {
         "contract": "episodeAccess",
-        "formDigest": "b1de26f53bde551609a7649c18ad698470183d052bf1fb0b7efcb926b2b3692d",
+        "formDigest": "0b82fd0df421943800f7eeb345a6c3f2cae1aaafb20f3ce3970969d74a297967",
         "principals": {},
         "subjects": {},
         "holes": {
@@ -51376,7 +51405,7 @@
       },
       "gitActivityStatusAccess": {
         "contract": "gitActivityStatusAccess",
-        "formDigest": "daaada319cf90cc6bf769f0413fd71999cb6aee8857e7f459ac9927f9fa0da9c",
+        "formDigest": "1448b6df1433f50b32009947c2f2e42bc4e8e3021d105cee17dc9f3d4e14ac58",
         "principals": {},
         "subjects": {},
         "holes": {}
@@ -53223,7 +53252,7 @@
       },
       "projectStateAccess": {
         "contract": "projectStateAccess",
-        "formDigest": "0ad228e19de96988c41aff519bcc29dbf3d19a1477c383965406677cebf0c12a",
+        "formDigest": "364d9d8e2d0dcf017e9efbd01eaeb37ba1e6d6f7316e740fa02ef9f2860276b2",
         "principals": {},
         "subjects": {},
         "holes": {
@@ -70738,7 +70767,7 @@
     },
     {
       "rule": "VALUE",
-      "reason": "ruling 8: own design re-authoring scheduled",
+      "reason": "ruling 8: own design re-authoring and own-plan rebinding scheduled",
       "expires": "2026-12-31"
     },
     {
@@ -70758,11 +70787,6 @@
     },
     {
       "rule": "DISC",
-      "reason": "ruling 8: own-plan rebinding scheduled",
-      "expires": "2026-12-31"
-    },
-    {
-      "rule": "VALUE",
       "reason": "ruling 8: own-plan rebinding scheduled",
       "expires": "2026-12-31"
     },

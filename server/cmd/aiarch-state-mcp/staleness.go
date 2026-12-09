@@ -57,6 +57,7 @@ package main
 // whole-document) — so the in-loop and CI verdicts can never disagree.
 
 import (
+	"context"
 	"maps"
 	"slices"
 	"strings"
@@ -99,9 +100,17 @@ func applySeverityPolicies(proj projectstate.Project, ambient projectstate.Artif
 	return projectstate.ApplyRuleWaivers(proj.RuleWaivers, waiverToday(), findings, typed)
 }
 
+// planWritePolicies is the severity policies a test plan's write applies to the plan's own findings:
+// the staleness downgrade only, never the document's rule waivers. A waiver is a conscious exception
+// to committed state; a plan being written is new, so a waived rule still refuses it (ruling 2 of Task
+// 6.12: under the waivers a wrong-key or emptied plan recorded).
+func planWritePolicies(proj projectstate.Project, findings []methodcheck.Finding) []methodcheck.Finding {
+	return applyStaleBasisDowngrades(proj, findings)
+}
+
 // writeGatePolicies is the severity policies every state write applies, in whole-document mode (no
-// ambient slot): the construction verbs' writeGate and a test plan's write gate (planGateFindings)
-// both call it, so a waiver or downgrade that holds for one holds for the other.
+// ambient slot): the construction verbs' writeGate, and the acceptance plan's whole-document stage for
+// the findings outside the plan. A plan's own findings take planWritePolicies (no waivers).
 func writeGatePolicies(proj projectstate.Project, findings []methodcheck.Finding, typed typedIndex) []methodcheck.Finding {
 	return applySeverityPolicies(proj, 0, false, findings, typed)
 }
@@ -284,7 +293,7 @@ func applyStalePlanDowngrades(proj projectstate.Project, findings []methodcheck.
 	if len(candidates) == 0 {
 		return findings
 	}
-	stale, err := projectstate.StalePlans(&proj, slices.Sorted(maps.Keys(candidates)))
+	stale, err := projectstate.StalePlans(context.Background(), &proj, slices.Sorted(maps.Keys(candidates)))
 	if err != nil {
 		// Fail closed: a document whose plans cannot be judged keeps every finding at its severity.
 		return findings

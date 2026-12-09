@@ -1948,6 +1948,16 @@ func (tp *taskProject) frontendScopeAndChecks(integration bool, componentID stri
 		commandCheck("lint", "ESLint", []string{"npx", "eslint", "src"}, webProjectDir, commandCheckTimeoutSec),
 	}
 	if integration {
+		// A surface's contract is derived when its UI design is recorded. Unrecorded, its scenarios are
+		// still projected from the views (an alternative client is its own stimulus target), but there
+		// is no contract to generate their tests from: the integration has nothing to prove.
+		recorded := slices.ContainsFunc(contracts, func(c string) bool {
+			_, ok := tp.doc.ServiceContracts[c]
+			return ok
+		})
+		if !recorded {
+			return SpecEditScope{}, nil, fmt.Errorf("browser surface %q has no recorded contract: record its UI design, so its contract is derived from the actor calls into it", componentID)
+		}
 		paths := append(slices.Clone(surface), tp.packageGlobs(tp.goPackagesOf(contracts))...)
 		slices.Sort(paths)
 		scope.Components[0].Paths = paths
