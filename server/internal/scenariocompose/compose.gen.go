@@ -114,23 +114,34 @@ var faultKinds = map[string]fwm.Kind{
 	"infrastructure":      fwm.Infrastructure,
 }
 
-// faultError is the error an operation told to fail with code answers with; its detail names the
-// code, so the refusal a client sees says the failure was arranged.
-func faultError(code string) error {
-	kind, ok := faultKinds[code]
+// faultError is the error an operation of component told to fail with code answers with: the kind
+// the component's contract maps the code to (its errorKinds), else the kind the code names, so the
+// failure reaches a caller as the component's own would. Its detail names the code, so the refusal a
+// client sees says the failure was arranged.
+func faultError(component, code string) error {
+	name := code
+	if mapped, ok := contractErrorKinds[component][code]; ok {
+		name = mapped
+	}
+	kind, ok := faultKinds[name]
 	if !ok {
 		kind = fwm.Infrastructure
 	}
 	return fwm.New(kind, "scenario fault: "+code)
 }
 
-// raFaultError is the error an operation told to fail with code answers with: the
-// ResourceAccess kind of that name (Infrastructure for a code of none), marked not retryable so
-// the activity retry policy cannot retry the one arranged failure away.
-func raFaultError(code string) error {
+// raFaultError is the error an operation of component told to fail with code answers with: the
+// ResourceAccess kind the component's contract maps the code to (its errorKinds), else the kind of
+// that name (Infrastructure for a code of none), marked not retryable so the activity retry policy
+// cannot retry the one arranged failure away.
+func raFaultError(component, code string) error {
+	name := code
+	if mapped, ok := contractErrorKinds[component][code]; ok {
+		name = mapped
+	}
 	kind := fwra.Infrastructure
 	for _, k := range fwra.Kinds() {
-		if k.String() == code {
+		if k.String() == name {
 			kind = k
 			break
 		}
@@ -139,6 +150,10 @@ func raFaultError(code string) error {
 	e.Retryable = false
 	return e
 }
+
+// contractErrorKinds is the platform error kind each code of a contract's error model reaches the
+// wire as, by contract key.
+var contractErrorKinds = map[string]map[string]string{}
 
 // temporal is the Temporal client every Manager and Temporal-backed component shares,
 // dialled like the composition root dials it (the principal propagator included).
@@ -305,7 +320,7 @@ type faultActivityExecutionAccess struct {
 func (f faultActivityExecutionAccess) OpenActivity(rc fwra.Context, p0 projectstate.ProjectID, p1 int64, p2 string, p3 projectstate.ActivityType, p4 projectstate.TestingVariant, p5 projectstate.LifecyclePin, p6 projectstate.RepoCredential, p7 fwra.IdempotencyKey) (projectstate.Version, error) {
 	if code, ok := f.take("activityExecutionAccess", "OpenActivity"); ok {
 		var zero projectstate.Version
-		return zero, raFaultError(code)
+		return zero, raFaultError("activityExecutionAccess", code)
 	}
 	return f.inner.OpenActivity(rc, p0, p1, p2, p3, p4, p5, p6, p7)
 }
@@ -313,7 +328,7 @@ func (f faultActivityExecutionAccess) OpenActivity(rc fwra.Context, p0 projectst
 func (f faultActivityExecutionAccess) StageTaskOutput(rc fwra.Context, p0 projectstate.ProjectID, p1 projectstate.Version, p2 int64, p3 string, p4 string, p5 string, p6 projectstate.ModelEnvelope, p7 projectstate.RepoCredential, p8 fwra.IdempotencyKey) (projectstate.StagedRef, error) {
 	if code, ok := f.take("activityExecutionAccess", "StageTaskOutput"); ok {
 		var zero projectstate.StagedRef
-		return zero, raFaultError(code)
+		return zero, raFaultError("activityExecutionAccess", code)
 	}
 	return f.inner.StageTaskOutput(rc, p0, p1, p2, p3, p4, p5, p6, p7, p8)
 }
@@ -321,7 +336,7 @@ func (f faultActivityExecutionAccess) StageTaskOutput(rc fwra.Context, p0 projec
 func (f faultActivityExecutionAccess) RecordAttemptOutcome(rc fwra.Context, p0 projectstate.ProjectID, p1 int64, p2 string, p3 projectstate.TaskAttemptInput, p4 projectstate.RepoCredential, p5 fwra.IdempotencyKey) (projectstate.Version, error) {
 	if code, ok := f.take("activityExecutionAccess", "RecordAttemptOutcome"); ok {
 		var zero projectstate.Version
-		return zero, raFaultError(code)
+		return zero, raFaultError("activityExecutionAccess", code)
 	}
 	return f.inner.RecordAttemptOutcome(rc, p0, p1, p2, p3, p4, p5)
 }
@@ -329,7 +344,7 @@ func (f faultActivityExecutionAccess) RecordAttemptOutcome(rc fwra.Context, p0 p
 func (f faultActivityExecutionAccess) OpenReviewRound(rc fwra.Context, p0 projectstate.ProjectID, p1 int64, p2 string, p3 projectstate.ReviewRoundInput, p4 projectstate.RepoCredential, p5 fwra.IdempotencyKey) (projectstate.Version, error) {
 	if code, ok := f.take("activityExecutionAccess", "OpenReviewRound"); ok {
 		var zero projectstate.Version
-		return zero, raFaultError(code)
+		return zero, raFaultError("activityExecutionAccess", code)
 	}
 	return f.inner.OpenReviewRound(rc, p0, p1, p2, p3, p4, p5)
 }
@@ -337,7 +352,7 @@ func (f faultActivityExecutionAccess) OpenReviewRound(rc fwra.Context, p0 projec
 func (f faultActivityExecutionAccess) AppendReviewVerdict(rc fwra.Context, p0 projectstate.ProjectID, p1 int64, p2 string, p3 string, p4 projectstate.ReviewVerdict, p5 []projectstate.ReviewComment, p6 []projectstate.ReviewReply, p7 projectstate.RepoCredential, p8 fwra.IdempotencyKey) (projectstate.Version, error) {
 	if code, ok := f.take("activityExecutionAccess", "AppendReviewVerdict"); ok {
 		var zero projectstate.Version
-		return zero, raFaultError(code)
+		return zero, raFaultError("activityExecutionAccess", code)
 	}
 	return f.inner.AppendReviewVerdict(rc, p0, p1, p2, p3, p4, p5, p6, p7, p8)
 }
@@ -345,7 +360,7 @@ func (f faultActivityExecutionAccess) AppendReviewVerdict(rc fwra.Context, p0 pr
 func (f faultActivityExecutionAccess) SetReviewCommentStatus(rc fwra.Context, p0 projectstate.ProjectID, p1 int64, p2 string, p3 string, p4 string, p5 string, p6 projectstate.RepoCredential, p7 fwra.IdempotencyKey) (projectstate.Version, error) {
 	if code, ok := f.take("activityExecutionAccess", "SetReviewCommentStatus"); ok {
 		var zero projectstate.Version
-		return zero, raFaultError(code)
+		return zero, raFaultError("activityExecutionAccess", code)
 	}
 	return f.inner.SetReviewCommentStatus(rc, p0, p1, p2, p3, p4, p5, p6, p7)
 }
@@ -353,7 +368,7 @@ func (f faultActivityExecutionAccess) SetReviewCommentStatus(rc fwra.Context, p0
 func (f faultActivityExecutionAccess) DecideReviewRound(rc fwra.Context, p0 projectstate.ProjectID, p1 int64, p2 string, p3 string, p4 projectstate.ReviewRoundOutcome, p5 string, p6 projectstate.RepoCredential, p7 fwra.IdempotencyKey) (projectstate.Version, error) {
 	if code, ok := f.take("activityExecutionAccess", "DecideReviewRound"); ok {
 		var zero projectstate.Version
-		return zero, raFaultError(code)
+		return zero, raFaultError("activityExecutionAccess", code)
 	}
 	return f.inner.DecideReviewRound(rc, p0, p1, p2, p3, p4, p5, p6, p7)
 }
@@ -361,7 +376,7 @@ func (f faultActivityExecutionAccess) DecideReviewRound(rc fwra.Context, p0 proj
 func (f faultActivityExecutionAccess) RecordActivityOutcome(rc fwra.Context, p0 projectstate.ProjectID, p1 int64, p2 string, p3 projectstate.ActivityOutcome, p4 projectstate.FailureReason, p5 string, p6 projectstate.RepoCredential, p7 fwra.IdempotencyKey) (projectstate.Version, error) {
 	if code, ok := f.take("activityExecutionAccess", "RecordActivityOutcome"); ok {
 		var zero projectstate.Version
-		return zero, raFaultError(code)
+		return zero, raFaultError("activityExecutionAccess", code)
 	}
 	return f.inner.RecordActivityOutcome(rc, p0, p1, p2, p3, p4, p5, p6, p7)
 }
@@ -369,7 +384,7 @@ func (f faultActivityExecutionAccess) RecordActivityOutcome(rc fwra.Context, p0 
 func (f faultActivityExecutionAccess) RecordOperatorNote(rc fwra.Context, p0 projectstate.ProjectID, p1 int64, p2 string, p3 projectstate.OperatorNoteInput, p4 string, p5 projectstate.RepoCredential, p6 fwra.IdempotencyKey) (projectstate.Version, error) {
 	if code, ok := f.take("activityExecutionAccess", "RecordOperatorNote"); ok {
 		var zero projectstate.Version
-		return zero, raFaultError(code)
+		return zero, raFaultError("activityExecutionAccess", code)
 	}
 	return f.inner.RecordOperatorNote(rc, p0, p1, p2, p3, p4, p5, p6)
 }
@@ -377,7 +392,7 @@ func (f faultActivityExecutionAccess) RecordOperatorNote(rc fwra.Context, p0 pro
 func (f faultActivityExecutionAccess) ReadActivityExecution(rc fwra.Context, p0 projectstate.ProjectID, p1 string) (projectstate.ActivityExecution, error) {
 	if code, ok := f.take("activityExecutionAccess", "ReadActivityExecution"); ok {
 		var zero projectstate.ActivityExecution
-		return zero, raFaultError(code)
+		return zero, raFaultError("activityExecutionAccess", code)
 	}
 	return f.inner.ReadActivityExecution(rc, p0, p1)
 }
@@ -459,7 +474,7 @@ type faultArtifactAccess struct {
 func (f faultArtifactAccess) GetTestRunIndex(rc fwra.Context, p0 artifact.TestRunRef) (artifact.TestRunIndex, error) {
 	if code, ok := f.take("artifactAccess", "GetTestRunIndex"); ok {
 		var zero artifact.TestRunIndex
-		return zero, raFaultError(code)
+		return zero, raFaultError("artifactAccess", code)
 	}
 	return f.inner.GetTestRunIndex(rc, p0)
 }
@@ -467,7 +482,7 @@ func (f faultArtifactAccess) GetTestRunIndex(rc fwra.Context, p0 artifact.TestRu
 func (f faultArtifactAccess) ReadTestRunFile(rc fwra.Context, p0 artifact.TestRunRef, p1 string) (artifact.ConstructionOutput, error) {
 	if code, ok := f.take("artifactAccess", "ReadTestRunFile"); ok {
 		var zero artifact.ConstructionOutput
-		return zero, raFaultError(code)
+		return zero, raFaultError("artifactAccess", code)
 	}
 	return f.inner.ReadTestRunFile(rc, p0, p1)
 }
@@ -475,7 +490,7 @@ func (f faultArtifactAccess) ReadTestRunFile(rc fwra.Context, p0 artifact.TestRu
 func (f faultArtifactAccess) RetrieveConstructionOutput(rc fwra.Context, p0 string) (artifact.ConstructionOutput, error) {
 	if code, ok := f.take("artifactAccess", "RetrieveConstructionOutput"); ok {
 		var zero artifact.ConstructionOutput
-		return zero, raFaultError(code)
+		return zero, raFaultError("artifactAccess", code)
 	}
 	return f.inner.RetrieveConstructionOutput(rc, p0)
 }
@@ -483,7 +498,7 @@ func (f faultArtifactAccess) RetrieveConstructionOutput(rc fwra.Context, p0 stri
 func (f faultArtifactAccess) StoreConstructionOutput(rc fwra.Context, p0 artifact.ConstructionOutput) (string, error) {
 	if code, ok := f.take("artifactAccess", "StoreConstructionOutput"); ok {
 		var zero string
-		return zero, raFaultError(code)
+		return zero, raFaultError("artifactAccess", code)
 	}
 	return f.inner.StoreConstructionOutput(rc, p0)
 }
@@ -675,7 +690,7 @@ type faultBillingManager struct {
 func (f faultBillingManager) CloseBillingCycle(rc fwm.Context, p0 uuid.UUID, p1 string) (managerbilling.CloseCycleResult, error) {
 	if code, ok := f.take("billingManager", "CloseBillingCycle"); ok {
 		var zero managerbilling.CloseCycleResult
-		return zero, faultError(code)
+		return zero, faultError("billingManager", code)
 	}
 	return f.inner.CloseBillingCycle(rc, p0, p1)
 }
@@ -683,7 +698,7 @@ func (f faultBillingManager) CloseBillingCycle(rc fwm.Context, p0 uuid.UUID, p1 
 func (f faultBillingManager) GetBillingCycle(rc fwm.Context, p0 uuid.UUID, p1 string) (managerbilling.BillingCycleView, error) {
 	if code, ok := f.take("billingManager", "GetBillingCycle"); ok {
 		var zero managerbilling.BillingCycleView
-		return zero, faultError(code)
+		return zero, faultError("billingManager", code)
 	}
 	return f.inner.GetBillingCycle(rc, p0, p1)
 }
@@ -691,7 +706,7 @@ func (f faultBillingManager) GetBillingCycle(rc fwm.Context, p0 uuid.UUID, p1 st
 func (f faultBillingManager) OnboardPaymentIntegration(rc fwm.Context, p0 uuid.UUID) (managerbilling.BillingRef, error) {
 	if code, ok := f.take("billingManager", "OnboardPaymentIntegration"); ok {
 		var zero managerbilling.BillingRef
-		return zero, faultError(code)
+		return zero, faultError("billingManager", code)
 	}
 	return f.inner.OnboardPaymentIntegration(rc, p0)
 }
@@ -699,7 +714,7 @@ func (f faultBillingManager) OnboardPaymentIntegration(rc fwm.Context, p0 uuid.U
 func (f faultBillingManager) RegisterCustomer(rc fwm.Context, p0 uuid.UUID, p1 string) (managerbilling.BillingRef, error) {
 	if code, ok := f.take("billingManager", "RegisterCustomer"); ok {
 		var zero managerbilling.BillingRef
-		return zero, faultError(code)
+		return zero, faultError("billingManager", code)
 	}
 	return f.inner.RegisterCustomer(rc, p0, p1)
 }
@@ -707,7 +722,7 @@ func (f faultBillingManager) RegisterCustomer(rc fwm.Context, p0 uuid.UUID, p1 s
 func (f faultBillingManager) RunShortfallSweep(rc fwm.Context, p0 string) (managerbilling.ShortfallSweepResult, error) {
 	if code, ok := f.take("billingManager", "RunShortfallSweep"); ok {
 		var zero managerbilling.ShortfallSweepResult
-		return zero, faultError(code)
+		return zero, faultError("billingManager", code)
 	}
 	return f.inner.RunShortfallSweep(rc, p0)
 }
@@ -825,7 +840,7 @@ type faultBillingStateAccess struct {
 func (f faultBillingStateAccess) BindGatewayLive(rc fwra.Context, p0 uuid.UUID, p1 billingstate.Version, p2 billingstate.GatewayBinding, p3 fwra.IdempotencyKey) (billingstate.Version, error) {
 	if code, ok := f.take("billingStateAccess", "BindGatewayLive"); ok {
 		var zero billingstate.Version
-		return zero, raFaultError(code)
+		return zero, raFaultError("billingStateAccess", code)
 	}
 	return f.inner.BindGatewayLive(rc, p0, p1, p2, p3)
 }
@@ -833,7 +848,7 @@ func (f faultBillingStateAccess) BindGatewayLive(rc fwra.Context, p0 uuid.UUID, 
 func (f faultBillingStateAccess) ReadBilling(rc fwra.Context, p0 uuid.UUID) (billingstate.Billing, error) {
 	if code, ok := f.take("billingStateAccess", "ReadBilling"); ok {
 		var zero billingstate.Billing
-		return zero, raFaultError(code)
+		return zero, raFaultError("billingStateAccess", code)
 	}
 	return f.inner.ReadBilling(rc, p0)
 }
@@ -841,7 +856,7 @@ func (f faultBillingStateAccess) ReadBilling(rc fwra.Context, p0 uuid.UUID) (bil
 func (f faultBillingStateAccess) ReadCycle(rc fwra.Context, p0 uuid.UUID, p1 string) (billingstate.BillingCycle, error) {
 	if code, ok := f.take("billingStateAccess", "ReadCycle"); ok {
 		var zero billingstate.BillingCycle
-		return zero, raFaultError(code)
+		return zero, raFaultError("billingStateAccess", code)
 	}
 	return f.inner.ReadCycle(rc, p0, p1)
 }
@@ -849,7 +864,7 @@ func (f faultBillingStateAccess) ReadCycle(rc fwra.Context, p0 uuid.UUID, p1 str
 func (f faultBillingStateAccess) ReadDeclinedCycles(rc fwra.Context, p0 billingstate.DelinquencyScope) ([]billingstate.DeclinedCycle, error) {
 	if code, ok := f.take("billingStateAccess", "ReadDeclinedCycles"); ok {
 		var zero []billingstate.DeclinedCycle
-		return zero, raFaultError(code)
+		return zero, raFaultError("billingStateAccess", code)
 	}
 	return f.inner.ReadDeclinedCycles(rc, p0)
 }
@@ -857,7 +872,7 @@ func (f faultBillingStateAccess) ReadDeclinedCycles(rc fwra.Context, p0 billings
 func (f faultBillingStateAccess) ReadPersistentlyDelinquentCustomers(rc fwra.Context, p0 billingstate.DelinquencyScope) ([]billingstate.CustomerSummary, error) {
 	if code, ok := f.take("billingStateAccess", "ReadPersistentlyDelinquentCustomers"); ok {
 		var zero []billingstate.CustomerSummary
-		return zero, raFaultError(code)
+		return zero, raFaultError("billingStateAccess", code)
 	}
 	return f.inner.ReadPersistentlyDelinquentCustomers(rc, p0)
 }
@@ -865,7 +880,7 @@ func (f faultBillingStateAccess) ReadPersistentlyDelinquentCustomers(rc fwra.Con
 func (f faultBillingStateAccess) RegisterCustomer(rc fwra.Context, p0 uuid.UUID, p1 billingstate.Version, p2 billingstate.CustomerProfile, p3 fwra.IdempotencyKey) (billingstate.Version, error) {
 	if code, ok := f.take("billingStateAccess", "RegisterCustomer"); ok {
 		var zero billingstate.Version
-		return zero, raFaultError(code)
+		return zero, raFaultError("billingStateAccess", code)
 	}
 	return f.inner.RegisterCustomer(rc, p0, p1, p2, p3)
 }
@@ -873,7 +888,7 @@ func (f faultBillingStateAccess) RegisterCustomer(rc fwra.Context, p0 uuid.UUID,
 func (f faultBillingStateAccess) ResettleCycle(rc fwra.Context, p0 uuid.UUID, p1 billingstate.Version, p2 string, p3 billingstate.BillingOutcome, p4 fwra.IdempotencyKey) (billingstate.Version, error) {
 	if code, ok := f.take("billingStateAccess", "ResettleCycle"); ok {
 		var zero billingstate.Version
-		return zero, raFaultError(code)
+		return zero, raFaultError("billingStateAccess", code)
 	}
 	return f.inner.ResettleCycle(rc, p0, p1, p2, p3, p4)
 }
@@ -881,7 +896,7 @@ func (f faultBillingStateAccess) ResettleCycle(rc fwra.Context, p0 uuid.UUID, p1
 func (f faultBillingStateAccess) SettleCycle(rc fwra.Context, p0 uuid.UUID, p1 billingstate.Version, p2 string, p3 billingstate.BillingOutcome, p4 fwra.IdempotencyKey) (billingstate.Version, error) {
 	if code, ok := f.take("billingStateAccess", "SettleCycle"); ok {
 		var zero billingstate.Version
-		return zero, raFaultError(code)
+		return zero, raFaultError("billingStateAccess", code)
 	}
 	return f.inner.SettleCycle(rc, p0, p1, p2, p3, p4)
 }
@@ -1016,7 +1031,7 @@ type faultDeliveryManager struct {
 func (f faultDeliveryManager) StartProject(rc fwm.Context, p0 delivery.OwnerScope, p1 string, p2 *string, p3 *delivery.OperatingModel, p4 *delivery.ResearchInput, p5 bool) (delivery.StartProjectResult, error) {
 	if code, ok := f.take("deliveryManager", "StartProject"); ok {
 		var zero delivery.StartProjectResult
-		return zero, faultError(code)
+		return zero, faultError("deliveryManager", code)
 	}
 	return f.inner.StartProject(rc, p0, p1, p2, p3, p4, p5)
 }
@@ -1024,7 +1039,7 @@ func (f faultDeliveryManager) StartProject(rc fwm.Context, p0 delivery.OwnerScop
 func (f faultDeliveryManager) ExecuteNextActivity(rc fwm.Context, p0 delivery.ProjectID, p1 string) (delivery.PumpResult, error) {
 	if code, ok := f.take("deliveryManager", "ExecuteNextActivity"); ok {
 		var zero delivery.PumpResult
-		return zero, faultError(code)
+		return zero, faultError("deliveryManager", code)
 	}
 	return f.inner.ExecuteNextActivity(rc, p0, p1)
 }
@@ -1032,49 +1047,49 @@ func (f faultDeliveryManager) ExecuteNextActivity(rc fwm.Context, p0 delivery.Pr
 func (f faultDeliveryManager) DispatchActivityTask(rc fwm.Context, p0 delivery.ProjectID, p1 delivery.ActivityID, p2 string, p3 *delivery.ReviewFeedback) (delivery.SessionRef, error) {
 	if code, ok := f.take("deliveryManager", "DispatchActivityTask"); ok {
 		var zero delivery.SessionRef
-		return zero, faultError(code)
+		return zero, faultError("deliveryManager", code)
 	}
 	return f.inner.DispatchActivityTask(rc, p0, p1, p2, p3)
 }
 
 func (f faultDeliveryManager) SubmitReviewDecision(rc fwm.Context, p0 delivery.ProjectID, p1 delivery.ActivityID, p2 string, p3 delivery.ReviewDecisionInput, p4 *delivery.ReviewFeedback) error {
 	if code, ok := f.take("deliveryManager", "SubmitReviewDecision"); ok {
-		return faultError(code)
+		return faultError("deliveryManager", code)
 	}
 	return f.inner.SubmitReviewDecision(rc, p0, p1, p2, p3, p4)
 }
 
 func (f faultDeliveryManager) AskQuestions(rc fwm.Context, p0 delivery.ProjectID, p1 delivery.ActivityID, p2 string, p3 string, p4 []delivery.AnchoredComment) error {
 	if code, ok := f.take("deliveryManager", "AskQuestions"); ok {
-		return faultError(code)
+		return faultError("deliveryManager", code)
 	}
 	return f.inner.AskQuestions(rc, p0, p1, p2, p3, p4)
 }
 
 func (f faultDeliveryManager) AcknowledgeStaleBasis(rc fwm.Context, p0 delivery.ProjectID, p1 delivery.ActivityID, p2 string, p3 string) error {
 	if code, ok := f.take("deliveryManager", "AcknowledgeStaleBasis"); ok {
-		return faultError(code)
+		return faultError("deliveryManager", code)
 	}
 	return f.inner.AcknowledgeStaleBasis(rc, p0, p1, p2, p3)
 }
 
 func (f faultDeliveryManager) SetProjectRunState(rc fwm.Context, p0 delivery.ProjectID, p1 delivery.ProjectRunState, p2 string) error {
 	if code, ok := f.take("deliveryManager", "SetProjectRunState"); ok {
-		return faultError(code)
+		return faultError("deliveryManager", code)
 	}
 	return f.inner.SetProjectRunState(rc, p0, p1, p2)
 }
 
 func (f faultDeliveryManager) OverrideActivity(rc fwm.Context, p0 delivery.ProjectID, p1 delivery.ActivityID, p2 delivery.ActivityOverride) error {
 	if code, ok := f.take("deliveryManager", "OverrideActivity"); ok {
-		return faultError(code)
+		return faultError("deliveryManager", code)
 	}
 	return f.inner.OverrideActivity(rc, p0, p1, p2)
 }
 
 func (f faultDeliveryManager) SetProjectExecutionPolicy(rc fwm.Context, p0 delivery.ProjectID, p1 delivery.ExecutionPolicyInput) error {
 	if code, ok := f.take("deliveryManager", "SetProjectExecutionPolicy"); ok {
-		return faultError(code)
+		return faultError("deliveryManager", code)
 	}
 	return f.inner.SetProjectExecutionPolicy(rc, p0, p1)
 }
@@ -1082,7 +1097,7 @@ func (f faultDeliveryManager) SetProjectExecutionPolicy(rc fwm.Context, p0 deliv
 func (f faultDeliveryManager) QueryProjectView(rc fwm.Context, p0 delivery.ProjectViewQuery) (delivery.ProjectView, error) {
 	if code, ok := f.take("deliveryManager", "QueryProjectView"); ok {
 		var zero delivery.ProjectView
-		return zero, faultError(code)
+		return zero, faultError("deliveryManager", code)
 	}
 	return f.inner.QueryProjectView(rc, p0)
 }
@@ -1090,7 +1105,7 @@ func (f faultDeliveryManager) QueryProjectView(rc fwm.Context, p0 delivery.Proje
 func (f faultDeliveryManager) QueryActivityView(rc fwm.Context, p0 delivery.ProjectID, p1 delivery.ActivityID) (delivery.ActivityView, error) {
 	if code, ok := f.take("deliveryManager", "QueryActivityView"); ok {
 		var zero delivery.ActivityView
-		return zero, faultError(code)
+		return zero, faultError("deliveryManager", code)
 	}
 	return f.inner.QueryActivityView(rc, p0, p1)
 }
@@ -1230,7 +1245,7 @@ type faultDesignSessionAccess struct {
 func (f faultDesignSessionAccess) ReadProjectOnBranch(rc fwra.Context, p0 projectstate.ProjectID, p1 string) (projectstate.ProjectEnvelope, error) {
 	if code, ok := f.take("designSessionAccess", "ReadProjectOnBranch"); ok {
 		var zero projectstate.ProjectEnvelope
-		return zero, raFaultError(code)
+		return zero, raFaultError("designSessionAccess", code)
 	}
 	return f.inner.ReadProjectOnBranch(rc, p0, p1)
 }
@@ -1238,7 +1253,7 @@ func (f faultDesignSessionAccess) ReadProjectOnBranch(rc fwra.Context, p0 projec
 func (f faultDesignSessionAccess) ReadStalePlansOnBranch(rc fwra.Context, p0 projectstate.ProjectID, p1 string) (projectstate.StalePlanDigests, error) {
 	if code, ok := f.take("designSessionAccess", "ReadStalePlansOnBranch"); ok {
 		var zero projectstate.StalePlanDigests
-		return zero, raFaultError(code)
+		return zero, raFaultError("designSessionAccess", code)
 	}
 	return f.inner.ReadStalePlansOnBranch(rc, p0, p1)
 }
@@ -1246,7 +1261,7 @@ func (f faultDesignSessionAccess) ReadStalePlansOnBranch(rc fwra.Context, p0 pro
 func (f faultDesignSessionAccess) StageArtifactForReviewOnBranch(rc fwra.Context, p0 projectstate.ProjectID, p1 projectstate.Version, p2 string, p3 projectstate.ModelEnvelope, p4 fwra.IdempotencyKey) (projectstate.Version, error) {
 	if code, ok := f.take("designSessionAccess", "StageArtifactForReviewOnBranch"); ok {
 		var zero projectstate.Version
-		return zero, raFaultError(code)
+		return zero, raFaultError("designSessionAccess", code)
 	}
 	return f.inner.StageArtifactForReviewOnBranch(rc, p0, p1, p2, p3, p4)
 }
@@ -1254,7 +1269,7 @@ func (f faultDesignSessionAccess) StageArtifactForReviewOnBranch(rc fwra.Context
 func (f faultDesignSessionAccess) CommitArtifactWithProvenance(rc fwra.Context, p0 projectstate.ProjectID, p1 projectstate.Version, p2 projectstate.ArtifactKind, p3 string, p4 string) (projectstate.Version, error) {
 	if code, ok := f.take("designSessionAccess", "CommitArtifactWithProvenance"); ok {
 		var zero projectstate.Version
-		return zero, raFaultError(code)
+		return zero, raFaultError("designSessionAccess", code)
 	}
 	return f.inner.CommitArtifactWithProvenance(rc, p0, p1, p2, p3, p4)
 }
@@ -1262,7 +1277,7 @@ func (f faultDesignSessionAccess) CommitArtifactWithProvenance(rc fwra.Context, 
 func (f faultDesignSessionAccess) ReconcileBranchFromMain(rc fwra.Context, p0 projectstate.ProjectID, p1 projectstate.Version, p2 string, p3 []projectstate.ArtifactKind, p4 fwra.IdempotencyKey) (projectstate.Version, error) {
 	if code, ok := f.take("designSessionAccess", "ReconcileBranchFromMain"); ok {
 		var zero projectstate.Version
-		return zero, raFaultError(code)
+		return zero, raFaultError("designSessionAccess", code)
 	}
 	return f.inner.ReconcileBranchFromMain(rc, p0, p1, p2, p3, p4)
 }
@@ -1270,7 +1285,7 @@ func (f faultDesignSessionAccess) ReconcileBranchFromMain(rc fwra.Context, p0 pr
 func (f faultDesignSessionAccess) SeedReviewCommentsOnBranch(rc fwra.Context, p0 projectstate.ProjectID, p1 projectstate.Version, p2 string, p3 projectstate.ArtifactKind, p4 int64, p5 []projectstate.ReviewComment, p6 []projectstate.ReviewReply, p7 fwra.IdempotencyKey) (projectstate.Version, error) {
 	if code, ok := f.take("designSessionAccess", "SeedReviewCommentsOnBranch"); ok {
 		var zero projectstate.Version
-		return zero, raFaultError(code)
+		return zero, raFaultError("designSessionAccess", code)
 	}
 	return f.inner.SeedReviewCommentsOnBranch(rc, p0, p1, p2, p3, p4, p5, p6, p7)
 }
@@ -1342,7 +1357,7 @@ type faultEpisodeAccess struct {
 
 func (f faultEpisodeAccess) AppendEpisode(rc fwra.Context, p0 episode.ProjectID, p1 episode.EpisodeRecord) error {
 	if code, ok := f.take("episodeAccess", "AppendEpisode"); ok {
-		return raFaultError(code)
+		return raFaultError("episodeAccess", code)
 	}
 	return f.inner.AppendEpisode(rc, p0, p1)
 }
@@ -1350,7 +1365,7 @@ func (f faultEpisodeAccess) AppendEpisode(rc fwra.Context, p0 episode.ProjectID,
 func (f faultEpisodeAccess) ListEpisodes(rc fwra.Context, p0 episode.EpisodeQuery) ([]episode.EpisodeRecord, error) {
 	if code, ok := f.take("episodeAccess", "ListEpisodes"); ok {
 		var zero []episode.EpisodeRecord
-		return zero, raFaultError(code)
+		return zero, raFaultError("episodeAccess", code)
 	}
 	return f.inner.ListEpisodes(rc, p0)
 }
@@ -1358,7 +1373,7 @@ func (f faultEpisodeAccess) ListEpisodes(rc fwra.Context, p0 episode.EpisodeQuer
 func (f faultEpisodeAccess) ReadTraceEvents(rc fwra.Context, p0 episode.ProjectID, p1 string) ([]json.RawMessage, error) {
 	if code, ok := f.take("episodeAccess", "ReadTraceEvents"); ok {
 		var zero []json.RawMessage
-		return zero, raFaultError(code)
+		return zero, raFaultError("episodeAccess", code)
 	}
 	return f.inner.ReadTraceEvents(rc, p0, p1)
 }
@@ -1490,7 +1505,7 @@ type faultGitActivityStatusAccess struct {
 func (f faultGitActivityStatusAccess) RecordActivityBranchOpened(rc fwra.Context, p0 projectstate.ProjectID, p1 string, p2 string, p3 string, p4 string, p5 string, p6 bool, p7 projectstate.RepoCredential, p8 fwra.IdempotencyKey) (projectstate.Version, error) {
 	if code, ok := f.take("gitActivityStatusAccess", "RecordActivityBranchOpened"); ok {
 		var zero projectstate.Version
-		return zero, raFaultError(code)
+		return zero, raFaultError("gitActivityStatusAccess", code)
 	}
 	return f.inner.RecordActivityBranchOpened(rc, p0, p1, p2, p3, p4, p5, p6, p7, p8)
 }
@@ -1498,7 +1513,7 @@ func (f faultGitActivityStatusAccess) RecordActivityBranchOpened(rc fwra.Context
 func (f faultGitActivityStatusAccess) RecordActivityCIObserved(rc fwra.Context, p0 projectstate.ProjectID, p1 string, p2 projectstate.CICheckState, p3 projectstate.RepoCredential, p4 fwra.IdempotencyKey) (projectstate.Version, error) {
 	if code, ok := f.take("gitActivityStatusAccess", "RecordActivityCIObserved"); ok {
 		var zero projectstate.Version
-		return zero, raFaultError(code)
+		return zero, raFaultError("gitActivityStatusAccess", code)
 	}
 	return f.inner.RecordActivityCIObserved(rc, p0, p1, p2, p3, p4)
 }
@@ -1639,14 +1654,14 @@ type faultMerchantGatewayAccess struct {
 
 func (f faultMerchantGatewayAccess) ChargeCustomer(rc fwra.Context, p0 uuid.UUID, p1 merchantgateway.Money, p2 string) error {
 	if code, ok := f.take("merchantGatewayAccess", "ChargeCustomer"); ok {
-		return raFaultError(code)
+		return raFaultError("merchantGatewayAccess", code)
 	}
 	return f.inner.ChargeCustomer(rc, p0, p1, p2)
 }
 
 func (f faultMerchantGatewayAccess) ValidateStoredInstrument(rc fwra.Context, p0 uuid.UUID, p1 string) error {
 	if code, ok := f.take("merchantGatewayAccess", "ValidateStoredInstrument"); ok {
-		return raFaultError(code)
+		return raFaultError("merchantGatewayAccess", code)
 	}
 	return f.inner.ValidateStoredInstrument(rc, p0, p1)
 }
@@ -1654,7 +1669,7 @@ func (f faultMerchantGatewayAccess) ValidateStoredInstrument(rc fwra.Context, p0
 func (f faultMerchantGatewayAccess) ReadStoredInstrument(rc fwra.Context, p0 uuid.UUID) (merchantgateway.StoredInstrument, error) {
 	if code, ok := f.take("merchantGatewayAccess", "ReadStoredInstrument"); ok {
 		var zero merchantgateway.StoredInstrument
-		return zero, raFaultError(code)
+		return zero, raFaultError("merchantGatewayAccess", code)
 	}
 	return f.inner.ReadStoredInstrument(rc, p0)
 }
@@ -1725,14 +1740,14 @@ type faultMessageBus struct {
 
 func (f faultMessageBus) DeliverSignal(rc fwra.Context, p0 messagebus.ExecutionID, p1 messagebus.SignalName, p2 messagebus.ExecutionPayload, p3 *messagebus.ExecutionStart) error {
 	if code, ok := f.take("messageBus", "DeliverSignal"); ok {
-		return raFaultError(code)
+		return raFaultError("messageBus", code)
 	}
 	return f.inner.DeliverSignal(rc, p0, p1, p2, p3)
 }
 
 func (f faultMessageBus) RegisterSchedule(rc fwra.Context, p0 messagebus.ScheduleID, p1 messagebus.ScheduleSpec) error {
 	if code, ok := f.take("messageBus", "RegisterSchedule"); ok {
-		return raFaultError(code)
+		return raFaultError("messageBus", code)
 	}
 	return f.inner.RegisterSchedule(rc, p0, p1)
 }
@@ -1740,7 +1755,7 @@ func (f faultMessageBus) RegisterSchedule(rc fwra.Context, p0 messagebus.Schedul
 func (f faultMessageBus) DescribeSchedule(rc fwra.Context, p0 messagebus.ScheduleID) (messagebus.ScheduleDescription, error) {
 	if code, ok := f.take("messageBus", "DescribeSchedule"); ok {
 		var zero messagebus.ScheduleDescription
-		return zero, raFaultError(code)
+		return zero, raFaultError("messageBus", code)
 	}
 	return f.inner.DescribeSchedule(rc, p0)
 }
@@ -1844,7 +1859,7 @@ type faultOperatedRuntimeAccess struct {
 func (f faultOperatedRuntimeAccess) GetApplicationHealth(rc fwra.Context, p0 uuid.UUID) (operatedruntime.RuntimeStatus, error) {
 	if code, ok := f.take("operatedRuntimeAccess", "GetApplicationHealth"); ok {
 		var zero operatedruntime.RuntimeStatus
-		return zero, raFaultError(code)
+		return zero, raFaultError("operatedRuntimeAccess", code)
 	}
 	return f.inner.GetApplicationHealth(rc, p0)
 }
@@ -1852,7 +1867,7 @@ func (f faultOperatedRuntimeAccess) GetApplicationHealth(rc fwra.Context, p0 uui
 func (f faultOperatedRuntimeAccess) GetDeploymentResourceHealth(rc fwra.Context, p0 uuid.UUID, p1 operatedruntime.RuntimeDesiredState) ([]operatedruntime.ModelKeyHealth, error) {
 	if code, ok := f.take("operatedRuntimeAccess", "GetDeploymentResourceHealth"); ok {
 		var zero []operatedruntime.ModelKeyHealth
-		return zero, raFaultError(code)
+		return zero, raFaultError("operatedRuntimeAccess", code)
 	}
 	return f.inner.GetDeploymentResourceHealth(rc, p0, p1)
 }
@@ -1860,14 +1875,14 @@ func (f faultOperatedRuntimeAccess) GetDeploymentResourceHealth(rc fwra.Context,
 func (f faultOperatedRuntimeAccess) GetSloStatus(rc fwra.Context, p0 uuid.UUID) (operatedruntime.SloStatus, error) {
 	if code, ok := f.take("operatedRuntimeAccess", "GetSloStatus"); ok {
 		var zero operatedruntime.SloStatus
-		return zero, raFaultError(code)
+		return zero, raFaultError("operatedRuntimeAccess", code)
 	}
 	return f.inner.GetSloStatus(rc, p0)
 }
 
 func (f faultOperatedRuntimeAccess) PublishDesiredState(rc fwra.Context, p0 uuid.UUID, p1 operatedruntime.RuntimeDesiredState, p2 fwra.IdempotencyKey) error {
 	if code, ok := f.take("operatedRuntimeAccess", "PublishDesiredState"); ok {
-		return raFaultError(code)
+		return raFaultError("operatedRuntimeAccess", code)
 	}
 	return f.inner.PublishDesiredState(rc, p0, p1, p2)
 }
@@ -1875,7 +1890,7 @@ func (f faultOperatedRuntimeAccess) PublishDesiredState(rc fwra.Context, p0 uuid
 func (f faultOperatedRuntimeAccess) ReadComputeAttribution(rc fwra.Context, p0 uuid.UUID, p1 operatedruntime.AttributionWindow) (operatedruntime.ComputeAttribution, error) {
 	if code, ok := f.take("operatedRuntimeAccess", "ReadComputeAttribution"); ok {
 		var zero operatedruntime.ComputeAttribution
-		return zero, raFaultError(code)
+		return zero, raFaultError("operatedRuntimeAccess", code)
 	}
 	return f.inner.ReadComputeAttribution(rc, p0, p1)
 }
@@ -1883,14 +1898,14 @@ func (f faultOperatedRuntimeAccess) ReadComputeAttribution(rc fwra.Context, p0 u
 func (f faultOperatedRuntimeAccess) ReadWorkloadTelemetry(rc fwra.Context, p0 uuid.UUID) (operatedruntime.WorkloadTelemetry, error) {
 	if code, ok := f.take("operatedRuntimeAccess", "ReadWorkloadTelemetry"); ok {
 		var zero operatedruntime.WorkloadTelemetry
-		return zero, raFaultError(code)
+		return zero, raFaultError("operatedRuntimeAccess", code)
 	}
 	return f.inner.ReadWorkloadTelemetry(rc, p0)
 }
 
 func (f faultOperatedRuntimeAccess) Withdraw(rc fwra.Context, p0 uuid.UUID, p1 fwra.IdempotencyKey) error {
 	if code, ok := f.take("operatedRuntimeAccess", "Withdraw"); ok {
-		return raFaultError(code)
+		return raFaultError("operatedRuntimeAccess", code)
 	}
 	return f.inner.Withdraw(rc, p0, p1)
 }
@@ -2000,7 +2015,7 @@ type faultOperatedSystemStateAccess struct {
 func (f faultOperatedSystemStateAccess) RegisterOperatedSystem(rc fwra.Context, p0 uuid.UUID, p1 uuid.UUID, p2 string, p3 string, p4 fwra.IdempotencyKey) (operatedsystemstate.Version, error) {
 	if code, ok := f.take("operatedSystemStateAccess", "RegisterOperatedSystem"); ok {
 		var zero operatedsystemstate.Version
-		return zero, raFaultError(code)
+		return zero, raFaultError("operatedSystemStateAccess", code)
 	}
 	return f.inner.RegisterOperatedSystem(rc, p0, p1, p2, p3, p4)
 }
@@ -2008,7 +2023,7 @@ func (f faultOperatedSystemStateAccess) RegisterOperatedSystem(rc fwra.Context, 
 func (f faultOperatedSystemStateAccess) PublishDesiredState(rc fwra.Context, p0 uuid.UUID, p1 operatedsystemstate.Version, p2 operatedsystemstate.DesiredStateReason, p3 operatedsystemstate.DesiredScale, p4 fwra.IdempotencyKey) (operatedsystemstate.Version, error) {
 	if code, ok := f.take("operatedSystemStateAccess", "PublishDesiredState"); ok {
 		var zero operatedsystemstate.Version
-		return zero, raFaultError(code)
+		return zero, raFaultError("operatedSystemStateAccess", code)
 	}
 	return f.inner.PublishDesiredState(rc, p0, p1, p2, p3, p4)
 }
@@ -2016,7 +2031,7 @@ func (f faultOperatedSystemStateAccess) PublishDesiredState(rc fwra.Context, p0 
 func (f faultOperatedSystemStateAccess) ReadInFlightOperatedApps(rc fwra.Context, p0 operatedsystemstate.InFlightScope) ([]operatedsystemstate.OperatedSystemSummary, error) {
 	if code, ok := f.take("operatedSystemStateAccess", "ReadInFlightOperatedApps"); ok {
 		var zero []operatedsystemstate.OperatedSystemSummary
-		return zero, raFaultError(code)
+		return zero, raFaultError("operatedSystemStateAccess", code)
 	}
 	return f.inner.ReadInFlightOperatedApps(rc, p0)
 }
@@ -2024,7 +2039,7 @@ func (f faultOperatedSystemStateAccess) ReadInFlightOperatedApps(rc fwra.Context
 func (f faultOperatedSystemStateAccess) ReadOperatedSystem(rc fwra.Context, p0 uuid.UUID) (operatedsystemstate.OperatedSystem, error) {
 	if code, ok := f.take("operatedSystemStateAccess", "ReadOperatedSystem"); ok {
 		var zero operatedsystemstate.OperatedSystem
-		return zero, raFaultError(code)
+		return zero, raFaultError("operatedSystemStateAccess", code)
 	}
 	return f.inner.ReadOperatedSystem(rc, p0)
 }
@@ -2032,7 +2047,7 @@ func (f faultOperatedSystemStateAccess) ReadOperatedSystem(rc fwra.Context, p0 u
 func (f faultOperatedSystemStateAccess) RecordDelinquencyAction(rc fwra.Context, p0 uuid.UUID, p1 operatedsystemstate.Version, p2 operatedsystemstate.DelinquencyAction, p3 fwra.IdempotencyKey) (operatedsystemstate.Version, error) {
 	if code, ok := f.take("operatedSystemStateAccess", "RecordDelinquencyAction"); ok {
 		var zero operatedsystemstate.Version
-		return zero, raFaultError(code)
+		return zero, raFaultError("operatedSystemStateAccess", code)
 	}
 	return f.inner.RecordDelinquencyAction(rc, p0, p1, p2, p3)
 }
@@ -2040,7 +2055,7 @@ func (f faultOperatedSystemStateAccess) RecordDelinquencyAction(rc fwra.Context,
 func (f faultOperatedSystemStateAccess) RecordRuntimeStatusChange(rc fwra.Context, p0 uuid.UUID, p1 operatedsystemstate.Version, p2 operatedsystemstate.RuntimeStatus, p3 fwra.IdempotencyKey) (operatedsystemstate.Version, error) {
 	if code, ok := f.take("operatedSystemStateAccess", "RecordRuntimeStatusChange"); ok {
 		var zero operatedsystemstate.Version
-		return zero, raFaultError(code)
+		return zero, raFaultError("operatedSystemStateAccess", code)
 	}
 	return f.inner.RecordRuntimeStatusChange(rc, p0, p1, p2, p3)
 }
@@ -2048,7 +2063,7 @@ func (f faultOperatedSystemStateAccess) RecordRuntimeStatusChange(rc fwra.Contex
 func (f faultOperatedSystemStateAccess) WithdrawSystem(rc fwra.Context, p0 uuid.UUID, p1 operatedsystemstate.Version, p2 fwra.IdempotencyKey) (operatedsystemstate.Version, error) {
 	if code, ok := f.take("operatedSystemStateAccess", "WithdrawSystem"); ok {
 		var zero operatedsystemstate.Version
-		return zero, raFaultError(code)
+		return zero, raFaultError("operatedSystemStateAccess", code)
 	}
 	return f.inner.WithdrawSystem(rc, p0, p1, p2)
 }
@@ -2220,7 +2235,7 @@ type faultOperationsManager struct {
 
 func (f faultOperationsManager) ApplyDelinquencyPolicy(rc fwm.Context, p0 uuid.UUID, p1 operations.DelinquencyContext) error {
 	if code, ok := f.take("operationsManager", "ApplyDelinquencyPolicy"); ok {
-		return faultError(code)
+		return faultError("operationsManager", code)
 	}
 	return f.inner.ApplyDelinquencyPolicy(rc, p0, p1)
 }
@@ -2228,7 +2243,7 @@ func (f faultOperationsManager) ApplyDelinquencyPolicy(rc fwm.Context, p0 uuid.U
 func (f faultOperationsManager) DeployAfterConstruction(rc fwm.Context, p0 uuid.UUID, p1 operations.DesiredStateChange) (operations.DeployResult, error) {
 	if code, ok := f.take("operationsManager", "DeployAfterConstruction"); ok {
 		var zero operations.DeployResult
-		return zero, faultError(code)
+		return zero, faultError("operationsManager", code)
 	}
 	return f.inner.DeployAfterConstruction(rc, p0, p1)
 }
@@ -2236,7 +2251,7 @@ func (f faultOperationsManager) DeployAfterConstruction(rc fwm.Context, p0 uuid.
 func (f faultOperationsManager) QueryCostProjection(rc fwm.Context, p0 uuid.UUID, p1 string, p2 *operations.ScaleWhatIfPoints) (operations.CostProjectionSeam, error) {
 	if code, ok := f.take("operationsManager", "QueryCostProjection"); ok {
 		var zero operations.CostProjectionSeam
-		return zero, faultError(code)
+		return zero, faultError("operationsManager", code)
 	}
 	return f.inner.QueryCostProjection(rc, p0, p1, p2)
 }
@@ -2244,7 +2259,7 @@ func (f faultOperationsManager) QueryCostProjection(rc fwm.Context, p0 uuid.UUID
 func (f faultOperationsManager) QueryDeploymentHealth(rc fwm.Context, p0 uuid.UUID) (operations.DeploymentHealth, error) {
 	if code, ok := f.take("operationsManager", "QueryDeploymentHealth"); ok {
 		var zero operations.DeploymentHealth
-		return zero, faultError(code)
+		return zero, faultError("operationsManager", code)
 	}
 	return f.inner.QueryDeploymentHealth(rc, p0)
 }
@@ -2252,7 +2267,7 @@ func (f faultOperationsManager) QueryDeploymentHealth(rc fwm.Context, p0 uuid.UU
 func (f faultOperationsManager) QueryOperatedSystemView(rc fwm.Context, p0 uuid.UUID, p1 string) (operations.OperatedSystemView, error) {
 	if code, ok := f.take("operationsManager", "QueryOperatedSystemView"); ok {
 		var zero operations.OperatedSystemView
-		return zero, faultError(code)
+		return zero, faultError("operationsManager", code)
 	}
 	return f.inner.QueryOperatedSystemView(rc, p0, p1)
 }
@@ -2260,7 +2275,7 @@ func (f faultOperationsManager) QueryOperatedSystemView(rc fwm.Context, p0 uuid.
 func (f faultOperationsManager) ReconcileOperatedState(rc fwm.Context, p0 string, p1 *operations.ReconcileScope) (operations.ReconcileResult, error) {
 	if code, ok := f.take("operationsManager", "ReconcileOperatedState"); ok {
 		var zero operations.ReconcileResult
-		return zero, faultError(code)
+		return zero, faultError("operationsManager", code)
 	}
 	return f.inner.ReconcileOperatedState(rc, p0, p1)
 }
@@ -2268,7 +2283,7 @@ func (f faultOperationsManager) ReconcileOperatedState(rc fwm.Context, p0 string
 func (f faultOperationsManager) RegisterOperatedApp(rc fwm.Context, p0 uuid.UUID, p1 uuid.UUID, p2 string, p3 string) (operations.Version, error) {
 	if code, ok := f.take("operationsManager", "RegisterOperatedApp"); ok {
 		var zero operations.Version
-		return zero, faultError(code)
+		return zero, faultError("operationsManager", code)
 	}
 	return f.inner.RegisterOperatedApp(rc, p0, p1, p2, p3)
 }
@@ -2276,7 +2291,7 @@ func (f faultOperationsManager) RegisterOperatedApp(rc fwm.Context, p0 uuid.UUID
 func (f faultOperationsManager) WithdrawSystem(rc fwm.Context, p0 uuid.UUID, p1 string, p2 operations.WithdrawReason) (operations.WithdrawResult, error) {
 	if code, ok := f.take("operationsManager", "WithdrawSystem"); ok {
 		var zero operations.WithdrawResult
-		return zero, faultError(code)
+		return zero, faultError("operationsManager", code)
 	}
 	return f.inner.WithdrawSystem(rc, p0, p1, p2)
 }
@@ -2430,7 +2445,7 @@ type faultProjectStateAccess struct {
 func (f faultProjectStateAccess) AcknowledgeStaleBasis(rc fwra.Context, p0 projectstate.ProjectID, p1 projectstate.Version, p2 projectstate.ArtifactKind, p3 string, p4 fwra.IdempotencyKey) (projectstate.Version, error) {
 	if code, ok := f.take("projectStateAccess", "AcknowledgeStaleBasis"); ok {
 		var zero projectstate.Version
-		return zero, raFaultError(code)
+		return zero, raFaultError("projectStateAccess", code)
 	}
 	return f.inner.AcknowledgeStaleBasis(rc, p0, p1, p2, p3, p4)
 }
@@ -2438,7 +2453,7 @@ func (f faultProjectStateAccess) AcknowledgeStaleBasis(rc fwra.Context, p0 proje
 func (f faultProjectStateAccess) AdvancePhase(rc fwra.Context, p0 projectstate.ProjectID, p1 projectstate.Version) (projectstate.Version, error) {
 	if code, ok := f.take("projectStateAccess", "AdvancePhase"); ok {
 		var zero projectstate.Version
-		return zero, raFaultError(code)
+		return zero, raFaultError("projectStateAccess", code)
 	}
 	return f.inner.AdvancePhase(rc, p0, p1)
 }
@@ -2446,7 +2461,7 @@ func (f faultProjectStateAccess) AdvancePhase(rc fwra.Context, p0 projectstate.P
 func (f faultProjectStateAccess) CreateProject(rc fwra.Context, p0 projectstate.ProjectID, p1 projectstate.OwnerScope, p2 string) (projectstate.Version, error) {
 	if code, ok := f.take("projectStateAccess", "CreateProject"); ok {
 		var zero projectstate.Version
-		return zero, raFaultError(code)
+		return zero, raFaultError("projectStateAccess", code)
 	}
 	return f.inner.CreateProject(rc, p0, p1, p2)
 }
@@ -2454,7 +2469,7 @@ func (f faultProjectStateAccess) CreateProject(rc fwra.Context, p0 projectstate.
 func (f faultProjectStateAccess) ListProjects(rc fwra.Context, p0 projectstate.OwnerScope) ([]projectstate.ProjectSummary, error) {
 	if code, ok := f.take("projectStateAccess", "ListProjects"); ok {
 		var zero []projectstate.ProjectSummary
-		return zero, raFaultError(code)
+		return zero, raFaultError("projectStateAccess", code)
 	}
 	return f.inner.ListProjects(rc, p0)
 }
@@ -2462,7 +2477,7 @@ func (f faultProjectStateAccess) ListProjects(rc fwra.Context, p0 projectstate.O
 func (f faultProjectStateAccess) ReadProject(rc fwra.Context, p0 projectstate.ProjectID) (projectstate.Project, error) {
 	if code, ok := f.take("projectStateAccess", "ReadProject"); ok {
 		var zero projectstate.Project
-		return zero, raFaultError(code)
+		return zero, raFaultError("projectStateAccess", code)
 	}
 	return f.inner.ReadProject(rc, p0)
 }
@@ -2470,7 +2485,7 @@ func (f faultProjectStateAccess) ReadProject(rc fwra.Context, p0 projectstate.Pr
 func (f faultProjectStateAccess) ReadProjectVersion(rc fwra.Context, p0 projectstate.ProjectID) (projectstate.Version, error) {
 	if code, ok := f.take("projectStateAccess", "ReadProjectVersion"); ok {
 		var zero projectstate.Version
-		return zero, raFaultError(code)
+		return zero, raFaultError("projectStateAccess", code)
 	}
 	return f.inner.ReadProjectVersion(rc, p0)
 }
@@ -2478,7 +2493,7 @@ func (f faultProjectStateAccess) ReadProjectVersion(rc fwra.Context, p0 projects
 func (f faultProjectStateAccess) RecordOperatorPaused(rc fwra.Context, p0 projectstate.ProjectID, p1 projectstate.Version, p2 string, p3 fwra.IdempotencyKey) (projectstate.Version, error) {
 	if code, ok := f.take("projectStateAccess", "RecordOperatorPaused"); ok {
 		var zero projectstate.Version
-		return zero, raFaultError(code)
+		return zero, raFaultError("projectStateAccess", code)
 	}
 	return f.inner.RecordOperatorPaused(rc, p0, p1, p2, p3)
 }
@@ -2486,7 +2501,7 @@ func (f faultProjectStateAccess) RecordOperatorPaused(rc fwra.Context, p0 projec
 func (f faultProjectStateAccess) RecordOperatorResumed(rc fwra.Context, p0 projectstate.ProjectID, p1 projectstate.Version, p2 fwra.IdempotencyKey) (projectstate.Version, error) {
 	if code, ok := f.take("projectStateAccess", "RecordOperatorResumed"); ok {
 		var zero projectstate.Version
-		return zero, raFaultError(code)
+		return zero, raFaultError("projectStateAccess", code)
 	}
 	return f.inner.RecordOperatorResumed(rc, p0, p1, p2)
 }
@@ -2494,7 +2509,7 @@ func (f faultProjectStateAccess) RecordOperatorResumed(rc fwra.Context, p0 proje
 func (f faultProjectStateAccess) RecordReviewPolicy(rc fwra.Context, p0 projectstate.ProjectID, p1 projectstate.Version, p2 projectstate.ReviewPolicy, p3 fwra.IdempotencyKey) (projectstate.Version, error) {
 	if code, ok := f.take("projectStateAccess", "RecordReviewPolicy"); ok {
 		var zero projectstate.Version
-		return zero, raFaultError(code)
+		return zero, raFaultError("projectStateAccess", code)
 	}
 	return f.inner.RecordReviewPolicy(rc, p0, p1, p2, p3)
 }
@@ -2502,7 +2517,7 @@ func (f faultProjectStateAccess) RecordReviewPolicy(rc fwra.Context, p0 projects
 func (f faultProjectStateAccess) RecordSdpReviewOutcome(rc fwra.Context, p0 projectstate.ProjectID, p1 projectstate.Version, p2 projectstate.ArtifactReviewStatus, p3 string, p4 fwra.IdempotencyKey) (projectstate.Version, error) {
 	if code, ok := f.take("projectStateAccess", "RecordSdpReviewOutcome"); ok {
 		var zero projectstate.Version
-		return zero, raFaultError(code)
+		return zero, raFaultError("projectStateAccess", code)
 	}
 	return f.inner.RecordSdpReviewOutcome(rc, p0, p1, p2, p3, p4)
 }
@@ -2510,7 +2525,7 @@ func (f faultProjectStateAccess) RecordSdpReviewOutcome(rc fwra.Context, p0 proj
 func (f faultProjectStateAccess) RecordTrackingPoint(rc fwra.Context, p0 projectstate.ProjectID, p1 projectstate.Version, p2 projectstate.EvPoint, p3 fwra.IdempotencyKey) (projectstate.Version, error) {
 	if code, ok := f.take("projectStateAccess", "RecordTrackingPoint"); ok {
 		var zero projectstate.Version
-		return zero, raFaultError(code)
+		return zero, raFaultError("projectStateAccess", code)
 	}
 	return f.inner.RecordTrackingPoint(rc, p0, p1, p2, p3)
 }
@@ -2518,7 +2533,7 @@ func (f faultProjectStateAccess) RecordTrackingPoint(rc fwra.Context, p0 project
 func (f faultProjectStateAccess) SetOperatingModel(rc fwra.Context, p0 projectstate.ProjectID, p1 projectstate.Version, p2 projectstate.OperatingModel) (projectstate.Version, error) {
 	if code, ok := f.take("projectStateAccess", "SetOperatingModel"); ok {
 		var zero projectstate.Version
-		return zero, raFaultError(code)
+		return zero, raFaultError("projectStateAccess", code)
 	}
 	return f.inner.SetOperatingModel(rc, p0, p1, p2)
 }
@@ -2526,7 +2541,7 @@ func (f faultProjectStateAccess) SetOperatingModel(rc fwra.Context, p0 projectst
 func (f faultProjectStateAccess) SetResearchInput(rc fwra.Context, p0 projectstate.ProjectID, p1 projectstate.Version, p2 projectstate.ResearchInput) (projectstate.Version, error) {
 	if code, ok := f.take("projectStateAccess", "SetResearchInput"); ok {
 		var zero projectstate.Version
-		return zero, raFaultError(code)
+		return zero, raFaultError("projectStateAccess", code)
 	}
 	return f.inner.SetResearchInput(rc, p0, p1, p2)
 }
@@ -2729,7 +2744,7 @@ type faultSourceControlAccess struct {
 func (f faultSourceControlAccess) AdoptProjectRepo(rc fwra.Context, p0 sourcecontrol.RepoAdoptionSpec) (sourcecontrol.RepoRef, error) {
 	if code, ok := f.take("sourceControlAccess", "AdoptProjectRepo"); ok {
 		var zero sourcecontrol.RepoRef
-		return zero, raFaultError(code)
+		return zero, raFaultError("sourceControlAccess", code)
 	}
 	return f.inner.AdoptProjectRepo(rc, p0)
 }
@@ -2737,7 +2752,7 @@ func (f faultSourceControlAccess) AdoptProjectRepo(rc fwra.Context, p0 sourcecon
 func (f faultSourceControlAccess) CommitManagedFiles(rc fwra.Context, p0 sourcecontrol.RepoRef, p1 []sourcecontrol.ManagedFile, p2 sourcecontrol.RepoCredential) (sourcecontrol.CommitRef, error) {
 	if code, ok := f.take("sourceControlAccess", "CommitManagedFiles"); ok {
 		var zero sourcecontrol.CommitRef
-		return zero, raFaultError(code)
+		return zero, raFaultError("sourceControlAccess", code)
 	}
 	return f.inner.CommitManagedFiles(rc, p0, p1, p2)
 }
@@ -2745,7 +2760,7 @@ func (f faultSourceControlAccess) CommitManagedFiles(rc fwra.Context, p0 sourcec
 func (f faultSourceControlAccess) GetInstallationToken(rc fwra.Context, p0 sourcecontrol.RepoRef) (sourcecontrol.RepoCredential, error) {
 	if code, ok := f.take("sourceControlAccess", "GetInstallationToken"); ok {
 		var zero sourcecontrol.RepoCredential
-		return zero, raFaultError(code)
+		return zero, raFaultError("sourceControlAccess", code)
 	}
 	return f.inner.GetInstallationToken(rc, p0)
 }
@@ -2753,7 +2768,7 @@ func (f faultSourceControlAccess) GetInstallationToken(rc fwra.Context, p0 sourc
 func (f faultSourceControlAccess) GetPullRequestStatus(rc fwra.Context, p0 sourcecontrol.RepoRef, p1 sourcecontrol.PullRequestRef, p2 sourcecontrol.RepoCredential) (sourcecontrol.PullRequestStatus, error) {
 	if code, ok := f.take("sourceControlAccess", "GetPullRequestStatus"); ok {
 		var zero sourcecontrol.PullRequestStatus
-		return zero, raFaultError(code)
+		return zero, raFaultError("sourceControlAccess", code)
 	}
 	return f.inner.GetPullRequestStatus(rc, p0, p1, p2)
 }
@@ -2761,7 +2776,7 @@ func (f faultSourceControlAccess) GetPullRequestStatus(rc fwra.Context, p0 sourc
 func (f faultSourceControlAccess) MergePullRequest(rc fwra.Context, p0 sourcecontrol.RepoRef, p1 sourcecontrol.PullRequestRef, p2 sourcecontrol.RepoCredential) (sourcecontrol.MergeResult, error) {
 	if code, ok := f.take("sourceControlAccess", "MergePullRequest"); ok {
 		var zero sourcecontrol.MergeResult
-		return zero, raFaultError(code)
+		return zero, raFaultError("sourceControlAccess", code)
 	}
 	return f.inner.MergePullRequest(rc, p0, p1, p2)
 }
@@ -2769,7 +2784,7 @@ func (f faultSourceControlAccess) MergePullRequest(rc fwra.Context, p0 sourcecon
 func (f faultSourceControlAccess) OpenBranch(rc fwra.Context, p0 sourcecontrol.RepoRef, p1 sourcecontrol.BranchName, p2 sourcecontrol.RepoCredential) (sourcecontrol.BranchRef, error) {
 	if code, ok := f.take("sourceControlAccess", "OpenBranch"); ok {
 		var zero sourcecontrol.BranchRef
-		return zero, raFaultError(code)
+		return zero, raFaultError("sourceControlAccess", code)
 	}
 	return f.inner.OpenBranch(rc, p0, p1, p2)
 }
@@ -2777,14 +2792,14 @@ func (f faultSourceControlAccess) OpenBranch(rc fwra.Context, p0 sourcecontrol.R
 func (f faultSourceControlAccess) OpenPullRequest(rc fwra.Context, p0 sourcecontrol.RepoRef, p1 sourcecontrol.PullRequestSpec, p2 sourcecontrol.RepoCredential) (sourcecontrol.PullRequestRef, error) {
 	if code, ok := f.take("sourceControlAccess", "OpenPullRequest"); ok {
 		var zero sourcecontrol.PullRequestRef
-		return zero, raFaultError(code)
+		return zero, raFaultError("sourceControlAccess", code)
 	}
 	return f.inner.OpenPullRequest(rc, p0, p1, p2)
 }
 
 func (f faultSourceControlAccess) PostReview(rc fwra.Context, p0 sourcecontrol.RepoRef, p1 sourcecontrol.PullRequestRef, p2 sourcecontrol.ReviewSubmission, p3 sourcecontrol.RepoCredential) error {
 	if code, ok := f.take("sourceControlAccess", "PostReview"); ok {
-		return raFaultError(code)
+		return raFaultError("sourceControlAccess", code)
 	}
 	return f.inner.PostReview(rc, p0, p1, p2, p3)
 }
@@ -2792,7 +2807,7 @@ func (f faultSourceControlAccess) PostReview(rc fwra.Context, p0 sourcecontrol.R
 func (f faultSourceControlAccess) SyncManagedScaffold(rc fwra.Context, p0 sourcecontrol.RepoRef, p1 sourcecontrol.RepoCredential) (bool, error) {
 	if code, ok := f.take("sourceControlAccess", "SyncManagedScaffold"); ok {
 		var zero bool
-		return zero, raFaultError(code)
+		return zero, raFaultError("sourceControlAccess", code)
 	}
 	return f.inner.SyncManagedScaffold(rc, p0, p1)
 }
@@ -2800,7 +2815,7 @@ func (f faultSourceControlAccess) SyncManagedScaffold(rc fwra.Context, p0 source
 func (f faultSourceControlAccess) ReadManagedFile(rc fwra.Context, p0 sourcecontrol.RepoRef, p1 string, p2 sourcecontrol.RepoCredential) (sourcecontrol.ManagedFileRead, error) {
 	if code, ok := f.take("sourceControlAccess", "ReadManagedFile"); ok {
 		var zero sourcecontrol.ManagedFileRead
-		return zero, raFaultError(code)
+		return zero, raFaultError("sourceControlAccess", code)
 	}
 	return f.inner.ReadManagedFile(rc, p0, p1, p2)
 }
@@ -2808,7 +2823,7 @@ func (f faultSourceControlAccess) ReadManagedFile(rc fwra.Context, p0 sourcecont
 func (f faultSourceControlAccess) ProjectRepo(rc fwra.Context, p0 sourcecontrol.ProjectID) (sourcecontrol.ProjectRepoInfo, error) {
 	if code, ok := f.take("sourceControlAccess", "ProjectRepo"); ok {
 		var zero sourcecontrol.ProjectRepoInfo
-		return zero, raFaultError(code)
+		return zero, raFaultError("sourceControlAccess", code)
 	}
 	return f.inner.ProjectRepo(rc, p0)
 }
@@ -2878,7 +2893,7 @@ type faultUsageAccess struct {
 func (f faultUsageAccess) ReadRange(rc fwra.Context, p0 usage.UsageRangeQuery) ([]usage.UsageEvent, error) {
 	if code, ok := f.take("usageAccess", "ReadRange"); ok {
 		var zero []usage.UsageEvent
-		return zero, raFaultError(code)
+		return zero, raFaultError("usageAccess", code)
 	}
 	return f.inner.ReadRange(rc, p0)
 }
@@ -2886,7 +2901,7 @@ func (f faultUsageAccess) ReadRange(rc fwra.Context, p0 usage.UsageRangeQuery) (
 func (f faultUsageAccess) RecordComputeUsage(rc fwra.Context, p0 []usage.UsageEvent) ([]usage.EntryRef, error) {
 	if code, ok := f.take("usageAccess", "RecordComputeUsage"); ok {
 		var zero []usage.EntryRef
-		return zero, raFaultError(code)
+		return zero, raFaultError("usageAccess", code)
 	}
 	return f.inner.RecordComputeUsage(rc, p0)
 }

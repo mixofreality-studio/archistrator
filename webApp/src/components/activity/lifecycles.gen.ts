@@ -283,7 +283,7 @@ export const LIFECYCLES: readonly LifecycleDef[] = [
         label: 'Test Plan',
         weight: 10,
         gate: 'stpReview',
-        exitCriterion: 'Every projected scenario is bound and the TP-* rules pass',
+        exitCriterion: 'Every form hole is filled and checkTestPlan reports nothing',
       },
       {
         id: 'construction',
@@ -427,7 +427,7 @@ export const LIFECYCLES: readonly LifecycleDef[] = [
         label: 'Flows',
         weight: 10,
         gate: 'stpReview',
-        exitCriterion: 'Every projected scenario is bound and the TP-* rules pass',
+        exitCriterion: 'Every form hole is filled and checkTestPlan reports nothing',
       },
       {
         id: 'construction',
@@ -795,8 +795,7 @@ export const LIFECYCLES: readonly LifecycleDef[] = [
         label: 'Acceptance Test Plan',
         weight: 100,
         gate: 'stpReview',
-        exitCriterion:
-          'Every residual use-case scenario is bound and the ATP-* and TP-* rules pass',
+        exitCriterion: 'Every acceptance form hole is filled and checkTestPlan reports nothing',
       },
     ],
     tasks: [
@@ -1101,7 +1100,7 @@ export const LIFECYCLES: readonly LifecycleDef[] = [
         label: 'Test Plan',
         weight: 30,
         gate: 'stpReview',
-        exitCriterion: 'Every projected scenario is bound and the TP-* rules pass',
+        exitCriterion: 'Every form hole is filled and checkTestPlan reports nothing',
       },
       {
         id: 'integration',
