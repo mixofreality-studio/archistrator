@@ -67,15 +67,25 @@ var faultKinds = map[string]fwm.Kind{
 	"infrastructure":      fwm.Infrastructure,
 }
 
-// faultError is the error an operation told to fail with code answers with; its detail names the
-// code, so the refusal a client sees says the failure was arranged.
-func faultError(code string) error {
-	kind, ok := faultKinds[code]
+// faultError is the error an operation of component told to fail with code answers with: the kind
+// the component's contract maps the code to (its errorKinds), else the kind the code names, so the
+// failure reaches a caller as the component's own would. Its detail names the code, so the refusal a
+// client sees says the failure was arranged.
+func faultError(component, code string) error {
+	name := code
+	if mapped, ok := contractErrorKinds[component][code]; ok {
+		name = mapped
+	}
+	kind, ok := faultKinds[name]
 	if !ok {
 		kind = fwm.Infrastructure
 	}
 	return fwm.New(kind, "scenario fault: "+code)
 }
+
+// contractErrorKinds is the platform error kind each code of a contract's error model reaches the
+// wire as, by contract key.
+var contractErrorKinds = map[string]map[string]string{}
 
 // faultBillingManager wraps a BillingManager, failing the operations the scenario host was told to.
 type faultBillingManager struct {
@@ -86,7 +96,7 @@ type faultBillingManager struct {
 func (f faultBillingManager) CloseBillingCycle(rc fwm.Context, p0 uuid.UUID, p1 string) (managerbilling.CloseCycleResult, error) {
 	if code, ok := f.take("billingManager", "CloseBillingCycle"); ok {
 		var zero managerbilling.CloseCycleResult
-		return zero, faultError(code)
+		return zero, faultError("billingManager", code)
 	}
 	return f.inner.CloseBillingCycle(rc, p0, p1)
 }
@@ -94,7 +104,7 @@ func (f faultBillingManager) CloseBillingCycle(rc fwm.Context, p0 uuid.UUID, p1 
 func (f faultBillingManager) GetBillingCycle(rc fwm.Context, p0 uuid.UUID, p1 string) (managerbilling.BillingCycleView, error) {
 	if code, ok := f.take("billingManager", "GetBillingCycle"); ok {
 		var zero managerbilling.BillingCycleView
-		return zero, faultError(code)
+		return zero, faultError("billingManager", code)
 	}
 	return f.inner.GetBillingCycle(rc, p0, p1)
 }
@@ -102,7 +112,7 @@ func (f faultBillingManager) GetBillingCycle(rc fwm.Context, p0 uuid.UUID, p1 st
 func (f faultBillingManager) OnboardPaymentIntegration(rc fwm.Context, p0 uuid.UUID) (managerbilling.BillingRef, error) {
 	if code, ok := f.take("billingManager", "OnboardPaymentIntegration"); ok {
 		var zero managerbilling.BillingRef
-		return zero, faultError(code)
+		return zero, faultError("billingManager", code)
 	}
 	return f.inner.OnboardPaymentIntegration(rc, p0)
 }
@@ -110,7 +120,7 @@ func (f faultBillingManager) OnboardPaymentIntegration(rc fwm.Context, p0 uuid.U
 func (f faultBillingManager) RegisterCustomer(rc fwm.Context, p0 uuid.UUID, p1 string) (managerbilling.BillingRef, error) {
 	if code, ok := f.take("billingManager", "RegisterCustomer"); ok {
 		var zero managerbilling.BillingRef
-		return zero, faultError(code)
+		return zero, faultError("billingManager", code)
 	}
 	return f.inner.RegisterCustomer(rc, p0, p1)
 }
@@ -118,7 +128,7 @@ func (f faultBillingManager) RegisterCustomer(rc fwm.Context, p0 uuid.UUID, p1 s
 func (f faultBillingManager) RunShortfallSweep(rc fwm.Context, p0 string) (managerbilling.ShortfallSweepResult, error) {
 	if code, ok := f.take("billingManager", "RunShortfallSweep"); ok {
 		var zero managerbilling.ShortfallSweepResult
-		return zero, faultError(code)
+		return zero, faultError("billingManager", code)
 	}
 	return f.inner.RunShortfallSweep(rc, p0)
 }
@@ -132,7 +142,7 @@ type faultDeliveryManager struct {
 func (f faultDeliveryManager) StartProject(rc fwm.Context, p0 delivery.OwnerScope, p1 string, p2 *string, p3 *delivery.OperatingModel, p4 *delivery.ResearchInput, p5 bool) (delivery.StartProjectResult, error) {
 	if code, ok := f.take("deliveryManager", "StartProject"); ok {
 		var zero delivery.StartProjectResult
-		return zero, faultError(code)
+		return zero, faultError("deliveryManager", code)
 	}
 	return f.inner.StartProject(rc, p0, p1, p2, p3, p4, p5)
 }
@@ -140,7 +150,7 @@ func (f faultDeliveryManager) StartProject(rc fwm.Context, p0 delivery.OwnerScop
 func (f faultDeliveryManager) ExecuteNextActivity(rc fwm.Context, p0 delivery.ProjectID, p1 string) (delivery.PumpResult, error) {
 	if code, ok := f.take("deliveryManager", "ExecuteNextActivity"); ok {
 		var zero delivery.PumpResult
-		return zero, faultError(code)
+		return zero, faultError("deliveryManager", code)
 	}
 	return f.inner.ExecuteNextActivity(rc, p0, p1)
 }
@@ -148,49 +158,49 @@ func (f faultDeliveryManager) ExecuteNextActivity(rc fwm.Context, p0 delivery.Pr
 func (f faultDeliveryManager) DispatchActivityTask(rc fwm.Context, p0 delivery.ProjectID, p1 delivery.ActivityID, p2 string, p3 *delivery.ReviewFeedback) (delivery.SessionRef, error) {
 	if code, ok := f.take("deliveryManager", "DispatchActivityTask"); ok {
 		var zero delivery.SessionRef
-		return zero, faultError(code)
+		return zero, faultError("deliveryManager", code)
 	}
 	return f.inner.DispatchActivityTask(rc, p0, p1, p2, p3)
 }
 
 func (f faultDeliveryManager) SubmitReviewDecision(rc fwm.Context, p0 delivery.ProjectID, p1 delivery.ActivityID, p2 string, p3 delivery.ReviewDecisionInput, p4 *delivery.ReviewFeedback) error {
 	if code, ok := f.take("deliveryManager", "SubmitReviewDecision"); ok {
-		return faultError(code)
+		return faultError("deliveryManager", code)
 	}
 	return f.inner.SubmitReviewDecision(rc, p0, p1, p2, p3, p4)
 }
 
 func (f faultDeliveryManager) AskQuestions(rc fwm.Context, p0 delivery.ProjectID, p1 delivery.ActivityID, p2 string, p3 string, p4 []delivery.AnchoredComment) error {
 	if code, ok := f.take("deliveryManager", "AskQuestions"); ok {
-		return faultError(code)
+		return faultError("deliveryManager", code)
 	}
 	return f.inner.AskQuestions(rc, p0, p1, p2, p3, p4)
 }
 
 func (f faultDeliveryManager) AcknowledgeStaleBasis(rc fwm.Context, p0 delivery.ProjectID, p1 delivery.ActivityID, p2 string, p3 string) error {
 	if code, ok := f.take("deliveryManager", "AcknowledgeStaleBasis"); ok {
-		return faultError(code)
+		return faultError("deliveryManager", code)
 	}
 	return f.inner.AcknowledgeStaleBasis(rc, p0, p1, p2, p3)
 }
 
 func (f faultDeliveryManager) SetProjectRunState(rc fwm.Context, p0 delivery.ProjectID, p1 delivery.ProjectRunState, p2 string) error {
 	if code, ok := f.take("deliveryManager", "SetProjectRunState"); ok {
-		return faultError(code)
+		return faultError("deliveryManager", code)
 	}
 	return f.inner.SetProjectRunState(rc, p0, p1, p2)
 }
 
 func (f faultDeliveryManager) OverrideActivity(rc fwm.Context, p0 delivery.ProjectID, p1 delivery.ActivityID, p2 delivery.ActivityOverride) error {
 	if code, ok := f.take("deliveryManager", "OverrideActivity"); ok {
-		return faultError(code)
+		return faultError("deliveryManager", code)
 	}
 	return f.inner.OverrideActivity(rc, p0, p1, p2)
 }
 
 func (f faultDeliveryManager) SetProjectExecutionPolicy(rc fwm.Context, p0 delivery.ProjectID, p1 delivery.ExecutionPolicyInput) error {
 	if code, ok := f.take("deliveryManager", "SetProjectExecutionPolicy"); ok {
-		return faultError(code)
+		return faultError("deliveryManager", code)
 	}
 	return f.inner.SetProjectExecutionPolicy(rc, p0, p1)
 }
@@ -198,7 +208,7 @@ func (f faultDeliveryManager) SetProjectExecutionPolicy(rc fwm.Context, p0 deliv
 func (f faultDeliveryManager) QueryProjectView(rc fwm.Context, p0 delivery.ProjectViewQuery) (delivery.ProjectView, error) {
 	if code, ok := f.take("deliveryManager", "QueryProjectView"); ok {
 		var zero delivery.ProjectView
-		return zero, faultError(code)
+		return zero, faultError("deliveryManager", code)
 	}
 	return f.inner.QueryProjectView(rc, p0)
 }
@@ -206,7 +216,7 @@ func (f faultDeliveryManager) QueryProjectView(rc fwm.Context, p0 delivery.Proje
 func (f faultDeliveryManager) QueryActivityView(rc fwm.Context, p0 delivery.ProjectID, p1 delivery.ActivityID) (delivery.ActivityView, error) {
 	if code, ok := f.take("deliveryManager", "QueryActivityView"); ok {
 		var zero delivery.ActivityView
-		return zero, faultError(code)
+		return zero, faultError("deliveryManager", code)
 	}
 	return f.inner.QueryActivityView(rc, p0, p1)
 }
@@ -219,7 +229,7 @@ type faultOperationsManager struct {
 
 func (f faultOperationsManager) ApplyDelinquencyPolicy(rc fwm.Context, p0 uuid.UUID, p1 operations.DelinquencyContext) error {
 	if code, ok := f.take("operationsManager", "ApplyDelinquencyPolicy"); ok {
-		return faultError(code)
+		return faultError("operationsManager", code)
 	}
 	return f.inner.ApplyDelinquencyPolicy(rc, p0, p1)
 }
@@ -227,7 +237,7 @@ func (f faultOperationsManager) ApplyDelinquencyPolicy(rc fwm.Context, p0 uuid.U
 func (f faultOperationsManager) DeployAfterConstruction(rc fwm.Context, p0 uuid.UUID, p1 operations.DesiredStateChange) (operations.DeployResult, error) {
 	if code, ok := f.take("operationsManager", "DeployAfterConstruction"); ok {
 		var zero operations.DeployResult
-		return zero, faultError(code)
+		return zero, faultError("operationsManager", code)
 	}
 	return f.inner.DeployAfterConstruction(rc, p0, p1)
 }
@@ -235,7 +245,7 @@ func (f faultOperationsManager) DeployAfterConstruction(rc fwm.Context, p0 uuid.
 func (f faultOperationsManager) QueryCostProjection(rc fwm.Context, p0 uuid.UUID, p1 string, p2 *operations.ScaleWhatIfPoints) (operations.CostProjectionSeam, error) {
 	if code, ok := f.take("operationsManager", "QueryCostProjection"); ok {
 		var zero operations.CostProjectionSeam
-		return zero, faultError(code)
+		return zero, faultError("operationsManager", code)
 	}
 	return f.inner.QueryCostProjection(rc, p0, p1, p2)
 }
@@ -243,7 +253,7 @@ func (f faultOperationsManager) QueryCostProjection(rc fwm.Context, p0 uuid.UUID
 func (f faultOperationsManager) QueryDeploymentHealth(rc fwm.Context, p0 uuid.UUID) (operations.DeploymentHealth, error) {
 	if code, ok := f.take("operationsManager", "QueryDeploymentHealth"); ok {
 		var zero operations.DeploymentHealth
-		return zero, faultError(code)
+		return zero, faultError("operationsManager", code)
 	}
 	return f.inner.QueryDeploymentHealth(rc, p0)
 }
@@ -251,7 +261,7 @@ func (f faultOperationsManager) QueryDeploymentHealth(rc fwm.Context, p0 uuid.UU
 func (f faultOperationsManager) QueryOperatedSystemView(rc fwm.Context, p0 uuid.UUID, p1 string) (operations.OperatedSystemView, error) {
 	if code, ok := f.take("operationsManager", "QueryOperatedSystemView"); ok {
 		var zero operations.OperatedSystemView
-		return zero, faultError(code)
+		return zero, faultError("operationsManager", code)
 	}
 	return f.inner.QueryOperatedSystemView(rc, p0, p1)
 }
@@ -259,7 +269,7 @@ func (f faultOperationsManager) QueryOperatedSystemView(rc fwm.Context, p0 uuid.
 func (f faultOperationsManager) ReconcileOperatedState(rc fwm.Context, p0 string, p1 *operations.ReconcileScope) (operations.ReconcileResult, error) {
 	if code, ok := f.take("operationsManager", "ReconcileOperatedState"); ok {
 		var zero operations.ReconcileResult
-		return zero, faultError(code)
+		return zero, faultError("operationsManager", code)
 	}
 	return f.inner.ReconcileOperatedState(rc, p0, p1)
 }
@@ -267,7 +277,7 @@ func (f faultOperationsManager) ReconcileOperatedState(rc fwm.Context, p0 string
 func (f faultOperationsManager) RegisterOperatedApp(rc fwm.Context, p0 uuid.UUID, p1 uuid.UUID, p2 string, p3 string) (operations.Version, error) {
 	if code, ok := f.take("operationsManager", "RegisterOperatedApp"); ok {
 		var zero operations.Version
-		return zero, faultError(code)
+		return zero, faultError("operationsManager", code)
 	}
 	return f.inner.RegisterOperatedApp(rc, p0, p1, p2, p3)
 }
@@ -275,7 +285,7 @@ func (f faultOperationsManager) RegisterOperatedApp(rc fwm.Context, p0 uuid.UUID
 func (f faultOperationsManager) WithdrawSystem(rc fwm.Context, p0 uuid.UUID, p1 string, p2 operations.WithdrawReason) (operations.WithdrawResult, error) {
 	if code, ok := f.take("operationsManager", "WithdrawSystem"); ok {
 		var zero operations.WithdrawResult
-		return zero, faultError(code)
+		return zero, faultError("operationsManager", code)
 	}
 	return f.inner.WithdrawSystem(rc, p0, p1, p2)
 }
