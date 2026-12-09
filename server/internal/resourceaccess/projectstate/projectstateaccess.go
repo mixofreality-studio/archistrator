@@ -4076,22 +4076,28 @@ func (s *designSessionAccess) ReadProjectOnBranch(rc fwra.Context, projectID Pro
 // whose form changed under it, to the digest of the form it owes. It is its own read because the
 // computation derives every plan's form (about 9 s on the own project's first read of a version):
 // only the delivery walk's stale-plan checks need it, so ReadProjectOnBranch's envelope does not carry
-// it. A cancelled rc stops it between forms.
+// it. A cancelled rc stops it between forms. The result names the version of the document it judged,
+// so a caller pairing it with a read of its own can tell when the branch moved between the two.
 func (s *designSessionAccess) ReadStalePlansOnBranch(rc fwra.Context, projectID ProjectID, branch string) (StalePlanDigests, error) {
 	proj, err := s.base.ReadProjectOnBranch(rc, projectID, branch)
 	if err != nil {
-		return nil, err
+		return StalePlanDigests{}, err
 	}
 	stale, err := StaleForms(rc, &proj, nil)
 	if err != nil {
-		return nil, err
+		return StalePlanDigests{}, err
 	}
-	return StalePlanDigests(stale), nil
+	return StalePlanDigests{Version: proj.Version, Plans: stale}, nil
 }
 
-// StalePlanDigests is ReadStalePlansOnBranch's result: each stale plan's key to the digest of the form
-// it owes ("" when its form no longer derives).
-type StalePlanDigests map[string]string
+// StalePlanDigests is ReadStalePlansOnBranch's result: the plans stale in one version of the document.
+type StalePlanDigests struct {
+	// Version is the version of the document judged.
+	Version Version `json:"version"`
+	// Plans is each stale plan's key to the digest of the form it owes ("" when its form no longer
+	// derives).
+	Plans map[string]string `json:"plans"`
+}
 
 // StageArtifactForReviewOnBranch decodes the wire envelope into the concrete typed
 // model, then forwards straight to base.
@@ -4651,7 +4657,7 @@ func EncodeProject(p Project) (ProjectEnvelope, error) {
 
 // Decode reconstructs the head-state aggregate from its envelope.
 func (e ProjectEnvelope) Decode() (Project, error) {
-	p := Project{ID: e.ID, Version: e.Version, Phase: e.Phase}
+	p := Project{ID: e.ID, Version: e.Version, Phase: e.Phase, ReadThroughEnvelope: true}
 	if e.Research != nil {
 		p.Research = *e.Research
 	}
@@ -7359,10 +7365,10 @@ func StalePlans(ctx context.Context, p *Project, keys []string) ([]string, error
 // encoding is judged afresh.
 func StaleForms(ctx context.Context, p *Project, keys []string) (map[string]string, error) {
 	named := func(k string) bool { return keys == nil || slices.Contains(keys, k) }
+	if p.ReadThroughEnvelope {
+		return nil, fmt.Errorf("stale plans: the project was read through the envelope, which carries no plans; read them with designSessionAccess.ReadStalePlansOnBranch")
+	}
 	if p.PhaseArtifacts == nil {
-		if p.PlanDigests != nil {
-			return nil, fmt.Errorf("stale plans: the project was read through the envelope, which carries no plans; read them with designSessionAccess.ReadStalePlansOnBranch")
-		}
 		return map[string]string{}, nil
 	}
 	recorded := recordedFormDigests(p.PhaseArtifacts)
@@ -7873,8 +7879,11 @@ type Project struct {
 	// nil until the first testing activity produces output.
 	// PlanDigests is the digests a project read through the envelope carries in place of its
 	// plans (PlanHoleDigests); nil on a project read off the document, which has the plans.
-	PlanDigests  map[string]string `json:"-"`
-	TestingState *TestingState     `json:"testingState,omitempty"`
+	PlanDigests map[string]string `json:"-"`
+	// ReadThroughEnvelope marks a project ProjectEnvelope.Decode built: it carries no plans, so no
+	// computation over them (StaleForms) may read it as a document. Never encoded.
+	ReadThroughEnvelope bool          `json:"-"`
+	TestingState        *TestingState `json:"testingState,omitempty"`
 
 	// UpstreamDefects are design drafts' reports that an upstream artifact's nodes have no
 	// call to make (UpstreamDefectReport). They live on the reporting activity's branch,

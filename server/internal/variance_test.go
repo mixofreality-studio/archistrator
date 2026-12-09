@@ -170,6 +170,13 @@ func newVarianceRunByTask(t *testing.T, repoRuns map[string][][2]string, script 
 // newVarianceRunOn is newVarianceRunByTask over an arranged repo.
 func newVarianceRunOn(t *testing.T, url string, script []agenticjob.PipelineObservation, byTask map[string][]agenticjob.PipelineObservation) *varianceRun {
 	t.Helper()
+	return newVarianceRunSeen(t, url, script, byTask, projectstate.NewGitLocalDesignSessionAccess(url))
+}
+
+// newVarianceRunSeen is newVarianceRunOn with the Manager's designSessionAccess given: a test's wrapper
+// over the repo's, to see or shape what the walk reads.
+func newVarianceRunSeen(t *testing.T, url string, script []agenticjob.PipelineObservation, byTask map[string][]agenticjob.PipelineObservation, ds projectstate.DesignSessionAccess) *varianceRun {
+	t.Helper()
 	env := (&testsuite.WorkflowTestSuite{}).NewTestWorkflowEnvironment()
 	env.SetTestTimeout(10 * time.Minute)
 	ae := projectstate.NewGitLocalActivityExecutionAccess(url)
@@ -214,7 +221,7 @@ func newVarianceRunOn(t *testing.T, url string, script []agenticjob.PipelineObse
 	mgr := delivery.NewDeliveryManager(envClient{env: env}, ps, nil,
 		intervention.NewInterventionEngine(), review.NewReviewEngine(), estimation.NewEstimationEngine(),
 		operationestimation.NewOperationEstimationEngine(), billing.NewBillingEngine(), designhealth.NewDesignHealthEngine(),
-		jobs, nil, projectstate.NewGitLocalGitActivityStatusAccess(url), projectstate.NewGitLocalDesignSessionAccess(url),
+		jobs, nil, projectstate.NewGitLocalGitActivityStatusAccess(url), ds,
 		ae, bus, episode.NewLocalFSEpisodeAccess(url), 0, "tiered")
 	delivery.RegisterManagerWorker(envWorker{env: env}, mgr)
 	return &varianceRun{env: env, mgr: mgr, ae: ae, ps: ps, jobs: &submitted, specs: &specs, onSubmit: onSubmit}

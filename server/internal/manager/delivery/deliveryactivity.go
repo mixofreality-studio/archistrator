@@ -9904,8 +9904,9 @@ func (wf *csWorkflows) restageOwnStalePlan(
 // main (restageStalePlansOnMain), not here: re-filled now, they would fill the old form main still
 // derives.
 //
-// already and stale are the plans stale on main and on the branch (readStalePlans).
-func peerPlanRefusal(main, branch *projectstate.Project, already, stale projectstate.StalePlanDigests, componentID string) string {
+// already and stale are the plans stale on main and on the branch (readStalePlans' Plans), each
+// judged on the version of the document passed beside it (judgedRead).
+func peerPlanRefusal(main, branch *projectstate.Project, already, stale map[string]string, componentID string) string {
 	own := projectstate.ComponentContracts(branch, componentID)
 	for _, c := range slices.Sorted(maps.Keys(stale)) {
 		if _, was := already[c]; slices.Contains(own, c) || was {
@@ -9958,33 +9959,25 @@ func (wf *csWorkflows) refusePeerStalePlans(ctx workflow.Context, in deliveryAct
 	if workflow.GetVersion(ctx, changeStalePlanRestage, workflow.DefaultVersion, 1) < 1 {
 		return nil
 	}
-	main, err := wf.readProject(ctx, in.ProjectID)
+	main, already, err := wf.judgedMain(ctx, in.ProjectID)
 	if err != nil {
 		return err
 	}
-	branch, err := wf.readActivityBranchProject(ctx, in)
+	branch, stale, err := wf.judgedActivityBranch(ctx, in)
 	if err != nil {
 		return err
 	}
-	already, err := wf.readStalePlans(ctx, in.ProjectID, "")
-	if err != nil {
-		return err
-	}
-	stale, err := wf.readActivityBranchStalePlans(ctx, in)
-	if err != nil {
-		return err
-	}
-	if refused := peerPlanRefusal(&main, &branch, already, stale, in.Activity.ComponentID); refused != "" {
+	if refused := peerPlanRefusal(&main, &branch, already.Plans, stale.Plans, in.Activity.ComponentID); refused != "" {
 		return fmt.Errorf("%s", refused)
 	}
 	return nil
 }
 
-// stalePlanOwners is, of every plan stale on main (stale, readStalePlans), the unfinished activities
+// stalePlanOwners is, of every plan stale on main (stale, readStalePlans' Plans), the unfinished activities
 // that draft them (to re-open at their plan review) and the finished ones (a pass that now stands on an
 // old form, which the operator must re-open), self excluded: this activity re-checked its own plan
 // before each dispatch.
-func stalePlanOwners(main *projectstate.Project, stale projectstate.StalePlanDigests, self ActivityID) (reopen, finished []ActivityID) {
+func stalePlanOwners(main *projectstate.Project, stale map[string]string, self ActivityID) (reopen, finished []ActivityID) {
 	for _, c := range slices.Sorted(maps.Keys(stale)) {
 		target, reason := planActivity(main, c)
 		if reason != "" || target == "" || target == self {
@@ -10004,17 +9997,13 @@ func stalePlanOwners(main *projectstate.Project, stale projectstate.StalePlanDig
 // ownStalePlans is, of the plans stale on the activity's branch, its own component's (each to the
 // digest of the form it owes).
 func (wf *csWorkflows) ownStalePlans(ctx workflow.Context, in deliveryActivityInput) (map[string]string, error) {
-	branch, err := wf.readActivityBranchProject(ctx, in)
-	if err != nil {
-		return nil, err
-	}
-	all, err := wf.readActivityBranchStalePlans(ctx, in)
+	branch, all, err := wf.judgedActivityBranch(ctx, in)
 	if err != nil {
 		return nil, err
 	}
 	stale := map[string]string{}
 	for _, c := range projectstate.ComponentContracts(&branch, in.Activity.ComponentID) {
-		if owed, ok := all[c]; ok {
+		if owed, ok := all.Plans[c]; ok {
 			stale[c] = owed
 		}
 	}
@@ -10037,6 +10026,48 @@ func (wf *csWorkflows) readActivityBranchStalePlans(ctx workflow.Context, in del
 	return wf.readStalePlans(ctx, in.ProjectID, "")
 }
 
+// staleReadAttempts bounds the reads of a document and its stale plans that judgedRead makes before it
+// gives up on a document that keeps moving between the two.
+const staleReadAttempts = 3
+
+// judgedRead is a document (read) and the plans stale in it (readStale), judged on that same version:
+// the stale read names the version it judged, and when the document read is another (the branch moved
+// between the two reads) both are read again, up to staleReadAttempts times. A caller never pairs one
+// version's stale plans with another version's rows and contracts.
+func judgedRead(ctx workflow.Context, where string, read func() (projectstate.Project, error), readStale func() (projectstate.StalePlanDigests, error)) (projectstate.Project, projectstate.StalePlanDigests, error) {
+	var p projectstate.Project
+	var stale projectstate.StalePlanDigests
+	for range staleReadAttempts {
+		var err error
+		if stale, err = readStale(); err != nil {
+			return projectstate.Project{}, projectstate.StalePlanDigests{}, err
+		}
+		if p, err = read(); err != nil {
+			return projectstate.Project{}, projectstate.StalePlanDigests{}, err
+		}
+		if p.Version == stale.Version {
+			return p, stale, nil
+		}
+		workflow.GetLogger(ctx).Info("delivery.stalePlan.reread", "where", where, "judged", stale.Version, "read", p.Version)
+	}
+	return projectstate.Project{}, projectstate.StalePlanDigests{}, fmt.Errorf("the stale plans of %s were judged on version %d but the document read was version %d, %d times: it keeps moving", where, stale.Version, p.Version, staleReadAttempts)
+}
+
+// judgedMain is main and the plans stale on it, judged on the same version (judgedRead).
+func (wf *csWorkflows) judgedMain(ctx workflow.Context, projectID ProjectID) (projectstate.Project, projectstate.StalePlanDigests, error) {
+	return judgedRead(ctx, "main",
+		func() (projectstate.Project, error) { return wf.readProject(ctx, projectID) },
+		func() (projectstate.StalePlanDigests, error) { return wf.readStalePlans(ctx, projectID, "") })
+}
+
+// judgedActivityBranch is the activity's branch (main when it holds no project state) and the plans
+// stale on it, judged on the same version (judgedRead).
+func (wf *csWorkflows) judgedActivityBranch(ctx workflow.Context, in deliveryActivityInput) (projectstate.Project, projectstate.StalePlanDigests, error) {
+	return judgedRead(ctx, "the branch of "+string(in.ActivityID),
+		func() (projectstate.Project, error) { return wf.readActivityBranchProject(ctx, in) },
+		func() (projectstate.StalePlanDigests, error) { return wf.readActivityBranchStalePlans(ctx, in) })
+}
+
 // restageStalePlansOnMain runs once this activity's work has landed on main: every plan main now holds
 // stale whose activity is unfinished is re-opened at its plan review, by a child walk the parent does
 // not wait for. Its stp then refreshes from main and re-fills the NEW form. A peer already running
@@ -10048,17 +10079,12 @@ func (wf *csWorkflows) restageStalePlansOnMain(ctx workflow.Context, in delivery
 		return
 	}
 	log := workflow.GetLogger(ctx)
-	main, err := wf.readProject(ctx, in.ProjectID)
-	if err != nil {
-		log.Error("delivery.stalePlan.mainUnread", "activityId", in.ActivityID, "err", err.Error())
-		return
-	}
-	stale, err := wf.readStalePlans(ctx, in.ProjectID, "")
+	main, stale, err := wf.judgedMain(ctx, in.ProjectID)
 	if err != nil {
 		log.Error("delivery.stalePlan.mainUnjudged", "activityId", in.ActivityID, "err", err.Error())
 		return
 	}
-	reopen, finished := stalePlanOwners(&main, stale, in.ActivityID)
+	reopen, finished := stalePlanOwners(&main, stale.Plans, in.ActivityID)
 	for _, target := range finished {
 		log.Warn("delivery.stalePlan.finishedPeerStale", "activityId", in.ActivityID, "target", target)
 	}

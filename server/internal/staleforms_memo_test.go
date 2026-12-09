@@ -135,3 +135,39 @@ func TestStaleForms_RefusesAProjectReadThroughTheEnvelope(t *testing.T) {
 		t.Fatalf("a project read through the envelope must be refused, got %v", err)
 	}
 }
+
+// The refusal does not rest on what the envelope happens to carry: a project whose only recorded plan
+// is the acceptance plan (whose answers the envelope's plan digests do not hold) is refused too, because
+// Decode marks every project it builds as read through the envelope.
+func TestStaleForms_RefusesAnAcceptanceOnlyProjectReadThroughTheEnvelope(t *testing.T) {
+	raw, err := conformance.Fixture("todomvc")
+	if err != nil {
+		t.Fatal(err)
+	}
+	p, _, err := projectstate.DecodeProjectJSON(raw, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if p.PhaseArtifacts == nil || p.PhaseArtifacts.AcceptancePlan == nil {
+		t.Fatal("the todomvc fixture records no acceptance plan")
+	}
+	p.PhaseArtifacts.TestPlan = nil
+	env, err := projectstate.EncodeProject(p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	through, err := env.Decode()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !through.ReadThroughEnvelope {
+		t.Error("Decode does not mark the project as read through the envelope")
+	}
+	if _, err := projectstate.StaleForms(context.Background(), &through, nil); err == nil || !strings.Contains(err.Error(), "ReadStalePlansOnBranch") {
+		t.Fatalf("an acceptance-only project read through the envelope must be refused, got %v", err)
+	}
+	// Control: the same document read off the document is judged, not refused.
+	if _, err := projectstate.StaleForms(context.Background(), &p, nil); err != nil {
+		t.Fatalf("the document itself must be judged: %v", err)
+	}
+}
