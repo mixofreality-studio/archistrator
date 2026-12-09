@@ -7,7 +7,7 @@ require (
 	github.com/google/jsonschema-go v0.4.3
 	github.com/jackc/pgx/v5 v5.9.2
 	github.com/mixofreality-studio/archistrator-platform/framework-go-app-generator v0.45.0
-	github.com/mixofreality-studio/archistrator-platform/framework-go-conformance v0.5.43
+	github.com/mixofreality-studio/archistrator-platform/framework-go-conformance v0.5.44
 	github.com/mixofreality-studio/archistrator-platform/framework-go-infrastructure-llm v0.2.0
 	github.com/mixofreality-studio/archistrator-platform/framework-go-projectmodel v0.11.0
 	github.com/mixofreality-studio/archistrator-platform/framework-go-scenariohost v0.19.0

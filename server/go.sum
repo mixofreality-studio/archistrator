@@ -155,8 +155,8 @@ github.com/mixofreality-studio/archistrator-platform/framework-go v0.64.0 h1:+Tg
 github.com/mixofreality-studio/archistrator-platform/framework-go v0.64.0/go.mod h1:Ky9wHj2DSmy+OzMiL9VkBJI0RSTzWVOLn6AyF1s4ig8=
 github.com/mixofreality-studio/archistrator-platform/framework-go-app-generator v0.45.0 h1:ihNei0DsxFEOjI+WzVhKzO6nSiuxkt4qW1gqE+yqSIU=
 github.com/mixofreality-studio/archistrator-platform/framework-go-app-generator v0.45.0/go.mod h1:Uka3ozc8fN8b7WnkBSj14knfrEN8upV+nKYQfF7xlNo=
-github.com/mixofreality-studio/archistrator-platform/framework-go-conformance v0.5.43 h1:4qw9vyoom+NK8wBItaXKr5Dv4+Yan66KEKyE6y4WVnQ=
-github.com/mixofreality-studio/archistrator-platform/framework-go-conformance v0.5.43/go.mod h1:ZnsnfAgMQOhN1XebHofQ5yoOdBc3vGww5QOE7SePlD0=
+github.com/mixofreality-studio/archistrator-platform/framework-go-conformance v0.5.44 h1:VieMOrCXv4fO7iwvdkxel6hJcheYUMMRHAC1og5O9m0=
+github.com/mixofreality-studio/archistrator-platform/framework-go-conformance v0.5.44/go.mod h1:ZnsnfAgMQOhN1XebHofQ5yoOdBc3vGww5QOE7SePlD0=
 github.com/mixofreality-studio/archistrator-platform/framework-go-http-generator v0.7.0 h1:hIqEXneltOxhkQwRexcPPx1KIc78K5D1tzQ+Y3V5s1E=
 github.com/mixofreality-studio/archistrator-platform/framework-go-http-generator v0.7.0/go.mod h1:eQZQcVc1BKboWDpdkEPE9Jz2FdAlDc7DoVs0+faSadY=
 github.com/mixofreality-studio/archistrator-platform/framework-go-infrastructure-github v0.3.0 h1:dnAqc4rzD5zKDKvthzlLbi2rUXltFbLNzRtVK8p/cC4=
