@@ -7120,8 +7120,9 @@ const DiscriminateCheckID = CheckKindCommand + ":test-discriminate"
 //     subject (RUN-031) or failed against their real subject, a wrong seed or arrange (RUN-032),
 //     and the survivors, unjudged operations and broken scenarios are the evidence. A red
 //     discriminate check with any is admitted only if its status is fail, every surviving
-//     operation is stimulated by some scenario the reports name (one scenario's assertion is
-//     enough to kill it), and every broken scenario, and every broken scenario an unjudged
+//     operation is accounted for (a report names one of the holes its line says were expected
+//     to kill it, or, when the line names none, one of the scenarios that stimulate it: one
+//     assertion is enough to kill it), and every broken scenario, and every broken scenario an unjudged
 //     operation names, is a scenario the reports name (an unnamed one is refused, naming it:
 //     survivors first, then broken scenarios, then unjudged operations); with none it stays
 //     red and not named.
@@ -7141,9 +7142,13 @@ func AdmitPlanDefects(reports, prior []PlanDefectReport, run *CheckRun, current 
 		return errors.New("no check run is recorded at this attempt")
 	}
 	named := map[string]bool{}
+	holes := map[string]bool{} // <contract>:<hole>, every hole a report names
 	for _, r := range reports {
 		for _, id := range r.Scenarios {
 			named[CheckKindScenario+":"+r.Contract+":"+id] = true
+		}
+		for _, h := range r.Holes {
+			holes[r.Contract+":"+h] = true
 		}
 	}
 	reported := maps.Clone(named) // named shrinks as results account for it; survivors are judged against all
@@ -7155,7 +7160,7 @@ func AdmitPlanDefects(reports, prior []PlanDefectReport, run *CheckRun, current 
 				green[contract] = true
 			}
 		}
-		if err := planDefectResultRefusal(res, named, reported, survived); err != nil {
+		if err := planDefectResultRefusal(res, named, reported, survived, holes); err != nil {
 			return err
 		}
 		delete(named, res.CheckId)
@@ -7189,8 +7194,8 @@ func survivorScenarios(run *CheckRun) map[string]bool {
 }
 
 // planDefectResultRefusal judges one check's result against what the reports named and what
-// survived the discriminate check.
-func planDefectResultRefusal(res CheckResult, named, reported, survived map[string]bool) error {
+// survived the discriminate check; holes are the <contract>:<hole> keys the reports name.
+func planDefectResultRefusal(res CheckResult, named, reported, survived, holes map[string]bool) error {
 	switch {
 	case res.Status == checkStatusPass:
 		if named[res.CheckId] && !survived[res.CheckId] {
@@ -7200,7 +7205,7 @@ func planDefectResultRefusal(res CheckResult, named, reported, survived map[stri
 		return errors.New("check " + res.CheckId + " was skipped and is not named, so the run does not show the rest of the plan green")
 	case !named[res.CheckId]:
 		if res.CheckId == DiscriminateCheckID && (len(res.Survivors) > 0 || len(res.Unjudged) > 0 || len(res.Broken) > 0) {
-			return discriminateEvidenceRefusal(res, reported)
+			return discriminateEvidenceRefusal(res, reported, holes)
 		}
 		return errors.New("check " + res.CheckId + " is red and not named, so the plan is not the only thing wrong")
 	case res.Status != checkStatusFail:
@@ -7212,9 +7217,11 @@ func planDefectResultRefusal(res CheckResult, named, reported, survived map[stri
 }
 
 // discriminateEvidenceRefusal admits the red discriminate check when it failed, every surviving
-// operation is stimulated by a named scenario, and every broken scenario (and every broken
-// scenario an unjudged operation names) is a named scenario; otherwise it says why not.
-func discriminateEvidenceRefusal(res CheckResult, named map[string]bool) error {
+// operation is accounted for, and every broken scenario (and every broken scenario an unjudged
+// operation names) is a named scenario; otherwise it says why not. A surviving operation whose
+// line lists the holes expected to kill it is accounted for when a report names one of those holes
+// (the fix is to an assertion on it); one whose line lists none, when a named scenario stimulates it.
+func discriminateEvidenceRefusal(res CheckResult, named, holes map[string]bool) error {
 	if res.Status != checkStatusFail {
 		return errors.New("check " + res.CheckId + " is " + res.Status + ", not a recorded failure")
 	}
@@ -7227,6 +7234,12 @@ func discriminateEvidenceRefusal(res CheckResult, named map[string]bool) error {
 	}
 	isNamed := func(id string) bool { return named[id] }
 	for _, s := range res.Survivors {
+		if len(s.Holes) > 0 {
+			if !slices.ContainsFunc(s.Holes, func(h string) bool { return holes[s.Contract+":"+h] }) {
+				return errors.New("check " + res.CheckId + " is red with survivor " + s.Contract + "." + s.Operation + " whose killing holes (" + strings.Join(s.Holes, ", ") + ") are none of them named, so the plan is not the only thing wrong")
+			}
+			continue
+		}
 		if ids := scenarioIDs(s.Contract, s.Scenarios); !slices.ContainsFunc(ids, isNamed) {
 			return errors.New("check " + res.CheckId + " is red with survivor " + s.Contract + "." + s.Operation + " (stimulated by " + strings.Join(ids, ", ") + ") which no named scenario stimulates, so the plan is not the only thing wrong")
 		}
@@ -7236,6 +7249,9 @@ func discriminateEvidenceRefusal(res CheckResult, named map[string]bool) error {
 			return errors.New("check " + res.CheckId + " is red with broken scenario " + id + " which is not named, so the plan is not the only thing wrong")
 		}
 	}
+	// testgen prints an unjudged operation only when every scenario stimulating it is TP-BROKEN, so
+	// the loop above has already required each of them named; this one holds the record to that
+	// (an unjudged op with no broken scenario, or one the Broken list lacks, is refused too).
 	for _, u := range res.Unjudged {
 		if ids := scenarioIDs(u.Contract, u.Broken); len(ids) == 0 || slices.ContainsFunc(ids, func(id string) bool { return !named[id] }) {
 			return errors.New("check " + res.CheckId + " is red with unjudged " + u.Contract + "." + u.Operation + " (broken: " + strings.Join(ids, ", ") + ") which is not named, so the plan is not the only thing wrong")

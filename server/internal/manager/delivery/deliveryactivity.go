@@ -8152,10 +8152,10 @@ type admittedPlanDefect struct {
 
 // judgePlanDefectReport reads what a red attempt of a route-carrying task reported and decides
 // it against that attempt's run. The admission rules live in projectstate.AdmitPlanDefects, which
-// also admits the survivor shape: a report naming a scenario of each operation that survived the
-// null-subject run, whose scenario checks are green and whose evidence is the red
-// command:test-discriminate and its per-op TP-DISCRIMINATE lines (RUN-031). An admissible report is remembered for the variance decision. A
-// refusal, and a run nobody reported on, is an ordinary red: the refusal is added to the
+// also admits the survivor shape: a report naming, for each operation that survived the null-subject
+// run, one of the holes its line says were expected to kill it, whose scenario checks are green and
+// whose evidence is the red command:test-discriminate and its per-op TP-DISCRIMINATE lines (RUN-031).
+// An admissible report is remembered for the variance decision. A refusal, and a run nobody reported on, is an ordinary red: the refusal is added to the
 // diagnostic the attempt records, so the reader sees why the route stayed shut.
 func (wf *csWorkflows) judgePlanDefectReport(
 	ctx workflow.Context, tc taskContext, attemptID string, obs csPipelineObservation,

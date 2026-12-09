@@ -696,6 +696,44 @@ func parseDiscriminateOutput(out []byte) discriminateRecord {
 	return d
 }
 
+// discriminateDigest renders what a discriminate result records ahead of its log's tail, so the tail
+// cap can never cut a survivor off what the agent sees: each surviving operation with the scenarios
+// that stimulate it and the holes expected to kill it (what reportPlanDefect names), then each
+// operation no scenario could judge, then each broken scenario. It is "" for any other result.
+func discriminateDigest(c CheckResult) string {
+	if len(c.Survivors) == 0 && len(c.Unjudged) == 0 && len(c.Broken) == 0 {
+		return ""
+	}
+	var b strings.Builder
+	if len(c.Survivors) > 0 {
+		b.WriteString("Surviving operations (the plan's assertions do not kill them; report each with reportPlanDefect, naming the holes listed):\n")
+		for _, s := range c.Survivors {
+			fmt.Fprintf(&b, "  %s.%s: scenarios %s", s.Contract, s.Operation, strings.Join(s.Scenarios, ", "))
+			if len(s.Holes) > 0 {
+				fmt.Fprintf(&b, "; holes %s", strings.Join(s.Holes, ", "))
+			}
+			if len(s.NotJudgedIn) > 0 {
+				fmt.Fprintf(&b, "; not judged in broken %s", strings.Join(s.NotJudgedIn, ", "))
+			}
+			b.WriteByte('\n')
+		}
+	}
+	if len(c.Unjudged) > 0 {
+		b.WriteString("Unjudged operations (every scenario stimulating them is broken; make those scenarios pass):\n")
+		for _, u := range c.Unjudged {
+			fmt.Fprintf(&b, "  %s.%s: broken %s\n", u.Contract, u.Operation, strings.Join(u.Broken, ", "))
+		}
+	}
+	if len(c.Broken) > 0 {
+		b.WriteString("Broken scenarios (fail against the real component):\n")
+		for _, br := range c.Broken {
+			fmt.Fprintf(&b, "  %s %s\n", br.Contract, br.Scenario)
+		}
+	}
+	b.WriteString("Log tail:\n")
+	return b.String()
+}
+
 // workspaceRootsEnv is the env var the venue hands the workspace repos' checkouts in: a JSON
 // object, repo id → checkout dir. Absent for a project with no workspace repo.
 const workspaceRootsEnv = "AIARCH_WORKSPACE_ROOTS"

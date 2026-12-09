@@ -401,7 +401,8 @@ func composedVerbs(s *Session) []composedVerb {
 			mcp.AddTool(srv, &mcp.Tool{
 				Name: "reportPlanDefect",
 				Description: "Allege that named holes of this activity's committed test plan (its fill of the plan form) are answered wrongly, by their hole ids, citing the contract or use-case clause each answer contradicts. You may not change the plan: the system re-opens it for a blind test-engineer and the review rules on fault. " +
-					"It takes effect only if this attempt's run fails exactly the scenarios those holes belong to, with every other check green. Call publishDraft after it.",
+					"It takes effect only if, with every other check green, each scenario those holes belong to either fails in this attempt's run or stimulates an operation that command:test-discriminate lists as surviving (no scenario kills it). " +
+					"For each surviving operation (TP-DISCRIMINATE ... no scenario kills it), name at least one of the holes its line lists after \"the assertions expected to kill it are\". Call publishDraft after it.",
 			}, textHandler(func(_ context.Context, in reportPlanDefectInput) (string, error) {
 				if err := s.reportPlanDefect(in); err != nil {
 					return "", err

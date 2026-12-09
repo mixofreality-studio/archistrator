@@ -1760,7 +1760,7 @@ func (tp *taskProject) serviceScopeAndChecks(integration bool, componentID strin
 			commandCheck("gen-tests-check", "Generated tests are current", []string{"make", "gen-tests-check"}, dir, commandCheckTimeoutSec),
 			// TP-DISCRIMINATE: every stimulus operation is killed by some scenario that stimulates it
 			// (that scenario fails once the operation is nulled); the unit is the operation.
-			commandCheck("test-discriminate", "Every operation is killed by a scenario against a null subject",[]string{"make", "test-discriminate"}, dir, tp.discriminateTimeoutSec()))
+			commandCheck("test-discriminate", "Every operation is killed by a scenario against a null subject", []string{"make", "test-discriminate"}, dir, tp.discriminateTimeoutSec()))
 		if tp.composesServer(contracts) {
 			composed, err := tp.compositionScope()
 			if err != nil {

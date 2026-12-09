@@ -1004,7 +1004,7 @@ func refuseSystemEvidence(verb string, pl projectstate.PhaseArtifactPayload) err
 // attempt.
 type reportPlanDefectInput struct {
 	Contract  string   `json:"contract" jsonschema:"the contract key whose test plan answers the holes (a .serviceContracts key)"`
-	Holes     []string `json:"holes" jsonschema:"the hole ids of the committed fill whose answer is wrong (as the plan form names them, e.g. add-a-todo-P1/s1/expect); each hole's scenario must have a recorded failing verdict in this attempt's run"`
+	Holes     []string `json:"holes" jsonschema:"the hole ids of the committed fill whose answer is wrong (as the plan form names them, e.g. add-a-todo-P1/s1/expect); each hole's scenario must have a recorded failing verdict in this attempt's run, or stimulate an operation the null-subject run (command:test-discriminate) lists as surviving, in which case name at least one of the holes that survivor's line lists as expected to kill it"`
 	Rationale string   `json:"rationale" jsonschema:"the contract or use-case clause each answer contradicts; never an observed value"`
 }
 

@@ -366,7 +366,7 @@ func (s *Session) runChecksOnSpec(ctx context.Context, spec review.TaskSpec, not
 			continue
 		}
 		res.Failed++
-		res.Results = append(res.Results, runChecksFailure{ID: c.CheckId, Title: titles[c.CheckId], Status: c.Status, Tail: s.checkLog(c)})
+		res.Results = append(res.Results, runChecksFailure{ID: c.CheckId, Title: titles[c.CheckId], Status: c.Status, Tail: discriminateDigest(c) + s.checkLog(c)})
 	}
 	// The edit-scope pseudo-check is recomputed on every call, failedOnly included, and is
 	// never part of s.checks.last or the results file.

@@ -57,6 +57,31 @@ func pdRun(n int) map[string]any {
 	}
 }
 
+// pdSurvivorRun is a red integration run whose only red is the null-subject run: every scenario
+// passes, and command:test-discriminate lists an operation of pdContract that pdScenario stimulates
+// and no scenario kills, with pdHole the assertion expected to kill it (RUN-031's shape, per op).
+func pdSurvivorRun(n int) map[string]any {
+	results := []map[string]any{
+		{"checkId": "command:build", "kind": "command", "status": "pass", "durationMs": 1},
+		{"checkId": "scenario:" + pdContract + ":" + pdScenario, "contract": pdContract, "kind": "scenario", "status": "pass", "durationMs": 1},
+		{"checkId": "scenario:" + pdContract + ":work-the-list-P1", "contract": pdContract, "kind": "scenario", "status": "pass", "durationMs": 1},
+		{"checkId": projectstate.DiscriminateCheckID, "kind": "command", "status": "fail", "durationMs": 1,
+			"survivors": []map[string]any{{"contract": pdContract, "operation": "AddTodo", "scenarios": []string{pdScenario}, "holes": []string{pdHole}}}},
+	}
+	return map[string]any{
+		"id": fmt.Sprintf("run-int-%d", n), "activity": varActivity, "task": "integration", "revision": pdAttempt(n),
+		"specHash": "h", "artifact": "a", "results": results,
+	}
+}
+
+// pdSurvivorAttempt is an integration job the gate refused on the null-subject run alone.
+func pdSurvivorAttempt() agenticjob.PipelineObservation {
+	fp := pdFingerprt
+	obs := failure(&agenticjob.GateRed{Checks: []string{projectstate.DiscriminateCheckID}}, true)
+	obs.ProgressFingerprint = &fp
+	return obs
+}
+
 func pdReport(n int, baseline map[string]string) map[string]any {
 	rev := pdAttempt(n)
 	return map[string]any{
@@ -68,7 +93,7 @@ func pdReport(n int, baseline map[string]string) map[string]any {
 
 // pdRepo is the variance repo with the activity branch holding the integration check runs for
 // attempts 1..runs and the plan-defect reports of the attempts in reports.
-func pdRepo(t *testing.T, runs int, reports []int) string {
+func pdRepo(t *testing.T, runs int, reports []int, run func(int) map[string]any) string {
 	t.Helper()
 	url := varianceRepo(t, nil)
 	dir := strings.TrimPrefix(url, "file://")
@@ -100,7 +125,7 @@ func pdRepo(t *testing.T, runs int, reports []int) string {
 	}
 	var checkRuns, planDefects []map[string]any
 	for n := 1; n <= runs; n++ {
-		checkRuns = append(checkRuns, pdRun(n))
+		checkRuns = append(checkRuns, run(n))
 	}
 	for _, n := range reports {
 		planDefects = append(planDefects, pdReport(n, baseline))
@@ -134,7 +159,14 @@ func pdRedAttempt() agenticjob.PipelineObservation {
 // newPlanDefectRun is newVarianceRunByTask over a repo that holds the integration runs and reports.
 func newPlanDefectRun(t *testing.T, runs int, reports []int, integration []agenticjob.PipelineObservation) *varianceRun {
 	t.Helper()
-	url := pdRepo(t, runs, reports)
+	return newPlanDefectRunOf(t, runs, reports, integration, pdRun)
+}
+
+// newPlanDefectRunOf is newPlanDefectRun with the venue's integration check run of each attempt
+// built by run.
+func newPlanDefectRunOf(t *testing.T, runs int, reports []int, integration []agenticjob.PipelineObservation, run func(int) map[string]any) *varianceRun {
+	t.Helper()
+	url := pdRepo(t, runs, reports, run)
 	env := (&testsuite.WorkflowTestSuite{}).NewTestWorkflowEnvironment()
 	env.SetTestTimeout(10 * time.Minute)
 	ae := projectstate.NewGitLocalActivityExecutionAccess(url)
@@ -214,5 +246,20 @@ func TestPlanDefect_UpheldReportRepeatEndsNoProgress(t *testing.T) {
 	}
 	if n := planSentBackRounds(t, r); n != 1 {
 		t.Errorf("%d send-back rounds, want 1: the second report is refused, so no second round", n)
+	}
+}
+
+// A surviving operation reaches the stp: integration reports the hole the survivor's line names as
+// expected to kill it, the run's only red is command:test-discriminate listing that survivor, and the
+// report is admitted, so stpReview gets a system-authored send-back round.
+func TestPlanDefect_SurvivorReportIsSentBack(t *testing.T) {
+	r := newPlanDefectRunOf(t, 2, []int{2}, []agenticjob.PipelineObservation{pdSurvivorAttempt(), pdSurvivorAttempt(), success()}, pdSurvivorRun)
+	activity, resume := serviceActivityInput(t)
+	r.runActivity(t, varActivity, activity, resume, func() bool { return r.rowFailureOK() || len(r.attemptsOf(t, varActivity, "integration")) >= 3 })
+	if r.rowFailureOK() {
+		t.Fatalf("the activity ended (%v: %s) on an admitted survivor report instead of sending the plan back", r.rowFailure(t), r.rowDetail(t))
+	}
+	if n := planSentBackRounds(t, r); n != 1 {
+		t.Errorf("%d system-authored send-back rounds on stpReview, want 1", n)
 	}
 }
