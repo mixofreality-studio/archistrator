@@ -103,8 +103,13 @@ func (s *Session) checkTestPlan(in checkTestPlanInput) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	// What blocks the plan, which its own gate never reports: shown beside every verdict, changing none.
-	blocked := s.blockedSection(v.candidate, key)
+	// What blocks the plan, which its own gate never reports: built only when no Error of the verdict is
+	// the plan's own (step 7 acts on it only then; it costs a whole-document run), changing no verdict.
+	// The acceptance verdict also carries the document's design Errors, which the section lists too.
+	blocked := ""
+	if ownErrorFree(v) {
+		blocked = s.blockedSection(v.candidate, key)
+	}
 	if len(v.errors) > 0 {
 		return fmt.Sprintf("%d finding(s); fix them all, then call checkTestPlan again:\n%s", len(v.errors), renderPlanFindings(v.errors, v.typedErrors)) + blocked, nil
 	}

@@ -7,11 +7,19 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
+
+	"github.com/mixofreality-studio/archistrator-platform/framework-go/testplan"
+	"github.com/mixofreality-studio/archistrator-platform/framework-go/validate"
+	"github.com/mixofreality-studio/archistrator/server/internal/resourceaccess/projectstate"
 )
 
 // blockedRefs is the references checkTestPlan's blocked section lists, in order.
-func blockedRefs(out string) []string {
-	_, section, ok := strings.Cut(out, blockedSectionHeading)
+func blockedRefs(out string) []string { return blockedRefsUnder(out, blockedSectionHeading) }
+
+// blockedRefsUnder is the references the section under heading lists, in order.
+func blockedRefsUnder(out, heading string) []string {
+	_, section, ok := strings.Cut(out, heading)
 	if !ok {
 		return nil
 	}
@@ -75,9 +83,25 @@ func TestCheckTestPlan_ListsTheBlockersReportPlanBlockerAdmits(t *testing.T) {
 	}
 }
 
-// The record's refusal of a plan with a finding of its own still lists the blockers beside it.
-func TestRecordRefusal_ListsTheBlockers(t *testing.T) {
+// countBlockerRuns swaps the blocker computation for one that counts its runs and returns the real
+// answer, restored when the test ends.
+func countBlockerRuns(t *testing.T) *int {
+	t.Helper()
+	runs, compute := 0, planBlockersFor
+	planBlockersFor = func(raw []byte, o validate.Options, today time.Time, componentID, contract string) ([]projectstate.BlockerCandidate, error) {
+		runs++
+		return compute(raw, o, today, componentID, contract)
+	}
+	t.Cleanup(func() { planBlockersFor = compute })
+	return &runs
+}
+
+// The blocked section is built only beside a clean own verdict: a check the plan still fails, and the
+// record's refusal (which always carries the plan's own Errors), never run the whole-document blocker
+// computation and print no section.
+func TestBlockedSection_NotBuiltBesideOwnErrors(t *testing.T) {
 	r := blockedRig(t, "C-list-manager:stp:6")
+	runs := countBlockerRuns(t)
 	bad := r.ownPlan(t)
 	holes, ok := bad["holes"].(map[string]any)
 	if !ok || len(holes) == 0 {
@@ -91,8 +115,45 @@ func TestRecordRefusal_ListsTheBlockers(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := r.s.planGateRefusal(reporterKey, b); err == nil || !slices.Contains(blockedRefs(err.Error()), busObsERef) {
-		t.Errorf("the record's refusal does not list the blockers: %v", err)
+	out, err := r.s.checkTestPlan(checkTestPlanInput{Contract: reporterKey, Fill: b})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.HasPrefix(out, "No findings") || strings.Contains(out, "Blocked by findings") {
+		t.Errorf("a check with an own Error must report it and no blocked section:\n%s", out)
+	}
+	if err := r.s.planGateRefusal(reporterKey, b); err == nil || strings.Contains(err.Error(), "Blocked by findings") {
+		t.Errorf("the record must refuse the plan, without a blocked section: %v", err)
+	}
+	if *runs != 0 {
+		t.Errorf("the blocker computation ran %d time(s) beside the plan's own Errors", *runs)
+	}
+	// Control: the clean plan runs it once.
+	good, err := json.Marshal(r.ownPlan(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := r.s.checkTestPlan(checkTestPlanInput{Contract: reporterKey, Fill: good}); err != nil {
+		t.Fatal(err)
+	}
+	if *runs != 1 {
+		t.Errorf("a clean check ran the blocker computation %d time(s), want 1", *runs)
+	}
+}
+
+// The acceptance plan's section sends its blockers to the operator: its step holds no
+// reportPlanBlocker.
+func TestBlockedSection_AcceptanceHeading(t *testing.T) {
+	planBlockersFor = func([]byte, validate.Options, time.Time, string, string) ([]projectstate.BlockerCandidate, error) {
+		return []projectstate.BlockerCandidate{{Ref: busObsERef, Owner: testplan.DetailedDesign{Component: "messageBus"}, IsError: true, InScope: true, Text: "the bus has no reader"}}, nil
+	}
+	t.Cleanup(func() { planBlockersFor = projectstate.PlanBlockers })
+	out := (&Session{}).blockedSection(nil, testplan.AcceptanceKey)
+	if !strings.Contains(out, blockedAcceptanceHeading) || strings.Contains(out, "report them with reportPlanBlocker") {
+		t.Errorf("the acceptance section is not headed for the operator:\n%s", out)
+	}
+	if !slices.Contains(blockedRefsUnder(out, blockedAcceptanceHeading), busObsERef) {
+		t.Errorf("the acceptance section does not list the blocker by its reference:\n%s", out)
 	}
 }
 
