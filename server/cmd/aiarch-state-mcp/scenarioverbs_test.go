@@ -1,7 +1,7 @@
 package main
 
 import (
-	"encoding/json"
+	"context"
 	"os"
 	"strings"
 	"testing"
@@ -38,111 +38,34 @@ func newSessionFromEditedFixture(t *testing.T, path string, edit func(*projectst
 	return s
 }
 
-func TestListComponentScenariosReturnsProjectedSet(t *testing.T) {
-	s := newSessionFromFixture(t, "../../../.aiarch/state/project.json")
-	out, err := s.listComponentScenarios("deliveryManager")
-	if err != nil {
-		t.Fatal(err)
+// TestToolSurface_NoListComponentScenarios: the test engineer reads the generated plan form
+// (getTestPlanForm), never a scenario list to bind (test-plan redesign SPEC §10.1), so no job mode
+// registers listComponentScenarios and the server serves no such tool.
+func TestToolSurface_NoListComponentScenarios(t *testing.T) {
+	if registryToolNames()["listComponentScenarios"] {
+		t.Fatal("listComponentScenarios is still in the tool registry")
 	}
-	var got []scenario.Scenario
-	if err := json.Unmarshal([]byte(out), &got); err != nil {
-		t.Fatal(err)
-	}
-	if len(got) == 0 {
-		t.Fatal("deliveryManager must receive stimuli in execute-a-project-activity")
-	}
-	for _, sc := range got {
-		for _, st := range sc.Stimuli {
-			if st.Input.To != "deliverymanager" {
-				t.Fatalf("leaked stimulus %+v", st)
-			}
-		}
-	}
-}
-
-func TestListComponentScenariosRequiresAComponent(t *testing.T) {
-	s := newSessionFromFixture(t, "../../../.aiarch/state/project.json")
-	if _, err := s.listComponentScenarios("  "); err == nil {
-		t.Fatal("an empty component must be refused, not projected onto nothing")
-	}
-}
-
-func TestListComponentScenariosIsRegisteredReadOnlyInConstructAndDesignModes(t *testing.T) {
-	for _, mode := range []string{jobModeConstruct, jobModeDraft} {
-		s := &Session{Mode: mode}
-		var found *composedVerb
-		for _, v := range composedVerbs(s) {
+	for _, mode := range []string{jobModeDraft, jobModeCritique, jobModeAnswer, jobModeConstruct} {
+		for _, v := range composedVerbs(&Session{Mode: mode}) {
 			if v.name == "listComponentScenarios" {
-				v := v
-				found = &v
+				t.Fatalf("listComponentScenarios is registered (modes %v)", v.modes)
 			}
 		}
-		if found == nil {
-			t.Fatalf("listComponentScenarios is not in the composed-verb registry")
-		}
-		if !containsStr(found.modes, mode) {
-			t.Fatalf("listComponentScenarios must be available in mode %q (shared); modes=%v", mode, found.modes)
-		}
 	}
-}
-
-// TestListComponentScenariosIsEmptyWhenCoreUseCasesAreNotCommitted pins the verb to
-// the same gate methodcheck applies: on a branch whose slot 4 is rejected (or
-// drafting), the TP-* rules and testgen see NO scenarios, so the verb must bind
-// none either — one canonical id set, not two.
-func TestListComponentScenariosIsEmptyWhenCoreUseCasesAreNotCommitted(t *testing.T) {
-	s := newSessionFromEditedFixture(t, "../../../.aiarch/state/project.json", func(p *projectstate.Project) {
-		p.CoreUseCases.Status = projectstate.ReviewRejected
-	})
-	out, err := s.listComponentScenarios("deliveryManager")
-	if err != nil {
-		t.Fatal(err)
-	}
-	var got []scenario.Scenario
-	if err := json.Unmarshal([]byte(out), &got); err != nil {
-		t.Fatal(err)
-	}
-	if len(got) != 0 {
-		t.Fatalf("slot 4 rejected: methodcheck derives nothing, the verb returned %d scenarios", len(got))
-	}
-}
-
-// TestListComponentScenariosPrintsClientReplies: a Client's projection carries the replies its actor
-// stimuli are answered with (the projection testgen and the TP-* rules make); a Manager's carries none.
-func TestListComponentScenariosPrintsClientReplies(t *testing.T) {
 	s := newSessionFromFixture(t, "../../../.aiarch/state/project.json")
-	p, _, err := s.readProject()
+	res, err := connectInMemory(t, s).ListTools(context.Background(), nil)
 	if err != nil {
-		t.Fatal(err)
+		t.Fatalf("ListTools: %v", err)
 	}
-	replies := func(component string) int {
-		out, err := s.listComponentScenarios(component)
-		if err != nil {
-			t.Fatal(err)
-		}
-		var got []scenario.Scenario
-		if err := json.Unmarshal([]byte(out), &got); err != nil {
-			t.Fatal(err)
-		}
-		n := 0
-		for _, sc := range got {
-			for _, st := range sc.Stimuli {
-				n += len(st.Replies)
-			}
-		}
-		return n
-	}
-	clientReplies := 0
-	for key, sc := range p.ServiceContracts {
-		if strings.EqualFold(sc.Layer, "client") {
-			clientReplies += replies(key)
+	served := false
+	for _, tool := range res.Tools {
+		served = served || tool.Name == getTestPlanFormTool
+		if tool.Name == "listComponentScenarios" {
+			t.Fatal("the construct-mode server serves listComponentScenarios")
 		}
 	}
-	if clientReplies == 0 {
-		t.Fatal("no Client projection of the own project prints a reply")
-	}
-	if n := replies("deliveryManager"); n != 0 {
-		t.Fatalf("a Manager's projection prints %d replies; only a Client's test observes what an actor is told", n)
+	if !served {
+		t.Fatal("the construct-mode server does not serve getTestPlanForm")
 	}
 }
 
