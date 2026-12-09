@@ -913,8 +913,8 @@ func (s *Session) planGateRefusal(key string, fill json.RawMessage) error {
 		if len(v.documentErrors) > 0 {
 			s.recordRefusal("phase artifact", v.documentErrors, v.documentTyped, proj)
 		}
-		return fmt.Errorf("the test plan is refused for %d finding(s) the required CI check enforces; fix them all (checkTestPlan) and record again:\n%s",
-			len(v.errors), renderPlanFindings(v.errors, v.typedErrors))
+		return fmt.Errorf("the test plan is refused for %d finding(s) the required CI check enforces; fix them all (checkTestPlan) and record again:\n%s%s",
+			len(v.errors), renderPlanFindings(v.errors, v.typedErrors), s.blockedSection(v.candidate, key))
 	}
 	return nil
 }

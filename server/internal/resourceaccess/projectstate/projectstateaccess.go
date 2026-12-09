@@ -6715,20 +6715,31 @@ func overlayKeys[V any](base, over map[string]V, own map[string]bool) map[string
 // plan's own findings are never waived: a waiver covers committed state, never a plan being written
 // (ruling 2 of Task 6.12).
 func AdmitPlanBlocker(raw []byte, o validate.Options, today time.Time, componentID, contract string, refs []string) ([]PlanBlockerFinding, error) {
+	cands, own, err := blockerRun(raw, o, today, componentID, contract)
+	if err != nil {
+		return nil, err
+	}
+	return AdmitBlockerRefs(cands, refs, own, contract)
+}
+
+// blockerRun is the candidates a plan blocker of contract is admitted over (AdmitPlanBlocker): the
+// whole-document run's design findings, waived by the document's rule waivers read on today, and the
+// plan's own findings, never waived; and the reporting component's contracts.
+func blockerRun(raw []byte, o validate.Options, today time.Time, componentID, contract string) ([]BlockerCandidate, []string, error) {
 	p, ok, err := DecodeProjectJSON(raw, "")
 	if err != nil {
-		return nil, fmt.Errorf("the document does not decode: %w", err)
+		return nil, nil, fmt.Errorf("the document does not decode: %w", err)
 	}
 	if !ok {
-		return nil, fmt.Errorf("no project document")
+		return nil, nil, fmt.Errorf("no project document")
 	}
 	own := ComponentContracts(&p, componentID)
-	if !slices.Contains(own, contract) {
-		return nil, fmt.Errorf("contract %q is not one of component %s's contracts: %s", contract, componentID, strings.Join(own, ", "))
+	if contract != testplan.AcceptanceKey && !slices.Contains(own, contract) {
+		return nil, nil, fmt.Errorf("contract %q is not one of component %s's contracts: %s", contract, componentID, strings.Join(own, ", "))
 	}
 	r, err := validate.Run(raw, o)
 	if err != nil {
-		return nil, fmt.Errorf("the Method coherence check failed: %w", err)
+		return nil, nil, fmt.Errorf("the Method coherence check failed: %w", err)
 	}
 	// The design findings, and the reported plan's own: a platform gap there (a generator that cannot
 	// emit the plan) is a blocker, and one the plan owns refuses the report.
@@ -6743,8 +6754,39 @@ func AdmitPlanBlocker(raw []byte, o validate.Options, today time.Time, component
 	waived := ApplyRuleWaivers(p.RuleWaivers, today, flat[:design], typed[:design])
 	for i, f := range append(waived, flat[design:]...) {
 		cands[i].IsError = f.Severity == methodcheck.SeverityError
+		if contract == testplan.AcceptanceKey {
+			// The acceptance plan walks every use case's residual, so no design finding is out of its reach.
+			cands[i].InScope = true
+		}
 	}
-	return AdmitBlockerRefs(cands, refs, own, contract)
+	return cands, own, nil
+}
+
+// PlanBlockers is every finding of the whole-document run over raw (the document with the plan in it)
+// that this plan does not own and that blocks it: an Error, in the plan's scope, whose reference names
+// findings of one owner. It is exactly what AdmitBlockerRefs admits by reference, once per reference,
+// in run order, so checkTestPlan can print the references reportPlanBlocker accepts. It does not judge
+// the plan: the plan's own findings are its gate's.
+func PlanBlockers(raw []byte, o validate.Options, today time.Time, componentID, contract string) ([]BlockerCandidate, error) {
+	run, _, err := blockerRun(raw, o, today, componentID, contract)
+	if err != nil {
+		return nil, err
+	}
+	byRef := map[string][]BlockerCandidate{}
+	var order []string
+	for _, f := range run {
+		if _, seen := byRef[f.Ref]; !seen {
+			order = append(order, f.Ref)
+		}
+		byRef[f.Ref] = append(byRef[f.Ref], f)
+	}
+	var out []BlockerCandidate
+	for _, ref := range order {
+		if f, err := oneCandidate(byRef[ref], ref, run); err == nil {
+			out = append(out, f)
+		}
+	}
+	return out, nil
 }
 
 // GateValidateOptions is what every enforcement point tells framework-go/validate about the platform:

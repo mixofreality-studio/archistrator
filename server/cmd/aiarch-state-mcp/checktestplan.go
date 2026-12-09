@@ -103,11 +103,13 @@ func (s *Session) checkTestPlan(in checkTestPlanInput) (string, error) {
 	if err != nil {
 		return "", err
 	}
+	// What blocks the plan, which its own gate never reports: shown beside every verdict, changing none.
+	blocked := s.blockedSection(v.candidate, key)
 	if len(v.errors) > 0 {
-		return fmt.Sprintf("%d finding(s); fix them all, then call checkTestPlan again:\n%s", len(v.errors), renderPlanFindings(v.errors, v.typedErrors)), nil
+		return fmt.Sprintf("%d finding(s); fix them all, then call checkTestPlan again:\n%s", len(v.errors), renderPlanFindings(v.errors, v.typedErrors)) + blocked, nil
 	}
 	if in.Partial {
-		return "No findings, and no hole is missing: check once more without partial, then record." + warningsNote(v), nil
+		return "No findings, and no hole is missing: check once more without partial, then record." + warningsNote(v) + blocked, nil
 	}
 	// What recordPhaseArtifact also holds the candidate to, in its order, without writing: every
 	// generator loads the state through projectmodel.Load, the server reads it back, Tier 1.
@@ -120,7 +122,7 @@ func (s *Session) checkTestPlan(in checkTestPlanInput) (string, error) {
 	if err := s.admitTier1("test plan", v.candidate, string(appgen.KindTestPlan)); err != nil {
 		return "", err
 	}
-	return "No findings: the plan passes. Record it once with recordPhaseArtifact." + warningsNote(v), nil
+	return "No findings: the plan passes. Record it once with recordPhaseArtifact." + warningsNote(v) + blocked, nil
 }
 
 // warningsNote lists the verdict's warnings, which refuse nothing.
