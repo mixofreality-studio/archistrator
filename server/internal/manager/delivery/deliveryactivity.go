@@ -1062,12 +1062,16 @@ func (wf *csWorkflows) admitDesignDraft(
 // shape); every new execution asks through admitTier1Local.
 const changeAdmissionLocalActivity = "admission-local-activity"
 
-// tier1AdmissionTimeout bounds one Tier 1 pass. The pass emits every generator that reads the
-// artifact and typechecks the siblings: 0.25-0.35 s of CPU measured locally, a multiple of that
-// on CI-class hardware and for a large document. Thirty seconds is two orders of magnitude of
-// headroom over the measurement, and still short enough that a wedged pass is a visible failure
-// rather than a silent stall.
-const tier1AdmissionTimeout = 30 * time.Second
+// tier1AdmissionTimeout bounds one Tier 1 pass (a local activity, three attempts). The pass emits every
+// generator that reads the artifact and typechecks the siblings: about 0.6 s of CPU on the todomvc
+// fixture, but 16-17 s on this repository's own project (Task 6.15, measured for every kind by the
+// platform's TestAdmitTier1_UnderActivityBudget, which holds a pass to a quarter of this timeout), and a
+// multiple of that on a loaded, CI-class worker. Two minutes keeps that headroom and is still short
+// enough that a wedged pass is a visible failure rather than a silent stall. A local activity cannot
+// heartbeat (the Go SDK keeps the workflow task alive for it instead), so this start-to-close timeout is
+// the pass's only bound. EARMARK: a faster admission (one decode and one typecheck shared across
+// kinds, or admitting only the consumers an edit reaches).
+const tier1AdmissionTimeout = 2 * time.Minute
 
 // admissionProblems asks the review Engine what Tier 1 says of the document. The call is CPU work
 // (generators plus a typecheck) and a workflow task past Temporal's one-second deadline is killed,
@@ -9959,13 +9963,30 @@ func (wf *csWorkflows) refusePeerStalePlans(ctx workflow.Context, in deliveryAct
 	if workflow.GetVersion(ctx, changeStalePlanRestage, workflow.DefaultVersion, 1) < 1 {
 		return nil
 	}
-	main, already, err := wf.judgedMain(ctx, in.ProjectID)
-	if err != nil {
-		return err
-	}
-	branch, stale, err := wf.judgedActivityBranch(ctx, in)
-	if err != nil {
-		return err
+	var main, branch projectstate.Project
+	var already, stale projectstate.StalePlanDigests
+	var err error
+	if workflow.GetVersion(ctx, changeStaleReadJudged, workflow.DefaultVersion, 1) < 1 {
+		// A history recorded before the judged read: its four reads, in their order then.
+		if main, err = wf.readProject(ctx, in.ProjectID); err != nil {
+			return err
+		}
+		if branch, err = wf.readActivityBranchProject(ctx, in); err != nil {
+			return err
+		}
+		if already, err = wf.readStalePlans(ctx, in.ProjectID, ""); err != nil {
+			return err
+		}
+		if stale, err = wf.readActivityBranchStalePlans(ctx, in); err != nil {
+			return err
+		}
+	} else {
+		if main, already, err = wf.judgedMain(ctx, in.ProjectID); err != nil {
+			return err
+		}
+		if branch, stale, err = wf.judgedActivityBranch(ctx, in); err != nil {
+			return err
+		}
 	}
 	if refused := peerPlanRefusal(&main, &branch, already.Plans, stale.Plans, in.Activity.ComponentID); refused != "" {
 		return fmt.Errorf("%s", refused)
@@ -10026,6 +10047,12 @@ func (wf *csWorkflows) readActivityBranchStalePlans(ctx workflow.Context, in del
 	return wf.readStalePlans(ctx, in.ProjectID, "")
 }
 
+// changeStaleReadJudged versions the stale-plan reads (Task 6.15 A2.1): a history recorded before it
+// read the document(s) first and their stale plans after, once, and on replay takes that path; every new
+// execution reads through judgedRead (stale plans first, both again on a version mismatch). Its legacy
+// activity results decode through StalePlanDigests' legacy wire form.
+const changeStaleReadJudged = "tpr615-stale-read-judged"
+
 // staleReadAttempts bounds the reads of a document and its stale plans that judgedRead makes before it
 // gives up on a document that keeps moving between the two.
 const staleReadAttempts = 3
@@ -10035,6 +10062,15 @@ const staleReadAttempts = 3
 // between the two reads) both are read again, up to staleReadAttempts times. A caller never pairs one
 // version's stale plans with another version's rows and contracts.
 func judgedRead(ctx workflow.Context, where string, read func() (projectstate.Project, error), readStale func() (projectstate.StalePlanDigests, error)) (projectstate.Project, projectstate.StalePlanDigests, error) {
+	if workflow.GetVersion(ctx, changeStaleReadJudged, workflow.DefaultVersion, 1) < 1 {
+		// A history recorded before the judged read: the document, then its stale plans, once.
+		p, err := read()
+		if err != nil {
+			return projectstate.Project{}, projectstate.StalePlanDigests{}, err
+		}
+		stale, err := readStale()
+		return p, stale, err
+	}
 	var p projectstate.Project
 	var stale projectstate.StalePlanDigests
 	for range staleReadAttempts {

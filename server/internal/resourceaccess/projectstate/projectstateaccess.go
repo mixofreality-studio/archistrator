@@ -4099,6 +4099,26 @@ type StalePlanDigests struct {
 	Plans map[string]string `json:"plans"`
 }
 
+// UnmarshalJSON decodes the {version, plans} form, and the bare plan map a history recorded before
+// Task 6.15 holds (an activity result of the old shape: the delivery walk replays it on its
+// pre-changeStaleReadJudged path, which never reads Version). A payload that is neither is an error.
+func (d *StalePlanDigests) UnmarshalJSON(raw []byte) error {
+	type versioned StalePlanDigests
+	dec := json.NewDecoder(bytes.NewReader(raw))
+	dec.DisallowUnknownFields()
+	var v versioned
+	if err := dec.Decode(&v); err == nil {
+		*d = StalePlanDigests(v)
+		return nil
+	}
+	var legacy map[string]string
+	if err := json.Unmarshal(raw, &legacy); err != nil {
+		return fmt.Errorf("stale plan digests: neither {version, plans} nor a plan map: %w", err)
+	}
+	*d = StalePlanDigests{Plans: legacy}
+	return nil
+}
+
 // StageArtifactForReviewOnBranch decodes the wire envelope into the concrete typed
 // model, then forwards straight to base.
 //
