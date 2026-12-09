@@ -61,7 +61,10 @@ func (f fakeClaude) install(t *testing.T) {
 		if err := json.Unmarshal(freshState(t), &top); err != nil {
 			t.Fatal(err)
 		}
-		delete(top, "serviceContracts")
+		// The fixture's plans and designs are its phase artifacts; a project without them reddens
+		// the whole-project rules. (Dropping serviceContracts no longer does: a contract-less
+		// project is a valid design-phase document.)
+		delete(top, "phaseArtifacts")
 		broken, err := json.Marshal(top)
 		if err != nil {
 			t.Fatal(err)

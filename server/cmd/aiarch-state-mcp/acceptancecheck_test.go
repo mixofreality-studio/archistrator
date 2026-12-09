@@ -23,9 +23,12 @@ import (
 )
 
 const (
-	// redVariant is the acceptance variant whose probe asserts the member's browser shows the todo the
-	// agent marked completed as checked.
-	redVariant = "work-the-list-P1@todoApi"
+	// redVariant is the acceptance variant whose browser probe asserts the member's browser shows the
+	// todo the agent marked completed as checked. The fixture's plan enters it through the web app (the
+	// REST-client variant of the same path carries no browser probe).
+	redVariant = "work-the-list-P1@todoWebApp"
+	// redActivity is the activity that builds the client redVariant's stimulus enters through.
+	redActivity = "U-SPA-todo-web-app"
 	// spaItem is the harvested SPA's todo item, the file the red proof mutates, and the rendering of
 	// a todo's state it breaks.
 	spaItem    = "webApp/src/todo-web-app/components/TodoItem.tsx"
@@ -72,7 +75,8 @@ func acceptanceRepo(t *testing.T, edit func(path, body string) string) string {
 			t.Fatalf("%s is required: the acceptance specs cannot run without it", tool)
 		}
 	}
-	repo := integratedRepo(t)
+	// The fixture records every activity complete: the acceptance scenarios wait on integration otherwise.
+	repo := integratedRepoFrom(t, freshState(t))
 	commit := func(msg string) {
 		inRepo(t, repo, "git", "add", "-A")
 		inRepo(t, repo, "git", "commit", "-q", "--allow-empty", "-m", msg)
@@ -144,7 +148,7 @@ func tallyAcceptance(t *testing.T, statuses, logs map[string]string) (failed map
 // --gate over the milestone's spec, as the venue's job runs it) runs every acceptance scenario of the
 // plan; the variant whose probe asserts the member's browser shows the todo the agent marked completed
 // as checked fails, and the route the hold comment carries names todo-web-app on the variant's path
-// and the REST client's activity to re-open. The job's own recording of the CheckRun (no agent) is
+// and the web app's activity to re-open. The job's own recording of the CheckRun (no agent) is
 // TestPump_JobTaskRunsWithoutAgent's: its checkout is a fresh clone with no installed browser
 // project, which a venue provisions and this test does not.
 func TestAcceptanceJob_RedRunHoldsAndNamesTheRoute(t *testing.T) {
@@ -184,10 +188,10 @@ func TestAcceptanceJob_RedRunHoldsAndNamesTheRoute(t *testing.T) {
 	if !slices.Contains(route.Components, "todo-web-app") {
 		t.Errorf("the route's components %v do not name todo-web-app, where the failure is", route.Components)
 	}
-	if route.ClientActivity != "C-todo-api" {
-		t.Errorf("the route re-opens %q, want C-todo-api (the client the agent's stimulus enters through)", route.ClientActivity)
+	if route.ClientActivity != redActivity {
+		t.Errorf("the route re-opens %q, want %s (the client the agent's stimulus enters through)", route.ClientActivity, redActivity)
 	}
-	if line := projectstate.AcceptanceRouteLine(route); !strings.Contains(line, redVariant) || !strings.Contains(line, "C-todo-api") {
+	if line := projectstate.AcceptanceRouteLine(route); !strings.Contains(line, redVariant) || !strings.Contains(line, redActivity) {
 		t.Errorf("the hold comment's line does not carry the variant and its route: %q", line)
 	}
 }

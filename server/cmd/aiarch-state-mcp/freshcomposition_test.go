@@ -33,7 +33,7 @@ const (
 // test plans and UI design that bind them.
 func composedState(t *testing.T) []byte {
 	t.Helper()
-	return freshState(t)
+	return unbuiltState(t)
 }
 
 // recordClientContracts derives every Client's contract into contracts.
@@ -461,6 +461,23 @@ func requireMachineClientGate(t *testing.T, repo, activity, contract, pkg string
 	requireClientScenarioVerdicts(t, repo, activity, contract, pkg)
 }
 
+// returnsEnvelope opens a generated "returns" expectation (testgen's fill envelope).
+const returnsEnvelope = "`{\"kind\":\"returns\""
+
+// breakExpectation turns the raw-string expectation of one generated expect(...) line into a
+// refusal no subject raises: {"kind":"fails","model":{"code":"never-raised"}}.
+func breakExpectation(line string) string {
+	from := strings.Index(line, returnsEnvelope)
+	if from < 0 {
+		return line
+	}
+	to := strings.Index(line[from+1:], "`")
+	if to < 0 {
+		return line
+	}
+	return line[:from] + "`{\"kind\":\"fails\",\"model\":{\"code\":\"never-raised\"}}`" + line[from+1+to+1:]
+}
+
 // requireClientScenarioVerdicts is the whole of a machine client's gate: each scenario check's own
 // verdict passes and lands under the contract key, and a wrong expectation goes red, so the run
 // really crosses the transport to the Manager. The generated file drives the launched app over
@@ -472,15 +489,16 @@ func requireClientScenarioVerdicts(t *testing.T, repo, activity, contract, pkg s
 	if err != nil {
 		t.Fatal(err)
 	}
-	const bound = `"errorExpected":false}`
+	// A generated expectation is a {"kind","model"} envelope; the wrong one is a refusal the
+	// contract never raises.
 	lines := strings.Split(string(generated), "\n")
 	at := slices.IndexFunc(lines, func(l string) bool {
-		return strings.HasPrefix(strings.TrimLeft(l, "\t"), "expect(t, ") && strings.Contains(l, bound)
+		return strings.HasPrefix(strings.TrimLeft(l, "\t"), "expect(t, ") && strings.Contains(l, returnsEnvelope)
 	})
 	if at < 0 {
 		t.Fatalf("the generated scenarios carry no expectation to get wrong:\n%s", generated)
 	}
-	lines[at] = strings.Replace(lines[at], bound, `"errorExpected":true}`, 1)
+	lines[at] = breakExpectation(lines[at])
 	broken := strings.Join(lines, "\n")
 	if !strings.Contains(string(generated), "scenariohost.MCPSession(") && !strings.Contains(string(generated), "scenariohost.RESTClient(") {
 		t.Fatalf("the generated scenarios do not drive the launched app over the wire:\n%s", generated)

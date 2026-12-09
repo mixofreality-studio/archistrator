@@ -112,6 +112,23 @@ func freshState(t *testing.T) []byte {
 	return raw
 }
 
+// unbuiltState is the fixture of a project that has built nothing. The released fixture records
+// every activity complete, so a test that builds one component at a time starts from this: each
+// test's own progress (finish) is the only one.
+func unbuiltState(t *testing.T) []byte {
+	t.Helper()
+	var doc map[string]json.RawMessage
+	if err := json.Unmarshal(freshState(t), &doc); err != nil {
+		t.Fatal(err)
+	}
+	delete(doc, "activityExecution")
+	out, err := json.Marshal(doc)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return out
+}
+
 // fixtureImpl is one hand-written file of the fixture's implementation tree (the component
 // bodies the conformance chain overlays onto the generated scaffold), re-pathed from the
 // chain's module to the module a test's born repo has.
@@ -249,7 +266,7 @@ func requirePassed(t *testing.T, statuses, logs map[string]string) {
 // construction task leaves it: job-generated contract, the verb's tidy, the agent's commit.
 func builtRepo(t *testing.T) string {
 	t.Helper()
-	repo := bornRepo(t, freshState(t))
+	repo := bornRepo(t, unbuiltState(t))
 	inRepo(t, repo, "make", "gen-models", "CONTRACTS="+freshContract)
 	writeRepoFile(t, repo, freshPackage+"/todolistaccess.go", []byte(todoListImpl(t)))
 	// The composition seat pins pgx from birth, so drop the require: the verb's tidy is what
@@ -578,7 +595,13 @@ func TestFreshRedScenarioRunDigestsAlike(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	broken := strings.ReplaceAll(string(raw), `"errorExpected":false}`, `"errorExpected":true}`)
+	lines := strings.Split(string(raw), "\n")
+	for i, l := range lines {
+		if strings.HasPrefix(strings.TrimLeft(l, "\t"), "expect(t, ") {
+			lines[i] = breakExpectation(l)
+		}
+	}
+	broken := strings.Join(lines, "\n")
 	if broken == string(raw) {
 		t.Fatalf("the generated scenarios carry no expectation to break:\n%s", raw)
 	}
