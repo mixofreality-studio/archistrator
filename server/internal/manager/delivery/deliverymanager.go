@@ -15176,8 +15176,23 @@ func skipToContract(s testplan.DerivedSkip) SkipReasonView {
 		return SkipReasonView{Reason: "it calls " + v.Component + ", which has not integrated yet", Until: v.Blocking}
 	case testplan.NoHost:
 		return SkipReasonView{Reason: "the harness cannot run it through " + v.Surface + " (no " + v.Capability + ")", Until: "the platform gains " + v.Capability}
+	case testplan.Incomplete:
+		return SkipReasonView{Reason: incompleteReason(v.Holes), Until: "the plan's fill answers them"}
 	}
 	return SkipReasonView{}
+}
+
+// incompleteReason names an incomplete scenario's unanswered holes, bounded: the count and the first five.
+func incompleteReason(holes []testplan.HoleID) string {
+	const shown = 5
+	names := make([]string, 0, shown)
+	for _, h := range holes[:min(len(holes), shown)] {
+		names = append(names, string(h))
+	}
+	if len(holes) > shown {
+		names = append(names, "…")
+	}
+	return fmt.Sprintf("its plan leaves %d hole(s) unanswered: %s", len(holes), strings.Join(names, ", "))
 }
 
 // envStepText is one environment step as the plan view reads it.
