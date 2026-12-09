@@ -900,7 +900,7 @@ function mapLoweredUI(w: Schemas['DeliveryLoweredUIView']): LoweredUIView {
       target: o.target,
       value: o.value,
       immediate: o.immediate,
-      final: o.final,
+      ...(o.final !== undefined ? { final: o.final } : {}),
     })),
   };
 }

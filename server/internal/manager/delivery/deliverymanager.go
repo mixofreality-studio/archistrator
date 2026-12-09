@@ -15205,7 +15205,8 @@ func envStepToContract(e testplan.EnvStep) EnvStepView {
 }
 
 // uiToContract is a browser step's gesture and what the user is shown, each observation marked
-// immediate and final-page as the lowering marks it (Final is nil when the replies carry no stage).
+// immediate, and final-page as the lowering marks it: absent when the lowering marks no stage (its
+// Final is nil), never collapsed to false.
 func uiToContract(ui testgen.LoweredUI) LoweredUIView {
 	out := LoweredUIView{
 		Actions:      make([]UIGestureView, 0, len(ui.Actions)),
@@ -15217,7 +15218,10 @@ func uiToContract(ui testgen.LoweredUI) LoweredUIView {
 	for i, o := range ui.Observations {
 		v := uiObservation(o)
 		v.Immediate = i < len(ui.Immediate) && ui.Immediate[i]
-		v.Final = i < len(ui.Final) && ui.Final[i]
+		if ui.Final != nil {
+			final := i < len(ui.Final) && ui.Final[i]
+			v.Final = &final
+		}
 		out.Observations = append(out.Observations, v)
 	}
 	return out
@@ -15233,7 +15237,7 @@ func uiTargetText(t methodcheck.UITarget) string {
 
 // uiGesture is one UI action in the dialect's words: its kind, what it acts on, what it enters.
 func uiGesture(a methodcheck.UIAction) UIGestureView {
-	g := UIGestureView{Action: string(a.Kind())}
+	g := UIGestureView{Action: UIActionKind(a.Kind())}
 	switch v := a.(type) {
 	case methodcheck.UINavigate:
 		g.Target = v.Route
@@ -15259,7 +15263,7 @@ func uiGesture(a methodcheck.UIAction) UIGestureView {
 
 // uiObservation is one UI observable in the dialect's words: its kind, the element, what it shows.
 func uiObservation(o methodcheck.UIObservable) UIObservationView {
-	v := UIObservationView{Observable: string(o.Kind())}
+	v := UIObservationView{Observable: UIObservableKind(o.Kind())}
 	switch x := o.(type) {
 	case methodcheck.UIVisible:
 		v.Target = uiTargetText(x.Target)

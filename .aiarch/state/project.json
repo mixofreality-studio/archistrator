@@ -25612,13 +25612,38 @@
           ],
           "additionalProperties": false
         },
+        "UIActionKind": {
+          "type": "string",
+          "enum": [
+            "navigate",
+            "click",
+            "dblclick",
+            "fill",
+            "press",
+            "check",
+            "uncheck",
+            "hover",
+            "select"
+          ],
+          "x-enum-varnames": [
+            "UIActionNavigate",
+            "UIActionClick",
+            "UIActionDblclick",
+            "UIActionFill",
+            "UIActionPress",
+            "UIActionCheck",
+            "UIActionUncheck",
+            "UIActionHover",
+            "UIActionSelect"
+          ]
+        },
         "UIGestureView": {
           "type": "object",
           "description": "One gesture of a browser step, in the UI dialect's words.",
           "properties": {
             "action": {
-              "type": "string",
-              "description": "The UI action kind (navigate, click, fill, press, …)."
+              "$ref": "#/$defs/UIActionKind",
+              "description": "The UI action kind."
             },
             "target": {
               "type": "string",
@@ -25636,13 +25661,44 @@
           ],
           "additionalProperties": false
         },
+        "UIObservableKind": {
+          "type": "string",
+          "enum": [
+            "visible",
+            "hidden",
+            "absent",
+            "text",
+            "value",
+            "checked",
+            "unchecked",
+            "enabled",
+            "disabled",
+            "focused",
+            "count",
+            "url"
+          ],
+          "x-enum-varnames": [
+            "UIObservableVisible",
+            "UIObservableHidden",
+            "UIObservableAbsent",
+            "UIObservableText",
+            "UIObservableValue",
+            "UIObservableChecked",
+            "UIObservableUnchecked",
+            "UIObservableEnabled",
+            "UIObservableDisabled",
+            "UIObservableFocused",
+            "UIObservableCount",
+            "UIObservableURL"
+          ]
+        },
         "UIObservationView": {
           "type": "object",
           "description": "One thing the user is shown after a browser step's gesture.",
           "properties": {
             "observable": {
-              "type": "string",
-              "description": "The UI observable kind (visible, text, count, url, …)."
+              "$ref": "#/$defs/UIObservableKind",
+              "description": "The UI observable kind."
             },
             "target": {
               "type": "string",
@@ -25658,15 +25714,14 @@
             },
             "final": {
               "type": "boolean",
-              "description": "It belongs to the step's final page: re-asserted once the step's calls have completed."
+              "description": "It belongs to the step's final page: re-asserted once the step's calls have completed. Absent when the step's replies carry no stage (the lowering marks none)."
             }
           },
           "required": [
             "observable",
             "target",
             "value",
-            "immediate",
-            "final"
+            "immediate"
           ],
           "additionalProperties": false
         },
@@ -33262,13 +33317,38 @@
           ],
           "additionalProperties": false
         },
+        "UIActionKind": {
+          "type": "string",
+          "enum": [
+            "navigate",
+            "click",
+            "dblclick",
+            "fill",
+            "press",
+            "check",
+            "uncheck",
+            "hover",
+            "select"
+          ],
+          "x-enum-varnames": [
+            "UIActionNavigate",
+            "UIActionClick",
+            "UIActionDblclick",
+            "UIActionFill",
+            "UIActionPress",
+            "UIActionCheck",
+            "UIActionUncheck",
+            "UIActionHover",
+            "UIActionSelect"
+          ]
+        },
         "UIGestureView": {
           "type": "object",
           "description": "One gesture of a browser step, in the UI dialect's words.",
           "properties": {
             "action": {
-              "type": "string",
-              "description": "The UI action kind (navigate, click, fill, press, …)."
+              "$ref": "#/$defs/UIActionKind",
+              "description": "The UI action kind."
             },
             "target": {
               "type": "string",
@@ -33286,13 +33366,44 @@
           ],
           "additionalProperties": false
         },
+        "UIObservableKind": {
+          "type": "string",
+          "enum": [
+            "visible",
+            "hidden",
+            "absent",
+            "text",
+            "value",
+            "checked",
+            "unchecked",
+            "enabled",
+            "disabled",
+            "focused",
+            "count",
+            "url"
+          ],
+          "x-enum-varnames": [
+            "UIObservableVisible",
+            "UIObservableHidden",
+            "UIObservableAbsent",
+            "UIObservableText",
+            "UIObservableValue",
+            "UIObservableChecked",
+            "UIObservableUnchecked",
+            "UIObservableEnabled",
+            "UIObservableDisabled",
+            "UIObservableFocused",
+            "UIObservableCount",
+            "UIObservableURL"
+          ]
+        },
         "UIObservationView": {
           "type": "object",
           "description": "One thing the user is shown after a browser step's gesture.",
           "properties": {
             "observable": {
-              "type": "string",
-              "description": "The UI observable kind (visible, text, count, url, …)."
+              "$ref": "#/$defs/UIObservableKind",
+              "description": "The UI observable kind."
             },
             "target": {
               "type": "string",
@@ -33308,15 +33419,14 @@
             },
             "final": {
               "type": "boolean",
-              "description": "It belongs to the step's final page: re-asserted once the step's calls have completed."
+              "description": "It belongs to the step's final page: re-asserted once the step's calls have completed. Absent when the step's replies carry no stage (the lowering marks none)."
             }
           },
           "required": [
             "observable",
             "target",
             "value",
-            "immediate",
-            "final"
+            "immediate"
           ],
           "additionalProperties": false
         },
@@ -50166,7 +50276,7 @@
       },
       "billingManager": {
         "contract": "billingManager",
-        "formDigest": "e2af9808a6a64dfbfa2b4f87a67a794b6a6bcf459d2fad840bd40ab0d96c005f",
+        "formDigest": "dad33b268b13d06fa23a78f198a923b93569604a8a9f87ce1b5c1633c34b795f",
         "principals": {},
         "subjects": {},
         "holes": {}
@@ -50180,7 +50290,7 @@
       },
       "deliveryManager": {
         "contract": "deliveryManager",
-        "formDigest": "c29d1e81588aec338581a77900a43b10a79d4d4980a9885839fca4e8111e8836",
+        "formDigest": "4982f1cc901589a8ec2cf2b9844c81bfbdb5804515d4e6673003087af41ec420",
         "principals": {},
         "subjects": {},
         "holes": {}
@@ -52573,21 +52683,21 @@
       },
       "mcpClient": {
         "contract": "mcpClient",
-        "formDigest": "1027b40b68e0e68dd155f43d730d0a4c069d957fca0dc3e44d5bcf2725e31bee",
+        "formDigest": "45a6ff8a6b09616c2c1b7f98fe95aa37a7b515615e151712bc12feff0541e28b",
         "principals": {},
         "subjects": {},
         "holes": {}
       },
       "mcpClientBilling": {
         "contract": "mcpClientBilling",
-        "formDigest": "a376c073f87b08cd86cb65340373f330b784179c8f5d4e6d7706d4721d45f0af",
+        "formDigest": "886696f9eceee55a24f6b1279428858d9534f4bafbf21b649f16f100b7b63932",
         "principals": {},
         "subjects": {},
         "holes": {}
       },
       "mcpClientOperations": {
         "contract": "mcpClientOperations",
-        "formDigest": "06493ec4c09e2910b475131425bd9609cfcbf8ff93a80ccc1dda36b4953434d7",
+        "formDigest": "3dab72163e71685884c0b1653e679fc57c16d366964d29c457035d536e36e5bb",
         "principals": {},
         "subjects": {},
         "holes": {}
@@ -53986,7 +54096,7 @@
       },
       "operationsManager": {
         "contract": "operationsManager",
-        "formDigest": "cc29441fac24bd59b2b9e7f00ce12553c6ba70e49458793ba7d4a603507eb37d",
+        "formDigest": "bb8862eef56f97db6c3111da830274e06d40a9db1306fb82c3fb0e12942a0532",
         "principals": {},
         "subjects": {},
         "holes": {

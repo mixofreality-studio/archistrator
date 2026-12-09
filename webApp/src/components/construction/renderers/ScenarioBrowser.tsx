@@ -407,7 +407,7 @@ function BrowserStep({ row, t }: { row: StimulusRow; t: Tokens }): ReactNode {
             {ui.observations.map((o, k) => (
               <Typography
                 component="li"
-                data-final={o.final ? 'true' : 'false'}
+                data-final={o.final === undefined ? 'unstaged' : String(o.final)}
                 data-immediate={o.immediate ? 'true' : 'false'}
                 key={`${o.observable}:${o.target}:${String(k)}`}
                 sx={{ fontFamily: t.body, fontSize: 12.5, color: t.ink }}

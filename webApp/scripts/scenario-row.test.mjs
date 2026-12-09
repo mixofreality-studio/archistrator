@@ -200,7 +200,7 @@ test('a probe says whether it is differential', () => {
   assert.equal(presentation.probeText(p), 'listAccess.GetList as member');
   assert.equal(
     presentation.differentialText(p),
-    'differential: read before and after the step, and it must change'
+    'differential: read before the step too; its answer must not already hold then'
   );
   assert.equal(
     presentation.differentialText({ ...p, differential: false }),
@@ -238,6 +238,20 @@ test('a browser step reads its gestures and what the user sees, immediate and fi
     'list is visible · final page'
   );
   assert.equal(presentation.entryText('/lists'), 'opens /lists before the first step');
+  // No stage on the step's replies: final is absent, and the reading marks no final page.
+  assert.equal(
+    presentation.observationText({
+      observable: 'count',
+      target: 'items',
+      value: '3',
+      immediate: false,
+    }),
+    'items shows 3'
+  );
+  assert.equal(
+    presentation.gestureText({ action: 'navigate', target: '/lists', value: '' }),
+    'navigate to /lists'
+  );
 });
 
 test('a browser step shows no outcome: it states none', () => {
@@ -261,4 +275,18 @@ test('a browser step shows no outcome: it states none', () => {
   assert.equal(row.expect.kind, 'none');
   assert.deepEqual(row.missing, []);
   assert.equal(row.ui.actions.length, 1);
+});
+
+test('a step whose operation does not resolve still owes its operation and outcome', () => {
+  const s = scenarioWith({
+    entry: '',
+    browser: '',
+    setup: [],
+    env: [],
+    steps: [{ seq: 2, operation: '', principal: '', inputs: [], probes: [] }],
+  });
+  s.stimuli[0].input.op = '';
+  const row = presentation.presentScenario(s, 'listAccess', noModels).stimuli[0];
+  assert.equal(row.expect.kind, 'missing');
+  assert.deepEqual(row.missing, ['operation', 'expected result or error']);
 });

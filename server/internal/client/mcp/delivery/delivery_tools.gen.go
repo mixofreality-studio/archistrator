@@ -565,14 +565,14 @@ var contractFieldDescriptions = map[reflect.Type]map[string]string{
 		"ruleIds": "Exact rule ids the check keeps (an id is kept iff it equals one of these or starts with one of rulePrefixes): the plan families OBS, PRE, RUNAS, DISC, VALUE, STALE, which a prefix would confuse with their design twins (OBS-E, ...).",
 	},
 	reflect.TypeFor[mgr.UIGestureView](): {
-		"action": "The UI action kind (navigate, click, fill, press, …).",
+		"action": "The UI action kind.",
 		"target": "The UI-design element it acts on (element[nth]); a navigate's route.",
 		"value":  "What it types, presses or selects; empty when none.",
 	},
 	reflect.TypeFor[mgr.UIObservationView](): {
-		"final":      "It belongs to the step's final page: re-asserted once the step's calls have completed.",
+		"final":      "It belongs to the step's final page: re-asserted once the step's calls have completed. Absent when the step's replies carry no stage (the lowering marks none).",
 		"immediate":  "It belongs to a reply the scenario marks Immediate: asserted right after the gesture.",
-		"observable": "The UI observable kind (visible, text, count, url, …).",
+		"observable": "The UI observable kind.",
 		"target":     "The UI-design element observed (element[nth]); empty for a url.",
 		"value":      "The text, value, count or url it must show; empty when none.",
 	},

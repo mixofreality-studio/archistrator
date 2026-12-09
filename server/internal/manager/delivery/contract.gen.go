@@ -1693,18 +1693,49 @@ type TimelineEvent struct {
 	Raw       *json.RawMessage `json:"raw,omitempty"`
 }
 
+type UIActionKind string
+
+const (
+	UIActionNavigate UIActionKind = "navigate"
+	UIActionClick    UIActionKind = "click"
+	UIActionDblclick UIActionKind = "dblclick"
+	UIActionFill     UIActionKind = "fill"
+	UIActionPress    UIActionKind = "press"
+	UIActionCheck    UIActionKind = "check"
+	UIActionUncheck  UIActionKind = "uncheck"
+	UIActionHover    UIActionKind = "hover"
+	UIActionSelect   UIActionKind = "select"
+)
+
 type UIGestureView struct {
-	Action string `json:"action"`
-	Target string `json:"target"`
-	Value  string `json:"value"`
+	Action UIActionKind `json:"action"`
+	Target string       `json:"target"`
+	Value  string       `json:"value"`
 }
 
+type UIObservableKind string
+
+const (
+	UIObservableVisible   UIObservableKind = "visible"
+	UIObservableHidden    UIObservableKind = "hidden"
+	UIObservableAbsent    UIObservableKind = "absent"
+	UIObservableText      UIObservableKind = "text"
+	UIObservableValue     UIObservableKind = "value"
+	UIObservableChecked   UIObservableKind = "checked"
+	UIObservableUnchecked UIObservableKind = "unchecked"
+	UIObservableEnabled   UIObservableKind = "enabled"
+	UIObservableDisabled  UIObservableKind = "disabled"
+	UIObservableFocused   UIObservableKind = "focused"
+	UIObservableCount     UIObservableKind = "count"
+	UIObservableURL       UIObservableKind = "url"
+)
+
 type UIObservationView struct {
-	Observable string `json:"observable"`
-	Target     string `json:"target"`
-	Value      string `json:"value"`
-	Immediate  bool   `json:"immediate"`
-	Final      bool   `json:"final"`
+	Observable UIObservableKind `json:"observable"`
+	Target     string           `json:"target"`
+	Value      string           `json:"value"`
+	Immediate  bool             `json:"immediate"`
+	Final      *bool            `json:"final,omitempty"`
 }
 
 type UseCaseCoverage struct {

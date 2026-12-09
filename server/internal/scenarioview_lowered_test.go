@@ -16,6 +16,7 @@ import (
 // final-page marked), the scenario its browser entry route. It decodes back to the same view.
 func TestLoweredScenarioViewWire(t *testing.T) {
 	var succeeds delivery.ExpectView = &delivery.SucceedsView{}
+	final := true // a staged observation; the second one carries no stage, so no final at all
 	ref := func(name, r string) delivery.LoweredArgView { return &delivery.ArgRefView{Name: name, Ref: r} }
 	lit := func(name, v string) delivery.LoweredArgView { return &delivery.ArgLiteralView{Name: name, Value: v} }
 	view := delivery.LoweredScenarioView{
@@ -43,8 +44,11 @@ func TestLoweredScenarioViewWire(t *testing.T) {
 			{
 				Seq: 2, Operation: "Click", Principal: "member", Inputs: []delivery.LoweredArgView{}, Probes: []delivery.ProbeView{},
 				Ui: &delivery.LoweredUIView{
-					Actions:      []delivery.UIGestureView{{Action: "fill", Target: "new-todo", Value: "Milk"}},
-					Observations: []delivery.UIObservationView{{Observable: "text", Target: "count", Value: "1 item", Immediate: true, Final: true}},
+					Actions: []delivery.UIGestureView{{Action: delivery.UIActionFill, Target: "new-todo", Value: "Milk"}},
+					Observations: []delivery.UIObservationView{
+						{Observable: delivery.UIObservableText, Target: "count", Value: "1 item", Immediate: true, Final: &final},
+						{Observable: delivery.UIObservableVisible, Target: "list"},
+					},
 				},
 			},
 		},
@@ -61,7 +65,7 @@ func TestLoweredScenarioViewWire(t *testing.T) {
 		`{"kind":"advanceClock","model":{"duration":"25h"}}`,
 		`{"kind":"failNext","model":{"component":"listAccess","operation":"Save","code":"Unavailable","every":true}}`,
 		`"as":"member"`, `"differential":true`,
-		`"ui":{"actions":[{"action":"fill","target":"new-todo","value":"Milk"}],"observations":[{"observable":"text","target":"count","value":"1 item","immediate":true,"final":true}]}`,
+		`"ui":{"actions":[{"action":"fill","target":"new-todo","value":"Milk"}],"observations":[{"observable":"text","target":"count","value":"1 item","immediate":true,"final":true},{"observable":"visible","target":"list","value":"","immediate":false}]}`,
 		`"skip":{"kind":"waitsOn","model":{"blocking":"S-LIST-ACCESS","component":"listAccess"}}`,
 	} {
 		if !strings.Contains(string(raw), want) {

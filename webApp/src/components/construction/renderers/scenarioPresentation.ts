@@ -187,7 +187,7 @@ export function probeText(p: Pick<ProbeView, 'component' | 'operation' | 'as'>):
 /** Whether a probe is read before the step as well as after it. */
 export function differentialText(p: Pick<ProbeView, 'differential'>): string {
   return p.differential
-    ? 'differential: read before and after the step, and it must change'
+    ? 'differential: read before the step too; its answer must not already hold then'
     : 'read after the step only';
 }
 
@@ -238,14 +238,29 @@ export function envStepText(e: EnvStepView): string {
 
 /** A browser gesture, as a reader says it: `fill new-todo with “Milk”`, `click add`. */
 export function gestureText(g: UIGestureView): string {
-  if (g.value.length === 0) return `${g.action} ${g.target}`;
-  if (g.action === 'press') return `press “${g.value}” on ${g.target}`;
-  return `${g.action} ${g.target} with “${g.value}”`;
+  switch (g.action) {
+    case 'navigate':
+      return `navigate to ${g.target}`;
+    case 'click':
+    case 'dblclick':
+    case 'check':
+    case 'uncheck':
+    case 'hover':
+      return `${g.action} ${g.target}`;
+    case 'fill':
+      return g.value.length > 0 ? `fill ${g.target} with “${g.value}”` : `clear ${g.target}`;
+    case 'press':
+      return `press “${g.value}” on ${g.target}`;
+    case 'select':
+      return `select “${g.value}” in ${g.target}`;
+    default:
+      return assertNever(g.action);
+  }
 }
 
 /** The marks an observation carries: asserted right after the gesture, part of the final page. */
 function observationMarks(o: UIObservationView): string {
-  return [o.immediate ? 'immediate' : '', o.final ? 'final page' : '']
+  return [o.immediate ? 'immediate' : '', o.final === true ? 'final page' : '']
     .filter((m) => m.length > 0)
     .map((m) => ` · ${m}`)
     .join('');
@@ -253,14 +268,32 @@ function observationMarks(o: UIObservationView): string {
 
 /** What the user must see, as a reader says it, marked immediate and final page. */
 export function observationText(o: UIObservationView): string {
-  const target = o.target.length > 0 ? o.target : 'the page';
-  const shown =
-    o.observable === 'url'
-      ? `the page is at ${o.value}`
-      : o.value.length > 0
-        ? `${target} ${o.observable} is “${o.value}”`
-        : `${target} is ${o.observable}`;
-  return `${shown}${observationMarks(o)}`;
+  return `${observedText(o)}${observationMarks(o)}`;
+}
+
+/** What one observation asserts, by its kind. */
+function observedText(o: UIObservationView): string {
+  switch (o.observable) {
+    case 'visible':
+    case 'hidden':
+    case 'absent':
+    case 'checked':
+    case 'unchecked':
+    case 'enabled':
+    case 'disabled':
+    case 'focused':
+      return `${o.target} is ${o.observable}`;
+    case 'text':
+      return o.value.length > 0 ? `${o.target} text is “${o.value}”` : `${o.target} holds no text`;
+    case 'value':
+      return o.value.length > 0 ? `${o.target} value is “${o.value}”` : `${o.target} is empty`;
+    case 'count':
+      return `${o.target} shows ${o.value}`;
+    case 'url':
+      return `the page is at ${o.value}`;
+    default:
+      return assertNever(o.observable);
+  }
 }
 
 /** A browser scenario's generated precondition: the route it opens first. */
@@ -566,8 +599,10 @@ function stimulusRow(
     named(a.name, '');
   }
 
+  // Only a browser step states no outcome of its own (the page shows it). Any other step without
+  // an expect (an operation the stimulus does not resolve) still owes one.
   const expect: ExpectRow =
-    step === undefined ? { kind: 'missing' } : (step.expect ?? { kind: 'none' });
+    step?.expect ?? (step?.ui !== undefined ? { kind: 'none' } : { kind: 'missing' });
 
   const replies: ReplyRow[] = st.replies.map((r) => ({
     node: r.node,
@@ -576,11 +611,15 @@ function stimulusRow(
     immediate: r.immediate,
   }));
 
-  // A lowered step is complete by construction (the plan's record refuses every unanswered hole,
-  // and an incomplete committed fill is a skip). What can be owed is a plan, or a step, at all.
+  // A lowered step's holes are answered (the record refuses an unanswered one, and an incomplete
+  // committed fill is a skip). What can still be owed is the plan or the step itself, an operation
+  // the stimulus does not resolve, and the outcome of a non-browser step that states none.
   const missing: string[] = [];
-  if (!skipped && step === undefined) {
-    missing.push(s.lowered === undefined ? 'plan' : `step ${String(st.seq)}`);
+  if (!skipped) {
+    if (step === undefined)
+      missing.push(s.lowered === undefined ? 'plan' : `step ${String(st.seq)}`);
+    if (op.length === 0) missing.push('operation');
+    if (expect.kind === 'missing') missing.push('expected result or error');
   }
 
   return {

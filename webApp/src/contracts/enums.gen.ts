@@ -1073,3 +1073,66 @@ export const TESTING_VARIANT_ORDINAL_TO_GO_VARNAME: readonly (
 ];
 
 // NOT mechanically derivable to an app string: Local type name is "TestingVariant" but the Go consts use the short prefix "Test" (TestVariantHarness, ...) — "Test" is not a whole-word run of "TestingVariant", so no candidate strips and the mechanical derivation falls through to the full lowerFirst varname ("testVariantHarness"). enumMappings.ts testingVariantFromOrdinal instead returns short forms ("harness"/"perf"/"qaProcess"). Not mechanically derivable.
+// --- UIActionKind --------------------------------------------------------
+// Sources: DeliveryUIActionKind
+// String-valued enum — the wire value is already the app string (no ordinal indirection).
+export const UI_ACTION_KIND_VALUES = [
+  'navigate',
+  'click',
+  'dblclick',
+  'fill',
+  'press',
+  'check',
+  'uncheck',
+  'hover',
+  'select',
+] as const;
+
+export type UIActionKind = (typeof UI_ACTION_KIND_VALUES)[number];
+
+export const UI_ACTION_KIND_GO_VARNAMES = [
+  'UIActionNavigate',
+  'UIActionClick',
+  'UIActionDblclick',
+  'UIActionFill',
+  'UIActionPress',
+  'UIActionCheck',
+  'UIActionUncheck',
+  'UIActionHover',
+  'UIActionSelect',
+] as const;
+
+// --- UIObservableKind ----------------------------------------------------
+// Sources: DeliveryUIObservableKind
+// String-valued enum — the wire value is already the app string (no ordinal indirection).
+export const UI_OBSERVABLE_KIND_VALUES = [
+  'visible',
+  'hidden',
+  'absent',
+  'text',
+  'value',
+  'checked',
+  'unchecked',
+  'enabled',
+  'disabled',
+  'focused',
+  'count',
+  'url',
+] as const;
+
+export type UIObservableKind = (typeof UI_OBSERVABLE_KIND_VALUES)[number];
+
+export const UI_OBSERVABLE_KIND_GO_VARNAMES = [
+  'UIObservableVisible',
+  'UIObservableHidden',
+  'UIObservableAbsent',
+  'UIObservableText',
+  'UIObservableValue',
+  'UIObservableChecked',
+  'UIObservableUnchecked',
+  'UIObservableEnabled',
+  'UIObservableDisabled',
+  'UIObservableFocused',
+  'UIObservableCount',
+  'UIObservableURL',
+] as const;

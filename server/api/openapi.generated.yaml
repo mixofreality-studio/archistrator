@@ -3623,13 +3623,35 @@ components:
                 - seq
                 - eventType
             type: object
+        DeliveryUIActionKind:
+            enum:
+                - navigate
+                - click
+                - dblclick
+                - fill
+                - press
+                - check
+                - uncheck
+                - hover
+                - select
+            type: string
+            x-enum-varnames:
+                - UIActionNavigate
+                - UIActionClick
+                - UIActionDblclick
+                - UIActionFill
+                - UIActionPress
+                - UIActionCheck
+                - UIActionUncheck
+                - UIActionHover
+                - UIActionSelect
         DeliveryUIGestureView:
             additionalProperties: false
             description: One gesture of a browser step, in the UI dialect's words.
             properties:
                 action:
-                    description: The UI action kind (navigate, click, fill, press, …).
-                    type: string
+                    $ref: '#/components/schemas/DeliveryUIActionKind'
+                    description: The UI action kind.
                 target:
                     description: The UI-design element it acts on (element[nth]); a navigate's route.
                     type: string
@@ -3641,19 +3663,47 @@ components:
                 - target
                 - value
             type: object
+        DeliveryUIObservableKind:
+            enum:
+                - visible
+                - hidden
+                - absent
+                - text
+                - value
+                - checked
+                - unchecked
+                - enabled
+                - disabled
+                - focused
+                - count
+                - url
+            type: string
+            x-enum-varnames:
+                - UIObservableVisible
+                - UIObservableHidden
+                - UIObservableAbsent
+                - UIObservableText
+                - UIObservableValue
+                - UIObservableChecked
+                - UIObservableUnchecked
+                - UIObservableEnabled
+                - UIObservableDisabled
+                - UIObservableFocused
+                - UIObservableCount
+                - UIObservableURL
         DeliveryUIObservationView:
             additionalProperties: false
             description: One thing the user is shown after a browser step's gesture.
             properties:
                 final:
-                    description: 'It belongs to the step''s final page: re-asserted once the step''s calls have completed.'
+                    description: 'It belongs to the step''s final page: re-asserted once the step''s calls have completed. Absent when the step''s replies carry no stage (the lowering marks none).'
                     type: boolean
                 immediate:
                     description: 'It belongs to a reply the scenario marks Immediate: asserted right after the gesture.'
                     type: boolean
                 observable:
-                    description: The UI observable kind (visible, text, count, url, …).
-                    type: string
+                    $ref: '#/components/schemas/DeliveryUIObservableKind'
+                    description: The UI observable kind.
                 target:
                     description: The UI-design element observed (element[nth]); empty for a url.
                     type: string
@@ -3665,7 +3715,6 @@ components:
                 - target
                 - value
                 - immediate
-                - final
             type: object
         DeliveryUseCaseCoverage:
             additionalProperties: false

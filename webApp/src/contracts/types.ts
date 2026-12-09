@@ -19,6 +19,8 @@ import type {
   EpisodeOutcome,
   FailureReason,
   ProjectRunState,
+  UIActionKind,
+  UIObservableKind,
 } from './enums.gen';
 
 type S = components['schemas'];
@@ -1065,8 +1067,8 @@ export interface ProbeView {
 
 /** One gesture of a browser step, in the UI dialect's words. */
 export interface UIGestureView {
-  /** navigate | click | dblclick | fill | press | check | uncheck | hover | select */
-  action: string;
+  /** The UI action kind, a closed enum (switch it with `assertNever`). */
+  action: UIActionKind;
   /** The UI-design element (`element[nth]`); a navigate's route. */
   target: string;
   /** What it types, presses or selects; '' when none. */
@@ -1075,16 +1077,19 @@ export interface UIGestureView {
 
 /** One thing the user is shown after a browser step's gesture. */
 export interface UIObservationView {
-  /** visible | hidden | absent | text | value | checked | … | count | url */
-  observable: string;
+  /** The UI observable kind, a closed enum (switch it with `assertNever`). */
+  observable: UIObservableKind;
   /** The UI-design element (`element[nth]`); '' for a url. */
   target: string;
   /** The text, value, count or url it must show; '' when none. */
   value: string;
   /** Asserted right after the gesture: the step's own answer to the asker. */
   immediate: boolean;
-  /** Part of the step's final page, re-asserted once the step's calls have completed. */
-  final: boolean;
+  /**
+   * Part of the step's final page, re-asserted once the step's calls have completed. Absent when
+   * the step's replies carry no stage: the lowering marks none, which is not the same as false.
+   */
+  final?: boolean;
 }
 
 /** A browser step's gestures and what the user is shown. */

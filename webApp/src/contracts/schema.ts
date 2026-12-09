@@ -1606,23 +1606,48 @@ export interface components {
       raw?: null;
       seq: number;
     };
+    /** @enum {string} */
+    DeliveryUIActionKind:
+      | 'navigate'
+      | 'click'
+      | 'dblclick'
+      | 'fill'
+      | 'press'
+      | 'check'
+      | 'uncheck'
+      | 'hover'
+      | 'select';
     /** @description One gesture of a browser step, in the UI dialect's words. */
     DeliveryUIGestureView: {
-      /** @description The UI action kind (navigate, click, fill, press, …). */
-      action: string;
+      /** @description The UI action kind. */
+      action: components['schemas']['DeliveryUIActionKind'];
       /** @description The UI-design element it acts on (element[nth]); a navigate's route. */
       target: string;
       /** @description What it types, presses or selects; empty when none. */
       value: string;
     };
+    /** @enum {string} */
+    DeliveryUIObservableKind:
+      | 'visible'
+      | 'hidden'
+      | 'absent'
+      | 'text'
+      | 'value'
+      | 'checked'
+      | 'unchecked'
+      | 'enabled'
+      | 'disabled'
+      | 'focused'
+      | 'count'
+      | 'url';
     /** @description One thing the user is shown after a browser step's gesture. */
     DeliveryUIObservationView: {
-      /** @description It belongs to the step's final page: re-asserted once the step's calls have completed. */
-      final: boolean;
+      /** @description It belongs to the step's final page: re-asserted once the step's calls have completed. Absent when the step's replies carry no stage (the lowering marks none). */
+      final?: boolean;
       /** @description It belongs to a reply the scenario marks Immediate: asserted right after the gesture. */
       immediate: boolean;
-      /** @description The UI observable kind (visible, text, count, url, …). */
-      observable: string;
+      /** @description The UI observable kind. */
+      observable: components['schemas']['DeliveryUIObservableKind'];
       /** @description The UI-design element observed (element[nth]); empty for a url. */
       target: string;
       /** @description The text, value, count or url it must show; empty when none. */

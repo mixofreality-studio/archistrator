@@ -106,6 +106,9 @@ const OUTPUT_NAMES = {
   DeliveryLoweredArgViewKind: 'LoweredArgViewKind',
   DeliveryEnvStepViewKind: 'EnvStepViewKind',
   DeliveryDerivedSkipViewKind: 'DerivedSkipViewKind',
+  // a browser step's gesture and observation kinds on the lowered plan (Task 6.14): the UI dialect's.
+  DeliveryUIActionKind: 'UIActionKind',
+  DeliveryUIObservableKind: 'UIObservableKind',
 };
 
 /** Groups of OAS schema names known (verified by one-off comparison against
@@ -204,6 +207,8 @@ const UNVERIFIED_MECHANICAL = new Set([
   'LoweredArgViewKind',
   'EnvStepViewKind',
   'DerivedSkipViewKind',
+  'UIActionKind',
+  'UIObservableKind',
 ]);
 
 function splitWords(name) {
