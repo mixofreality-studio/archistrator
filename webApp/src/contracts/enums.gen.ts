@@ -400,6 +400,19 @@ export const DELINQUENCY_ACTION_APP_TO_ORDINAL: Readonly<Record<DelinquencyActio
   pause: 1,
   withdraw: 2,
 };
+// --- DerivedSkipViewKind -------------------------------------------------
+// Sources: DeliveryDerivedSkipViewKind
+// String-valued enum — the wire value is already the app string (no ordinal indirection).
+export const DERIVED_SKIP_VIEW_KIND_VALUES = ['waitsOn', 'noHost', 'incomplete'] as const;
+
+export type DerivedSkipViewKind = (typeof DERIVED_SKIP_VIEW_KIND_VALUES)[number];
+
+export const DERIVED_SKIP_VIEW_KIND_GO_VARNAMES = [
+  'DerivedSkipViewKindWaitsOn',
+  'DerivedSkipViewKindNoHost',
+  'DerivedSkipViewKindIncomplete',
+] as const;
+
 // --- DesiredStateReason --------------------------------------------------
 // Sources: OperationsDesiredStateReason
 export const DESIRED_STATE_REASON_GO_VARNAMES = [
@@ -436,6 +449,18 @@ export const DESIRED_STATE_REASON_APP_TO_ORDINAL: Readonly<Record<DesiredStateRe
   autoscale: 3,
   delinquency: 4,
 };
+// --- EnvStepViewKind -----------------------------------------------------
+// Sources: DeliveryEnvStepViewKind
+// String-valued enum — the wire value is already the app string (no ordinal indirection).
+export const ENV_STEP_VIEW_KIND_VALUES = ['advanceClock', 'failNext'] as const;
+
+export type EnvStepViewKind = (typeof ENV_STEP_VIEW_KIND_VALUES)[number];
+
+export const ENV_STEP_VIEW_KIND_GO_VARNAMES = [
+  'EnvStepViewKindAdvanceClock',
+  'EnvStepViewKindFailNext',
+] as const;
+
 // --- EpisodeKind ---------------------------------------------------------
 // Sources: DeliveryEpisodeKind
 export const EPISODE_KIND_GO_VARNAMES = [
@@ -596,6 +621,18 @@ export const HEALTH_STATE_APP_TO_ORDINAL: Readonly<Record<HealthState, number>> 
   healthy: 1,
   unhealthy: 2,
 };
+// --- LoweredArgViewKind --------------------------------------------------
+// Sources: DeliveryLoweredArgViewKind
+// String-valued enum — the wire value is already the app string (no ordinal indirection).
+export const LOWERED_ARG_VIEW_KIND_VALUES = ['literal', 'ref'] as const;
+
+export type LoweredArgViewKind = (typeof LOWERED_ARG_VIEW_KIND_VALUES)[number];
+
+export const LOWERED_ARG_VIEW_KIND_GO_VARNAMES = [
+  'LoweredArgViewKindLiteral',
+  'LoweredArgViewKindRef',
+] as const;
+
 // --- OperatorNoteKind ----------------------------------------------------
 // Sources: DeliveryOperatorNoteKind
 export const OPERATOR_NOTE_KIND_GO_VARNAMES = [

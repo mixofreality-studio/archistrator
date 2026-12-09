@@ -101,6 +101,11 @@ const OUTPUT_NAMES = {
   DeliveryCoverageDoorKind: 'CoverageDoorKind',
   // a step's expectation, a sealed sum {kind, model} (returns | fails | succeeds); string-valued.
   DeliveryExpectViewKind: 'ExpectViewKind',
+  // the lowered plan's sums, each {kind, model}; string-valued (Task 6.14): an argument (literal |
+  // ref), an environment step (advanceClock | failNext), a derived skip (waitsOn | noHost | incomplete).
+  DeliveryLoweredArgViewKind: 'LoweredArgViewKind',
+  DeliveryEnvStepViewKind: 'EnvStepViewKind',
+  DeliveryDerivedSkipViewKind: 'DerivedSkipViewKind',
 };
 
 /** Groups of OAS schema names known (verified by one-off comparison against
@@ -195,6 +200,10 @@ const UNVERIFIED_MECHANICAL = new Set([
   'CoverageDoorKind',
   // the expectation's discriminant (returns | fails | succeeds): new, no hand table.
   'ExpectViewKind',
+  // the lowered plan's discriminants (Task 6.14): new, no hand table.
+  'LoweredArgViewKind',
+  'EnvStepViewKind',
+  'DerivedSkipViewKind',
 ]);
 
 function splitWords(name) {

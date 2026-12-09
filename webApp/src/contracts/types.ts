@@ -1029,14 +1029,14 @@ export interface ReviewPolicyView {
 // `null` arrays to empty ones.
 // ---------------------------------------------------------------------------
 
-/** One concrete input argument to a step's operation call. */
-export interface TestArgView {
-  name: string;
-  /** concrete value as JSON/text (so a harness can emit runnable code). */
-  value: string;
-  /** contract param type name ($def); empty when unstated. */
-  schemaRef: string;
-}
+/**
+ * One argument of a lowered call, a closed sum switched on `kind` (a new variant fails the typecheck
+ * at every `assertNever`): a literal written out (`value`, as text), or a ref read from an earlier
+ * result (`ref`, as the plan form names it: `s1.result.listId`, `setup1.result.id`…).
+ */
+export type ArgView =
+  | { kind: 'literal'; name: string; value: string }
+  | { kind: 'ref'; name: string; ref: string };
 
 /**
  * The expected outcome of a step or probe, a closed sum switched on `kind` (a new variant fails the
@@ -1049,28 +1049,63 @@ export type ExpectView =
   | { kind: 'fails'; code: string }
   | { kind: 'succeeds' };
 
-/** A call that proves one reply node of a stimulus (§3). */
+/**
+ * The probe a step's effect chooses, read after the step. A differential probe is also read before
+ * the step, and the step fails as vacuous when its expectation already held then.
+ */
 export interface ProbeView {
-  /** The reply node id this probe proves. */
-  for: string;
   component: string;
   operation: string;
-  inputs: TestArgView[];
+  /** The principal key it runs as; '' when the probed component carries none. */
+  as: string;
+  inputs: ArgView[];
   expect: ExpectView;
+  differential: boolean;
+}
+
+/** One gesture of a browser step, in the UI dialect's words. */
+export interface UIGestureView {
+  /** navigate | click | dblclick | fill | press | check | uncheck | hover | select */
+  action: string;
+  /** The UI-design element (`element[nth]`); a navigate's route. */
+  target: string;
+  /** What it types, presses or selects; '' when none. */
+  value: string;
+}
+
+/** One thing the user is shown after a browser step's gesture. */
+export interface UIObservationView {
+  /** visible | hidden | absent | text | value | checked | … | count | url */
+  observable: string;
+  /** The UI-design element (`element[nth]`); '' for a url. */
+  target: string;
+  /** The text, value, count or url it must show; '' when none. */
+  value: string;
+  /** Asserted right after the gesture: the step's own answer to the asker. */
+  immediate: boolean;
+  /** Part of the step's final page, re-asserted once the step's calls have completed. */
+  final: boolean;
+}
+
+/** A browser step's gestures and what the user is shown. */
+export interface LoweredUIView {
+  actions: UIGestureView[];
+  observations: UIObservationView[];
 }
 
 /**
  * One projected stimulus as the generator lowers the committed fill: concrete inputs, the expected
- * outcome (absent on a browser step, which states none), the effect probes.
+ * outcome (absent on a browser step, which states none), the effect probes, a browser step's gesture.
  */
 export interface LoweredStepView {
   seq: number;
   operation: string;
   /** The principal key the step runs as; '' for none. */
   principal: string;
-  inputs: TestArgView[];
+  inputs: ArgView[];
   expect?: ExpectView;
   probes: ProbeView[];
+  ui?: LoweredUIView;
 }
 
 /** One setup call made before the first step: a free one of the fill, or a Precondition's mint. */
@@ -1079,23 +1114,40 @@ export interface LoweredCallView {
   operation: string;
   /** The principal or extra-subject key the call runs as; '' for none. */
   as: string;
-  inputs: TestArgView[];
+  inputs: ArgView[];
   expect: ExpectView;
 }
 
-/** Why the platform does not run a scenario (a derived skip), and what it waits for. */
-export interface SkipReasonView {
-  reason: string;
-  until: string;
-}
+/**
+ * One environment step, taken after the setup and before the first step, a closed sum switched on
+ * `kind`: the test clock moves on, or a dependency's operation fails with `code` (the next call, or
+ * every call from then on when `every` is set: sticky).
+ */
+export type EnvStepView =
+  | { kind: 'advanceClock'; duration: string }
+  | { kind: 'failNext'; component: string; operation: string; code: string; every: boolean };
+
+/**
+ * Why the platform does not run a scenario (the engineer never writes a skip), a closed sum switched
+ * on `kind`: it waits on the activity that builds a component it calls; the harness has no host for
+ * its surface; or the committed fill leaves holes unanswered (`reason` is the platform's bounded one,
+ * testplan.Incomplete.Reason).
+ */
+export type DerivedSkipView =
+  | { kind: 'waitsOn'; blocking: string; component: string }
+  | { kind: 'noHost'; capability: string; surface: string }
+  | { kind: 'incomplete'; holes: string[]; reason: string };
 
 /** One projected scenario's plan as the generator lowers the committed fill (test-plan redesign §8). */
 export interface LoweredScenarioView {
+  /** The route a browser scenario opens before its first step; '' for any other contract. */
+  entry: string;
+  /** The principal key an acceptance variant's browser runs as; '' for any other scenario. */
+  browser: string;
   setup: LoweredCallView[];
-  /** The environment steps, as text. */
-  env: string[];
+  env: EnvStepView[];
   steps: LoweredStepView[];
-  skip?: SkipReasonView;
+  skip?: DerivedSkipView;
 }
 
 /** A guard on the scenario's path through the activity diagram. */

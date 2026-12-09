@@ -8,7 +8,13 @@ import FormControl from '@mui/material/FormControl';
 import Select from '@mui/material/Select';
 import MenuItem from '@mui/material/MenuItem';
 import { UI_IDENTIFIERS } from '../../../utilities/constants/UIIdentifiers';
-import type { ExpectView, ScenarioView } from '../../../contracts/types';
+import type {
+  ExpectView,
+  LoweredCallView,
+  LoweredScenarioView,
+  ProbeView,
+  ScenarioView,
+} from '../../../contracts/types';
 import { assertNever } from '../../../contracts/exhaustive.ts';
 import type { SequencedCall } from '../../../contracts/adapters';
 import { toUseCaseView } from '../../../contracts/useCaseViews';
@@ -30,10 +36,21 @@ import { StimulusDiagram } from './StimulusDiagram';
 import { ScenarioLinkContext } from './scenarioLink';
 import { activeScenarioId } from './scenarioSelection.ts';
 import {
+  argValueText,
+  differentialText,
+  entryText,
+  envStepText,
   expectText,
+  gestureText,
+  inputValueText,
+  observationText,
   presentScenario,
+  probeText,
   replyAddressee,
-  type Expectation,
+  setupCallText,
+  skipDetail,
+  skipText,
+  type InputRow,
   type Party,
   type ReplyRow,
   type ScenarioContext,
@@ -53,15 +70,13 @@ function Eyebrow({ t, children }: { t: Tokens; children: ReactNode }): ReactNode
 }
 
 /** What each binding standing means, said once, on hover/focus of its chip. */
-const BINDING_TIP: Record<'bound' | 'partial' | 'unbound' | 'skipped', string> = {
+const BINDING_TIP: Record<'bound' | 'partial' | 'unbound', string> = {
   bound:
-    'Bound: every stimulus carries concrete inputs, an expected result and a proof for each reply — the generated test can replay it.',
+    'Bound: the plan lowers every stimulus — its inputs, its outcome, the probes that read its effect — and the generated test replays exactly that.',
   partial:
-    'Partly bound: some stimuli still lack concrete inputs, an expectation or a proof. The testing gate fails until all are bound.',
+    'Partly bound: the plan lowers some stimuli of this scenario and not others. The testing gate fails until all are bound.',
   unbound:
     'Unbound: the test plan has not yet given this scenario concrete inputs or expectations.',
-  skipped:
-    'Skipped: bound as a skip because an upstream component is not integrated yet. A skip is not a pass.',
 };
 
 /** The binding's standing, as a chip: bound / n/m bound / unbound / skipped. */
@@ -77,10 +92,11 @@ function bindingChip(s: ScenarioView, t: Tokens): ReactNode {
     bg = t.paperAlt;
     tip = BINDING_TIP.unbound;
   } else if (b.skip !== undefined) {
-    label = `skipped until ${b.skip.until}`;
+    // The platform derives a skip; the engineer never writes one. A skip is not a pass.
+    label = skipText(b.skip);
     fg = t.awaitingFg;
     bg = t.awaitingBg;
-    tip = BINDING_TIP.skipped;
+    tip = `${skipDetail(b.skip)} A skip is not a pass.`;
   } else {
     const bound = new Set(b.steps.map((st) => st.seq));
     const all = s.stimuli.every((st) => bound.has(st.seq));
@@ -224,153 +240,338 @@ function Field({
   );
 }
 
-/**
- * How one reply is proven. A probe is a READ the generated test
- * makes after the stimulus — which component, which operation, with what, and
- * the answer it must get — laid out as labelled fields, never as a call string.
- */
-function ProofBlock({ e, t }: { e: Expectation; t: Tokens }): ReactNode {
-  const p = e.proof;
-  switch (p.kind) {
-    case 'probe': {
-      const pr = p.probe;
-      const ex = pr.expect;
+/** An argument's value: a literal as its structured reading, a ref as the result it reads. */
+function ArgValue({ a, t }: { a: ProbeView['inputs'][number]; t: Tokens }): ReactNode {
+  switch (a.kind) {
+    case 'literal':
+      return <StructuredValue raw={a.value} t={t} />;
+    case 'ref':
       return (
-        <Box
-          sx={{
-            display: 'flex',
-            flexDirection: 'column',
-            gap: 0.75,
-            pl: 1.25,
-            py: 0.5,
-            borderLeft: `2px solid ${t.committedDot}`,
-            minWidth: 0,
-          }}
+        <Typography
+          sx={{ fontFamily: t.body, fontSize: 12.5, color: t.accent2, fontWeight: 600 }}
+          title="Read from an earlier result when the test runs"
         >
-          <Typography sx={{ fontFamily: t.body, fontSize: 12.5, color: t.ink }}>
-            <Box component="span" sx={{ color: t.committedText, fontWeight: 700 }}>
-              Proved by reading{' '}
-            </Box>
-            <Box component="span" sx={{ fontWeight: 700 }}>
-              {pr.operation}
-            </Box>
-            <Box component="span" sx={{ color: t.muted }}>{` on ${pr.component}`}</Box>
-          </Typography>
-          <Box
-            sx={{
-              display: 'grid',
-              gridTemplateColumns: { xs: 'minmax(0,1fr)', md: 'minmax(0,1fr) minmax(0,1fr)' },
-              gap: 1.5,
-            }}
-          >
-            <Field label="Asks with" t={t}>
-              {pr.inputs.length === 0 ? (
-                <Typography sx={{ fontFamily: t.body, fontSize: 12.5, color: t.muted }}>
-                  no inputs
-                </Typography>
-              ) : (
-                <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.5 }}>
-                  {pr.inputs.map((a) => (
-                    <Box key={a.name} sx={{ minWidth: 0 }}>
-                      <Typography
-                        sx={{ fontFamily: t.body, fontSize: 12, fontWeight: 600, color: t.ink }}
-                      >
-                        {a.name}
-                      </Typography>
-                      <StructuredValue raw={a.value} t={t} />
-                    </Box>
-                  ))}
-                </Box>
-              )}
-            </Field>
-            <Field label={ex.kind === 'fails' ? 'Must fail with' : 'Must answer'} t={t}>
-              <ProbeAnswer e={ex} t={t} />
-            </Field>
-          </Box>
-        </Box>
-      );
-    }
-    case 'unobservable':
-      return (
-        <Typography sx={{ fontFamily: t.body, fontSize: 12, color: t.muted }}>
-          Declared unobservable — nothing the component exposes can read it, so no probe.
+          {argValueText(a)}
         </Typography>
       );
-    case 'missing':
+    default:
+      return assertNever(a);
+  }
+}
+
+/** What an input row is given, in the stimulus's text form. */
+function InputValueCell({ i, t }: { i: InputRow; t: Tokens }): ReactNode {
+  const v = i.value;
+  switch (v.kind) {
+    case 'literal':
+    case 'ref':
+      return <ArgValue a={v} t={t} />;
+    case 'omitted':
       return (
-        <Typography sx={{ fontFamily: t.body, fontSize: 12, color: t.dangerFg }}>
-          Owed: no probe, and not declared unobservable.
+        <Typography sx={{ fontFamily: t.body, fontSize: 12.5, color: t.muted }}>
+          {inputValueText(i)}
         </Typography>
       );
     case 'unbound':
       return (
-        <Typography sx={{ fontFamily: t.body, fontSize: 12, color: t.dangerFg }}>
-          Owed: needs a probe (an operation to read it back and the answer expected) or an
-          “unobservable” declaration.
+        <Typography sx={{ fontFamily: t.body, fontSize: 12.5, color: t.dangerFg }}>
+          {inputValueText(i)}
         </Typography>
       );
+    default:
+      return assertNever(v);
   }
 }
 
-/** The replies / also-proves a stimulus carries, each with its proof. */
-function ExpectationList({
-  title,
-  items,
-  shape,
-  t,
-}: {
-  title: string;
-  items: ReplyRow[];
-  shape: 'signal' | 'other';
-  t: Tokens;
-}): ReactNode {
-  if (items.length === 0) return null;
+/** A call's arguments as labelled fields, never as a call string. */
+function ArgFields({ args, t }: { args: ProbeView['inputs']; t: Tokens }): ReactNode {
+  if (args.length === 0) {
+    return (
+      <Typography sx={{ fontFamily: t.body, fontSize: 12.5, color: t.muted }}>no inputs</Typography>
+    );
+  }
   return (
-    <Box sx={{ minWidth: 0 }}>
-      <Eyebrow t={t}>{title}</Eyebrow>
+    <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.5 }}>
+      {args.map((a, k) => (
+        <Box key={`${a.name}:${String(k)}`} sx={{ minWidth: 0 }}>
+          <Typography sx={{ fontFamily: t.body, fontSize: 12, fontWeight: 600, color: t.ink }}>
+            {a.name}
+          </Typography>
+          <ArgValue a={a} t={t} />
+        </Box>
+      ))}
+    </Box>
+  );
+}
+
+/**
+ * The probes that read a step's effect. A probe is a READ the generated test makes after the
+ * stimulus (and, when differential, before it too) — which component, which operation, as whom,
+ * with what, and the answer it must get — laid out as labelled fields, never as a call string.
+ */
+function ProbeList({ probes, t }: { probes: ProbeView[]; t: Tokens }): ReactNode {
+  if (probes.length === 0) return null;
+  return (
+    <Box data-testid={UI_IDENTIFIERS.Construction.SCENARIO_PROBES} sx={{ minWidth: 0 }}>
+      <Eyebrow
+        t={t}
+      >{`EFFECT · ${String(probes.length)} ${probes.length === 1 ? 'probe reads' : 'probes read'} what the step changed`}</Eyebrow>
       <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
-        {items.map((e) => (
+        {probes.map((pr, k) => (
           <Box
-            key={e.node}
-            sx={{ display: 'flex', flexDirection: 'column', gap: 0.5, minWidth: 0 }}
+            data-differential={pr.differential ? 'true' : 'false'}
+            key={`${probeText(pr)}:${String(k)}`}
+            sx={{
+              display: 'flex',
+              flexDirection: 'column',
+              gap: 0.75,
+              pl: 1.25,
+              py: 0.5,
+              borderLeft: `2px solid ${t.committedDot}`,
+              minWidth: 0,
+            }}
           >
-            <Box sx={{ display: 'flex', alignItems: 'baseline', columnGap: 0.75 }}>
-              {/* the node's UML shape in miniature: a send-signal flag, an object box */}
-              <Box
-                aria-hidden
-                component="span"
-                sx={{
-                  display: 'inline-block',
-                  width: 14,
-                  height: 10,
-                  border: `1.5px solid ${t.ink}`,
-                  borderRadius: shape === 'other' ? '3px' : 0,
-                  clipPath:
-                    shape === 'signal'
-                      ? 'polygon(0 0, 70% 0, 100% 50%, 70% 100%, 0 100%)'
-                      : undefined,
-                  bgcolor: shape === 'signal' ? t.ink : 'transparent',
-                  flexShrink: 0,
-                }}
-              />
-              <Typography
-                component="span"
-                sx={{ fontFamily: t.body, fontSize: 13, fontWeight: 600, color: t.ink }}
-              >
-                {e.text}
-                {e.to.length > 0 ? (
-                  <Box component="span" sx={{ color: t.muted, fontWeight: 400 }}>
-                    {` → ${replyAddressee(e)}`}
-                  </Box>
-                ) : null}
-              </Typography>
-            </Box>
-            <Box sx={{ pl: 2.75, minWidth: 0 }}>
-              <ProofBlock e={e} t={t} />
+            <Typography sx={{ fontFamily: t.body, fontSize: 12.5, color: t.ink }}>
+              <Box component="span" sx={{ color: t.committedText, fontWeight: 700 }}>
+                Reads{' '}
+              </Box>
+              <Box component="span" sx={{ fontWeight: 700 }}>
+                {probeText(pr)}
+              </Box>
+            </Typography>
+            <Typography
+              sx={{
+                fontFamily: t.body,
+                fontSize: 12,
+                color: pr.differential ? t.ink : t.muted,
+              }}
+            >
+              {differentialText(pr)}
+            </Typography>
+            <Box
+              sx={{
+                display: 'grid',
+                gridTemplateColumns: { xs: 'minmax(0,1fr)', md: 'minmax(0,1fr) minmax(0,1fr)' },
+                gap: 1.5,
+              }}
+            >
+              <Field label="Asks with" t={t}>
+                <ArgFields args={pr.inputs} t={t} />
+              </Field>
+              <Field label={pr.expect.kind === 'fails' ? 'Must fail with' : 'Must answer'} t={t}>
+                <ProbeAnswer e={pr.expect} t={t} />
+              </Field>
             </Box>
           </Box>
         ))}
       </Box>
+    </Box>
+  );
+}
+
+/** A browser step's gestures, then what the user must see (immediate and final page marked). */
+function BrowserStep({ row, t }: { row: StimulusRow; t: Tokens }): ReactNode {
+  const ui = row.ui;
+  if (ui === undefined) return null;
+  return (
+    <Box
+      data-testid={UI_IDENTIFIERS.Construction.SCENARIO_BROWSER_STEP}
+      sx={{
+        display: 'grid',
+        gridTemplateColumns: { xs: 'minmax(0,1fr)', md: 'minmax(0,1fr) minmax(0,1fr)' },
+        gap: 2,
+      }}
+    >
+      <Box sx={{ minWidth: 0 }}>
+        <Eyebrow t={t}>THE USER DOES</Eyebrow>
+        <Box component="ol" sx={{ m: 0, pl: 2.5 }}>
+          {ui.actions.map((g, k) => (
+            <Typography
+              component="li"
+              key={`${g.action}:${g.target}:${String(k)}`}
+              sx={{ fontFamily: t.body, fontSize: 12.5, color: t.ink }}
+            >
+              {gestureText(g)}
+            </Typography>
+          ))}
+        </Box>
+      </Box>
+      <Box sx={{ minWidth: 0 }}>
+        <Eyebrow t={t}>THE USER SEES</Eyebrow>
+        {ui.observations.length === 0 ? (
+          <Typography sx={{ fontFamily: t.body, fontSize: 12.5, color: t.muted }}>
+            Nothing stated: the step&apos;s replies carry no observation.
+          </Typography>
+        ) : (
+          <Box component="ul" sx={{ m: 0, pl: 2.5 }}>
+            {ui.observations.map((o, k) => (
+              <Typography
+                component="li"
+                data-final={o.final ? 'true' : 'false'}
+                data-immediate={o.immediate ? 'true' : 'false'}
+                key={`${o.observable}:${o.target}:${String(k)}`}
+                sx={{ fontFamily: t.body, fontSize: 12.5, color: t.ink }}
+              >
+                {observationText(o)}
+              </Typography>
+            ))}
+          </Box>
+        )}
+      </Box>
+    </Box>
+  );
+}
+
+/** The replies a stimulus sends to an actor: sequencing facts, no payload. */
+function ReplyList({ items, t }: { items: ReplyRow[]; t: Tokens }): ReactNode {
+  if (items.length === 0) return null;
+  return (
+    <Box sx={{ minWidth: 0 }}>
+      <Eyebrow t={t}>REPLIES · sent to an actor (the order the path takes, no payload)</Eyebrow>
+      <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.5 }}>
+        {items.map((e) => (
+          <Box key={e.node} sx={{ display: 'flex', alignItems: 'baseline', columnGap: 0.75 }}>
+            {/* the node's UML shape in miniature: a send-signal flag */}
+            <Box
+              aria-hidden
+              component="span"
+              sx={{
+                display: 'inline-block',
+                width: 14,
+                height: 10,
+                border: `1.5px solid ${t.ink}`,
+                clipPath: 'polygon(0 0, 70% 0, 100% 50%, 70% 100%, 0 100%)',
+                bgcolor: t.ink,
+                flexShrink: 0,
+              }}
+            />
+            <Typography
+              component="span"
+              sx={{ fontFamily: t.body, fontSize: 13, fontWeight: 600, color: t.ink }}
+            >
+              {e.text}
+              {e.to.length > 0 ? (
+                <Box component="span" sx={{ color: t.muted, fontWeight: 400 }}>
+                  {` → ${replyAddressee(e)}`}
+                </Box>
+              ) : null}
+            </Typography>
+          </Box>
+        ))}
+      </Box>
+    </Box>
+  );
+}
+
+/** One setup call: what it calls as whom, with what, and the outcome it must have. */
+function SetupCallCard({
+  call,
+  index,
+  t,
+}: {
+  call: LoweredCallView;
+  index: number;
+  t: Tokens;
+}): ReactNode {
+  return (
+    <Box
+      data-testid={UI_IDENTIFIERS.Construction.SCENARIO_SETUP_CALL}
+      sx={{
+        display: 'flex',
+        flexDirection: 'column',
+        gap: 0.75,
+        pl: 1.25,
+        py: 0.5,
+        borderLeft: `2px solid ${t.accent2}`,
+        minWidth: 0,
+      }}
+    >
+      <Typography sx={{ fontFamily: t.body, fontSize: 12.5, color: t.ink }}>
+        <Box component="span" sx={{ color: t.muted, fontWeight: 700 }}>
+          {`setup${String(index + 1)} `}
+        </Box>
+        <Box component="span" sx={{ fontWeight: 700 }}>
+          {setupCallText(call)}
+        </Box>
+      </Typography>
+      <Box
+        sx={{
+          display: 'grid',
+          gridTemplateColumns: { xs: 'minmax(0,1fr)', md: 'minmax(0,1fr) minmax(0,1fr)' },
+          gap: 1.5,
+        }}
+      >
+        <Field label="With" t={t}>
+          <ArgFields args={call.inputs} t={t} />
+        </Field>
+        <Field label={call.expect.kind === 'fails' ? 'Must fail with' : 'Must answer'} t={t}>
+          <ProbeAnswer e={call.expect} t={t} />
+        </Field>
+      </Box>
+    </Box>
+  );
+}
+
+/**
+ * What the generated test does before the first stimulus, as the plan lowers it: the screen a
+ * browser scenario opens, the principal its browser runs as, the setup calls (made through the real
+ * APIs, never seeded) and the environment steps.
+ */
+function PlanPreamble({ lowered, t }: { lowered: LoweredScenarioView; t: Tokens }): ReactNode {
+  const empty =
+    lowered.entry.length === 0 &&
+    lowered.browser.length === 0 &&
+    lowered.setup.length === 0 &&
+    lowered.env.length === 0;
+  if (empty) return null;
+  return (
+    <Box
+      data-testid={UI_IDENTIFIERS.Construction.SCENARIO_PREAMBLE}
+      sx={{ display: 'flex', flexDirection: 'column', gap: 1, minWidth: 0 }}
+    >
+      <Eyebrow t={t}>BEFORE THE FIRST STIMULUS · what the generated test sets up</Eyebrow>
+      {lowered.entry.length > 0 ? (
+        <Typography
+          data-testid={UI_IDENTIFIERS.Construction.SCENARIO_ENTRY}
+          sx={{ fontFamily: t.body, fontSize: 12.5, color: t.ink }}
+        >
+          {`The browser ${entryText(lowered.entry)}.`}
+        </Typography>
+      ) : null}
+      {lowered.browser.length > 0 ? (
+        <Typography sx={{ fontFamily: t.body, fontSize: 12.5, color: t.ink }}>
+          {`The browser runs as ${lowered.browser}.`}
+        </Typography>
+      ) : null}
+      {lowered.setup.length > 0 ? (
+        <Box sx={{ minWidth: 0 }}>
+          <Eyebrow
+            t={t}
+          >{`SETUP · ${String(lowered.setup.length)} ${lowered.setup.length === 1 ? 'call' : 'calls'} through the real APIs, in order`}</Eyebrow>
+          <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
+            {lowered.setup.map((c, k) => (
+              <SetupCallCard call={c} index={k} key={`${setupCallText(c)}:${String(k)}`} t={t} />
+            ))}
+          </Box>
+        </Box>
+      ) : null}
+      {lowered.env.length > 0 ? (
+        <Box sx={{ minWidth: 0 }}>
+          <Eyebrow t={t}>ENVIRONMENT · after the setup</Eyebrow>
+          <Box component="ul" sx={{ m: 0, pl: 2.5 }}>
+            {lowered.env.map((e, k) => (
+              <Typography
+                component="li"
+                data-env-kind={e.kind}
+                key={`${e.kind}:${String(k)}`}
+                sx={{ fontFamily: t.body, fontSize: 12.5, color: t.ink }}
+              >
+                {envStepText(e)}
+              </Typography>
+            ))}
+          </Box>
+        </Box>
+      ) : null}
     </Box>
   );
 }
@@ -487,6 +688,11 @@ function StimulusCard({
               <Box component="span" sx={{ fontWeight: 700, color: t.ink }}>
                 {row.op}
               </Box>
+              {row.principal.length > 0 ? (
+                <Box component="span" sx={{ color: t.muted, ml: 0.75 }}>
+                  {`as ${row.principal}`}
+                </Box>
+              ) : null}
             </>
           ) : (
             <Box component="span" sx={{ color: t.dangerFg, ml: 0.75 }}>
@@ -594,15 +800,7 @@ function StimulusCard({
                         ) : null}
                       </Box>
                       <Box component="dd" sx={{ m: 0, minWidth: 0 }}>
-                        {i.value === undefined ? (
-                          <Typography
-                            sx={{ fontFamily: t.body, fontSize: 12.5, color: t.dangerFg }}
-                          >
-                            not bound yet
-                          </Typography>
-                        ) : (
-                          <StructuredValue raw={i.value} t={t} />
-                        )}
+                        <InputValueCell i={i} t={t} />
                       </Box>
                     </Box>
                   ))}
@@ -617,18 +815,9 @@ function StimulusCard({
             </Box>
           </Box>
 
-          <ExpectationList
-            items={row.replies}
-            shape="signal"
-            t={t}
-            title="REPLIES · sent to an actor"
-          />
-          <ExpectationList
-            items={row.alsoProves.map((e) => ({ ...e, immediate: false }))}
-            shape="other"
-            t={t}
-            title="ALSO PROVES · probes the plan states for other nodes on this path"
-          />
+          {row.ui !== undefined ? <BrowserStep row={row} t={t} /> : null}
+          <ProbeList probes={row.probes} t={t} />
+          <ReplyList items={row.replies} t={t} />
         </>
       )}
 
@@ -912,12 +1101,16 @@ export function ScenarioBrowser({
           />
 
           {active.lowered?.skip !== undefined ? (
-            <Typography sx={{ fontFamily: t.body, fontSize: 12, color: t.ink }}>
+            <Typography
+              data-skip-kind={active.lowered.skip.kind}
+              data-testid={UI_IDENTIFIERS.Construction.SCENARIO_SKIP}
+              sx={{ fontFamily: t.body, fontSize: 12.5, color: t.ink }}
+            >
               <Box component="span" sx={{ fontWeight: 700, color: t.awaitingFg }}>
-                Skipped:{' '}
+                {`${skipText(active.lowered.skip)}. `}
               </Box>
-              {active.lowered.skip.reason} — until {active.lowered.skip.until}. A skipped scenario
-              is not a pass; the testing gate counts it.
+              {skipDetail(active.lowered.skip)} A skipped scenario is not a pass; the testing gate
+              counts it.
             </Typography>
           ) : active.lowered === undefined ? (
             <Typography
@@ -929,6 +1122,8 @@ export function ScenarioBrowser({
               concrete inputs, an expectation and a proof for every reply.
             </Typography>
           ) : null}
+
+          {active.lowered !== undefined ? <PlanPreamble lowered={active.lowered} t={t} /> : null}
 
           <Box ref={measureStimuli} sx={{ minWidth: 0 }}>
             <Eyebrow t={t}>

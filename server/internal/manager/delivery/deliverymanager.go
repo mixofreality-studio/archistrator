@@ -15128,13 +15128,16 @@ func scenariosToContract(projected []scenario.Scenario, lowered map[string]testg
 	return out
 }
 
-// loweredToContract is a lowered scenario on the wire: its setup calls, its environment steps, its
-// steps with their arguments, expected outcome and probes, and the platform's skip when it has one.
+// loweredToContract is a lowered scenario on the wire, as built: its browser entry and browser
+// principal, its setup calls, its environment steps, its steps with their arguments (literal or ref),
+// expected outcome, probes and browser gesture, and the platform's skip when it has one.
 func loweredToContract(ls testgen.LoweredScenario) LoweredScenarioView {
 	v := LoweredScenarioView{
-		Setup: make([]LoweredCallView, 0, len(ls.Setup)),
-		Env:   make([]string, 0, len(ls.Env)),
-		Steps: make([]LoweredStepView, 0, len(ls.Steps)),
+		Entry:   ls.Entry,
+		Browser: ls.Browser,
+		Setup:   make([]LoweredCallView, 0, len(ls.Setup)),
+		Env:     make([]EnvStepView, 0, len(ls.Env)),
+		Steps:   make([]LoweredStepView, 0, len(ls.Steps)),
 	}
 	for _, c := range ls.Setup {
 		v.Setup = append(v.Setup, LoweredCallView{
@@ -15143,7 +15146,7 @@ func loweredToContract(ls testgen.LoweredScenario) LoweredScenarioView {
 		})
 	}
 	for _, e := range ls.Env {
-		v.Env = append(v.Env, envStepText(e))
+		v.Env = append(v.Env, envStepToContract(e))
 	}
 	for _, st := range ls.Steps {
 		sv := LoweredStepView{
@@ -15155,9 +15158,13 @@ func loweredToContract(ls testgen.LoweredScenario) LoweredScenarioView {
 		}
 		for _, p := range st.Probes {
 			sv.Probes = append(sv.Probes, ProbeView{
-				For: "effect", Component: p.Component, Operation: p.Op,
-				Inputs: argsToContract(p.Inputs), Expect: expectToContract(p.Expect),
+				Component: p.Component, Operation: p.Op, As: p.As,
+				Inputs: argsToContract(p.Inputs), Expect: expectToContract(p.Expect), Differential: p.Differential,
 			})
+		}
+		if st.UI != nil {
+			ui := uiToContract(*st.UI)
+			sv.Ui = &ui
 		}
 		v.Steps = append(v.Steps, sv)
 	}
@@ -15168,34 +15175,118 @@ func loweredToContract(ls testgen.LoweredScenario) LoweredScenarioView {
 	return v
 }
 
-// skipToContract is the platform's derived skip on the wire: why the scenario does not run, and what
-// it waits for.
-func skipToContract(s testplan.DerivedSkip) SkipReasonView {
+// skipToContract is the platform's derived skip on the wire, variant for variant. Incomplete carries
+// the platform's own bounded reason (testplan.Incomplete.Reason), the one the generated test skips with.
+func skipToContract(s testplan.DerivedSkip) DerivedSkipView {
 	switch v := s.(type) {
 	case testplan.WaitsOn:
-		return SkipReasonView{Reason: "it calls " + v.Component + ", which has not integrated yet", Until: v.Blocking}
+		return &WaitsOnSkipView{Blocking: v.Blocking, Component: v.Component}
 	case testplan.NoHost:
-		return SkipReasonView{Reason: "the harness cannot run it through " + v.Surface + " (no " + v.Capability + ")", Until: "the platform gains " + v.Capability}
+		return &NoHostSkipView{Capability: v.Capability, Surface: v.Surface}
 	case testplan.Incomplete:
-		// The platform's bounded reason, the one the generated test skips with.
-		return SkipReasonView{Reason: v.Reason(), Until: "the plan's fill answers them"}
+		holes := make([]string, 0, len(v.Holes))
+		for _, h := range v.Holes {
+			holes = append(holes, string(h))
+		}
+		return &IncompleteSkipView{Holes: holes, Reason: v.Reason()}
 	}
-	return SkipReasonView{}
+	return nil
 }
 
-// envStepText is one environment step as the plan view reads it.
-func envStepText(e testplan.EnvStep) string {
+// envStepToContract is one environment step on the wire, variant for variant.
+func envStepToContract(e testplan.EnvStep) EnvStepView {
 	switch v := e.(type) {
 	case testplan.AdvanceClock:
-		return "advance the clock by " + v.Duration
+		return &AdvanceClockView{Duration: v.Duration}
 	case testplan.FailNext:
-		when := "the next call of"
-		if v.Every {
-			when = "every call of"
-		}
-		return when + " " + v.Component + "." + v.Op + " fails with " + v.Code
+		return &FailNextView{Component: v.Component, Operation: v.Op, Code: v.Code, Every: v.Every}
 	}
-	return ""
+	return nil
+}
+
+// uiToContract is a browser step's gesture and what the user is shown, each observation marked
+// immediate and final-page as the lowering marks it (Final is nil when the replies carry no stage).
+func uiToContract(ui testgen.LoweredUI) LoweredUIView {
+	out := LoweredUIView{
+		Actions:      make([]UIGestureView, 0, len(ui.Actions)),
+		Observations: make([]UIObservationView, 0, len(ui.Observations)),
+	}
+	for _, a := range ui.Actions {
+		out.Actions = append(out.Actions, uiGesture(a))
+	}
+	for i, o := range ui.Observations {
+		v := uiObservation(o)
+		v.Immediate = i < len(ui.Immediate) && ui.Immediate[i]
+		v.Final = i < len(ui.Final) && ui.Final[i]
+		out.Observations = append(out.Observations, v)
+	}
+	return out
+}
+
+// uiTargetText is a UI-design element as the plan names it: element, or element[nth].
+func uiTargetText(t methodcheck.UITarget) string {
+	if t.Nth == nil {
+		return t.Element
+	}
+	return t.Element + "[" + strconv.Itoa(*t.Nth) + "]"
+}
+
+// uiGesture is one UI action in the dialect's words: its kind, what it acts on, what it enters.
+func uiGesture(a methodcheck.UIAction) UIGestureView {
+	g := UIGestureView{Action: string(a.Kind())}
+	switch v := a.(type) {
+	case methodcheck.UINavigate:
+		g.Target = v.Route
+	case methodcheck.UIClick:
+		g.Target = uiTargetText(v.Target)
+	case methodcheck.UIDblclick:
+		g.Target = uiTargetText(v.Target)
+	case methodcheck.UIFill:
+		g.Target, g.Value = uiTargetText(v.Target), v.Value
+	case methodcheck.UIPress:
+		g.Target, g.Value = uiTargetText(v.Target), v.Key
+	case methodcheck.UICheck:
+		g.Target = uiTargetText(v.Target)
+	case methodcheck.UIUncheck:
+		g.Target = uiTargetText(v.Target)
+	case methodcheck.UIHover:
+		g.Target = uiTargetText(v.Target)
+	case methodcheck.UISelect:
+		g.Target, g.Value = uiTargetText(v.Target), v.Option
+	}
+	return g
+}
+
+// uiObservation is one UI observable in the dialect's words: its kind, the element, what it shows.
+func uiObservation(o methodcheck.UIObservable) UIObservationView {
+	v := UIObservationView{Observable: string(o.Kind())}
+	switch x := o.(type) {
+	case methodcheck.UIVisible:
+		v.Target = uiTargetText(x.Target)
+	case methodcheck.UIHidden:
+		v.Target = uiTargetText(x.Target)
+	case methodcheck.UIAbsent:
+		v.Target = uiTargetText(x.Target)
+	case methodcheck.UIText:
+		v.Target, v.Value = uiTargetText(x.Target), x.Text
+	case methodcheck.UIValue:
+		v.Target, v.Value = uiTargetText(x.Target), x.Value
+	case methodcheck.UIChecked:
+		v.Target = uiTargetText(x.Target)
+	case methodcheck.UIUnchecked:
+		v.Target = uiTargetText(x.Target)
+	case methodcheck.UIEnabled:
+		v.Target = uiTargetText(x.Target)
+	case methodcheck.UIDisabled:
+		v.Target = uiTargetText(x.Target)
+	case methodcheck.UIFocused:
+		v.Target = uiTargetText(x.Target)
+	case methodcheck.UICount:
+		v.Target, v.Value = uiTargetText(x.Target), strconv.Itoa(x.N)
+	case methodcheck.UIURL:
+		v.Value = x.Route
+	}
+	return v
 }
 
 func guardsToContract(gs []scenario.Guard) []ScenarioGuardView {
@@ -15216,15 +15307,16 @@ func repliesToContract(rs []scenario.Reply) []ReplyView {
 	return out
 }
 
-// argsToContract is a call's arguments on the wire, each as the text of its value.
-func argsToContract(args []testgen.LoweredArg) []TestArgView {
-	out := make([]TestArgView, 0, len(args))
+// argsToContract is a call's arguments on the wire: a literal as the text of its value, a ref as the
+// earlier result it reads, named as the plan form names it.
+func argsToContract(args []testgen.LoweredArg) []LoweredArgView {
+	out := make([]LoweredArgView, 0, len(args))
 	for _, a := range args {
 		switch v := a.(type) {
 		case testgen.ArgLiteral:
-			out = append(out, TestArgView{Name: v.Name, Value: literalText(v.JSON)})
+			out = append(out, &ArgLiteralView{Name: v.Name, Value: literalText(v.JSON)})
 		case testgen.ArgRef:
-			out = append(out, TestArgView{Name: v.Name, Value: refText(v.From, v.Path)})
+			out = append(out, &ArgRefView{Name: v.Name, Ref: refText(v.From, v.Path)})
 		}
 	}
 	return out
@@ -15288,41 +15380,122 @@ func expectToContract(f testplan.Fill) ExpectView {
 	return nil
 }
 
-// MarshalJSON writes the step with its expect, when it has one, as the {"kind","model"} envelope the
-// wire contract declares: a sum held in an interface field would otherwise encode as the bare variant.
-func (s LoweredStepView) MarshalJSON() ([]byte, error) {
-	var expect json.RawMessage
-	if s.Expect != nil && *s.Expect != nil {
-		raw, err := MarshalExpectView(*s.Expect)
+// marshalSums writes each sum of xs as its {"kind","model"} envelope; a nil list stays nil.
+func marshalSums[T any](xs []T, enc func(T) ([]byte, error)) ([]json.RawMessage, error) {
+	if xs == nil {
+		return nil, nil
+	}
+	out := make([]json.RawMessage, 0, len(xs))
+	for _, x := range xs {
+		b, err := enc(x)
 		if err != nil {
 			return nil, err
 		}
-		expect = raw
+		out = append(out, b)
 	}
-	return json.Marshal(struct {
-		Seq       int64           `json:"seq"`
-		Operation string          `json:"operation"`
-		Principal string          `json:"principal"`
-		Inputs    []TestArgView   `json:"inputs"`
-		Expect    json.RawMessage `json:"expect,omitempty"`
-		Probes    []ProbeView     `json:"probes"`
-	}{s.Seq, s.Operation, s.Principal, s.Inputs, expect, s.Probes})
+	return out, nil
+}
+
+// unmarshalSums is marshalSums's inverse.
+func unmarshalSums[T any](raws []json.RawMessage, dec func([]byte) (T, error)) ([]T, error) {
+	if raws == nil {
+		return nil, nil
+	}
+	out := make([]T, 0, len(raws))
+	for i, raw := range raws {
+		x, err := dec(raw)
+		if err != nil {
+			return nil, fmt.Errorf("item %d: %w", i, err)
+		}
+		out = append(out, x)
+	}
+	return out, nil
+}
+
+type loweredScenarioWire struct {
+	Entry   string            `json:"entry"`
+	Browser string            `json:"browser"`
+	Setup   []LoweredCallView `json:"setup"`
+	Env     []json.RawMessage `json:"env"`
+	Steps   []LoweredStepView `json:"steps"`
+	Skip    json.RawMessage   `json:"skip,omitempty"`
+}
+
+// MarshalJSON writes the scenario with its environment steps and its skip, when it has one, as the
+// {"kind","model"} envelopes the wire contract declares: a sum held in an interface field would
+// otherwise encode as the bare variant.
+func (v LoweredScenarioView) MarshalJSON() ([]byte, error) {
+	env, err := marshalSums(v.Env, MarshalEnvStepView)
+	if err != nil {
+		return nil, err
+	}
+	var skip json.RawMessage
+	if v.Skip != nil && *v.Skip != nil {
+		if skip, err = MarshalDerivedSkipView(*v.Skip); err != nil {
+			return nil, err
+		}
+	}
+	return json.Marshal(loweredScenarioWire{v.Entry, v.Browser, v.Setup, env, v.Steps, skip})
+}
+
+// UnmarshalJSON is MarshalJSON's inverse (a view crosses a Temporal boundary as JSON).
+func (v *LoweredScenarioView) UnmarshalJSON(raw []byte) error {
+	var aux loweredScenarioWire
+	if err := json.Unmarshal(raw, &aux); err != nil {
+		return err
+	}
+	env, err := unmarshalSums(aux.Env, UnmarshalEnvStepView)
+	if err != nil {
+		return fmt.Errorf("env: %w", err)
+	}
+	*v = LoweredScenarioView{Entry: aux.Entry, Browser: aux.Browser, Setup: aux.Setup, Env: env, Steps: aux.Steps}
+	if len(aux.Skip) > 0 && string(aux.Skip) != "null" {
+		skip, err := UnmarshalDerivedSkipView(aux.Skip)
+		if err != nil {
+			return fmt.Errorf("skip: %w", err)
+		}
+		v.Skip = &skip
+	}
+	return nil
+}
+
+type loweredStepWire struct {
+	Seq       int64             `json:"seq"`
+	Operation string            `json:"operation"`
+	Principal string            `json:"principal"`
+	Inputs    []json.RawMessage `json:"inputs"`
+	Expect    json.RawMessage   `json:"expect,omitempty"`
+	Probes    []ProbeView       `json:"probes"`
+	UI        *LoweredUIView    `json:"ui,omitempty"`
+}
+
+// MarshalJSON writes the step with its arguments and its expect, when it has one, as the
+// {"kind","model"} envelopes the wire contract declares.
+func (s LoweredStepView) MarshalJSON() ([]byte, error) {
+	inputs, err := marshalSums(s.Inputs, MarshalLoweredArgView)
+	if err != nil {
+		return nil, err
+	}
+	var expect json.RawMessage
+	if s.Expect != nil && *s.Expect != nil {
+		if expect, err = MarshalExpectView(*s.Expect); err != nil {
+			return nil, err
+		}
+	}
+	return json.Marshal(loweredStepWire{s.Seq, s.Operation, s.Principal, inputs, expect, s.Probes, s.Ui})
 }
 
 // UnmarshalJSON is MarshalJSON's inverse (a view crosses a Temporal boundary as JSON).
 func (s *LoweredStepView) UnmarshalJSON(raw []byte) error {
-	var aux struct {
-		Seq       int64           `json:"seq"`
-		Operation string          `json:"operation"`
-		Principal string          `json:"principal"`
-		Inputs    []TestArgView   `json:"inputs"`
-		Expect    json.RawMessage `json:"expect"`
-		Probes    []ProbeView     `json:"probes"`
-	}
+	var aux loweredStepWire
 	if err := json.Unmarshal(raw, &aux); err != nil {
 		return err
 	}
-	*s = LoweredStepView{Seq: aux.Seq, Operation: aux.Operation, Principal: aux.Principal, Inputs: aux.Inputs, Probes: aux.Probes}
+	inputs, err := unmarshalSums(aux.Inputs, UnmarshalLoweredArgView)
+	if err != nil {
+		return fmt.Errorf("step %d inputs: %w", aux.Seq, err)
+	}
+	*s = LoweredStepView{Seq: aux.Seq, Operation: aux.Operation, Principal: aux.Principal, Inputs: inputs, Probes: aux.Probes, Ui: aux.UI}
 	if len(aux.Expect) > 0 && string(aux.Expect) != "null" {
 		expect, err := UnmarshalExpectView(aux.Expect)
 		if err != nil {
@@ -15333,38 +15506,42 @@ func (s *LoweredStepView) UnmarshalJSON(raw []byte) error {
 	return nil
 }
 
-// MarshalJSON writes the setup call with its expect as the {"kind","model"} envelope.
+type loweredCallWire struct {
+	Component string            `json:"component"`
+	Operation string            `json:"operation"`
+	As        string            `json:"as"`
+	Inputs    []json.RawMessage `json:"inputs"`
+	Expect    json.RawMessage   `json:"expect"`
+}
+
+// MarshalJSON writes the setup call with its arguments and its expect as {"kind","model"} envelopes.
 func (c LoweredCallView) MarshalJSON() ([]byte, error) {
+	inputs, err := marshalSums(c.Inputs, MarshalLoweredArgView)
+	if err != nil {
+		return nil, err
+	}
 	expect, err := MarshalExpectView(c.Expect)
 	if err != nil {
 		return nil, err
 	}
-	return json.Marshal(struct {
-		Component string          `json:"component"`
-		Operation string          `json:"operation"`
-		As        string          `json:"as"`
-		Inputs    []TestArgView   `json:"inputs"`
-		Expect    json.RawMessage `json:"expect"`
-	}{c.Component, c.Operation, c.As, c.Inputs, expect})
+	return json.Marshal(loweredCallWire{c.Component, c.Operation, c.As, inputs, expect})
 }
 
 // UnmarshalJSON is MarshalJSON's inverse.
 func (c *LoweredCallView) UnmarshalJSON(raw []byte) error {
-	var aux struct {
-		Component string          `json:"component"`
-		Operation string          `json:"operation"`
-		As        string          `json:"as"`
-		Inputs    []TestArgView   `json:"inputs"`
-		Expect    json.RawMessage `json:"expect"`
-	}
+	var aux loweredCallWire
 	if err := json.Unmarshal(raw, &aux); err != nil {
 		return err
+	}
+	inputs, err := unmarshalSums(aux.Inputs, UnmarshalLoweredArgView)
+	if err != nil {
+		return fmt.Errorf("setup call %s.%s inputs: %w", aux.Component, aux.Operation, err)
 	}
 	expect, err := UnmarshalExpectView(aux.Expect)
 	if err != nil {
 		return fmt.Errorf("setup call %s.%s expect: %w", aux.Component, aux.Operation, err)
 	}
-	*c = LoweredCallView{Component: aux.Component, Operation: aux.Operation, As: aux.As, Inputs: aux.Inputs, Expect: expect}
+	*c = LoweredCallView{Component: aux.Component, Operation: aux.Operation, As: aux.As, Inputs: inputs, Expect: expect}
 	return nil
 }
 
@@ -15404,38 +15581,43 @@ func (p *PathCoverage) UnmarshalJSON(raw []byte) error {
 	return nil
 }
 
-// MarshalJSON writes the probe with its expect as the {"kind","model"} envelope.
+type probeWire struct {
+	Component    string            `json:"component"`
+	Operation    string            `json:"operation"`
+	As           string            `json:"as"`
+	Inputs       []json.RawMessage `json:"inputs"`
+	Expect       json.RawMessage   `json:"expect"`
+	Differential bool              `json:"differential"`
+}
+
+// MarshalJSON writes the probe with its arguments and its expect as {"kind","model"} envelopes.
 func (p ProbeView) MarshalJSON() ([]byte, error) {
+	inputs, err := marshalSums(p.Inputs, MarshalLoweredArgView)
+	if err != nil {
+		return nil, err
+	}
 	expect, err := MarshalExpectView(p.Expect)
 	if err != nil {
 		return nil, err
 	}
-	return json.Marshal(struct {
-		For       string          `json:"for"`
-		Component string          `json:"component"`
-		Operation string          `json:"operation"`
-		Inputs    []TestArgView   `json:"inputs"`
-		Expect    json.RawMessage `json:"expect"`
-	}{p.For, p.Component, p.Operation, p.Inputs, expect})
+	return json.Marshal(probeWire{p.Component, p.Operation, p.As, inputs, expect, p.Differential})
 }
 
 // UnmarshalJSON is MarshalJSON's inverse.
 func (p *ProbeView) UnmarshalJSON(raw []byte) error {
-	var aux struct {
-		For       string          `json:"for"`
-		Component string          `json:"component"`
-		Operation string          `json:"operation"`
-		Inputs    []TestArgView   `json:"inputs"`
-		Expect    json.RawMessage `json:"expect"`
-	}
+	var aux probeWire
 	if err := json.Unmarshal(raw, &aux); err != nil {
 		return err
+	}
+	inputs, err := unmarshalSums(aux.Inputs, UnmarshalLoweredArgView)
+	if err != nil {
+		return fmt.Errorf("probe %s.%s inputs: %w", aux.Component, aux.Operation, err)
 	}
 	expect, err := UnmarshalExpectView(aux.Expect)
 	if err != nil {
 		return fmt.Errorf("probe %s.%s expect: %w", aux.Component, aux.Operation, err)
 	}
-	*p = ProbeView{For: aux.For, Component: aux.Component, Operation: aux.Operation, Inputs: aux.Inputs, Expect: expect}
+	*p = ProbeView{Component: aux.Component, Operation: aux.Operation, As: aux.As, Inputs: inputs, Expect: expect, Differential: aux.Differential}
 	return nil
 }
 

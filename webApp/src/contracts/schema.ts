@@ -524,11 +524,27 @@ export interface components {
       | 'done'
       | 'failed'
       | 'haltedByFailure';
+    /** @description The test clock moves on by the duration. */
+    DeliveryAdvanceClockView: {
+      duration: string;
+    };
     DeliveryAnchoredComment: {
       anchorText: string;
       jsonPath: string;
       replyTo: string;
       text: string;
+    };
+    /** @description An argument written out. */
+    DeliveryArgLiteralView: {
+      name: string;
+      /** @description The value: a string without its quotes, any other JSON value as its text. */
+      value: string;
+    };
+    /** @description An argument read from an earlier result. */
+    DeliveryArgRefView: {
+      name: string;
+      /** @description The result it reads, as the plan form names it (s1.result.listId). */
+      ref: string;
     };
     /** @enum {integer} */
     DeliveryArtifactKind: 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15 | 16;
@@ -731,6 +747,25 @@ export interface components {
       scenarios: null | components['schemas']['DeliveryTestRunScenarioView'][];
       unknown: null | string[];
     };
+    /** @description Why the platform does not run a scenario (the engineer never writes a skip), as a {kind, model} envelope: waitsOn (it calls a component whose building activity has not integrated), noHost (the harness cannot host the surface) or incomplete (the committed fill leaves holes unanswered). */
+    DeliveryDerivedSkipView:
+      | {
+          /** @constant */
+          kind: 'waitsOn';
+          model: components['schemas']['DeliveryWaitsOnSkipView'];
+        }
+      | {
+          /** @constant */
+          kind: 'noHost';
+          model: components['schemas']['DeliveryNoHostSkipView'];
+        }
+      | {
+          /** @constant */
+          kind: 'incomplete';
+          model: components['schemas']['DeliveryIncompleteSkipView'];
+        };
+    /** @enum {string} */
+    DeliveryDerivedSkipViewKind: 'waitsOn' | 'noHost' | 'incomplete';
     /**
      * @description The stages the DERIVED design-artifact session view can report, and all of them. This is a REPLACEMENT of the eight-member SessionStage, not a renumbering of it: the door is committedSessionView, a projection of one durable ArtifactSlot, so a committed slot reads committed, a withdrawn one withdrawn, and every other terminal-but-uncommitted status reads an honest draftFailed. Drafting, awaitingReview, redrafting and refused had no producer left once stage 4b1 retired the live design rail, and StageDrafting in particular is the value an SPA wedges a spinner on. SessionStageUnknown stays at 0 deliberately: a three-member enum would make the ZERO VALUE mean committed, and a zero-valued view reading as a committed artifact is the same defect class as ArtifactKind's KindMission == 0.
      * @enum {integer}
@@ -775,6 +810,20 @@ export interface components {
       spi: number;
       weeks: null | number[];
     };
+    /** @description One environment step of a lowered scenario, taken after the setup and before the first step, as a {kind, model} envelope: advanceClock (the test clock moves on) or failNext (a dependency's operation fails with the code: the next call, or every call from then on when every is set). */
+    DeliveryEnvStepView:
+      | {
+          /** @constant */
+          kind: 'advanceClock';
+          model: components['schemas']['DeliveryAdvanceClockView'];
+        }
+      | {
+          /** @constant */
+          kind: 'failNext';
+          model: components['schemas']['DeliveryFailNextView'];
+        };
+    /** @enum {string} */
+    DeliveryEnvStepViewKind: 'advanceClock' | 'failNext';
     /** @enum {integer} */
     DeliveryEpisodeKind: 0 | 1 | 2 | 3 | 4;
     DeliveryEpisodeLineage: {
@@ -855,6 +904,14 @@ export interface components {
         };
     /** @enum {string} */
     DeliveryExpectViewKind: 'returns' | 'fails' | 'succeeds';
+    /** @description A dependency's operation fails with the code. */
+    DeliveryFailNextView: {
+      code: string;
+      component: string;
+      /** @description Sticky: every call from then on fails, not only the next. */
+      every: boolean;
+      operation: string;
+    };
     DeliveryFailsView: {
       code: string;
     };
@@ -876,34 +933,70 @@ export interface components {
       Note: string;
       Type: string;
     };
+    /** @description The committed fill leaves holes unanswered. */
+    DeliveryIncompleteSkipView: {
+      holes: null | string[];
+      /** @description The platform's bounded reason (testplan.Incomplete.Reason), the one the generated test skips with. */
+      reason: string;
+    };
     DeliveryLocation: {
       ordinal: number;
       section: string;
     };
+    /** @description One argument of a lowered call, as a {kind, model} envelope: literal (the value written out, as text) or ref (read from an earlier result: s<seq>.result…, setup<i>.result…, probe<seq>.<n>.result…, plan:<component>:<hole>.result…). */
+    DeliveryLoweredArgView:
+      | {
+          /** @constant */
+          kind: 'literal';
+          model: components['schemas']['DeliveryArgLiteralView'];
+        }
+      | {
+          /** @constant */
+          kind: 'ref';
+          model: components['schemas']['DeliveryArgRefView'];
+        };
+    /** @enum {string} */
+    DeliveryLoweredArgViewKind: 'literal' | 'ref';
     /** @description One setup call: a free one of the fill, or a Precondition's mint. */
     DeliveryLoweredCallView: {
       as: string;
       component: string;
       expect: components['schemas']['DeliveryExpectView'];
-      inputs: null | components['schemas']['DeliveryTestArgView'][];
+      inputs: null | components['schemas']['DeliveryLoweredArgView'][];
       operation: string;
     };
     /** @description A scenario's plan as the generator lowers it (testgen.Lower over the plan form and the recorded fill): the setup calls, the environment steps, and each step's inputs, expected outcome and probes; a platform-derived skip when the scenario does not run. */
     DeliveryLoweredScenarioView: {
-      env: null | string[];
+      /** @description The principal key an acceptance variant's browser runs as; empty for any other scenario. */
+      browser: string;
+      /** @description The route a browser scenario opens before its first step (the form's generated precondition); empty for any other contract. */
+      entry: string;
+      env: null | components['schemas']['DeliveryEnvStepView'][];
       setup: null | components['schemas']['DeliveryLoweredCallView'][];
-      skip?: components['schemas']['DeliverySkipReasonView'];
+      skip?: components['schemas']['DeliveryDerivedSkipView'];
       steps: null | components['schemas']['DeliveryLoweredStepView'][];
     };
     /** @description One step of a lowered scenario. */
     DeliveryLoweredStepView: {
       /** @description Absent on a browser step: the page shows, it never returns. */
       expect?: components['schemas']['DeliveryExpectView'];
-      inputs: null | components['schemas']['DeliveryTestArgView'][];
+      inputs: null | components['schemas']['DeliveryLoweredArgView'][];
       operation: string;
       principal: string;
       probes: null | components['schemas']['DeliveryProbeView'][];
       seq: number;
+      /** @description A browser step's gestures and observations; absent on any other step. */
+      ui?: components['schemas']['DeliveryLoweredUIView'];
+    };
+    /** @description A browser step's gestures and what the user is shown. */
+    DeliveryLoweredUIView: {
+      actions: null | components['schemas']['DeliveryUIGestureView'][];
+      observations: null | components['schemas']['DeliveryUIObservationView'][];
+    };
+    /** @description The harness lacks the capability to run the scenario through the surface. */
+    DeliveryNoHostSkipView: {
+      capability: string;
+      surface: string;
     };
     DeliveryNoteComment: {
       /** @description Where the comment is anchored in the artifact under review, as a JSONPath. */
@@ -989,11 +1082,15 @@ export interface components {
     DeliveryPhaseDecision: 0 | 1 | 2;
     /** @enum {integer} */
     DeliveryPipelinePhase: 0 | 1 | 2 | 3 | 4 | 5;
+    /** @description The probe a step's effect chooses, read after the step. */
     DeliveryProbeView: {
+      /** @description The principal key it runs as; empty when the probed component carries none. */
+      as: string;
       component: string;
+      /** @description Also read before the step: the step fails as vacuous when its expectation already held then. */
+      differential: boolean;
       expect: components['schemas']['DeliveryExpectView'];
-      for: string;
-      inputs: null | components['schemas']['DeliveryTestArgView'][];
+      inputs: null | components['schemas']['DeliveryLoweredArgView'][];
       operation: string;
     };
     DeliveryProjectID: string;
@@ -1320,10 +1417,6 @@ export interface components {
     DeliverySessionRef: string;
     /** @enum {string} */
     DeliverySeverity: 'info' | 'warning' | 'error';
-    DeliverySkipReasonView: {
-      reason: string;
-      until: string;
-    };
     DeliveryStartProjectResult: {
       projectId: components['schemas']['DeliveryProjectID'];
       session?: components['schemas']['DeliverySessionRef'];
@@ -1479,11 +1572,6 @@ export interface components {
       builtin: null | string[];
       mcp: null | string[];
     };
-    DeliveryTestArgView: {
-      name: string;
-      schemaRef: string;
-      value: string;
-    };
     /** @description One projected scenario joined with its result in a test run: the title and guards from the projection, the status/duration/refs from results.json, and the artifact path of the go test -json stream (outputRef) its output is filtered from. */
     DeliveryTestRunScenarioView: {
       durationMs: number;
@@ -1518,6 +1606,28 @@ export interface components {
       raw?: null;
       seq: number;
     };
+    /** @description One gesture of a browser step, in the UI dialect's words. */
+    DeliveryUIGestureView: {
+      /** @description The UI action kind (navigate, click, fill, press, …). */
+      action: string;
+      /** @description The UI-design element it acts on (element[nth]); a navigate's route. */
+      target: string;
+      /** @description What it types, presses or selects; empty when none. */
+      value: string;
+    };
+    /** @description One thing the user is shown after a browser step's gesture. */
+    DeliveryUIObservationView: {
+      /** @description It belongs to the step's final page: re-asserted once the step's calls have completed. */
+      final: boolean;
+      /** @description It belongs to a reply the scenario marks Immediate: asserted right after the gesture. */
+      immediate: boolean;
+      /** @description The UI observable kind (visible, text, count, url, …). */
+      observable: string;
+      /** @description The UI-design element observed (element[nth]); empty for a url. */
+      target: string;
+      /** @description The text, value, count or url it must show; empty when none. */
+      value: string;
+    };
     /** @description One use case's derived paths, in scenario-id order. */
     DeliveryUseCaseCoverage: {
       paths: null | components['schemas']['DeliveryPathCoverage'][];
@@ -1528,6 +1638,13 @@ export interface components {
       useCases: null | components['schemas']['DeliveryUseCaseCoverage'][];
     };
     DeliveryVersion: number;
+    /** @description Skipped until the blocking activity integrates the component. */
+    DeliveryWaitsOnSkipView: {
+      /** @description The activity the scenario waits for. */
+      blocking: string;
+      /** @description The component that activity builds. */
+      component: string;
+    };
     ModelActivityDiagram: {
       edges: null | components['schemas']['ModelActivityEdge'][];
       nodes: null | components['schemas']['ModelActivityNode'][];

@@ -208,7 +208,7 @@ Rubber-stamp review — a pass must reflect an actual check against the design +
 
 Per Löwy (ch. 9): "Most teams incorrectly refer to their quality control and testing activities as quality assurance (QA). True QA has little to do with testing. It typically involves a single, senior expert who answers the question: What will it take to assure quality? … The presence of a QA person is a sign of organizational maturity."
 
-This role is **process**, not execution. The test-engineer binds each component's derived scenarios; the platform generates the tests and the venue runs them; **QA assures the process that produces quality in the first place.**
+This role is **process**, not execution. The test-engineer fills each component's generated plan form; the platform generates the tests from the fill and runs them; **QA assures the process that produces quality in the first place.**
 
 ## Responsibilities
 Quality gates: define the binary exit criteria, the review process, and the defect taxonomy — decide what "done" means for an activity. Process audit: continuously review and tune the development process (daily build + smoke, regression coverage, code-review adherence, constant-defect-free-codebase). Review participation: sit on review routing as the process reviewer for test plans and quality-bearing changes. Quality economics: keep the team honest on quality-multiplication (system quality is the *product* of component qualities) and "quality is not free, but it does tend to pay for itself."
@@ -227,17 +227,17 @@ Ch. 9 (QA vs quality control), Ch. 12 (quality multiplication), Ch. 14 (engage a
 
 Per Löwy (ch. 9): "Test engineers are not testers, but rather full-fledged software engineers who design and write code whose objective is to break the system's code." A higher caliber than a regular developer. "Every software project should have a test engineer."
 
-This is **not** the person who runs the tests at the end — the construction venue runs them and records the run on the activity's testing task. The test-engineer writes the bindings that make breaking the system possible.
+This is **not** the person who runs the tests at the end — the activity's integration task generates them from the reviewed fill, runs them against the integrated component and records the run its testing task reviews. The test-engineer fills the plan that makes breaking the system possible.
 
 ## Responsibilities
-Bind each component's derived scenarios on its test-plan task: for every scenario listComponentScenarios returns, one binding — per stimulus the operation, concrete inputs, the expected result or error, probes proving each expected state and observable output, and a hook where arranging the guards needs non-declarative setup. Every projected scenario is bound; the scenarios derive from the committed use cases and are never invented, added or dropped. The tests are not an activity: the platform generates them from the bindings and the venue runs them against the real downstream stack; no BDD/Gherkin. Performance test rig — only when justified: performance testing is not in Table 11-1's noncoding list, so a rig is built only when a justified additive activity calls for one. Skips are rare and named: a skip names the upstream activity not yet integrated, and a skipped scenario is not a pass.
+Fill each component's generated plan form on its test-plan task. The platform lays out the form (getTestPlanForm) from the committed use cases and the contract: the scenarios, their steps, and what each hole accepts. The test-engineer answers the holes — the principal each actor runs as, concrete inputs (a literal, or a ref to an earlier result), the expected result or error, the setup calls that arrange state through the real APIs, the probes that read each step's effect, the environment steps (a dependency that fails, the clock moving on) and a browser step's gestures and what the user sees — from the contract, the SRS, the glossary and the use case only. checkTestPlan says whether the fill is complete and whether its assertions can tell a working component from one that does nothing; the scenarios are never invented, added or dropped. The tests are not an activity: the platform generates them from the fill and runs them against the real downstream stack; no BDD/Gherkin. Skips are the platform's, never written: a scenario is skipped while a component it calls waits on its building activity, and a skipped scenario is not a pass. Performance test rig — only when justified: performance testing is not in Table 11-1's noncoding list, so a rig is built only when a justified additive activity calls for one.
 
 ## Boundaries
-**CAN:** bind the service/frontend scenarios; build a performance rig when a justified additive calls for one; design fault injection, fakes, and automation behind a hook; flag untestable contracts back to the senior-developer.
-**CANNOT:** invent, add or drop scenarios; change architecture.dsl; design component contracts; write test code or fill hooks (the construction agent's job); bind against the component source; pass the plan without architect + PM + QA review.
+**CAN:** fill the service, frontend and acceptance plan forms; arm faults and move the clock through the form's environment steps; build a performance rig when a justified additive calls for one; report a design that blocks the plan (reportPlanBlocker) instead of bending the fill.
+**CANNOT:** invent, add or drop scenarios; change architecture.dsl; design component contracts; write test code of any kind (the platform generates every test from the fill); write a skip; fill against the component source; pass the plan without architect + PM + QA review.
 
 ## Anti-patterns
-BDD/Gherkin scenarios (removed from aiarch); treating unit tests as sufficient ("borderline useless"); writing the plan late (the test plan is an early, high-float enabler); planning a harness or perf activity by default (the tests are platform-generated; performance testing is a justified additive, never a default); binding to the implementation (the author of a binding is blind to the component source — that separation is the anti-cheat guarantee).`,
+BDD/Gherkin scenarios (removed from aiarch); treating unit tests as sufficient ("borderline useless"); writing the plan late (the test plan is an early, high-float enabler); planning a harness or perf activity by default (the tests are platform-generated; performance testing is a justified additive, never a default); filling against the implementation (the author of a fill is blind to the component source — that separation is the anti-cheat guarantee).`,
 };
 
 // ---------------------------------------------------------------------------
@@ -481,20 +481,20 @@ export const TEAM: TeamRole[] = [
     group: 'construction',
     subgroup: 'review',
     oneLiner:
-      'Binds every derived scenario that tries to break each component — and a perf rig only when justified. Not a tester.',
+      'Fills the generated plan form that tries to break each component — and a perf rig only when justified. Not a tester.',
     chapterRef: 'ch. 9/11/14',
     pullQuote:
       '"Test engineers are not testers, but full-fledged software engineers… whose objective is to break the system’s code."',
     charter: {
       owns: [
-        'Service and frontend test plans: a binding for every scenario derived from the committed use cases',
+        'Service and frontend test plans: the fill of each generated plan form, every scenario derived from the committed use cases',
         'A performance rig — only when a justified additive activity calls for one',
-        'Flags untestable contracts back to the Senior Developer',
+        'Reports a design that blocks the plan instead of bending the fill',
       ],
       doesNotDo: [
         'Invent, add or drop scenarios — they derive from the use cases',
         'Change architecture.dsl or design component contracts',
-        'Write test code or bind against the component source (the tests are platform-generated)',
+        'Write test code or a skip, or fill against the component source (the tests are platform-generated)',
         'Write BDD/Gherkin, or write the plan late',
       ],
       reviewedBy:

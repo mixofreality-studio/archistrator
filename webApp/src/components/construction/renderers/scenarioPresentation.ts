@@ -15,10 +15,14 @@
  *   header   the use case's name, trigger, actors and the guards the path takes
  *   path     the nodes and edges it walks on the use case's own diagram, for
  *            ActivityFlow's highlight
- *   stimuli  one row per stimulus: caller → component.op (and the `via`
- *            alternatives, A4), the contract's params with the bound values, the
- *            expectation, each reply to an actor with the probe that proves
- *            it (or `unobservable`), and the binding fields still owed
+ *   stimuli  one row per stimulus: caller → component.op as its principal (and
+ *            the `via` alternatives, A4), the contract's params with the lowered
+ *            arguments (a literal, or `← s1.result.listId` read from an earlier
+ *            result), the expectation, the replies to actors (sequencing only),
+ *            the probes that read the step's effect (differential marked) and a
+ *            browser step's gestures and what the user sees
+ *   plan     the scenario's own lowered setup calls, environment steps, browser
+ *            entry and derived skip, read as sentences
  *   chain    the use case's own dynamic view restricted to the path, in path
  *            order: real participants in their real layers (the committed system
  *            model), the stimulus edges marked for status, detail and landing
@@ -31,9 +35,14 @@ import type {
 } from '../../../contracts/adapters';
 import type {
   ActivityDiagram,
+  ArgView,
+  DerivedSkipView,
+  EnvStepView,
   ExpectView,
   ActivityNode,
   Layer,
+  LoweredCallView,
+  LoweredUIView,
   ProbeView,
   ScenarioStimulusView,
   ScenarioView,
@@ -41,7 +50,8 @@ import type {
   ServiceContracts,
   LoweredStepView,
   System,
-  TestArgView,
+  UIGestureView,
+  UIObservationView,
   UseCase,
   UseCaseDecision,
 } from '../../../contracts/types';
@@ -92,26 +102,18 @@ export interface ScenarioHeader {
 
 export type StimulusKind = 'actor input' | 'component call' | 'time event' | 'decision';
 
-/** How a reply is (or is not yet) proven. */
-export type Proof =
-  | { kind: 'probe'; text: string; probe: ProbeView }
-  | { kind: 'unobservable' }
-  /** bound, but neither probed nor declared unobservable — owed (TP-STATE). */
-  | { kind: 'missing' }
-  /** the step is not bound at all. */
-  | { kind: 'unbound' };
-
-export interface Expectation {
-  /** The node id the expectation sits on (a sendSignal reply or a probed node). */
+/**
+ * A reply: a payload-free event the system addresses to an actor at a sendSignal node. It is a
+ * sequencing fact only (test-plan rulings): what the actor is shown is a browser step's observations,
+ * what the step changed is its probes.
+ */
+export interface ReplyRow {
+  /** The sendSignal node id. */
   node: string;
+  /** The node's label. */
   text: string;
-  /** For a reply: the addressed actor's name ('' when none). */
+  /** The addressed actor's name ('' when none). */
   to: string;
-  proof: Proof;
-}
-
-/** A reply: a payload-free event the system addresses to an actor at a sendSignal node. */
-export interface ReplyRow extends Expectation {
   /** No component call lies between the asking stimulus and this reply. */
   immediate: boolean;
 }
@@ -126,12 +128,144 @@ export function replyText(r: Pick<ReplyRow, 'to' | 'immediate'>): string {
   return `replies to ${replyAddressee(r)}`;
 }
 
+/**
+ * What a param is given: the lowered argument (a literal or a ref); `omitted` when the lowered step
+ * gives the param none (the fill omits it); `unbound` when no plan lowers the step at all.
+ */
+export type InputValue = ArgView | { kind: 'omitted' } | { kind: 'unbound' };
+
 export interface InputRow {
   name: string;
   /** The contract param type ('' when the contract does not state it). */
   type: string;
-  /** The bound value; undefined when the plan has not bound this param. */
-  value: string | undefined;
+  value: InputValue;
+}
+
+/** A lowered argument as a reader says it: a literal's value, a ref as `← <the result it reads>`. */
+export function argValueText(a: ArgView): string {
+  switch (a.kind) {
+    case 'literal':
+      return a.value;
+    case 'ref':
+      return `← ${a.ref}`;
+    default:
+      return assertNever(a);
+  }
+}
+
+/** What an input row is given, as a reader says it. */
+export function inputValueText(i: Pick<InputRow, 'value'>): string {
+  const v = i.value;
+  switch (v.kind) {
+    case 'literal':
+    case 'ref':
+      return argValueText(v);
+    case 'omitted':
+      return 'omitted';
+    case 'unbound':
+      return 'not bound yet';
+    default:
+      return assertNever(v);
+  }
+}
+
+/** Who a call runs as, appended to its name: " as member"; '' when it runs as no principal. */
+function asText(principal: string): string {
+  return principal.length > 0 ? ` as ${principal}` : '';
+}
+
+/** A setup call as a reader says it: `listAccess.CreateList as owner`. */
+export function setupCallText(c: Pick<LoweredCallView, 'component' | 'operation' | 'as'>): string {
+  return `${c.component}.${c.operation}${asText(c.as)}`;
+}
+
+/** A probe as a reader says it: `listAccess.GetList as member`. */
+export function probeText(p: Pick<ProbeView, 'component' | 'operation' | 'as'>): string {
+  return `${p.component}.${p.operation}${asText(p.as)}`;
+}
+
+/** Whether a probe is read before the step as well as after it. */
+export function differentialText(p: Pick<ProbeView, 'differential'>): string {
+  return p.differential
+    ? 'differential: read before and after the step, and it must change'
+    : 'read after the step only';
+}
+
+/**
+ * Why the platform does not run a scenario. Incomplete says the platform's own bounded reason
+ * (testplan.Incomplete.Reason, the one the generated test skips with), never a local copy.
+ */
+export function skipText(s: DerivedSkipView): string {
+  switch (s.kind) {
+    case 'waitsOn':
+      return `skipped until ${s.blocking}`;
+    case 'noHost':
+      return `skipped: no ${s.capability} host`;
+    case 'incomplete':
+      return s.reason;
+    default:
+      return assertNever(s);
+  }
+}
+
+/** The longer reading of a skip: what it is waiting for, said once below the chip. */
+export function skipDetail(s: DerivedSkipView): string {
+  switch (s.kind) {
+    case 'waitsOn':
+      return `It calls ${s.component}, whose building activity ${s.blocking} has not integrated yet; the scenario runs once it does.`;
+    case 'noHost':
+      return `The harness cannot run it through ${s.surface}: it has no ${s.capability}.`;
+    case 'incomplete':
+      return `The committed fill leaves ${String(s.holes.length)} ${s.holes.length === 1 ? 'hole' : 'holes'} of this scenario unanswered; it runs once the plan answers them.`;
+    default:
+      return assertNever(s);
+  }
+}
+
+/** An environment step, as a reader says it; a sticky failure says it holds from then on. */
+export function envStepText(e: EnvStepView): string {
+  switch (e.kind) {
+    case 'advanceClock':
+      return `advance the clock by ${e.duration}`;
+    case 'failNext':
+      return e.every
+        ? `every call of ${e.component}.${e.operation} fails with ${e.code}, from now on (sticky)`
+        : `the next call of ${e.component}.${e.operation} fails with ${e.code}`;
+    default:
+      return assertNever(e);
+  }
+}
+
+/** A browser gesture, as a reader says it: `fill new-todo with “Milk”`, `click add`. */
+export function gestureText(g: UIGestureView): string {
+  if (g.value.length === 0) return `${g.action} ${g.target}`;
+  if (g.action === 'press') return `press “${g.value}” on ${g.target}`;
+  return `${g.action} ${g.target} with “${g.value}”`;
+}
+
+/** The marks an observation carries: asserted right after the gesture, part of the final page. */
+function observationMarks(o: UIObservationView): string {
+  return [o.immediate ? 'immediate' : '', o.final ? 'final page' : '']
+    .filter((m) => m.length > 0)
+    .map((m) => ` · ${m}`)
+    .join('');
+}
+
+/** What the user must see, as a reader says it, marked immediate and final page. */
+export function observationText(o: UIObservationView): string {
+  const target = o.target.length > 0 ? o.target : 'the page';
+  const shown =
+    o.observable === 'url'
+      ? `the page is at ${o.value}`
+      : o.value.length > 0
+        ? `${target} ${o.observable} is “${o.value}”`
+        : `${target} is ${o.observable}`;
+  return `${shown}${observationMarks(o)}`;
+}
+
+/** A browser scenario's generated precondition: the route it opens first. */
+export function entryText(entry: string): string {
+  return `opens ${entry} before the first step`;
 }
 
 export type ExpectRow =
@@ -170,6 +304,8 @@ export interface StimulusRow {
   target: Party;
   /** The contract op ('' when neither the projection nor the binding resolves one). */
   op: string;
+  /** The principal key the step runs as ('' for none, or when no plan lowers it). */
+  principal: string;
   guard: string;
   inputs: InputRow[];
   /** The op's result type off the contract signature ('' when unknown / void). */
@@ -177,8 +313,10 @@ export interface StimulusRow {
   expect: ExpectRow;
   /** The replies the path sends to an actor after this stimulus. */
   replies: ReplyRow[];
-  /** Probes the binding states for nodes that are not this stimulus' replies. */
-  alsoProves: Expectation[];
+  /** The probes that read the step's effect, in the plan's order. */
+  probes: ProbeView[];
+  /** A browser step's gestures and what the user sees; undefined on any other step. */
+  ui: LoweredUIView | undefined;
   bound: boolean;
   skipped: boolean;
   /** The binding fields still owed, human-readable ([] = complete). */
@@ -378,21 +516,6 @@ function opSignature(
   return { params, result: result.join(', ') };
 }
 
-function argList(args: readonly TestArgView[]): string {
-  return args.map((a) => `${a.name}=${a.value}`).join(', ');
-}
-
-function probeText(p: ProbeView): string {
-  return `${p.component}.${p.operation}(${argList(p.inputs)}) → ${expectText(p.expect)}`;
-}
-
-function proofFor(node: string, step: LoweredStepView | undefined): Proof {
-  if (step === undefined) return { kind: 'unbound' };
-  const probe = step.probes.find((p) => p.for === node);
-  if (probe !== undefined) return { kind: 'probe', text: probeText(probe), probe };
-  return { kind: 'missing' };
-}
-
 /** What a diagram node says, as one line. */
 function nodeExpectationText(n: ActivityNode | undefined, id: string): string {
   if (n === undefined) return id;
@@ -417,18 +540,22 @@ function stimulusRow(
   const sig = opSignature(key !== undefined ? ctx.contracts?.[key] : undefined, op);
 
   const args = step?.inputs ?? [];
-  // A param can be bound SEVERAL times — a frontend stimulus is a sequence of UI
-  // actions, each an `action` arg. Every bound value is kept, numbered in order
+  // A param can be given SEVERAL times. Every argument is kept, numbered in order
   // ("action 1", "action 2"…); keeping only the first silently dropped the rest.
   const inputs: InputRow[] = [];
   const named = (name: string, type: string): void => {
-    const bound = args.filter((a) => a.name === name);
-    if (bound.length <= 1) {
-      inputs.push({ name, type, value: bound[0]?.value });
+    const given = args.filter((a) => a.name === name);
+    if (given.length <= 1) {
+      const a = given[0];
+      inputs.push({
+        name,
+        type,
+        value: a ?? (step === undefined ? { kind: 'unbound' } : { kind: 'omitted' }),
+      });
       return;
     }
-    bound.forEach((a, k) => {
-      inputs.push({ name: `${name} ${String(k + 1)}`, type, value: a.value });
+    given.forEach((a, k) => {
+      inputs.push({ name: `${name} ${String(k + 1)}`, type, value: a });
     });
   };
   for (const p of sig?.params ?? []) named(p.name, p.type);
@@ -436,7 +563,7 @@ function stimulusRow(
   for (const a of args) {
     if (seen.has(a.name)) continue;
     seen.add(a.name);
-    named(a.name, a.schemaRef.replace(/^#\/\$defs\//, ''));
+    named(a.name, '');
   }
 
   const expect: ExpectRow =
@@ -447,39 +574,13 @@ function stimulusRow(
     text: nodeExpectationText(nodes.get(r.node), r.node),
     to: r.to.length > 0 ? resolveParty(ctx, uc, r.to).name : '',
     immediate: r.immediate,
-    proof: proofFor(r.node, step),
   }));
-  const covered = new Set(replies.map((e) => e.node));
-  const alsoProves: Expectation[] = [];
-  for (const p of step?.probes ?? []) {
-    if (covered.has(p.for)) continue;
-    covered.add(p.for);
-    alsoProves.push({
-      node: p.for,
-      text: nodeExpectationText(nodes.get(p.for), p.for),
-      to: '',
-      proof: { kind: 'probe', text: probeText(p), probe: p },
-    });
-  }
 
+  // A lowered step is complete by construction (the plan's record refuses every unanswered hole,
+  // and an incomplete committed fill is a skip). What can be owed is a plan, or a step, at all.
   const missing: string[] = [];
-  if (!skipped) {
-    if (step === undefined) {
-      // Nothing bound: name every field the binding owes, not just "binding".
-      missing.push(s.lowered === undefined ? 'plan' : `step ${String(st.seq)}`);
-      if (op.length === 0) missing.push('operation');
-      for (const i of inputs) missing.push(`input ${i.name}`);
-      missing.push('expected result or error');
-      for (const e of replies) missing.push(`proof for “${e.text}”`);
-    } else {
-      if (op.length === 0) missing.push('operation');
-      for (const i of inputs) if (i.value === undefined) missing.push(`input ${i.name}`);
-      if (expect.kind === 'succeeds' && (sig?.result ?? '').length > 0)
-        missing.push('expected result');
-      for (const e of replies) {
-        if (e.proof.kind === 'missing') missing.push(`proof for “${e.text}”`);
-      }
-    }
+  if (!skipped && step === undefined) {
+    missing.push(s.lowered === undefined ? 'plan' : `step ${String(st.seq)}`);
   }
 
   return {
@@ -491,12 +592,14 @@ function stimulusRow(
     via,
     target,
     op,
+    principal: step?.principal ?? '',
     guard: st.input.guard,
     inputs,
     resultType: sig?.result ?? '',
     expect,
     replies,
-    alsoProves,
+    probes: step?.probes ?? [],
+    ui: step?.ui,
     bound,
     skipped,
     missing,
@@ -544,7 +647,7 @@ function stepDetail(row: StimulusRow, step: LoweredStepView | undefined): StepDe
         all.filter((x) => x.name === a.name).length > 1
           ? `${a.name} ${String(all.slice(0, k + 1).filter((x) => x.name === a.name).length)}`
           : a.name,
-      value: valueSummary(a.value),
+      value: a.kind === 'literal' ? valueSummary(a.value) : argValueText(a),
     })),
     ...(expect !== undefined ? { expect: summarizeExpect(expect) } : {}),
     ...(proves.length > 0 ? { assertion: proves.join(' · ') } : {}),

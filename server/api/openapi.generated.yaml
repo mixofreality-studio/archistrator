@@ -448,6 +448,15 @@ components:
                 - ActivityViewFailed
                 - ActivityViewHaltedByFailure
             x-go-base: string
+        DeliveryAdvanceClockView:
+            additionalProperties: false
+            description: The test clock moves on by the duration.
+            properties:
+                duration:
+                    type: string
+            required:
+                - duration
+            type: object
         DeliveryAnchoredComment:
             additionalProperties: false
             properties:
@@ -465,6 +474,32 @@ components:
                 - text
                 - anchorText
                 - replyTo
+            type: object
+        DeliveryArgLiteralView:
+            additionalProperties: false
+            description: An argument written out.
+            properties:
+                name:
+                    type: string
+                value:
+                    description: 'The value: a string without its quotes, any other JSON value as its text.'
+                    type: string
+            required:
+                - name
+                - value
+            type: object
+        DeliveryArgRefView:
+            additionalProperties: false
+            description: An argument read from an earlier result.
+            properties:
+                name:
+                    type: string
+                ref:
+                    description: The result it reads, as the plan form names it (s1.result.listId).
+                    type: string
+            required:
+                - name
+                - ref
             type: object
         DeliveryArtifactKind:
             enum:
@@ -1071,6 +1106,64 @@ components:
                 - expired
                 - artifact
             type: object
+        DeliveryDerivedSkipView:
+            description: 'Why the platform does not run a scenario (the engineer never writes a skip), as a {kind, model} envelope: waitsOn (it calls a component whose building activity has not integrated), noHost (the harness cannot host the surface) or incomplete (the committed fill leaves holes unanswered).'
+            oneOf:
+                - additionalProperties: false
+                  properties:
+                    kind:
+                        const: waitsOn
+                    model:
+                        $ref: '#/components/schemas/DeliveryWaitsOnSkipView'
+                  required:
+                    - kind
+                    - model
+                  type: object
+                - additionalProperties: false
+                  properties:
+                    kind:
+                        const: noHost
+                    model:
+                        $ref: '#/components/schemas/DeliveryNoHostSkipView'
+                  required:
+                    - kind
+                    - model
+                  type: object
+                - additionalProperties: false
+                  properties:
+                    kind:
+                        const: incomplete
+                    model:
+                        $ref: '#/components/schemas/DeliveryIncompleteSkipView'
+                  required:
+                    - kind
+                    - model
+                  type: object
+            x-go-sumtype:
+                discriminatorKey: kind
+                iface: DerivedSkipView
+                kindEnum: DerivedSkipViewKind
+                marker: isDerivedSkipView
+                variants:
+                    - kind: waitsOn
+                      kindConst: DerivedSkipViewKindWaitsOn
+                      type: WaitsOnSkipView
+                    - kind: noHost
+                      kindConst: DerivedSkipViewKindNoHost
+                      type: NoHostSkipView
+                    - kind: incomplete
+                      kindConst: DerivedSkipViewKindIncomplete
+                      type: IncompleteSkipView
+        DeliveryDerivedSkipViewKind:
+            enum:
+                - waitsOn
+                - noHost
+                - incomplete
+            type: string
+            x-enum-varnames:
+                - DerivedSkipViewKindWaitsOn
+                - DerivedSkipViewKindNoHost
+                - DerivedSkipViewKindIncomplete
         DeliveryDesignArtifactSessionStage:
             description: 'The stages the DERIVED design-artifact session view can report, and all of them. This is a REPLACEMENT of the eight-member SessionStage, not a renumbering of it: the door is committedSessionView, a projection of one durable ArtifactSlot, so a committed slot reads committed, a withdrawn one withdrawn, and every other terminal-but-uncommitted status reads an honest draftFailed. Drafting, awaitingReview, redrafting and refused had no producer left once stage 4b1 retired the live design rail, and StageDrafting in particular is the value an SPA wedges a spinner on. SessionStageUnknown stays at 0 deliberately: a three-member enum would make the ZERO VALUE mean committed, and a zero-valued view reading as a committed artifact is the same defect class as ArtifactKind''s KindMission == 0.'
             enum:
@@ -1180,6 +1273,49 @@ components:
                 - planned
                 - spi
             type: object
+        DeliveryEnvStepView:
+            description: 'One environment step of a lowered scenario, taken after the setup and before the first step, as a {kind, model} envelope: advanceClock (the test clock moves on) or failNext (a dependency''s operation fails with the code: the next call, or every call from then on when every is set).'
+            oneOf:
+                - additionalProperties: false
+                  properties:
+                    kind:
+                        const: advanceClock
+                    model:
+                        $ref: '#/components/schemas/DeliveryAdvanceClockView'
+                  required:
+                    - kind
+                    - model
+                  type: object
+                - additionalProperties: false
+                  properties:
+                    kind:
+                        const: failNext
+                    model:
+                        $ref: '#/components/schemas/DeliveryFailNextView'
+                  required:
+                    - kind
+                    - model
+                  type: object
+            x-go-sumtype:
+                discriminatorKey: kind
+                iface: EnvStepView
+                kindEnum: EnvStepViewKind
+                marker: isEnvStepView
+                variants:
+                    - kind: advanceClock
+                      kindConst: EnvStepViewKindAdvanceClock
+                      type: AdvanceClockView
+                    - kind: failNext
+                      kindConst: EnvStepViewKindFailNext
+                      type: FailNextView
+        DeliveryEnvStepViewKind:
+            enum:
+                - advanceClock
+                - failNext
+            type: string
+            x-enum-varnames:
+                - EnvStepViewKindAdvanceClock
+                - EnvStepViewKindFailNext
         DeliveryEpisodeKind:
             enum:
                 - 0
@@ -1423,6 +1559,25 @@ components:
                 - ExpectViewKindReturns
                 - ExpectViewKindFails
                 - ExpectViewKindSucceeds
+        DeliveryFailNextView:
+            additionalProperties: false
+            description: A dependency's operation fails with the code.
+            properties:
+                code:
+                    type: string
+                component:
+                    type: string
+                every:
+                    description: 'Sticky: every call from then on fails, not only the next.'
+                    type: boolean
+                operation:
+                    type: string
+            required:
+                - component
+                - operation
+                - code
+                - every
+            type: object
         DeliveryFailsView:
             additionalProperties: false
             properties:
@@ -1511,6 +1666,23 @@ components:
                 - Type
                 - Note
             type: object
+        DeliveryIncompleteSkipView:
+            additionalProperties: false
+            description: The committed fill leaves holes unanswered.
+            properties:
+                holes:
+                    items:
+                        type: string
+                    type:
+                        - "null"
+                        - array
+                reason:
+                    description: The platform's bounded reason (testplan.Incomplete.Reason), the one the generated test skips with.
+                    type: string
+            required:
+                - holes
+                - reason
+            type: object
         DeliveryLocation:
             additionalProperties: false
             properties:
@@ -1522,6 +1694,49 @@ components:
                 - ordinal
                 - section
             type: object
+        DeliveryLoweredArgView:
+            description: 'One argument of a lowered call, as a {kind, model} envelope: literal (the value written out, as text) or ref (read from an earlier result: s<seq>.result…, setup<i>.result…, probe<seq>.<n>.result…, plan:<component>:<hole>.result…).'
+            oneOf:
+                - additionalProperties: false
+                  properties:
+                    kind:
+                        const: literal
+                    model:
+                        $ref: '#/components/schemas/DeliveryArgLiteralView'
+                  required:
+                    - kind
+                    - model
+                  type: object
+                - additionalProperties: false
+                  properties:
+                    kind:
+                        const: ref
+                    model:
+                        $ref: '#/components/schemas/DeliveryArgRefView'
+                  required:
+                    - kind
+                    - model
+                  type: object
+            x-go-sumtype:
+                discriminatorKey: kind
+                iface: LoweredArgView
+                kindEnum: LoweredArgViewKind
+                marker: isLoweredArgView
+                variants:
+                    - kind: literal
+                      kindConst: LoweredArgViewKindLiteral
+                      type: ArgLiteralView
+                    - kind: ref
+                      kindConst: LoweredArgViewKindRef
+                      type: ArgRefView
+        DeliveryLoweredArgViewKind:
+            enum:
+                - literal
+                - ref
+            type: string
+            x-enum-varnames:
+                - LoweredArgViewKindLiteral
+                - LoweredArgViewKindRef
         DeliveryLoweredCallView:
             additionalProperties: false
             description: 'One setup call: a free one of the fill, or a Precondition''s mint.'
@@ -1534,7 +1749,7 @@ components:
                     $ref: '#/components/schemas/DeliveryExpectView'
                 inputs:
                     items:
-                        $ref: '#/components/schemas/DeliveryTestArgView'
+                        $ref: '#/components/schemas/DeliveryLoweredArgView'
                     type:
                         - "null"
                         - array
@@ -1551,9 +1766,15 @@ components:
             additionalProperties: false
             description: 'A scenario''s plan as the generator lowers it (testgen.Lower over the plan form and the recorded fill): the setup calls, the environment steps, and each step''s inputs, expected outcome and probes; a platform-derived skip when the scenario does not run.'
             properties:
+                browser:
+                    description: The principal key an acceptance variant's browser runs as; empty for any other scenario.
+                    type: string
+                entry:
+                    description: The route a browser scenario opens before its first step (the form's generated precondition); empty for any other contract.
+                    type: string
                 env:
                     items:
-                        type: string
+                        $ref: '#/components/schemas/DeliveryEnvStepView'
                     type:
                         - "null"
                         - array
@@ -1564,7 +1785,7 @@ components:
                         - "null"
                         - array
                 skip:
-                    $ref: '#/components/schemas/DeliverySkipReasonView'
+                    $ref: '#/components/schemas/DeliveryDerivedSkipView'
                     type:
                         - "null"
                 steps:
@@ -1574,6 +1795,8 @@ components:
                         - "null"
                         - array
             required:
+                - entry
+                - browser
                 - setup
                 - env
                 - steps
@@ -1589,7 +1812,7 @@ components:
                         - "null"
                 inputs:
                     items:
-                        $ref: '#/components/schemas/DeliveryTestArgView'
+                        $ref: '#/components/schemas/DeliveryLoweredArgView'
                     type:
                         - "null"
                         - array
@@ -1605,12 +1828,49 @@ components:
                         - array
                 seq:
                     type: integer
+                ui:
+                    $ref: '#/components/schemas/DeliveryLoweredUIView'
+                    description: A browser step's gestures and observations; absent on any other step.
+                    type:
+                        - "null"
             required:
                 - seq
                 - operation
                 - principal
                 - inputs
                 - probes
+            type: object
+        DeliveryLoweredUIView:
+            additionalProperties: false
+            description: A browser step's gestures and what the user is shown.
+            properties:
+                actions:
+                    items:
+                        $ref: '#/components/schemas/DeliveryUIGestureView'
+                    type:
+                        - "null"
+                        - array
+                observations:
+                    items:
+                        $ref: '#/components/schemas/DeliveryUIObservationView'
+                    type:
+                        - "null"
+                        - array
+            required:
+                - actions
+                - observations
+            type: object
+        DeliveryNoHostSkipView:
+            additionalProperties: false
+            description: The harness lacks the capability to run the scenario through the surface.
+            properties:
+                capability:
+                    type: string
+                surface:
+                    type: string
+            required:
+                - capability
+                - surface
             type: object
         DeliveryNoteComment:
             additionalProperties: false
@@ -1863,27 +2123,33 @@ components:
             x-go-base: int
         DeliveryProbeView:
             additionalProperties: false
+            description: The probe a step's effect chooses, read after the step.
             properties:
+                as:
+                    description: The principal key it runs as; empty when the probed component carries none.
+                    type: string
                 component:
                     type: string
+                differential:
+                    description: 'Also read before the step: the step fails as vacuous when its expectation already held then.'
+                    type: boolean
                 expect:
                     $ref: '#/components/schemas/DeliveryExpectView'
-                for:
-                    type: string
                 inputs:
                     items:
-                        $ref: '#/components/schemas/DeliveryTestArgView'
+                        $ref: '#/components/schemas/DeliveryLoweredArgView'
                     type:
                         - "null"
                         - array
                 operation:
                     type: string
             required:
-                - for
                 - component
                 - operation
+                - as
                 - inputs
                 - expect
+                - differential
             type: object
         DeliveryProjectID:
             type: string
@@ -2807,17 +3073,6 @@ components:
                 - SeverityWarning
                 - SeverityError
             x-go-base: string
-        DeliverySkipReasonView:
-            additionalProperties: false
-            properties:
-                reason:
-                    type: string
-                until:
-                    type: string
-            required:
-                - reason
-                - until
-            type: object
         DeliveryStartProjectResult:
             additionalProperties: false
             properties:
@@ -3243,20 +3498,6 @@ components:
                 - mcp
                 - builtin
             type: object
-        DeliveryTestArgView:
-            additionalProperties: false
-            properties:
-                name:
-                    type: string
-                schemaRef:
-                    type: string
-                value:
-                    type: string
-            required:
-                - name
-                - value
-                - schemaRef
-            type: object
         DeliveryTestRunScenarioView:
             additionalProperties: false
             description: 'One projected scenario joined with its result in a test run: the title and guards from the projection, the status/duration/refs from results.json, and the artifact path of the go test -json stream (outputRef) its output is filtered from.'
@@ -3382,6 +3623,50 @@ components:
                 - seq
                 - eventType
             type: object
+        DeliveryUIGestureView:
+            additionalProperties: false
+            description: One gesture of a browser step, in the UI dialect's words.
+            properties:
+                action:
+                    description: The UI action kind (navigate, click, fill, press, …).
+                    type: string
+                target:
+                    description: The UI-design element it acts on (element[nth]); a navigate's route.
+                    type: string
+                value:
+                    description: What it types, presses or selects; empty when none.
+                    type: string
+            required:
+                - action
+                - target
+                - value
+            type: object
+        DeliveryUIObservationView:
+            additionalProperties: false
+            description: One thing the user is shown after a browser step's gesture.
+            properties:
+                final:
+                    description: 'It belongs to the step''s final page: re-asserted once the step''s calls have completed.'
+                    type: boolean
+                immediate:
+                    description: 'It belongs to a reply the scenario marks Immediate: asserted right after the gesture.'
+                    type: boolean
+                observable:
+                    description: The UI observable kind (visible, text, count, url, …).
+                    type: string
+                target:
+                    description: The UI-design element observed (element[nth]); empty for a url.
+                    type: string
+                value:
+                    description: The text, value, count or url it must show; empty when none.
+                    type: string
+            required:
+                - observable
+                - target
+                - value
+                - immediate
+                - final
+            type: object
         DeliveryUseCaseCoverage:
             additionalProperties: false
             description: One use case's derived paths, in scenario-id order.
@@ -3413,6 +3698,20 @@ components:
             type: object
         DeliveryVersion:
             type: integer
+        DeliveryWaitsOnSkipView:
+            additionalProperties: false
+            description: Skipped until the blocking activity integrates the component.
+            properties:
+                blocking:
+                    description: The activity the scenario waits for.
+                    type: string
+                component:
+                    description: The component that activity builds.
+                    type: string
+            required:
+                - blocking
+                - component
+            type: object
         OperationsAutoscalerMode:
             enum:
                 - 0

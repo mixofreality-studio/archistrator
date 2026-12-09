@@ -20,17 +20,21 @@ func TestScenarioViewCarriesTheIncompleteSkip(t *testing.T) {
 	}
 	skipped, elided := 0, 0
 	for _, sv := range v.Scenarios {
-		if sv.Lowered == nil || sv.Lowered.Skip == nil || !strings.HasPrefix(sv.Lowered.Skip.Reason, "incomplete plan: ") {
+		if sv.Lowered == nil || sv.Lowered.Skip == nil {
+			continue
+		}
+		inc, ok := (*sv.Lowered.Skip).(*delivery.IncompleteSkipView)
+		if !ok {
 			continue
 		}
 		skipped++
-		if sv.Lowered.Skip.Until != "the plan's fill answers them" {
-			t.Errorf("%s: until %q", sv.Id, sv.Lowered.Skip.Until)
+		if !strings.HasPrefix(inc.Reason, "incomplete plan: ") || len(inc.Holes) == 0 {
+			t.Errorf("%s: reason %q over %d holes", sv.Id, inc.Reason, len(inc.Holes))
 		}
-		if strings.HasSuffix(sv.Lowered.Skip.Reason, ", …") {
+		if strings.HasSuffix(inc.Reason, ", …") {
 			elided++
-			if n := strings.Count(sv.Lowered.Skip.Reason, ", "); n != 5 {
-				t.Errorf("%s: reason %q names more than five holes", sv.Id, sv.Lowered.Skip.Reason)
+			if n := strings.Count(inc.Reason, ", "); n != 5 || len(inc.Holes) <= 5 {
+				t.Errorf("%s: reason %q names more than five holes, or elides none of %d", sv.Id, inc.Reason, len(inc.Holes))
 			}
 		}
 	}

@@ -72,3 +72,193 @@ test('a reply says who it is addressed to, and that it is immediate', () => {
   );
   assert.equal(presentation.replyText({ to: 'Shopper', immediate: false }), 'replies to Shopper');
 });
+
+/** A scenario with one stimulus and the lowered plan given, read against no committed model. */
+function scenarioWith(lowered) {
+  return {
+    id: 'UC-1-P1',
+    useCase: 'UC-1',
+    title: 'UC-1',
+    path: ['n1'],
+    guards: [],
+    stimuli: [
+      {
+        seq: 2,
+        node: 'n1',
+        input: {
+          kind: 'call',
+          from: 'listManager',
+          to: 'listAccess',
+          op: 'AddItem',
+          call: '',
+          guard: '',
+          via: [],
+        },
+        replies: [],
+      },
+    ],
+    lowered,
+  };
+}
+const noModels = { system: undefined, decisions: [], contracts: undefined };
+
+test('a lowered step reads a ref input as an arrow to the earlier result, a literal as its value', () => {
+  const s = scenarioWith({
+    entry: '',
+    browser: '',
+    setup: [],
+    env: [],
+    steps: [
+      {
+        seq: 2,
+        operation: 'AddItem',
+        principal: 'member',
+        inputs: [
+          { kind: 'ref', name: 'listId', ref: 's1.result.listId' },
+          { kind: 'literal', name: 'title', value: 'Milk' },
+        ],
+        expect: { kind: 'succeeds' },
+        probes: [],
+      },
+    ],
+  });
+  const row = presentation.presentScenario(s, 'listAccess', noModels).stimuli[0];
+  assert.deepEqual(
+    row.inputs.map((i) => [i.name, presentation.inputValueText(i)]),
+    [
+      ['listId', '← s1.result.listId'],
+      ['title', 'Milk'],
+    ]
+  );
+  assert.equal(row.principal, 'member');
+});
+
+test('a setup call reads as component.op as its principal, with its inputs and outcome', () => {
+  const call = {
+    component: 'listAccess',
+    operation: 'CreateList',
+    as: 'owner',
+    inputs: [{ kind: 'ref', name: 'owner', ref: 'setup1.result.id' }],
+    expect: { kind: 'succeeds' },
+  };
+  assert.equal(presentation.setupCallText(call), 'listAccess.CreateList as owner');
+  assert.equal(presentation.setupCallText({ ...call, as: '' }), 'listAccess.CreateList');
+  assert.equal(presentation.argValueText(call.inputs[0]), '← setup1.result.id');
+});
+
+test('every derived skip says why the scenario does not run', () => {
+  assert.equal(
+    presentation.skipText({ kind: 'waitsOn', blocking: 'S-LIST-ACCESS', component: 'listAccess' }),
+    'skipped until S-LIST-ACCESS'
+  );
+  assert.equal(
+    presentation.skipText({ kind: 'noHost', capability: 'mcpAppHost', surface: 'mcp-app' }),
+    'skipped: no mcpAppHost host'
+  );
+  // The platform's own bounded reason (testplan.Incomplete.Reason), never a local copy.
+  const reason = 'incomplete plan: 7 unanswered hole(s): a, b, c, d, e, …';
+  assert.equal(
+    presentation.skipText({
+      kind: 'incomplete',
+      holes: ['a', 'b', 'c', 'd', 'e', 'f', 'g'],
+      reason,
+    }),
+    reason
+  );
+});
+
+test('an environment step says what it does, the sticky every refusal included', () => {
+  assert.equal(
+    presentation.envStepText({ kind: 'advanceClock', duration: '25h' }),
+    'advance the clock by 25h'
+  );
+  const fail = {
+    kind: 'failNext',
+    component: 'listAccess',
+    operation: 'Save',
+    code: 'Unavailable',
+  };
+  assert.equal(
+    presentation.envStepText({ ...fail, every: false }),
+    'the next call of listAccess.Save fails with Unavailable'
+  );
+  assert.equal(
+    presentation.envStepText({ ...fail, every: true }),
+    'every call of listAccess.Save fails with Unavailable, from now on (sticky)'
+  );
+});
+
+test('a probe says whether it is differential', () => {
+  const p = {
+    component: 'listAccess',
+    operation: 'GetList',
+    as: 'member',
+    inputs: [],
+    expect: { kind: 'succeeds' },
+    differential: true,
+  };
+  assert.equal(presentation.probeText(p), 'listAccess.GetList as member');
+  assert.equal(
+    presentation.differentialText(p),
+    'differential: read before and after the step, and it must change'
+  );
+  assert.equal(
+    presentation.differentialText({ ...p, differential: false }),
+    'read after the step only'
+  );
+});
+
+test('a browser step reads its gestures and what the user sees, immediate and final page marked', () => {
+  assert.equal(
+    presentation.gestureText({ action: 'fill', target: 'new-todo', value: 'Milk' }),
+    'fill new-todo with “Milk”'
+  );
+  assert.equal(
+    presentation.gestureText({ action: 'click', target: 'add', value: '' }),
+    'click add'
+  );
+  assert.equal(
+    presentation.observationText({
+      observable: 'text',
+      target: 'count',
+      value: '1 item',
+      immediate: true,
+      final: false,
+    }),
+    'count text is “1 item” · immediate'
+  );
+  assert.equal(
+    presentation.observationText({
+      observable: 'visible',
+      target: 'list',
+      value: '',
+      immediate: false,
+      final: true,
+    }),
+    'list is visible · final page'
+  );
+  assert.equal(presentation.entryText('/lists'), 'opens /lists before the first step');
+});
+
+test('a browser step shows no outcome: it states none', () => {
+  const s = scenarioWith({
+    entry: '/lists',
+    browser: 'member',
+    setup: [],
+    env: [],
+    steps: [
+      {
+        seq: 2,
+        operation: 'AddItem',
+        principal: 'member',
+        inputs: [],
+        probes: [],
+        ui: { actions: [{ action: 'click', target: 'add', value: '' }], observations: [] },
+      },
+    ],
+  });
+  const row = presentation.presentScenario(s, 'listAccess', noModels).stimuli[0];
+  assert.equal(row.expect.kind, 'none');
+  assert.deepEqual(row.missing, []);
+  assert.equal(row.ui.actions.length, 1);
+});

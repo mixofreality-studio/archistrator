@@ -2,7 +2,7 @@
  * A bound test value, read as a TREE a reviewer can scan — pure (no React).
  *
  * The scenario plan binds every input, expectation and probe as a JSON/text
- * string (TestArgView.value: "concrete value as JSON/text, so a harness can emit
+ * string (a lowered literal argument's value: "concrete value as JSON/text, so a harness can emit
  * runnable code"). That string is the harness's input, not the reviewer's: shown
  * verbatim it is a raw JSON dump in a code font. `readValue` parses it once into
  * labelled fields, lists and plain scalars; StructuredValue.tsx draws the tree.

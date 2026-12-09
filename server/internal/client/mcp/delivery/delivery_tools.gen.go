@@ -411,6 +411,12 @@ var contractFieldDescriptions = map[reflect.Type]map[string]string{
 		"type":        "The activity type's wire name: service, frontend, testing, deployment, documentation, uiDesign or integration.",
 		"variant":     "The testing variant's wire name (plan, harness, perf, systemTest or qaProcess). Omitted unless type is testing.",
 	},
+	reflect.TypeFor[mgr.ArgLiteralView](): {
+		"value": "The value: a string without its quotes, any other JSON value as its text.",
+	},
+	reflect.TypeFor[mgr.ArgRefView](): {
+		"ref": "The result it reads, as the plan form names it (s1.result.listId).",
+	},
 	reflect.TypeFor[mgr.AwaitingTaskGate](): {
 		"awaitingSince":    "When THIS occurrence of the task's human stage began, in workflow time. A send-back's redraft re-enters the gate with a new awaitingSince, so the pair (taskId, awaitingSince) identifies one occurrence.",
 		"awaitingUntil":    "When an escalation stops waiting and fails the activity: awaitingSince plus the escalation-wait window. Omitted for a phase approval gate and for the merge hold.",
@@ -429,8 +435,19 @@ var contractFieldDescriptions = map[reflect.Type]map[string]string{
 		"client":  "The Client component the actor's first stimulus enters through, as the System spells its id.",
 		"surface": "That Client's surface (web, rest, mcpTools, mcpApp): the way in. Empty when the Client states none.",
 	},
+	reflect.TypeFor[mgr.FailNextView](): {
+		"every": "Sticky: every call from then on fails, not only the next.",
+	},
+	reflect.TypeFor[mgr.IncompleteSkipView](): {
+		"reason": "The platform's bounded reason (testplan.Incomplete.Reason), the one the generated test skips with.",
+	},
+	reflect.TypeFor[mgr.LoweredScenarioView](): {
+		"browser": "The principal key an acceptance variant's browser runs as; empty for any other scenario.",
+		"entry":   "The route a browser scenario opens before its first step (the form's generated precondition); empty for any other contract.",
+	},
 	reflect.TypeFor[mgr.LoweredStepView](): {
 		"expect": "Absent on a browser step: the page shows, it never returns.",
+		"ui":     "A browser step's gestures and observations; absent on any other step.",
 	},
 	reflect.TypeFor[mgr.NoteComment](): {
 		"jsonPath": "Where the comment is anchored in the artifact under review, as a JSONPath.",
@@ -458,6 +475,10 @@ var contractFieldDescriptions = map[reflect.Type]map[string]string{
 	reflect.TypeFor[mgr.PendingResume](): {
 		"fromPhase": "The first lifecycle phase of the row's profile that its resolved phase set does not hold complete: the phase the pump would run first.",
 		"waitsOn":   "The row's direct network dependencies that are not satisfied, in authored order. Empty when every dependency is satisfied: the row is next in line.",
+	},
+	reflect.TypeFor[mgr.ProbeView](): {
+		"as":           "The principal key it runs as; empty when the probed component carries none.",
+		"differential": "Also read before the step: the step fails as vacuous when its expectation already held then.",
 	},
 	reflect.TypeFor[mgr.ProjectState](): {
 		"activityExecution":   "One view row per activity, keyed by ActivityID — the stored .activityExecution rows plus a planned-no-record row for every activity the committed list names and nothing has been recorded for. Renamed from ActivityConstruction in stage-3 task 4 with the stored map it projects: the row's derived members (Phase, Phases, CurrentPhase, Kind, BuildStatus) are COMPUTED here from the two ledgers and are no longer stored anywhere. The view type keeps its own name until the stage-5 Activity Experience replaces it wholesale.",
@@ -542,6 +563,22 @@ var contractFieldDescriptions = map[reflect.Type]map[string]string{
 	},
 	reflect.TypeFor[mgr.TaskSpecCheckSourceView](): {
 		"ruleIds": "Exact rule ids the check keeps (an id is kept iff it equals one of these or starts with one of rulePrefixes): the plan families OBS, PRE, RUNAS, DISC, VALUE, STALE, which a prefix would confuse with their design twins (OBS-E, ...).",
+	},
+	reflect.TypeFor[mgr.UIGestureView](): {
+		"action": "The UI action kind (navigate, click, fill, press, …).",
+		"target": "The UI-design element it acts on (element[nth]); a navigate's route.",
+		"value":  "What it types, presses or selects; empty when none.",
+	},
+	reflect.TypeFor[mgr.UIObservationView](): {
+		"final":      "It belongs to the step's final page: re-asserted once the step's calls have completed.",
+		"immediate":  "It belongs to a reply the scenario marks Immediate: asserted right after the gesture.",
+		"observable": "The UI observable kind (visible, text, count, url, …).",
+		"target":     "The UI-design element observed (element[nth]); empty for a url.",
+		"value":      "The text, value, count or url it must show; empty when none.",
+	},
+	reflect.TypeFor[mgr.WaitsOnSkipView](): {
+		"blocking":  "The activity the scenario waits for.",
+		"component": "The component that activity builds.",
 	},
 }
 

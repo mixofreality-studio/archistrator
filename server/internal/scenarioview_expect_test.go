@@ -20,11 +20,11 @@ import (
 func TestScenarioViewExpectEnvelope(t *testing.T) {
 	var returns delivery.ExpectView = &delivery.ReturnsView{Value: `{"n":1}`}
 	step := delivery.LoweredStepView{
-		Seq: 1, Operation: "Get", Principal: "member", Inputs: []delivery.TestArgView{},
+		Seq: 1, Operation: "Get", Principal: "member", Inputs: []delivery.LoweredArgView{},
 		Expect: &returns,
 		Probes: []delivery.ProbeView{
-			{For: "a", Component: "c", Operation: "Read", Inputs: []delivery.TestArgView{}, Expect: &delivery.FailsView{Code: "NotFound"}},
-			{For: "b", Component: "c", Operation: "Read", Inputs: []delivery.TestArgView{}, Expect: &delivery.SucceedsView{}},
+			{Component: "c", Operation: "Read", Inputs: []delivery.LoweredArgView{}, Expect: &delivery.FailsView{Code: "NotFound"}},
+			{Component: "c", Operation: "Read", Inputs: []delivery.LoweredArgView{}, Expect: &delivery.SucceedsView{}},
 		},
 	}
 	raw, err := json.Marshal(step)
@@ -52,7 +52,7 @@ func TestScenarioViewExpectEnvelope(t *testing.T) {
 	if !reflect.DeepEqual(back, step) {
 		t.Fatalf("round trip\n got %+v\nwant %+v", back, step)
 	}
-	browser := delivery.LoweredStepView{Seq: 2, Operation: "Click", Inputs: []delivery.TestArgView{}, Probes: []delivery.ProbeView{}}
+	browser := delivery.LoweredStepView{Seq: 2, Operation: "Click", Inputs: []delivery.LoweredArgView{}, Probes: []delivery.ProbeView{}}
 	raw, err = json.Marshal(browser)
 	if err != nil {
 		t.Fatal(err)
@@ -87,7 +87,7 @@ func TestScenarioViewCarriesTheLoweredPlan(t *testing.T) {
 			t.Fatalf("%s: lowered %d steps for %d stimuli (setup %v, env %v)", sv.Id, len(sv.Lowered.Steps), len(sv.Stimuli), sv.Lowered.Setup, sv.Lowered.Env)
 		}
 		st := sv.Lowered.Steps[0]
-		if st.Expect == nil || len(st.Inputs) == 0 || st.Inputs[0].Value == "" {
+		if st.Expect == nil || len(st.Inputs) == 0 || st.Inputs[0] == nil {
 			t.Fatalf("%s step 1: no arguments or outcome on the view: %+v", sv.Id, st)
 		}
 	}

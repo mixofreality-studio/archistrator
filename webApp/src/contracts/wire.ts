@@ -108,9 +108,12 @@ import type {
   LoweredScenarioView,
   LoweredStepView,
   ProbeView,
+  ArgView,
+  DerivedSkipView,
+  EnvStepView,
+  LoweredUIView,
   ScenarioResultView,
   ScenarioView,
-  TestArgView,
   ExpectView,
   TestRunPanelView,
   TestRunPanelMember,
@@ -823,8 +826,16 @@ function mapCoverageDoor(w: Schemas['DeliveryCoverageDoor']): CoverageDoorView {
   }
 }
 
-function mapTestArg(w: Schemas['DeliveryTestArgView']): TestArgView {
-  return { name: w.name, value: w.value, schemaRef: w.schemaRef };
+/** The wire's {kind, model} argument envelope as the app's flat discriminated union. */
+function mapArg(w: Schemas['DeliveryLoweredArgView']): ArgView {
+  switch (w.kind) {
+    case 'literal':
+      return { kind: 'literal', name: w.model.name, value: w.model.value };
+    case 'ref':
+      return { kind: 'ref', name: w.model.name, ref: w.model.ref };
+    default:
+      return assertNever(w);
+  }
 }
 
 function mapExpect(w: Schemas['DeliveryExpectView']): ExpectView {
@@ -840,13 +851,57 @@ function mapExpect(w: Schemas['DeliveryExpectView']): ExpectView {
   }
 }
 
+function mapEnvStep(w: Schemas['DeliveryEnvStepView']): EnvStepView {
+  switch (w.kind) {
+    case 'advanceClock':
+      return { kind: 'advanceClock', duration: w.model.duration };
+    case 'failNext':
+      return {
+        kind: 'failNext',
+        component: w.model.component,
+        operation: w.model.operation,
+        code: w.model.code,
+        every: w.model.every,
+      };
+    default:
+      return assertNever(w);
+  }
+}
+
+function mapSkip(w: Schemas['DeliveryDerivedSkipView']): DerivedSkipView {
+  switch (w.kind) {
+    case 'waitsOn':
+      return { kind: 'waitsOn', blocking: w.model.blocking, component: w.model.component };
+    case 'noHost':
+      return { kind: 'noHost', capability: w.model.capability, surface: w.model.surface };
+    case 'incomplete':
+      return { kind: 'incomplete', holes: arr(w.model.holes), reason: w.model.reason };
+    default:
+      return assertNever(w);
+  }
+}
+
 function mapProbe(w: Schemas['DeliveryProbeView']): ProbeView {
   return {
-    for: w.for,
     component: w.component,
     operation: w.operation,
-    inputs: arr(w.inputs).map(mapTestArg),
+    as: w.as,
+    inputs: arr(w.inputs).map(mapArg),
     expect: mapExpect(w.expect),
+    differential: w.differential,
+  };
+}
+
+function mapLoweredUI(w: Schemas['DeliveryLoweredUIView']): LoweredUIView {
+  return {
+    actions: arr(w.actions).map((a) => ({ action: a.action, target: a.target, value: a.value })),
+    observations: arr(w.observations).map((o) => ({
+      observable: o.observable,
+      target: o.target,
+      value: o.value,
+      immediate: o.immediate,
+      final: o.final,
+    })),
   };
 }
 
@@ -855,9 +910,10 @@ function mapLoweredStep(w: Schemas['DeliveryLoweredStepView']): LoweredStepView 
     seq: w.seq,
     operation: w.operation,
     principal: w.principal,
-    inputs: arr(w.inputs).map(mapTestArg),
+    inputs: arr(w.inputs).map(mapArg),
     ...(w.expect !== undefined ? { expect: mapExpect(w.expect) } : {}),
     probes: arr(w.probes).map(mapProbe),
+    ...(w.ui !== undefined ? { ui: mapLoweredUI(w.ui) } : {}),
   };
 }
 
@@ -866,17 +922,19 @@ function mapLoweredCall(w: Schemas['DeliveryLoweredCallView']): LoweredCallView 
     component: w.component,
     operation: w.operation,
     as: w.as,
-    inputs: arr(w.inputs).map(mapTestArg),
+    inputs: arr(w.inputs).map(mapArg),
     expect: mapExpect(w.expect),
   };
 }
 
 export function mapLoweredScenario(w: Schemas['DeliveryLoweredScenarioView']): LoweredScenarioView {
   return {
+    entry: w.entry,
+    browser: w.browser,
     setup: arr(w.setup).map(mapLoweredCall),
-    env: arr(w.env),
+    env: arr(w.env).map(mapEnvStep),
     steps: arr(w.steps).map(mapLoweredStep),
-    ...(w.skip !== undefined ? { skip: { reason: w.skip.reason, until: w.skip.until } } : {}),
+    ...(w.skip !== undefined ? { skip: mapSkip(w.skip) } : {}),
   };
 }
 

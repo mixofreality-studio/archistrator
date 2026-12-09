@@ -21245,6 +21245,19 @@
           ],
           "x-go-base": "string"
         },
+        "AdvanceClockView": {
+          "type": "object",
+          "description": "The test clock moves on by the duration.",
+          "properties": {
+            "duration": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "duration"
+          ],
+          "additionalProperties": false
+        },
         "AnchoredComment": {
           "type": "object",
           "properties": {
@@ -21267,6 +21280,42 @@
             "text",
             "anchorText",
             "replyTo"
+          ],
+          "additionalProperties": false
+        },
+        "ArgLiteralView": {
+          "type": "object",
+          "description": "An argument written out.",
+          "properties": {
+            "name": {
+              "type": "string"
+            },
+            "value": {
+              "type": "string",
+              "description": "The value: a string without its quotes, any other JSON value as its text."
+            }
+          },
+          "required": [
+            "name",
+            "value"
+          ],
+          "additionalProperties": false
+        },
+        "ArgRefView": {
+          "type": "object",
+          "description": "An argument read from an earlier result.",
+          "properties": {
+            "name": {
+              "type": "string"
+            },
+            "ref": {
+              "type": "string",
+              "description": "The result it reads, as the plan form names it (s1.result.listId)."
+            }
+          },
+          "required": [
+            "name",
+            "ref"
           ],
           "additionalProperties": false
         },
@@ -22095,6 +22144,95 @@
           ],
           "additionalProperties": false
         },
+        "DerivedSkipView": {
+          "description": "Why the platform does not run a scenario (the engineer never writes a skip), as a {kind, model} envelope: waitsOn (it calls a component whose building activity has not integrated), noHost (the harness cannot host the surface) or incomplete (the committed fill leaves holes unanswered).",
+          "oneOf": [
+            {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "const": "waitsOn"
+                },
+                "model": {
+                  "$ref": "#/$defs/WaitsOnSkipView"
+                }
+              },
+              "required": [
+                "kind",
+                "model"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "const": "noHost"
+                },
+                "model": {
+                  "$ref": "#/$defs/NoHostSkipView"
+                }
+              },
+              "required": [
+                "kind",
+                "model"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "const": "incomplete"
+                },
+                "model": {
+                  "$ref": "#/$defs/IncompleteSkipView"
+                }
+              },
+              "required": [
+                "kind",
+                "model"
+              ],
+              "additionalProperties": false
+            }
+          ],
+          "x-go-sumtype": {
+            "iface": "DerivedSkipView",
+            "marker": "isDerivedSkipView",
+            "discriminatorKey": "kind",
+            "kindEnum": "DerivedSkipViewKind",
+            "variants": [
+              {
+                "kind": "waitsOn",
+                "type": "WaitsOnSkipView",
+                "kindConst": "DerivedSkipViewKindWaitsOn"
+              },
+              {
+                "kind": "noHost",
+                "type": "NoHostSkipView",
+                "kindConst": "DerivedSkipViewKindNoHost"
+              },
+              {
+                "kind": "incomplete",
+                "type": "IncompleteSkipView",
+                "kindConst": "DerivedSkipViewKindIncomplete"
+              }
+            ]
+          }
+        },
+        "DerivedSkipViewKind": {
+          "type": "string",
+          "enum": [
+            "waitsOn",
+            "noHost",
+            "incomplete"
+          ],
+          "x-enum-varnames": [
+            "DerivedSkipViewKindWaitsOn",
+            "DerivedSkipViewKindNoHost",
+            "DerivedSkipViewKindIncomplete"
+          ]
+        },
         "DesignArtifactSessionStage": {
           "type": "integer",
           "enum": [
@@ -22247,6 +22385,72 @@
             "spi"
           ],
           "additionalProperties": false
+        },
+        "EnvStepView": {
+          "description": "One environment step of a lowered scenario, taken after the setup and before the first step, as a {kind, model} envelope: advanceClock (the test clock moves on) or failNext (a dependency's operation fails with the code: the next call, or every call from then on when every is set).",
+          "oneOf": [
+            {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "const": "advanceClock"
+                },
+                "model": {
+                  "$ref": "#/$defs/AdvanceClockView"
+                }
+              },
+              "required": [
+                "kind",
+                "model"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "const": "failNext"
+                },
+                "model": {
+                  "$ref": "#/$defs/FailNextView"
+                }
+              },
+              "required": [
+                "kind",
+                "model"
+              ],
+              "additionalProperties": false
+            }
+          ],
+          "x-go-sumtype": {
+            "iface": "EnvStepView",
+            "marker": "isEnvStepView",
+            "discriminatorKey": "kind",
+            "kindEnum": "EnvStepViewKind",
+            "variants": [
+              {
+                "kind": "advanceClock",
+                "type": "AdvanceClockView",
+                "kindConst": "EnvStepViewKindAdvanceClock"
+              },
+              {
+                "kind": "failNext",
+                "type": "FailNextView",
+                "kindConst": "EnvStepViewKindFailNext"
+              }
+            ]
+          }
+        },
+        "EnvStepViewKind": {
+          "type": "string",
+          "enum": [
+            "advanceClock",
+            "failNext"
+          ],
+          "x-enum-varnames": [
+            "EnvStepViewKindAdvanceClock",
+            "EnvStepViewKindFailNext"
+          ]
         },
         "EpisodeKind": {
           "type": "integer",
@@ -22577,6 +22781,32 @@
             "ExpectViewKindSucceeds"
           ]
         },
+        "FailNextView": {
+          "type": "object",
+          "description": "A dependency's operation fails with the code.",
+          "properties": {
+            "component": {
+              "type": "string"
+            },
+            "operation": {
+              "type": "string"
+            },
+            "code": {
+              "type": "string"
+            },
+            "every": {
+              "type": "boolean",
+              "description": "Sticky: every call from then on fails, not only the next."
+            }
+          },
+          "required": [
+            "component",
+            "operation",
+            "code",
+            "every"
+          ],
+          "additionalProperties": false
+        },
         "FailsView": {
           "type": "object",
           "properties": {
@@ -22692,6 +22922,30 @@
           ],
           "additionalProperties": false
         },
+        "IncompleteSkipView": {
+          "type": "object",
+          "description": "The committed fill leaves holes unanswered.",
+          "properties": {
+            "holes": {
+              "type": [
+                "null",
+                "array"
+              ],
+              "items": {
+                "type": "string"
+              }
+            },
+            "reason": {
+              "type": "string",
+              "description": "The platform's bounded reason (testplan.Incomplete.Reason), the one the generated test skips with."
+            }
+          },
+          "required": [
+            "holes",
+            "reason"
+          ],
+          "additionalProperties": false
+        },
         "Location": {
           "type": "object",
           "properties": {
@@ -22707,6 +22961,72 @@
             "section"
           ],
           "additionalProperties": false
+        },
+        "LoweredArgView": {
+          "description": "One argument of a lowered call, as a {kind, model} envelope: literal (the value written out, as text) or ref (read from an earlier result: s\u003cseq\u003e.result…, setup\u003ci\u003e.result…, probe\u003cseq\u003e.\u003cn\u003e.result…, plan:\u003ccomponent\u003e:\u003chole\u003e.result…).",
+          "oneOf": [
+            {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "const": "literal"
+                },
+                "model": {
+                  "$ref": "#/$defs/ArgLiteralView"
+                }
+              },
+              "required": [
+                "kind",
+                "model"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "const": "ref"
+                },
+                "model": {
+                  "$ref": "#/$defs/ArgRefView"
+                }
+              },
+              "required": [
+                "kind",
+                "model"
+              ],
+              "additionalProperties": false
+            }
+          ],
+          "x-go-sumtype": {
+            "iface": "LoweredArgView",
+            "marker": "isLoweredArgView",
+            "discriminatorKey": "kind",
+            "kindEnum": "LoweredArgViewKind",
+            "variants": [
+              {
+                "kind": "literal",
+                "type": "ArgLiteralView",
+                "kindConst": "LoweredArgViewKindLiteral"
+              },
+              {
+                "kind": "ref",
+                "type": "ArgRefView",
+                "kindConst": "LoweredArgViewKindRef"
+              }
+            ]
+          }
+        },
+        "LoweredArgViewKind": {
+          "type": "string",
+          "enum": [
+            "literal",
+            "ref"
+          ],
+          "x-enum-varnames": [
+            "LoweredArgViewKindLiteral",
+            "LoweredArgViewKindRef"
+          ]
         },
         "LoweredCallView": {
           "type": "object",
@@ -22727,7 +23047,7 @@
                 "array"
               ],
               "items": {
-                "$ref": "#/$defs/TestArgView"
+                "$ref": "#/$defs/LoweredArgView"
               }
             },
             "expect": {
@@ -22747,6 +23067,14 @@
           "type": "object",
           "description": "A scenario's plan as the generator lowers it (testgen.Lower over the plan form and the recorded fill): the setup calls, the environment steps, and each step's inputs, expected outcome and probes; a platform-derived skip when the scenario does not run.",
           "properties": {
+            "entry": {
+              "type": "string",
+              "description": "The route a browser scenario opens before its first step (the form's generated precondition); empty for any other contract."
+            },
+            "browser": {
+              "type": "string",
+              "description": "The principal key an acceptance variant's browser runs as; empty for any other scenario."
+            },
             "setup": {
               "type": [
                 "null",
@@ -22762,7 +23090,7 @@
                 "array"
               ],
               "items": {
-                "type": "string"
+                "$ref": "#/$defs/EnvStepView"
               }
             },
             "steps": {
@@ -22778,10 +23106,12 @@
               "type": [
                 "null"
               ],
-              "$ref": "#/$defs/SkipReasonView"
+              "$ref": "#/$defs/DerivedSkipView"
             }
           },
           "required": [
+            "entry",
+            "browser",
             "setup",
             "env",
             "steps"
@@ -22807,7 +23137,7 @@
                 "array"
               ],
               "items": {
-                "$ref": "#/$defs/TestArgView"
+                "$ref": "#/$defs/LoweredArgView"
               }
             },
             "expect": {
@@ -22825,6 +23155,13 @@
               "items": {
                 "$ref": "#/$defs/ProbeView"
               }
+            },
+            "ui": {
+              "type": [
+                "null"
+              ],
+              "$ref": "#/$defs/LoweredUIView",
+              "description": "A browser step's gestures and observations; absent on any other step."
             }
           },
           "required": [
@@ -22833,6 +23170,52 @@
             "principal",
             "inputs",
             "probes"
+          ],
+          "additionalProperties": false
+        },
+        "LoweredUIView": {
+          "type": "object",
+          "description": "A browser step's gestures and what the user is shown.",
+          "properties": {
+            "actions": {
+              "type": [
+                "null",
+                "array"
+              ],
+              "items": {
+                "$ref": "#/$defs/UIGestureView"
+              }
+            },
+            "observations": {
+              "type": [
+                "null",
+                "array"
+              ],
+              "items": {
+                "$ref": "#/$defs/UIObservationView"
+              }
+            }
+          },
+          "required": [
+            "actions",
+            "observations"
+          ],
+          "additionalProperties": false
+        },
+        "NoHostSkipView": {
+          "type": "object",
+          "description": "The harness lacks the capability to run the scenario through the surface.",
+          "properties": {
+            "capability": {
+              "type": "string"
+            },
+            "surface": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "capability",
+            "surface"
           ],
           "additionalProperties": false
         },
@@ -23166,15 +23549,17 @@
         },
         "ProbeView": {
           "type": "object",
+          "description": "The probe a step's effect chooses, read after the step.",
           "properties": {
-            "for": {
-              "type": "string"
-            },
             "component": {
               "type": "string"
             },
             "operation": {
               "type": "string"
+            },
+            "as": {
+              "type": "string",
+              "description": "The principal key it runs as; empty when the probed component carries none."
             },
             "inputs": {
               "type": [
@@ -23182,19 +23567,24 @@
                 "array"
               ],
               "items": {
-                "$ref": "#/$defs/TestArgView"
+                "$ref": "#/$defs/LoweredArgView"
               }
             },
             "expect": {
               "$ref": "#/$defs/ExpectView"
+            },
+            "differential": {
+              "type": "boolean",
+              "description": "Also read before the step: the step fails as vacuous when its expectation already held then."
             }
           },
           "required": [
-            "for",
             "component",
             "operation",
+            "as",
             "inputs",
-            "expect"
+            "expect",
+            "differential"
           ],
           "additionalProperties": false
         },
@@ -24471,22 +24861,6 @@
           ],
           "x-go-base": "string"
         },
-        "SkipReasonView": {
-          "type": "object",
-          "properties": {
-            "reason": {
-              "type": "string"
-            },
-            "until": {
-              "type": "string"
-            }
-          },
-          "required": [
-            "reason",
-            "until"
-          ],
-          "additionalProperties": false
-        },
         "StartProjectResult": {
           "type": "object",
           "properties": {
@@ -25066,26 +25440,6 @@
           ],
           "additionalProperties": false
         },
-        "TestArgView": {
-          "type": "object",
-          "properties": {
-            "name": {
-              "type": "string"
-            },
-            "value": {
-              "type": "string"
-            },
-            "schemaRef": {
-              "type": "string"
-            }
-          },
-          "required": [
-            "name",
-            "value",
-            "schemaRef"
-          ],
-          "additionalProperties": false
-        },
         "TestRunScenarioView": {
           "type": "object",
           "description": "One projected scenario joined with its result in a test run: the title and guards from the projection, the status/duration/refs from results.json, and the artifact path of the go test -json stream (outputRef) its output is filtered from.",
@@ -25258,6 +25612,64 @@
           ],
           "additionalProperties": false
         },
+        "UIGestureView": {
+          "type": "object",
+          "description": "One gesture of a browser step, in the UI dialect's words.",
+          "properties": {
+            "action": {
+              "type": "string",
+              "description": "The UI action kind (navigate, click, fill, press, …)."
+            },
+            "target": {
+              "type": "string",
+              "description": "The UI-design element it acts on (element[nth]); a navigate's route."
+            },
+            "value": {
+              "type": "string",
+              "description": "What it types, presses or selects; empty when none."
+            }
+          },
+          "required": [
+            "action",
+            "target",
+            "value"
+          ],
+          "additionalProperties": false
+        },
+        "UIObservationView": {
+          "type": "object",
+          "description": "One thing the user is shown after a browser step's gesture.",
+          "properties": {
+            "observable": {
+              "type": "string",
+              "description": "The UI observable kind (visible, text, count, url, …)."
+            },
+            "target": {
+              "type": "string",
+              "description": "The UI-design element observed (element[nth]); empty for a url."
+            },
+            "value": {
+              "type": "string",
+              "description": "The text, value, count or url it must show; empty when none."
+            },
+            "immediate": {
+              "type": "boolean",
+              "description": "It belongs to a reply the scenario marks Immediate: asserted right after the gesture."
+            },
+            "final": {
+              "type": "boolean",
+              "description": "It belongs to the step's final page: re-asserted once the step's calls have completed."
+            }
+          },
+          "required": [
+            "observable",
+            "target",
+            "value",
+            "immediate",
+            "final"
+          ],
+          "additionalProperties": false
+        },
         "UseCaseCoverage": {
           "type": "object",
           "description": "One use case's derived paths, in scenario-id order.",
@@ -25302,6 +25714,25 @@
         },
         "Version": {
           "type": "integer"
+        },
+        "WaitsOnSkipView": {
+          "type": "object",
+          "description": "Skipped until the blocking activity integrates the component.",
+          "properties": {
+            "blocking": {
+              "type": "string",
+              "description": "The activity the scenario waits for."
+            },
+            "component": {
+              "type": "string",
+              "description": "The component that activity builds."
+            }
+          },
+          "required": [
+            "blocking",
+            "component"
+          ],
+          "additionalProperties": false
         }
       },
       "interface": {
@@ -28457,6 +28888,19 @@
           ],
           "x-go-base": "string"
         },
+        "AdvanceClockView": {
+          "type": "object",
+          "description": "The test clock moves on by the duration.",
+          "properties": {
+            "duration": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "duration"
+          ],
+          "additionalProperties": false
+        },
         "AnchoredComment": {
           "type": "object",
           "properties": {
@@ -28479,6 +28923,42 @@
             "text",
             "anchorText",
             "replyTo"
+          ],
+          "additionalProperties": false
+        },
+        "ArgLiteralView": {
+          "type": "object",
+          "description": "An argument written out.",
+          "properties": {
+            "name": {
+              "type": "string"
+            },
+            "value": {
+              "type": "string",
+              "description": "The value: a string without its quotes, any other JSON value as its text."
+            }
+          },
+          "required": [
+            "name",
+            "value"
+          ],
+          "additionalProperties": false
+        },
+        "ArgRefView": {
+          "type": "object",
+          "description": "An argument read from an earlier result.",
+          "properties": {
+            "name": {
+              "type": "string"
+            },
+            "ref": {
+              "type": "string",
+              "description": "The result it reads, as the plan form names it (s1.result.listId)."
+            }
+          },
+          "required": [
+            "name",
+            "ref"
           ],
           "additionalProperties": false
         },
@@ -29367,6 +29847,95 @@
           ],
           "additionalProperties": false
         },
+        "DerivedSkipView": {
+          "description": "Why the platform does not run a scenario (the engineer never writes a skip), as a {kind, model} envelope: waitsOn (it calls a component whose building activity has not integrated), noHost (the harness cannot host the surface) or incomplete (the committed fill leaves holes unanswered).",
+          "oneOf": [
+            {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "const": "waitsOn"
+                },
+                "model": {
+                  "$ref": "#/$defs/WaitsOnSkipView"
+                }
+              },
+              "required": [
+                "kind",
+                "model"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "const": "noHost"
+                },
+                "model": {
+                  "$ref": "#/$defs/NoHostSkipView"
+                }
+              },
+              "required": [
+                "kind",
+                "model"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "const": "incomplete"
+                },
+                "model": {
+                  "$ref": "#/$defs/IncompleteSkipView"
+                }
+              },
+              "required": [
+                "kind",
+                "model"
+              ],
+              "additionalProperties": false
+            }
+          ],
+          "x-go-sumtype": {
+            "iface": "DerivedSkipView",
+            "marker": "isDerivedSkipView",
+            "discriminatorKey": "kind",
+            "kindEnum": "DerivedSkipViewKind",
+            "variants": [
+              {
+                "kind": "waitsOn",
+                "type": "WaitsOnSkipView",
+                "kindConst": "DerivedSkipViewKindWaitsOn"
+              },
+              {
+                "kind": "noHost",
+                "type": "NoHostSkipView",
+                "kindConst": "DerivedSkipViewKindNoHost"
+              },
+              {
+                "kind": "incomplete",
+                "type": "IncompleteSkipView",
+                "kindConst": "DerivedSkipViewKindIncomplete"
+              }
+            ]
+          }
+        },
+        "DerivedSkipViewKind": {
+          "type": "string",
+          "enum": [
+            "waitsOn",
+            "noHost",
+            "incomplete"
+          ],
+          "x-enum-varnames": [
+            "DerivedSkipViewKindWaitsOn",
+            "DerivedSkipViewKindNoHost",
+            "DerivedSkipViewKindIncomplete"
+          ]
+        },
         "DesignArtifactSessionStage": {
           "type": "integer",
           "enum": [
@@ -29519,6 +30088,72 @@
             "spi"
           ],
           "additionalProperties": false
+        },
+        "EnvStepView": {
+          "description": "One environment step of a lowered scenario, taken after the setup and before the first step, as a {kind, model} envelope: advanceClock (the test clock moves on) or failNext (a dependency's operation fails with the code: the next call, or every call from then on when every is set).",
+          "oneOf": [
+            {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "const": "advanceClock"
+                },
+                "model": {
+                  "$ref": "#/$defs/AdvanceClockView"
+                }
+              },
+              "required": [
+                "kind",
+                "model"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "const": "failNext"
+                },
+                "model": {
+                  "$ref": "#/$defs/FailNextView"
+                }
+              },
+              "required": [
+                "kind",
+                "model"
+              ],
+              "additionalProperties": false
+            }
+          ],
+          "x-go-sumtype": {
+            "iface": "EnvStepView",
+            "marker": "isEnvStepView",
+            "discriminatorKey": "kind",
+            "kindEnum": "EnvStepViewKind",
+            "variants": [
+              {
+                "kind": "advanceClock",
+                "type": "AdvanceClockView",
+                "kindConst": "EnvStepViewKindAdvanceClock"
+              },
+              {
+                "kind": "failNext",
+                "type": "FailNextView",
+                "kindConst": "EnvStepViewKindFailNext"
+              }
+            ]
+          }
+        },
+        "EnvStepViewKind": {
+          "type": "string",
+          "enum": [
+            "advanceClock",
+            "failNext"
+          ],
+          "x-enum-varnames": [
+            "EnvStepViewKindAdvanceClock",
+            "EnvStepViewKindFailNext"
+          ]
         },
         "EpisodeKind": {
           "type": "integer",
@@ -29849,6 +30484,32 @@
             "ExpectViewKindSucceeds"
           ]
         },
+        "FailNextView": {
+          "type": "object",
+          "description": "A dependency's operation fails with the code.",
+          "properties": {
+            "component": {
+              "type": "string"
+            },
+            "operation": {
+              "type": "string"
+            },
+            "code": {
+              "type": "string"
+            },
+            "every": {
+              "type": "boolean",
+              "description": "Sticky: every call from then on fails, not only the next."
+            }
+          },
+          "required": [
+            "component",
+            "operation",
+            "code",
+            "every"
+          ],
+          "additionalProperties": false
+        },
         "FailsView": {
           "type": "object",
           "properties": {
@@ -29964,6 +30625,30 @@
           ],
           "additionalProperties": false
         },
+        "IncompleteSkipView": {
+          "type": "object",
+          "description": "The committed fill leaves holes unanswered.",
+          "properties": {
+            "holes": {
+              "type": [
+                "null",
+                "array"
+              ],
+              "items": {
+                "type": "string"
+              }
+            },
+            "reason": {
+              "type": "string",
+              "description": "The platform's bounded reason (testplan.Incomplete.Reason), the one the generated test skips with."
+            }
+          },
+          "required": [
+            "holes",
+            "reason"
+          ],
+          "additionalProperties": false
+        },
         "Location": {
           "type": "object",
           "properties": {
@@ -29979,6 +30664,72 @@
             "section"
           ],
           "additionalProperties": false
+        },
+        "LoweredArgView": {
+          "description": "One argument of a lowered call, as a {kind, model} envelope: literal (the value written out, as text) or ref (read from an earlier result: s\u003cseq\u003e.result…, setup\u003ci\u003e.result…, probe\u003cseq\u003e.\u003cn\u003e.result…, plan:\u003ccomponent\u003e:\u003chole\u003e.result…).",
+          "oneOf": [
+            {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "const": "literal"
+                },
+                "model": {
+                  "$ref": "#/$defs/ArgLiteralView"
+                }
+              },
+              "required": [
+                "kind",
+                "model"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "const": "ref"
+                },
+                "model": {
+                  "$ref": "#/$defs/ArgRefView"
+                }
+              },
+              "required": [
+                "kind",
+                "model"
+              ],
+              "additionalProperties": false
+            }
+          ],
+          "x-go-sumtype": {
+            "iface": "LoweredArgView",
+            "marker": "isLoweredArgView",
+            "discriminatorKey": "kind",
+            "kindEnum": "LoweredArgViewKind",
+            "variants": [
+              {
+                "kind": "literal",
+                "type": "ArgLiteralView",
+                "kindConst": "LoweredArgViewKindLiteral"
+              },
+              {
+                "kind": "ref",
+                "type": "ArgRefView",
+                "kindConst": "LoweredArgViewKindRef"
+              }
+            ]
+          }
+        },
+        "LoweredArgViewKind": {
+          "type": "string",
+          "enum": [
+            "literal",
+            "ref"
+          ],
+          "x-enum-varnames": [
+            "LoweredArgViewKindLiteral",
+            "LoweredArgViewKindRef"
+          ]
         },
         "LoweredCallView": {
           "type": "object",
@@ -29999,7 +30750,7 @@
                 "array"
               ],
               "items": {
-                "$ref": "#/$defs/TestArgView"
+                "$ref": "#/$defs/LoweredArgView"
               }
             },
             "expect": {
@@ -30019,6 +30770,14 @@
           "type": "object",
           "description": "A scenario's plan as the generator lowers it (testgen.Lower over the plan form and the recorded fill): the setup calls, the environment steps, and each step's inputs, expected outcome and probes; a platform-derived skip when the scenario does not run.",
           "properties": {
+            "entry": {
+              "type": "string",
+              "description": "The route a browser scenario opens before its first step (the form's generated precondition); empty for any other contract."
+            },
+            "browser": {
+              "type": "string",
+              "description": "The principal key an acceptance variant's browser runs as; empty for any other scenario."
+            },
             "setup": {
               "type": [
                 "null",
@@ -30034,7 +30793,7 @@
                 "array"
               ],
               "items": {
-                "type": "string"
+                "$ref": "#/$defs/EnvStepView"
               }
             },
             "steps": {
@@ -30050,10 +30809,12 @@
               "type": [
                 "null"
               ],
-              "$ref": "#/$defs/SkipReasonView"
+              "$ref": "#/$defs/DerivedSkipView"
             }
           },
           "required": [
+            "entry",
+            "browser",
             "setup",
             "env",
             "steps"
@@ -30079,7 +30840,7 @@
                 "array"
               ],
               "items": {
-                "$ref": "#/$defs/TestArgView"
+                "$ref": "#/$defs/LoweredArgView"
               }
             },
             "expect": {
@@ -30097,6 +30858,13 @@
               "items": {
                 "$ref": "#/$defs/ProbeView"
               }
+            },
+            "ui": {
+              "type": [
+                "null"
+              ],
+              "$ref": "#/$defs/LoweredUIView",
+              "description": "A browser step's gestures and observations; absent on any other step."
             }
           },
           "required": [
@@ -30105,6 +30873,52 @@
             "principal",
             "inputs",
             "probes"
+          ],
+          "additionalProperties": false
+        },
+        "LoweredUIView": {
+          "type": "object",
+          "description": "A browser step's gestures and what the user is shown.",
+          "properties": {
+            "actions": {
+              "type": [
+                "null",
+                "array"
+              ],
+              "items": {
+                "$ref": "#/$defs/UIGestureView"
+              }
+            },
+            "observations": {
+              "type": [
+                "null",
+                "array"
+              ],
+              "items": {
+                "$ref": "#/$defs/UIObservationView"
+              }
+            }
+          },
+          "required": [
+            "actions",
+            "observations"
+          ],
+          "additionalProperties": false
+        },
+        "NoHostSkipView": {
+          "type": "object",
+          "description": "The harness lacks the capability to run the scenario through the surface.",
+          "properties": {
+            "capability": {
+              "type": "string"
+            },
+            "surface": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "capability",
+            "surface"
           ],
           "additionalProperties": false
         },
@@ -30399,15 +31213,17 @@
         },
         "ProbeView": {
           "type": "object",
+          "description": "The probe a step's effect chooses, read after the step.",
           "properties": {
-            "for": {
-              "type": "string"
-            },
             "component": {
               "type": "string"
             },
             "operation": {
               "type": "string"
+            },
+            "as": {
+              "type": "string",
+              "description": "The principal key it runs as; empty when the probed component carries none."
             },
             "inputs": {
               "type": [
@@ -30415,19 +31231,24 @@
                 "array"
               ],
               "items": {
-                "$ref": "#/$defs/TestArgView"
+                "$ref": "#/$defs/LoweredArgView"
               }
             },
             "expect": {
               "$ref": "#/$defs/ExpectView"
+            },
+            "differential": {
+              "type": "boolean",
+              "description": "Also read before the step: the step fails as vacuous when its expectation already held then."
             }
           },
           "required": [
-            "for",
             "component",
             "operation",
+            "as",
             "inputs",
-            "expect"
+            "expect",
+            "differential"
           ],
           "additionalProperties": false
         },
@@ -31690,22 +32511,6 @@
           ],
           "x-go-base": "string"
         },
-        "SkipReasonView": {
-          "type": "object",
-          "properties": {
-            "reason": {
-              "type": "string"
-            },
-            "until": {
-              "type": "string"
-            }
-          },
-          "required": [
-            "reason",
-            "until"
-          ],
-          "additionalProperties": false
-        },
         "StartProjectResult": {
           "type": "object",
           "properties": {
@@ -32285,26 +33090,6 @@
           ],
           "additionalProperties": false
         },
-        "TestArgView": {
-          "type": "object",
-          "properties": {
-            "name": {
-              "type": "string"
-            },
-            "value": {
-              "type": "string"
-            },
-            "schemaRef": {
-              "type": "string"
-            }
-          },
-          "required": [
-            "name",
-            "value",
-            "schemaRef"
-          ],
-          "additionalProperties": false
-        },
         "TestRunScenarioView": {
           "type": "object",
           "description": "One projected scenario joined with its result in a test run: the title and guards from the projection, the status/duration/refs from results.json, and the artifact path of the go test -json stream (outputRef) its output is filtered from.",
@@ -32477,6 +33262,64 @@
           ],
           "additionalProperties": false
         },
+        "UIGestureView": {
+          "type": "object",
+          "description": "One gesture of a browser step, in the UI dialect's words.",
+          "properties": {
+            "action": {
+              "type": "string",
+              "description": "The UI action kind (navigate, click, fill, press, …)."
+            },
+            "target": {
+              "type": "string",
+              "description": "The UI-design element it acts on (element[nth]); a navigate's route."
+            },
+            "value": {
+              "type": "string",
+              "description": "What it types, presses or selects; empty when none."
+            }
+          },
+          "required": [
+            "action",
+            "target",
+            "value"
+          ],
+          "additionalProperties": false
+        },
+        "UIObservationView": {
+          "type": "object",
+          "description": "One thing the user is shown after a browser step's gesture.",
+          "properties": {
+            "observable": {
+              "type": "string",
+              "description": "The UI observable kind (visible, text, count, url, …)."
+            },
+            "target": {
+              "type": "string",
+              "description": "The UI-design element observed (element[nth]); empty for a url."
+            },
+            "value": {
+              "type": "string",
+              "description": "The text, value, count or url it must show; empty when none."
+            },
+            "immediate": {
+              "type": "boolean",
+              "description": "It belongs to a reply the scenario marks Immediate: asserted right after the gesture."
+            },
+            "final": {
+              "type": "boolean",
+              "description": "It belongs to the step's final page: re-asserted once the step's calls have completed."
+            }
+          },
+          "required": [
+            "observable",
+            "target",
+            "value",
+            "immediate",
+            "final"
+          ],
+          "additionalProperties": false
+        },
         "UseCaseCoverage": {
           "type": "object",
           "description": "One use case's derived paths, in scenario-id order.",
@@ -32521,6 +33364,25 @@
         },
         "Version": {
           "type": "integer"
+        },
+        "WaitsOnSkipView": {
+          "type": "object",
+          "description": "Skipped until the blocking activity integrates the component.",
+          "properties": {
+            "blocking": {
+              "type": "string",
+              "description": "The activity the scenario waits for."
+            },
+            "component": {
+              "type": "string",
+              "description": "The component that activity builds."
+            }
+          },
+          "required": [
+            "blocking",
+            "component"
+          ],
+          "additionalProperties": false
         }
       },
       "interface": {
@@ -49304,7 +50166,7 @@
       },
       "billingManager": {
         "contract": "billingManager",
-        "formDigest": "6022ed5d2ef9d1f9358232c3248b5f168a8fd892736b005ca1ba2b9e5fc9e775",
+        "formDigest": "e2af9808a6a64dfbfa2b4f87a67a794b6a6bcf459d2fad840bd40ab0d96c005f",
         "principals": {},
         "subjects": {},
         "holes": {}
@@ -49318,7 +50180,7 @@
       },
       "deliveryManager": {
         "contract": "deliveryManager",
-        "formDigest": "0fd26cf7f9d4a12f263fd5b9c893a11bfbfa27de8c1eb4194913c7f345bf39ce",
+        "formDigest": "c29d1e81588aec338581a77900a43b10a79d4d4980a9885839fca4e8111e8836",
         "principals": {},
         "subjects": {},
         "holes": {}
@@ -51711,21 +52573,21 @@
       },
       "mcpClient": {
         "contract": "mcpClient",
-        "formDigest": "931cb1908cf120742e6c168b42ec283745cda5547c48c2baf8b30db13826a03b",
+        "formDigest": "1027b40b68e0e68dd155f43d730d0a4c069d957fca0dc3e44d5bcf2725e31bee",
         "principals": {},
         "subjects": {},
         "holes": {}
       },
       "mcpClientBilling": {
         "contract": "mcpClientBilling",
-        "formDigest": "0ac00c063ce54aad3b444ea6872dd60c10af7f7b181d0aad7bf0981591d0245d",
+        "formDigest": "a376c073f87b08cd86cb65340373f330b784179c8f5d4e6d7706d4721d45f0af",
         "principals": {},
         "subjects": {},
         "holes": {}
       },
       "mcpClientOperations": {
         "contract": "mcpClientOperations",
-        "formDigest": "8dfe8d783544ca17e1c279800a9232721bd80bc1c9e85c0f7b9726822419aa6d",
+        "formDigest": "06493ec4c09e2910b475131425bd9609cfcbf8ff93a80ccc1dda36b4953434d7",
         "principals": {},
         "subjects": {},
         "holes": {}
@@ -53124,7 +53986,7 @@
       },
       "operationsManager": {
         "contract": "operationsManager",
-        "formDigest": "fb74b6d8e73813dc783956fe1b25b51c5fa1e29667ce71dae74e11868a282cdb",
+        "formDigest": "cc29441fac24bd59b2b9e7f00ce12553c6ba70e49458793ba7d4a603507eb37d",
         "principals": {},
         "subjects": {},
         "holes": {

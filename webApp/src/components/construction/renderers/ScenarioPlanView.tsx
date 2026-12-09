@@ -112,12 +112,15 @@ export function ScenarioPlanView({
       </Typography>
       <Typography sx={{ fontFamily: t.body, fontSize: 13, color: t.muted, lineHeight: 1.5 }}>
         Each scenario follows one path through a core use case and lists every call that path makes
-        into this component (a <b>stimulus</b>), with the real inputs and the result expected. Where
-        the path answers an actor, the stimulus lists that <b>reply</b> (who it is addressed to;
-        what it says is the test engineer&apos;s to state) and the plan names how the test reads it
-        back — its <b>proof</b>. A scenario is <b>bound</b> once all of that is filled in. The
-        generated test replays exactly this, and the testing gate passes only when every scenario
-        passes at the current revision.
+        into this component (a <b>stimulus</b>). Below is the plan as the generator lowers the test
+        engineer&apos;s fill: the <b>setup</b> calls made through the real APIs and the{' '}
+        <b>environment</b> steps before the first stimulus, then per stimulus who it runs as, its
+        inputs (a value, or <b>← an earlier result</b>), the outcome expected, the <b>probes</b>{' '}
+        that read what it changed and, for a browser step, what the user does and sees. Where the
+        path answers an actor, the stimulus lists that <b>reply</b> in the order the path takes. The
+        platform <b>skips</b> a scenario it cannot run yet, and says why. The generated test replays
+        exactly this, and the testing gate passes only when every scenario passes at the current
+        revision.
       </Typography>
       {/* The plan's own browser follows the `sc` deep link (scenarioLink.ts). */}
       <ScenarioBrowser

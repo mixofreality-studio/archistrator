@@ -173,11 +173,25 @@ const (
 	ActivityViewHaltedByFailure ActivityViewState = "haltedByFailure"
 )
 
+type AdvanceClockView struct {
+	Duration string `json:"duration"`
+}
+
 type AnchoredComment struct {
 	JSONPath   string `json:"jsonPath"`
 	Text       string `json:"text"`
 	AnchorText string `json:"anchorText"`
 	ReplyTo    string `json:"replyTo"`
+}
+
+type ArgLiteralView struct {
+	Name  string `json:"name"`
+	Value string `json:"value"`
+}
+
+type ArgRefView struct {
+	Name string `json:"name"`
+	Ref  string `json:"ref"`
 }
 
 type ArtifactKind int
@@ -480,6 +494,104 @@ type DeliveryTestRunView struct {
 	Artifact  string                `json:"artifact"`
 }
 
+// DerivedSkipView is the generated sealed sum interface for this contract.
+//
+//sumtype:decl
+type DerivedSkipView interface {
+	Kind() DerivedSkipViewKind
+	isDerivedSkipView() // unexported marker: seals the sum to this package's variants
+}
+
+func (*WaitsOnSkipView) isDerivedSkipView()        {}
+func (*WaitsOnSkipView) Kind() DerivedSkipViewKind { return DerivedSkipViewKindWaitsOn }
+
+func (*NoHostSkipView) isDerivedSkipView()        {}
+func (*NoHostSkipView) Kind() DerivedSkipViewKind { return DerivedSkipViewKindNoHost }
+
+func (*IncompleteSkipView) isDerivedSkipView()        {}
+func (*IncompleteSkipView) Kind() DerivedSkipViewKind { return DerivedSkipViewKindIncomplete }
+
+// DerivedSkipViewEnvelope is the wire form of a DerivedSkipView: the string kind discriminator + the
+// concrete variant's own JSON under "model".
+type DerivedSkipViewEnvelope struct {
+	Kind  string          `json:"kind"`
+	Model json.RawMessage `json:"model,omitempty"`
+}
+
+// kindStringDerivedSkipView maps a variant's discriminator value to its wire kind string.
+func kindStringDerivedSkipView(k DerivedSkipViewKind) (string, bool) {
+	switch k {
+	case DerivedSkipViewKindWaitsOn:
+		return "waitsOn", true
+	case DerivedSkipViewKindNoHost:
+		return "noHost", true
+	case DerivedSkipViewKindIncomplete:
+		return "incomplete", true
+	default:
+		return "", false
+	}
+}
+
+// MarshalDerivedSkipView encodes a DerivedSkipView to its {"kind","model"} envelope, byte-identical to
+// the hand-written wire form. A nil value encodes as the zero envelope.
+func MarshalDerivedSkipView(v DerivedSkipView) ([]byte, error) {
+	if v == nil {
+		return json.Marshal(DerivedSkipViewEnvelope{})
+	}
+	kind, ok := kindStringDerivedSkipView(v.Kind())
+	if !ok {
+		return nil, fmt.Errorf("marshal DerivedSkipView: no wire kind for %v", v.Kind())
+	}
+	raw, err := json.Marshal(v)
+	if err != nil {
+		return nil, fmt.Errorf("marshal DerivedSkipView %v: %w", v.Kind(), err)
+	}
+	return json.Marshal(DerivedSkipViewEnvelope{Kind: kind, Model: raw})
+}
+
+// newDerivedSkipViewForKind returns a freshly-allocated zero-value concrete variant for
+// the wire kind string, suitable for json.Unmarshal, or (nil,false) if unknown.
+func newDerivedSkipViewForKind(kind string) (DerivedSkipView, bool) {
+	switch kind {
+	case "waitsOn":
+		return &WaitsOnSkipView{}, true
+	case "noHost":
+		return &NoHostSkipView{}, true
+	case "incomplete":
+		return &IncompleteSkipView{}, true
+	default:
+		return nil, false
+	}
+}
+
+// UnmarshalDerivedSkipView decodes a {"kind","model"} envelope back into the concrete
+// variant selected by its kind. An empty model payload decodes to a nil value.
+func UnmarshalDerivedSkipView(data []byte) (DerivedSkipView, error) {
+	var env DerivedSkipViewEnvelope
+	if err := json.Unmarshal(data, &env); err != nil {
+		return nil, err
+	}
+	if len(env.Model) == 0 {
+		return nil, nil
+	}
+	v, ok := newDerivedSkipViewForKind(env.Kind)
+	if !ok {
+		return nil, fmt.Errorf("unknown kind %q for DerivedSkipView", env.Kind)
+	}
+	if err := json.Unmarshal(env.Model, v); err != nil {
+		return nil, fmt.Errorf("unmarshal DerivedSkipView %q: %w", env.Kind, err)
+	}
+	return v, nil
+}
+
+type DerivedSkipViewKind string
+
+const (
+	DerivedSkipViewKindWaitsOn    DerivedSkipViewKind = "waitsOn"
+	DerivedSkipViewKindNoHost     DerivedSkipViewKind = "noHost"
+	DerivedSkipViewKindIncomplete DerivedSkipViewKind = "incomplete"
+)
+
 type DesignArtifactSessionStage int
 
 const (
@@ -516,6 +628,96 @@ type EVCurve struct {
 	Planned []float64 `json:"planned"`
 	SPI     float64   `json:"spi"`
 }
+
+// EnvStepView is the generated sealed sum interface for this contract.
+//
+//sumtype:decl
+type EnvStepView interface {
+	Kind() EnvStepViewKind
+	isEnvStepView() // unexported marker: seals the sum to this package's variants
+}
+
+func (*AdvanceClockView) isEnvStepView()        {}
+func (*AdvanceClockView) Kind() EnvStepViewKind { return EnvStepViewKindAdvanceClock }
+
+func (*FailNextView) isEnvStepView()        {}
+func (*FailNextView) Kind() EnvStepViewKind { return EnvStepViewKindFailNext }
+
+// EnvStepViewEnvelope is the wire form of a EnvStepView: the string kind discriminator + the
+// concrete variant's own JSON under "model".
+type EnvStepViewEnvelope struct {
+	Kind  string          `json:"kind"`
+	Model json.RawMessage `json:"model,omitempty"`
+}
+
+// kindStringEnvStepView maps a variant's discriminator value to its wire kind string.
+func kindStringEnvStepView(k EnvStepViewKind) (string, bool) {
+	switch k {
+	case EnvStepViewKindAdvanceClock:
+		return "advanceClock", true
+	case EnvStepViewKindFailNext:
+		return "failNext", true
+	default:
+		return "", false
+	}
+}
+
+// MarshalEnvStepView encodes a EnvStepView to its {"kind","model"} envelope, byte-identical to
+// the hand-written wire form. A nil value encodes as the zero envelope.
+func MarshalEnvStepView(v EnvStepView) ([]byte, error) {
+	if v == nil {
+		return json.Marshal(EnvStepViewEnvelope{})
+	}
+	kind, ok := kindStringEnvStepView(v.Kind())
+	if !ok {
+		return nil, fmt.Errorf("marshal EnvStepView: no wire kind for %v", v.Kind())
+	}
+	raw, err := json.Marshal(v)
+	if err != nil {
+		return nil, fmt.Errorf("marshal EnvStepView %v: %w", v.Kind(), err)
+	}
+	return json.Marshal(EnvStepViewEnvelope{Kind: kind, Model: raw})
+}
+
+// newEnvStepViewForKind returns a freshly-allocated zero-value concrete variant for
+// the wire kind string, suitable for json.Unmarshal, or (nil,false) if unknown.
+func newEnvStepViewForKind(kind string) (EnvStepView, bool) {
+	switch kind {
+	case "advanceClock":
+		return &AdvanceClockView{}, true
+	case "failNext":
+		return &FailNextView{}, true
+	default:
+		return nil, false
+	}
+}
+
+// UnmarshalEnvStepView decodes a {"kind","model"} envelope back into the concrete
+// variant selected by its kind. An empty model payload decodes to a nil value.
+func UnmarshalEnvStepView(data []byte) (EnvStepView, error) {
+	var env EnvStepViewEnvelope
+	if err := json.Unmarshal(data, &env); err != nil {
+		return nil, err
+	}
+	if len(env.Model) == 0 {
+		return nil, nil
+	}
+	v, ok := newEnvStepViewForKind(env.Kind)
+	if !ok {
+		return nil, fmt.Errorf("unknown kind %q for EnvStepView", env.Kind)
+	}
+	if err := json.Unmarshal(env.Model, v); err != nil {
+		return nil, fmt.Errorf("unmarshal EnvStepView %q: %w", env.Kind, err)
+	}
+	return v, nil
+}
+
+type EnvStepViewKind string
+
+const (
+	EnvStepViewKindAdvanceClock EnvStepViewKind = "advanceClock"
+	EnvStepViewKindFailNext     EnvStepViewKind = "failNext"
+)
 
 type EpisodeKind int
 
@@ -690,6 +892,13 @@ const (
 	ExpectViewKindSucceeds ExpectViewKind = "succeeds"
 )
 
+type FailNextView struct {
+	Component string `json:"component"`
+	Operation string `json:"operation"`
+	Code      string `json:"code"`
+	Every     bool   `json:"every"`
+}
+
 type FailsView struct {
 	Code string `json:"code"`
 }
@@ -731,33 +940,141 @@ type GoField struct {
 	Note string `json:"Note"`
 }
 
+type IncompleteSkipView struct {
+	Holes  []string `json:"holes"`
+	Reason string   `json:"reason"`
+}
+
 type Location struct {
 	Ordinal int64  `json:"ordinal"`
 	Section string `json:"section"`
 }
 
+// LoweredArgView is the generated sealed sum interface for this contract.
+//
+//sumtype:decl
+type LoweredArgView interface {
+	Kind() LoweredArgViewKind
+	isLoweredArgView() // unexported marker: seals the sum to this package's variants
+}
+
+func (*ArgLiteralView) isLoweredArgView()        {}
+func (*ArgLiteralView) Kind() LoweredArgViewKind { return LoweredArgViewKindLiteral }
+
+func (*ArgRefView) isLoweredArgView()        {}
+func (*ArgRefView) Kind() LoweredArgViewKind { return LoweredArgViewKindRef }
+
+// LoweredArgViewEnvelope is the wire form of a LoweredArgView: the string kind discriminator + the
+// concrete variant's own JSON under "model".
+type LoweredArgViewEnvelope struct {
+	Kind  string          `json:"kind"`
+	Model json.RawMessage `json:"model,omitempty"`
+}
+
+// kindStringLoweredArgView maps a variant's discriminator value to its wire kind string.
+func kindStringLoweredArgView(k LoweredArgViewKind) (string, bool) {
+	switch k {
+	case LoweredArgViewKindLiteral:
+		return "literal", true
+	case LoweredArgViewKindRef:
+		return "ref", true
+	default:
+		return "", false
+	}
+}
+
+// MarshalLoweredArgView encodes a LoweredArgView to its {"kind","model"} envelope, byte-identical to
+// the hand-written wire form. A nil value encodes as the zero envelope.
+func MarshalLoweredArgView(v LoweredArgView) ([]byte, error) {
+	if v == nil {
+		return json.Marshal(LoweredArgViewEnvelope{})
+	}
+	kind, ok := kindStringLoweredArgView(v.Kind())
+	if !ok {
+		return nil, fmt.Errorf("marshal LoweredArgView: no wire kind for %v", v.Kind())
+	}
+	raw, err := json.Marshal(v)
+	if err != nil {
+		return nil, fmt.Errorf("marshal LoweredArgView %v: %w", v.Kind(), err)
+	}
+	return json.Marshal(LoweredArgViewEnvelope{Kind: kind, Model: raw})
+}
+
+// newLoweredArgViewForKind returns a freshly-allocated zero-value concrete variant for
+// the wire kind string, suitable for json.Unmarshal, or (nil,false) if unknown.
+func newLoweredArgViewForKind(kind string) (LoweredArgView, bool) {
+	switch kind {
+	case "literal":
+		return &ArgLiteralView{}, true
+	case "ref":
+		return &ArgRefView{}, true
+	default:
+		return nil, false
+	}
+}
+
+// UnmarshalLoweredArgView decodes a {"kind","model"} envelope back into the concrete
+// variant selected by its kind. An empty model payload decodes to a nil value.
+func UnmarshalLoweredArgView(data []byte) (LoweredArgView, error) {
+	var env LoweredArgViewEnvelope
+	if err := json.Unmarshal(data, &env); err != nil {
+		return nil, err
+	}
+	if len(env.Model) == 0 {
+		return nil, nil
+	}
+	v, ok := newLoweredArgViewForKind(env.Kind)
+	if !ok {
+		return nil, fmt.Errorf("unknown kind %q for LoweredArgView", env.Kind)
+	}
+	if err := json.Unmarshal(env.Model, v); err != nil {
+		return nil, fmt.Errorf("unmarshal LoweredArgView %q: %w", env.Kind, err)
+	}
+	return v, nil
+}
+
+type LoweredArgViewKind string
+
+const (
+	LoweredArgViewKindLiteral LoweredArgViewKind = "literal"
+	LoweredArgViewKindRef     LoweredArgViewKind = "ref"
+)
+
 type LoweredCallView struct {
-	Component string        `json:"component"`
-	Operation string        `json:"operation"`
-	As        string        `json:"as"`
-	Inputs    []TestArgView `json:"inputs"`
-	Expect    ExpectView    `json:"expect"`
+	Component string           `json:"component"`
+	Operation string           `json:"operation"`
+	As        string           `json:"as"`
+	Inputs    []LoweredArgView `json:"inputs"`
+	Expect    ExpectView       `json:"expect"`
 }
 
 type LoweredScenarioView struct {
-	Setup []LoweredCallView `json:"setup"`
-	Env   []string          `json:"env"`
-	Steps []LoweredStepView `json:"steps"`
-	Skip  *SkipReasonView   `json:"skip,omitempty"`
+	Entry   string            `json:"entry"`
+	Browser string            `json:"browser"`
+	Setup   []LoweredCallView `json:"setup"`
+	Env     []EnvStepView     `json:"env"`
+	Steps   []LoweredStepView `json:"steps"`
+	Skip    *DerivedSkipView  `json:"skip,omitempty"`
 }
 
 type LoweredStepView struct {
-	Seq       int64         `json:"seq"`
-	Operation string        `json:"operation"`
-	Principal string        `json:"principal"`
-	Inputs    []TestArgView `json:"inputs"`
-	Expect    *ExpectView   `json:"expect,omitempty"`
-	Probes    []ProbeView   `json:"probes"`
+	Seq       int64            `json:"seq"`
+	Operation string           `json:"operation"`
+	Principal string           `json:"principal"`
+	Inputs    []LoweredArgView `json:"inputs"`
+	Expect    *ExpectView      `json:"expect,omitempty"`
+	Probes    []ProbeView      `json:"probes"`
+	Ui        *LoweredUIView   `json:"ui,omitempty"`
+}
+
+type LoweredUIView struct {
+	Actions      []UIGestureView     `json:"actions"`
+	Observations []UIObservationView `json:"observations"`
+}
+
+type NoHostSkipView struct {
+	Capability string `json:"capability"`
+	Surface    string `json:"surface"`
 }
 
 type NoteComment struct {
@@ -864,11 +1181,12 @@ const (
 )
 
 type ProbeView struct {
-	For       string        `json:"for"`
-	Component string        `json:"component"`
-	Operation string        `json:"operation"`
-	Inputs    []TestArgView `json:"inputs"`
-	Expect    ExpectView    `json:"expect"`
+	Component    string           `json:"component"`
+	Operation    string           `json:"operation"`
+	As           string           `json:"as"`
+	Inputs       []LoweredArgView `json:"inputs"`
+	Expect       ExpectView       `json:"expect"`
+	Differential bool             `json:"differential"`
 }
 
 type ProjectID string
@@ -1192,11 +1510,6 @@ const (
 	SeverityError   Severity = "error"
 )
 
-type SkipReasonView struct {
-	Reason string `json:"reason"`
-	Until  string `json:"until"`
-}
-
 type StartProjectResult struct {
 	ProjectID ProjectID   `json:"projectId"`
 	Version   Version     `json:"version"`
@@ -1337,12 +1650,6 @@ type TaskSpecToolsView struct {
 	Builtin []string `json:"builtin"`
 }
 
-type TestArgView struct {
-	Name      string `json:"name"`
-	Value     string `json:"value"`
-	SchemaRef string `json:"schemaRef"`
-}
-
 type TestRunScenarioView struct {
 	Id         string              `json:"id"`
 	Title      string              `json:"title"`
@@ -1386,6 +1693,20 @@ type TimelineEvent struct {
 	Raw       *json.RawMessage `json:"raw,omitempty"`
 }
 
+type UIGestureView struct {
+	Action string `json:"action"`
+	Target string `json:"target"`
+	Value  string `json:"value"`
+}
+
+type UIObservationView struct {
+	Observable string `json:"observable"`
+	Target     string `json:"target"`
+	Value      string `json:"value"`
+	Immediate  bool   `json:"immediate"`
+	Final      bool   `json:"final"`
+}
+
 type UseCaseCoverage struct {
 	UseCase string         `json:"useCase"`
 	Paths   []PathCoverage `json:"paths"`
@@ -1396,6 +1717,11 @@ type UseCaseCoverageView struct {
 }
 
 type Version int64
+
+type WaitsOnSkipView struct {
+	Blocking  string `json:"blocking"`
+	Component string `json:"component"`
+}
 
 // DeliveryManager is the generated service-contract interface for this component.
 type DeliveryManager interface {

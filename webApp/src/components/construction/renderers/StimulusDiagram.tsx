@@ -4,8 +4,8 @@
  * Interface tab (codeDiagram/). The boxes are built by stimulusDiagramModel.ts;
  * this places them: the caller and its inputs on the left with edges INTO the
  * invoked operation's row, the target's «interface» in the middle, the result,
- * replies on the right with edges OUT of that row, and each
- * proof below the reply it proves on a dotted edge.
+ * what the user sees and the replies on the right with edges OUT of that row,
+ * and each probe below the box above it on a dotted edge.
  *
  * Read-only: nothing in it is interactive, so it adds no tab stops; the frame is
  * a named group with a text summary.

@@ -403,10 +403,22 @@ export const UI_IDENTIFIERS = {
     SCENARIO_UNBOUND: 'construction-scenario-unbound',
     /** The selected scenario's header: use case, trigger, actors, guards taken. */
     SCENARIO_HEADER: 'construction-scenario-header',
-    /** One stimulus row (data-seq): caller → component.op, inputs, expectations, proofs. */
+    /** One stimulus row (data-seq): caller → component.op as its principal, inputs, outcome, probes. */
     SCENARIO_STIMULUS: 'construction-scenario-stimulus',
     /** A stimulus row's binding fields still owed. */
     SCENARIO_MISSING: 'construction-scenario-missing',
+    /** The platform's derived skip of the selected scenario (data-skip-kind: waitsOn | noHost | incomplete). */
+    SCENARIO_SKIP: 'construction-scenario-skip',
+    /** What the generated test sets up before the first stimulus: entry, browser, setup, environment. */
+    SCENARIO_PREAMBLE: 'construction-scenario-preamble',
+    /** The route a browser scenario opens before its first step. */
+    SCENARIO_ENTRY: 'construction-scenario-entry',
+    /** One lowered setup call: component.op as principal, its inputs and outcome. */
+    SCENARIO_SETUP_CALL: 'construction-scenario-setup-call',
+    /** A stimulus's probes reading the step's effect (data-differential on each). */
+    SCENARIO_PROBES: 'construction-scenario-probes',
+    /** A browser step's gestures and what the user sees (immediate / final page marked). */
+    SCENARIO_BROWSER_STEP: 'construction-scenario-browser-step',
     /** The scenario's path drawn on its use case's activity diagram. */
     SCENARIO_PATH: 'construction-scenario-path',
     /** The scenario's call chain: real callers, real layers, stimulus edges marked. */
