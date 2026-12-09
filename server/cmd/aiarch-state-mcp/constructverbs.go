@@ -956,10 +956,32 @@ func (s *Session) recordTestingState(payload map[string]any) error {
 	if err := refuseSystemEvidence("recordTestingState", pl); err != nil {
 		return err
 	}
+	if err := refuseNonTestingState(pl); err != nil {
+		return err
+	}
 	return s.applyConstructionMutation("testing state", func(p *projectstate.Project) error {
 		projectstate.ApplyPhaseArtifactPayload(p, "", pl)
 		return nil
 	})
+}
+
+// testingStateFields are the payload fields recordTestingState records: the agent-recorded testing state.
+// CheckRun and PlanDefect are testing state too, but only the system stamps them (refuseSystemEvidence).
+var testingStateFields = map[string]bool{"HarnessModule": true, "PerfHarness": true, "QualityGate": true, "Defect": true, "QualityAuditReport": true}
+
+// refuseNonTestingState closes recordTestingState to everything but testing state. Its routing
+// (ApplyPhaseArtifactPayload) files plans and every phase artifact too, and its write gate admits under
+// the project's waivers, so a test or acceptance plan recorded through it would skip the plan's own gate
+// (Check, which no waiver covers) and commit an incomplete fill; any other phase artifact would skip
+// recordPhaseArtifact's checks.
+func refuseNonTestingState(pl projectstate.PhaseArtifactPayload) error {
+	for _, field := range payloadFieldsSet(pl) {
+		if !testingStateFields[field] {
+			return fmt.Errorf("recordTestingState records testing state only (HarnessModule, PerfHarness, QualityGate, Defect, QualityAuditReport); "+
+				"%s is a phase artifact: record it with recordPhaseArtifact, which runs its own gate", field)
+		}
+	}
+	return nil
 }
 
 // refuseSystemEvidence closes the agent-facing verbs to what only the system may stamp. Both verbs

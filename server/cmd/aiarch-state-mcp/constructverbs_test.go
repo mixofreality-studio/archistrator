@@ -243,6 +243,33 @@ func TestRecordTestingState_RefusesTheRunHalf(t *testing.T) {
 	}
 }
 
+// TestRecordTestingState_RefusesEveryPhaseArtifact: recordTestingState records testing state only. Its
+// routing (ApplyPhaseArtifactPayload) also files plans and every phase artifact, and its write gate admits
+// under the project's waivers, so a plan recorded through it would skip the plan's own gate (Check, which no
+// waiver covers) and commit an incomplete fill (Task 6.12b fix I-1). Each is refused naming
+// recordPhaseArtifact, and nothing is written.
+func TestRecordTestingState_RefusesEveryPhaseArtifact(t *testing.T) {
+	plan := map[string]any{"contract": "billingEngine", "formDigest": "d", "principals": map[string]any{}, "subjects": map[string]any{}, "holes": map[string]any{}}
+	acceptance := map[string]any{"contract": "acceptance", "formDigest": "d", "principals": map[string]any{}, "subjects": map[string]any{}, "holes": map[string]any{}}
+	for field, record := range map[string]any{
+		"TestPlan":        plan,
+		"AcceptancePlan":  acceptance,
+		"SRS":             map[string]any{"content": "the requirements"},
+		"IntegrationNote": map[string]any{"content": "a note"},
+		"DocNote":         map[string]any{"content": "a note"},
+	} {
+		s, _ := seedProject(t, minimalProject(), jobModeConstruct, 0)
+		s.ActivityID = "C-BE"
+		err := s.recordTestingState(map[string]any{field: record})
+		if err == nil || !strings.Contains(err.Error(), "recordPhaseArtifact") || !strings.Contains(err.Error(), field) {
+			t.Errorf("%s: recordTestingState must refuse it naming recordPhaseArtifact, got %v", field, err)
+		}
+		if s.wroteState {
+			t.Errorf("%s: a refused record must leave the checkout untouched", field)
+		}
+	}
+}
+
 // TestRecordPhaseArtifact_MissingAmbientActivity proves the phase/testing verbs refuse
 // without the ambient activity.
 func TestRecordPhaseArtifact_MissingAmbientActivity(t *testing.T) {
