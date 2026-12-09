@@ -157,6 +157,41 @@ func TestBlockedSection_AcceptanceHeading(t *testing.T) {
 	}
 }
 
+// The acceptance plan's verdict carries the document's design Errors, and when those are its only
+// Errors (none is the plan's own) the check reports them AND lists them in the acceptance section, by
+// the reference the operator routes, under the verdict, on the real rig: the bus's OBS-E, owned by the
+// bus's detailed design, beside the fixture's clean acceptance fill. The whole-document blocker run is
+// made once.
+func TestBlockedSection_AcceptanceVerdictOfDesignErrorsOnly(t *testing.T) {
+	r := blockedRig(t, "C-acceptance:atp:1")
+	assertBusObsE(t, r)
+	runs := countBlockerRuns(t)
+	fill, err := json.Marshal(deepCopy(t, r.fx.PhaseArtifacts.AcceptancePlan))
+	if err != nil {
+		t.Fatal(err)
+	}
+	out, err := r.s.checkTestPlan(checkTestPlanInput{Contract: testplan.AcceptanceKey, Fill: fill})
+	if err != nil {
+		t.Fatal(err)
+	}
+	verdict, section, ok := strings.Cut(out, blockedAcceptanceHeading)
+	if !ok {
+		t.Fatalf("a verdict of design Errors only prints no acceptance section:\n%s", out)
+	}
+	if strings.HasPrefix(verdict, "No findings") || !strings.Contains(verdict, "finding(s); fix them all") || !strings.Contains(verdict, "OBS-E") {
+		t.Errorf("the acceptance verdict must carry the document's design Error (the bus's OBS-E):\n%s", verdict)
+	}
+	if !slices.Contains(blockedRefsUnder(out, blockedAcceptanceHeading), busObsERef) || !strings.Contains(section, "(owner: ") {
+		t.Errorf("the acceptance section does not list %s with its owner:\n%s", busObsERef, out)
+	}
+	if strings.Contains(out, blockedSectionHeading) {
+		t.Errorf("the acceptance plan is shown the contract plan's reportPlanBlocker heading:\n%s", out)
+	}
+	if *runs != 1 {
+		t.Errorf("the blocker computation ran %d time(s), want 1", *runs)
+	}
+}
+
 // A plan whose component never touches the finding is shown nothing of it.
 func TestCheckTestPlan_ListsNoBlockerOutsideItsScope(t *testing.T) {
 	other := blockedRigAs(t, "C-list-ruling-engine:stp:2", planKey)
