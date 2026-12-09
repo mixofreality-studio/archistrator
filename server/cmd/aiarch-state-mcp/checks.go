@@ -533,10 +533,9 @@ func (r checkRunner) runCommand(ctx context.Context, c review.SpecCheck) CheckRe
 		argv = expanded
 	}
 	out, err := r.exec(ctx, dir, commandEnv(moduleGraphEnv(argv)...), argv...)
-	var survivors []projectstate.DiscriminateSurvivor
-	var broken []projectstate.DiscriminateBroken
+	var disc discriminateRecord
 	if c.ID == projectstate.DiscriminateCheckID {
-		survivors, broken = parseDiscriminateOutput(out)
+		disc = parseDiscriminateOutput(out)
 	}
 	status := checkPass
 	switch {
@@ -553,37 +552,148 @@ func (r checkRunner) runCommand(ctx context.Context, c review.SpecCheck) CheckRe
 		status = checkFail
 		out = append(out, []byte("\n["+err.Error()+"]\n")...)
 	}
+	status, out = disc.verdict(status, out)
 	res := r.finish(c, status, r.since(start), out)
-	res.Survivors = survivors
-	res.Broken = broken
+	res.Survivors = disc.survivors
+	res.Unjudged = disc.unjudged
+	res.Broken = disc.broken
 	return res
 }
 
-// The two line kinds the discriminate check prints that a run records.
+// The line kinds of testgen -discriminate's log (framework-go-app-generator cmd/testgen, whose
+// testdata/discriminate.golden is a whole sample log).
 const (
-	// discriminateSurvivorLine marks a scenario that still passed against a null subject.
+	// discriminateSurvivorLine marks an operation no scenario killed (a survivor) or could judge.
 	discriminateSurvivorLine = "TP-DISCRIMINATE"
 	// discriminateBrokenLine marks a scenario that failed against its real subject.
 	discriminateBrokenLine = "TP-BROKEN"
+	// discriminateKilledLine marks an operation some scenario killed: evidence, never a finding.
+	discriminateKilledLine = "TP-KILLED"
 )
 
-// parseDiscriminateOutput reads the discriminate check's output in one pass: one survivor per
-// line of exactly `TP-DISCRIMINATE <contract> <scenario> <operation>` and one broken scenario
-// per line of exactly `TP-BROKEN <contract> <scenario>`, each in log order. Any other line
-// (a skip, a malformed marker line, noise) is ignored; a kind with no line is nil.
-func parseDiscriminateOutput(out []byte) ([]projectstate.DiscriminateSurvivor, []projectstate.DiscriminateBroken) {
-	var survivors []projectstate.DiscriminateSurvivor
-	var broken []projectstate.DiscriminateBroken
+// The exact shapes of the null-subject run's lines, per operation (TP-DISCRIMINATE, TP-KILLED) and per
+// scenario (TP-BROKEN). A list is ", "-joined.
+var (
+	discriminateSurvivorRe = regexp.MustCompile(`^TP-DISCRIMINATE (\S+) (\S+): no scenario kills it \(stimulated by ([^)]+)\)(?:; the assertions expected to kill it are (.+?))?(?: \(not judged in broken scenario\(s\): ([^)]+)\))?$`)
+	discriminateUnjudgedRe = regexp.MustCompile(`^TP-DISCRIMINATE (\S+) (\S+): unjudged — every scenario stimulating it is broken \(([^)]+)\)$`)
+	discriminateKilledRe   = regexp.MustCompile(`^TP-KILLED (\S+) (\S+): killed by (.+)$`)
+	discriminateBrokenRe   = regexp.MustCompile(`^TP-BROKEN (\S+) (\S+)$`)
+)
+
+// discriminateLine is one line of the null-subject run's log the runner reads. Every switch over it is
+// exhaustive (gochecksumtype).
+//
+//sumtype:decl
+type discriminateLine interface{ discriminateLine() }
+
+// survivedOp is a TP-DISCRIMINATE survivor line: an operation no scenario stimulating it killed.
+type survivedOp struct {
+	projectstate.DiscriminateSurvivor
+}
+
+// unjudgedOp is a TP-DISCRIMINATE unjudged line: every scenario stimulating the operation is broken.
+type unjudgedOp struct {
+	projectstate.DiscriminateUnjudged
+}
+
+// brokenScenario is a TP-BROKEN line: a scenario that failed against its real subject.
+type brokenScenario struct {
+	projectstate.DiscriminateBroken
+}
+
+// killedOp is a TP-KILLED line: the scenarios that killed the operation. It is not recorded.
+type killedOp struct {
+	contract, operation string
+	by                  []string
+}
+
+func (survivedOp) discriminateLine()     {}
+func (unjudgedOp) discriminateLine()     {}
+func (brokenScenario) discriminateLine() {}
+func (killedOp) discriminateLine()       {}
+
+// discriminateList splits a ", "-joined list of the log; an absent list is nil.
+func discriminateList(s string) []string {
+	if s == "" {
+		return nil
+	}
+	return strings.Split(s, ", ")
+}
+
+// parseDiscriminateLine reads one line of the log (surrounding space trimmed); ok is false for a line
+// that is none of the shapes above.
+func parseDiscriminateLine(line string) (discriminateLine, bool) {
+	line = strings.TrimSpace(line)
+	if m := discriminateSurvivorRe.FindStringSubmatch(line); m != nil {
+		return survivedOp{projectstate.DiscriminateSurvivor{Contract: m[1], Operation: m[2],
+			Scenarios: discriminateList(m[3]), Holes: discriminateList(m[4]), NotJudgedIn: discriminateList(m[5])}}, true
+	}
+	if m := discriminateUnjudgedRe.FindStringSubmatch(line); m != nil {
+		return unjudgedOp{projectstate.DiscriminateUnjudged{Contract: m[1], Operation: m[2], Broken: discriminateList(m[3])}}, true
+	}
+	if m := discriminateKilledRe.FindStringSubmatch(line); m != nil {
+		return killedOp{contract: m[1], operation: m[2], by: discriminateList(m[3])}, true
+	}
+	if m := discriminateBrokenRe.FindStringSubmatch(line); m != nil {
+		return brokenScenario{projectstate.DiscriminateBroken{Contract: m[1], Scenario: m[2]}}, true
+	}
+	return nil, false
+}
+
+// discriminateRecord is what a discriminate check's log records: the surviving operations, the
+// operations no scenario could judge and the broken scenarios, each in log order (nil when none), and
+// the lines that carry a TP-DISCRIMINATE, TP-BROKEN or TP-KILLED mark in a shape the runner cannot read.
+type discriminateRecord struct {
+	survivors  []projectstate.DiscriminateSurvivor
+	unjudged   []projectstate.DiscriminateUnjudged
+	broken     []projectstate.DiscriminateBroken
+	unreadable []string
+}
+
+// verdict is the check's status and output once the log is read: the verdict follows the log, not
+// only the exit status, so a pass whose log records a survivor, an unjudged operation, a broken
+// scenario or an unreadable line is a fail (a wrapper that swallows testgen's exit must not pass a
+// plan the run found vacuous), and each unreadable line is named in the output.
+func (d discriminateRecord) verdict(status string, out []byte) (string, []byte) {
+	if status == checkPass && (len(d.survivors) > 0 || len(d.unjudged) > 0 || len(d.broken) > 0 || len(d.unreadable) > 0) {
+		status = checkFail
+		out = append(out, []byte("\n[the null-subject run exited 0 but its log records survivors, unjudged operations, broken scenarios or unreadable lines]\n")...)
+	}
+	for _, l := range d.unreadable {
+		out = append(out, []byte("\n[unreadable null-subject line, not recorded: "+l+"]\n")...)
+	}
+	return status, out
+}
+
+// parseDiscriminateOutput reads the discriminate check's log in one pass. A TP-KILLED line is the
+// positive evidence of a kill and records nothing; a marked line of no known shape is unreadable, which
+// makes the check red (a format the runner does not know must not pass as a clean run); any other line
+// (the skip notices, the summary, go test's output) is not the runner's.
+func parseDiscriminateOutput(out []byte) discriminateRecord {
+	var d discriminateRecord
 	for line := range strings.SplitSeq(string(out), "\n") {
-		f := strings.Fields(line)
-		switch {
-		case len(f) == 4 && f[0] == discriminateSurvivorLine:
-			survivors = append(survivors, projectstate.DiscriminateSurvivor{Contract: f[1], Scenario: f[2], Operation: f[3]})
-		case len(f) == 3 && f[0] == discriminateBrokenLine:
-			broken = append(broken, projectstate.DiscriminateBroken{Contract: f[1], Scenario: f[2]})
+		trimmed := strings.TrimSpace(line)
+		if !slices.ContainsFunc([]string{discriminateSurvivorLine, discriminateBrokenLine, discriminateKilledLine}, func(mark string) bool {
+			return strings.HasPrefix(trimmed, mark+" ")
+		}) {
+			continue
+		}
+		parsed, ok := parseDiscriminateLine(trimmed)
+		if !ok {
+			d.unreadable = append(d.unreadable, trimmed)
+			continue
+		}
+		switch l := parsed.(type) {
+		case survivedOp:
+			d.survivors = append(d.survivors, l.DiscriminateSurvivor)
+		case unjudgedOp:
+			d.unjudged = append(d.unjudged, l.DiscriminateUnjudged)
+		case brokenScenario:
+			d.broken = append(d.broken, l.DiscriminateBroken)
+		case killedOp:
 		}
 	}
-	return survivors, broken
+	return d
 }
 
 // workspaceRootsEnv is the env var the venue hands the workspace repos' checkouts in: a JSON

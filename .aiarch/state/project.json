@@ -37602,7 +37602,7 @@
               "items": {
                 "$ref": "#/$defs/DiscriminateSurvivor"
               },
-              "description": "The null-subject run's survivors, on the command:test-discriminate result only: one per TP-DISCRIMINATE line of its log, in log order. Absent on every other check and when nothing survived."
+              "description": "The null-subject run's surviving operations, on the command:test-discriminate result only: one per `TP-DISCRIMINATE \u003ccontract\u003e \u003coperation\u003e: no scenario kills it` line of its log, in log order. Absent on every other check and when nothing survived."
             },
             "broken": {
               "type": "array",
@@ -37610,6 +37610,13 @@
                 "$ref": "#/$defs/DiscriminateBroken"
               },
               "description": "The null-subject run's broken scenarios, on the command:test-discriminate result only: one per TP-BROKEN line of its log, in log order. Absent on every other check and when nothing was broken."
+            },
+            "unjudged": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/DiscriminateUnjudged"
+              },
+              "description": "The null-subject run's operations no scenario could judge, on the command:test-discriminate result only: one per `TP-DISCRIMINATE \u003ccontract\u003e \u003coperation\u003e: unjudged` line of its log, in log order. Absent on every other check and when every operation was judged."
             }
           },
           "required": [
@@ -38499,25 +38506,69 @@
         },
         "DiscriminateSurvivor": {
           "type": "object",
-          "description": "One survivor of the null-subject run (TP-DISCRIMINATE): a scenario that still passed with the stimulus operation it names nulled, so its binding does not test the behavior it claims. Parsed from the run's `TP-DISCRIMINATE \u003ccontract\u003e \u003cscenario\u003e \u003coperation\u003e` line.",
+          "description": "One survivor of the null-subject run (TP-DISCRIMINATE): an operation no scenario stimulating it kills, so the plan would pass without the behavior it claims to test. The operation is the unit: it survives only when every scenario run with it nulled still passed. Parsed from the run's `TP-DISCRIMINATE \u003ccontract\u003e \u003coperation\u003e: no scenario kills it (stimulated by \u003cscenario\u003e, ...)[; the assertions expected to kill it are \u003chole\u003e, ...][ (not judged in broken scenario(s): \u003cscenario\u003e, ...)]` line.",
           "properties": {
             "contract": {
               "type": "string",
-              "description": "The serviceContracts key the scenario belongs to."
-            },
-            "scenario": {
-              "type": "string",
-              "description": "The scenario id, as in the scenario check id scenario:\u003ccontract\u003e:\u003cscenario\u003e."
+              "description": "The serviceContracts key the operation belongs to."
             },
             "operation": {
               "type": "string",
-              "description": "The stimulus operation that was nulled."
+              "description": "The operation no scenario kills, as the plan names it."
+            },
+            "scenarios": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "description": "The scenarios that stimulate the operation and still passed with it nulled, in run order; each is a scenario id as in the scenario check id scenario:\u003ccontract\u003e:\u003cscenario\u003e. Never empty."
+            },
+            "holes": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "description": "The expect, effect and reply holes whose assertions were expected to kill the operation, in run order. Absent when the line names none."
+            },
+            "notJudgedIn": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "description": "The scenarios stimulating the operation that are broken (TP-BROKEN), so were never run with it nulled. Absent when there are none."
             }
           },
           "required": [
             "contract",
-            "scenario",
-            "operation"
+            "operation",
+            "scenarios"
+          ],
+          "additionalProperties": false
+        },
+        "DiscriminateUnjudged": {
+          "type": "object",
+          "description": "One operation of the null-subject run no scenario could judge (TP-DISCRIMINATE ... unjudged): every scenario stimulating it is broken (TP-BROKEN), so none was run with it nulled. Parsed from the run's `TP-DISCRIMINATE \u003ccontract\u003e \u003coperation\u003e: unjudged — every scenario stimulating it is broken (\u003cscenario\u003e, ...)` line.",
+          "properties": {
+            "contract": {
+              "type": "string",
+              "description": "The serviceContracts key the operation belongs to."
+            },
+            "operation": {
+              "type": "string",
+              "description": "The operation no scenario could judge, as the plan names it."
+            },
+            "broken": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "description": "The broken scenarios that stimulate it, in run order; each is a scenario id as in the scenario check id scenario:\u003ccontract\u003e:\u003cscenario\u003e."
+            }
+          },
+          "required": [
+            "contract",
+            "operation",
+            "broken"
           ],
           "additionalProperties": false
         },

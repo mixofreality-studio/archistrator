@@ -7098,10 +7098,12 @@ const (
 	checkStatusSkip = "skip"
 )
 
-// DiscriminateCheckID is the check whose log lists the scenarios that survived a null subject
-// or failed against their real subject: the run records one DiscriminateSurvivor per
-// `TP-DISCRIMINATE <contract> <scenario> <operation>` line it prints and one DiscriminateBroken
-// per `TP-BROKEN <contract> <scenario>` line, and no other check carries either.
+// DiscriminateCheckID is the check whose log lists, per operation, the operations no scenario
+// killed with them nulled or could judge, and the scenarios that failed against their real
+// subject: the run records one DiscriminateSurvivor per `TP-DISCRIMINATE <contract> <operation>:
+// no scenario kills it (stimulated by …)` line it prints, one DiscriminateUnjudged per
+// `TP-DISCRIMINATE <contract> <operation>: unjudged — …` line and one DiscriminateBroken per
+// `TP-BROKEN <contract> <scenario>` line, and no other check carries any of them.
 const DiscriminateCheckID = CheckKindCommand + ":test-discriminate"
 
 // AdmitPlanDefects is the mechanical admission of an integration attempt's plan-defect reports
@@ -7116,15 +7118,19 @@ const DiscriminateCheckID = CheckKindCommand + ":test-discriminate"
 //     scenario are green and the plan is the only thing left to blame. The one exception is
 //     command:test-discriminate (RUN-031, RUN-032): it is red when scenarios survived a null
 //     subject (RUN-031) or failed against their real subject, a wrong seed or arrange (RUN-032),
-//     and the survivors and broken scenarios are the evidence. A red discriminate check with
-//     either is admitted only if its status is fail and every survivor and every broken scenario
-//     is a scenario the reports name (an unnamed one is refused, naming it, survivors first);
-//     with neither it stays red and not named.
+//     and the survivors, unjudged operations and broken scenarios are the evidence. A red
+//     discriminate check with any is admitted only if its status is fail, every surviving
+//     operation is stimulated by some scenario the reports name (one scenario's assertion is
+//     enough to kill it), and every broken scenario, and every broken scenario an unjudged
+//     operation names, is a scenario the reports name (an unnamed one is refused, naming it:
+//     survivors first, then broken scenarios, then unjudged operations); with none it stays
+//     red and not named.
 //   - A named check must be a recorded failure: not a timeout or other status, and not a
 //     failure with no verdict, which is plumbing the test-engineer cannot fix.
-//   - A named scenario that passed is refused, unless it survived the discriminate check: a
-//     survivor's own scenario is green, and the log of the discriminate check is the evidence.
-//     A broken scenario is not excused: its own check is red, an ordinary named failure.
+//   - A named scenario that passed is refused, unless it stimulates an operation that survived
+//     the discriminate check: such a scenario is green with the operation nulled too, and the
+//     log of the discriminate check is the evidence. A broken scenario is not excused: its own
+//     check is red, an ordinary named failure.
 //   - A named check the run holds no result for is refused.
 //   - Every reported contract has a green scenario: all red points at wiring or an unfilled hook,
 //     so a one-scenario contract takes the ordinary path, which is the safe direction.
@@ -7141,15 +7147,7 @@ func AdmitPlanDefects(reports, prior []PlanDefectReport, run *CheckRun, current 
 		}
 	}
 	reported := maps.Clone(named) // named shrinks as results account for it; survivors are judged against all
-	survived := map[string]bool{}
-	for _, res := range run.Results {
-		if res.CheckId != DiscriminateCheckID {
-			continue
-		}
-		for _, s := range res.Survivors {
-			survived[CheckKindScenario+":"+s.Contract+":"+s.Scenario] = true
-		}
-	}
+	survived := survivorScenarios(run)
 	green := map[string]bool{}
 	for _, res := range run.Results {
 		if res.Status == checkStatusPass && res.Kind == CheckKindScenario {
@@ -7173,6 +7171,23 @@ func AdmitPlanDefects(reports, prior []PlanDefectReport, run *CheckRun, current 
 	return planDefectUpheld(reports, prior, current)
 }
 
+// survivorScenarios is the scenario check ids of every scenario that stimulates an operation that
+// survived the run's discriminate check: each passed with that operation nulled, so is green.
+func survivorScenarios(run *CheckRun) map[string]bool {
+	survived := map[string]bool{}
+	for _, res := range run.Results {
+		if res.CheckId != DiscriminateCheckID {
+			continue
+		}
+		for _, s := range res.Survivors {
+			for _, scn := range s.Scenarios {
+				survived[CheckKindScenario+":"+s.Contract+":"+scn] = true
+			}
+		}
+	}
+	return survived
+}
+
 // planDefectResultRefusal judges one check's result against what the reports named and what
 // survived the discriminate check.
 func planDefectResultRefusal(res CheckResult, named, reported, survived map[string]bool) error {
@@ -7184,7 +7199,7 @@ func planDefectResultRefusal(res CheckResult, named, reported, survived map[stri
 	case !named[res.CheckId] && res.Status == checkStatusSkip:
 		return errors.New("check " + res.CheckId + " was skipped and is not named, so the run does not show the rest of the plan green")
 	case !named[res.CheckId]:
-		if res.CheckId == DiscriminateCheckID && (len(res.Survivors) > 0 || len(res.Broken) > 0) {
+		if res.CheckId == DiscriminateCheckID && (len(res.Survivors) > 0 || len(res.Unjudged) > 0 || len(res.Broken) > 0) {
 			return discriminateEvidenceRefusal(res, reported)
 		}
 		return errors.New("check " + res.CheckId + " is red and not named, so the plan is not the only thing wrong")
@@ -7196,20 +7211,34 @@ func planDefectResultRefusal(res CheckResult, named, reported, survived map[stri
 	return nil
 }
 
-// discriminateEvidenceRefusal admits the red discriminate check when it failed and every
-// survivor and every broken scenario is a named scenario; otherwise it says why not.
+// discriminateEvidenceRefusal admits the red discriminate check when it failed, every surviving
+// operation is stimulated by a named scenario, and every broken scenario (and every broken
+// scenario an unjudged operation names) is a named scenario; otherwise it says why not.
 func discriminateEvidenceRefusal(res CheckResult, named map[string]bool) error {
 	if res.Status != checkStatusFail {
 		return errors.New("check " + res.CheckId + " is " + res.Status + ", not a recorded failure")
 	}
+	scenarioIDs := func(contract string, scenarios []string) []string {
+		ids := make([]string, 0, len(scenarios))
+		for _, s := range scenarios {
+			ids = append(ids, CheckKindScenario+":"+contract+":"+s)
+		}
+		return ids
+	}
+	isNamed := func(id string) bool { return named[id] }
 	for _, s := range res.Survivors {
-		if id := CheckKindScenario + ":" + s.Contract + ":" + s.Scenario; !named[id] {
-			return errors.New("check " + res.CheckId + " is red with survivor " + id + " which is not named, so the plan is not the only thing wrong")
+		if ids := scenarioIDs(s.Contract, s.Scenarios); !slices.ContainsFunc(ids, isNamed) {
+			return errors.New("check " + res.CheckId + " is red with survivor " + s.Contract + "." + s.Operation + " (stimulated by " + strings.Join(ids, ", ") + ") which no named scenario stimulates, so the plan is not the only thing wrong")
 		}
 	}
 	for _, b := range res.Broken {
 		if id := CheckKindScenario + ":" + b.Contract + ":" + b.Scenario; !named[id] {
 			return errors.New("check " + res.CheckId + " is red with broken scenario " + id + " which is not named, so the plan is not the only thing wrong")
+		}
+	}
+	for _, u := range res.Unjudged {
+		if ids := scenarioIDs(u.Contract, u.Broken); len(ids) == 0 || slices.ContainsFunc(ids, func(id string) bool { return !named[id] }) {
+			return errors.New("check " + res.CheckId + " is red with unjudged " + u.Contract + "." + u.Operation + " (broken: " + strings.Join(ids, ", ") + ") which is not named, so the plan is not the only thing wrong")
 		}
 	}
 	return nil

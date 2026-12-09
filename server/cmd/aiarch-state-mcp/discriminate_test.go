@@ -3,7 +3,10 @@ package main
 import (
 	"context"
 	"errors"
+	"os"
+	"os/exec"
 	"path/filepath"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -13,17 +16,31 @@ import (
 	"github.com/mixofreality-studio/archistrator/server/internal/resourceaccess/projectstate"
 )
 
-const discriminateOut = `noise before
-TP-DISCRIMINATE todoListAccess createList CreateList
-TP-BROKEN todoListAccess renameList
-TP-BROKEN todoListAccess archiveList
-TP-BROKEN too few fields here
-TP-BROKEN onlyone
-skipped todoListAccess archiveList
-  TP-DISCRIMINATE   todoListAccess   deleteList   DeleteList  
-TP-DISCRIMINATE too few
-TP-DISCRIMINATE a b c d e
-`
+// appGeneratorModule is the platform module whose testgen prints the null-subject run's log.
+const appGeneratorModule = "github.com/mixofreality-studio/archistrator-platform/framework-go-app-generator"
+
+// testgenDiscriminateLog is a real `testgen -discriminate` log: the golden the platform pins its own
+// output to (cmd/testgen/testdata/discriminate.golden, TestDiscriminate_OutputGolden), read from the
+// app-generator module this server resolves. It prints every line kind: TP-BROKEN, a survivor with its
+// holes and the broken scenario it was not judged in, an unjudged op, TP-KILLED, a skip notice and the
+// summary. A change to testgen's format changes this file at the pin bump, and the tests below break.
+func testgenDiscriminateLog(t *testing.T) string {
+	t.Helper()
+	cmd := exec.Command("go", "list", "-m", "-f", "{{.Dir}}", appGeneratorModule)
+	out, err := cmd.Output()
+	if err != nil {
+		t.Fatalf("go list -m %s: %v", appGeneratorModule, err)
+	}
+	dir := strings.TrimSpace(string(out))
+	if dir == "" {
+		t.Fatalf("go list -m %s: no module directory", appGeneratorModule)
+	}
+	raw, err := os.ReadFile(filepath.Join(dir, "cmd", "testgen", "testdata", "discriminate.golden"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(raw)
+}
 
 func discriminateRunner(out string, runErr error) checkRunner {
 	return checkRunner{root: "", outDir: "", now: time.Now,
@@ -41,42 +58,102 @@ func runDiscriminateCommand(t *testing.T, id, out string, runErr error) CheckRes
 	})[0]
 }
 
-func TestDiscriminateSurvivorsParsed(t *testing.T) {
-	res := runDiscriminateCommand(t, projectstate.DiscriminateCheckID, discriminateOut, errors.New("exit status 1"))
-	want := []projectstate.DiscriminateSurvivor{
-		{Contract: "todoListAccess", Scenario: "createList", Operation: "CreateList"},
-		{Contract: "todoListAccess", Scenario: "deleteList", Operation: "DeleteList"},
+// The real log records exactly what testgen printed: one survivor per survivor line (with the scenarios
+// that stimulate it, the holes expected to kill it and the broken scenarios it was not judged in), one
+// unjudged op per unjudged line, one broken scenario per TP-BROKEN line, each in log order.
+func TestDiscriminateRecordsTestgenLog(t *testing.T) {
+	res := runDiscriminateCommand(t, projectstate.DiscriminateCheckID, testgenDiscriminateLog(t), errors.New("exit status 1"))
+	wantSurvivors := []projectstate.DiscriminateSurvivor{{
+		Contract: "orderManager", Operation: "PlaceOrder",
+		Scenarios:   []string{"process-order-P1"},
+		Holes:       []string{"process-order-P1/s1/expect", "process-order-P1/s1/effect"},
+		NotJudgedIn: []string{"process-order-P2"},
+	}}
+	wantUnjudged := []projectstate.DiscriminateUnjudged{{Contract: "billingManager", Operation: "RecordPayment", Broken: []string{"process-order-P2"}}}
+	wantBroken := []projectstate.DiscriminateBroken{
+		{Contract: "billingManager", Scenario: "process-order-P2"},
+		{Contract: "orderManager", Scenario: "process-order-P2"},
 	}
-	if res.Status != checkFail || !slices.Equal(res.Survivors, want) {
-		t.Fatalf("status %q survivors %+v, want fail and exactly %+v in order", res.Status, res.Survivors, want)
+	if res.Status != checkFail {
+		t.Errorf("status %q, want fail", res.Status)
+	}
+	if !reflect.DeepEqual(res.Survivors, wantSurvivors) {
+		t.Errorf("survivors %+v, want %+v", res.Survivors, wantSurvivors)
+	}
+	if !reflect.DeepEqual(res.Unjudged, wantUnjudged) {
+		t.Errorf("unjudged %+v, want %+v", res.Unjudged, wantUnjudged)
+	}
+	if !reflect.DeepEqual(res.Broken, wantBroken) {
+		t.Errorf("broken %+v, want %+v", res.Broken, wantBroken)
 	}
 }
 
-func TestDiscriminateBrokenParsed(t *testing.T) {
-	res := runDiscriminateCommand(t, projectstate.DiscriminateCheckID, discriminateOut, errors.New("exit status 1"))
-	want := []projectstate.DiscriminateBroken{
-		{Contract: "todoListAccess", Scenario: "renameList"},
-		{Contract: "todoListAccess", Scenario: "archiveList"},
+// Every TP- line of the real log is one the parser knows: a survivor or an unjudged op
+// (TP-DISCRIMINATE), a broken scenario (TP-BROKEN) or a kill (TP-KILLED, informational), and each
+// TP-DISCRIMINATE and TP-BROKEN line becomes exactly one record. A line kind testgen adds, or a line
+// whose shape changes, fails here instead of being skipped as noise.
+func TestDiscriminateParserKnowsEveryTestgenLine(t *testing.T) {
+	log := testgenDiscriminateLog(t)
+	discriminate, broken := 0, 0
+	for line := range strings.SplitSeq(log, "\n") {
+		if !strings.HasPrefix(line, "TP-") {
+			continue
+		}
+		switch {
+		case strings.HasPrefix(line, discriminateSurvivorLine+" "):
+			discriminate++
+		case strings.HasPrefix(line, discriminateBrokenLine+" "):
+			broken++
+		case strings.HasPrefix(line, discriminateKilledLine+" "):
+		default:
+			t.Errorf("testgen printed a line kind the parser does not know: %q", line)
+		}
+		if strings.HasPrefix(line, discriminateSurvivorLine+" ") || strings.HasPrefix(line, discriminateBrokenLine+" ") || strings.HasPrefix(line, discriminateKilledLine+" ") {
+			if _, ok := parseDiscriminateLine(line); !ok {
+				t.Errorf("the parser does not read testgen's line %q", line)
+			}
+		}
 	}
-	if !slices.Equal(res.Broken, want) {
-		t.Fatalf("broken %+v, want exactly %+v in order (malformed TP-BROKEN lines ignored)", res.Broken, want)
+	res := runDiscriminateCommand(t, projectstate.DiscriminateCheckID, log, errors.New("exit status 1"))
+	if got := len(res.Survivors) + len(res.Unjudged); got != discriminate {
+		t.Errorf("%d TP-DISCRIMINATE lines became %d survivors and unjudged ops", discriminate, got)
 	}
-	if len(res.Survivors) != 2 {
-		t.Fatalf("survivors %+v, want the two well-formed TP-DISCRIMINATE lines", res.Survivors)
+	if len(res.Broken) != broken {
+		t.Errorf("%d TP-BROKEN lines became %d broken scenarios", broken, len(res.Broken))
 	}
 }
 
-func TestDiscriminatePassingRunHasNoSurvivors(t *testing.T) {
-	res := runDiscriminateCommand(t, projectstate.DiscriminateCheckID, "all scenarios discriminate\n", nil)
-	if res.Status != checkPass || res.Survivors != nil || res.Broken != nil {
-		t.Fatalf("status %q survivors %+v broken %+v, want pass and nil", res.Status, res.Survivors, res.Broken)
+// The check's verdict follows what the log records: a survivor (or a broken scenario, or an op no
+// scenario could judge) is red even when the command exits 0, so a wrapper that swallows testgen's exit
+// status cannot pass a vacuous plan.
+func TestDiscriminateSurvivorIsRedWhateverTheExit(t *testing.T) {
+	res := runDiscriminateCommand(t, projectstate.DiscriminateCheckID, testgenDiscriminateLog(t), nil)
+	if res.Status != checkFail || len(res.Survivors) == 0 {
+		t.Fatalf("status %q survivors %+v, want fail with the survivors recorded", res.Status, res.Survivors)
+	}
+}
+
+// A run whose every op is killed is green and records nothing: TP-KILLED is evidence, not a finding.
+func TestDiscriminateKilledOnlyRunIsGreen(t *testing.T) {
+	var killedOnly []string
+	for line := range strings.SplitSeq(testgenDiscriminateLog(t), "\n") {
+		if strings.HasPrefix(line, discriminateKilledLine+" ") {
+			killedOnly = append(killedOnly, line)
+		}
+	}
+	if len(killedOnly) == 0 {
+		t.Fatal("the testgen log has no TP-KILLED line")
+	}
+	res := runDiscriminateCommand(t, projectstate.DiscriminateCheckID, strings.Join(killedOnly, "\n")+"\n", nil)
+	if res.Status != checkPass || res.Survivors != nil || res.Unjudged != nil || res.Broken != nil {
+		t.Fatalf("status %q survivors %+v unjudged %+v broken %+v, want pass and nil", res.Status, res.Survivors, res.Unjudged, res.Broken)
 	}
 }
 
 func TestDiscriminateOtherCommandCarriesNoSurvivors(t *testing.T) {
-	res := runDiscriminateCommand(t, "command:vet", discriminateOut, errors.New("exit status 1"))
-	if res.Survivors != nil || res.Broken != nil {
-		t.Fatalf("command:vet carries survivors %+v broken %+v", res.Survivors, res.Broken)
+	res := runDiscriminateCommand(t, "command:vet", testgenDiscriminateLog(t), errors.New("exit status 1"))
+	if res.Survivors != nil || res.Unjudged != nil || res.Broken != nil {
+		t.Fatalf("command:vet carries survivors %+v unjudged %+v broken %+v", res.Survivors, res.Unjudged, res.Broken)
 	}
 }
 
@@ -85,13 +162,14 @@ func TestDiscriminateOtherCommandCarriesNoSurvivors(t *testing.T) {
 func TestDiscriminateSurvivorsSurviveFailedOnlyAndRecord(t *testing.T) {
 	dir := t.TempDir()
 	prev := []CheckResult{{CheckId: projectstate.DiscriminateCheckID, Kind: projectstate.CheckKindCommand, Status: checkFail,
-		Survivors: []projectstate.DiscriminateSurvivor{{Contract: "c", Scenario: "s", Operation: "O"}},
+		Survivors: []projectstate.DiscriminateSurvivor{{Contract: "c", Operation: "O", Scenarios: []string{"s"}, Holes: []string{"s/s1/expect"}, NotJudgedIn: []string{"t"}}},
+		Unjudged:  []projectstate.DiscriminateUnjudged{{Contract: "c", Operation: "P", Broken: []string{"t"}}},
 		Broken:    []projectstate.DiscriminateBroken{{Contract: "c", Scenario: "t"}}}}
 	if err := writeCheckResults(dir, prev); err != nil {
 		t.Fatal(err)
 	}
 	got, err := readPrevResults(dir)
-	if err != nil || !slices.Equal(got[0].Survivors, prev[0].Survivors) || !slices.Equal(got[0].Broken, prev[0].Broken) {
+	if err != nil || !reflect.DeepEqual(got[0].Survivors, prev[0].Survivors) || !reflect.DeepEqual(got[0].Unjudged, prev[0].Unjudged) || !slices.Equal(got[0].Broken, prev[0].Broken) {
 		t.Fatalf("round trip: %+v, %v", got, err)
 	}
 	// a check that passed before is not re-run and keeps its verdict whole
@@ -103,14 +181,14 @@ func TestDiscriminateSurvivorsSurviveFailedOnlyAndRecord(t *testing.T) {
 		{ID: projectstate.DiscriminateCheckID, Kind: projectstate.CheckKindCommand, Source: review.SpecCheckSource{Argv: []string{"y"}}},
 	}
 	out := runSpecChecks(context.Background(), r, checks, passed, true)
-	if len(out) != 2 || out[0].Status != checkPass || out[1].Survivors != nil || out[1].Broken != nil {
+	if len(out) != 2 || out[0].Status != checkPass || out[1].Survivors != nil || out[1].Unjudged != nil || out[1].Broken != nil {
 		t.Fatalf("failed-only: %+v", out)
 	}
 	// and a still-red previous discriminate result re-runs and is judged afresh
-	r = discriminateRunner("TP-DISCRIMINATE c s O\nTP-BROKEN c t\n", errors.New("exit status 1"))
+	r = discriminateRunner(testgenDiscriminateLog(t), errors.New("exit status 1"))
 	r.root, r.outDir = t.TempDir(), filepath.Join(dir, "out2")
 	out = runSpecChecks(context.Background(), r, checks, passed, true)
-	if len(out[1].Survivors) != 1 || len(out[1].Broken) != 1 {
+	if len(out[1].Survivors) != 1 || len(out[1].Unjudged) != 1 || len(out[1].Broken) != 2 {
 		t.Fatalf("failed-only rerun: %+v", out[1])
 	}
 }
@@ -124,10 +202,12 @@ func pdScenario(id, status string) projectstate.CheckResult {
 	return projectstate.CheckResult{CheckId: "scenario:" + pdContract + ":" + id, Kind: projectstate.CheckKindScenario, Status: status, Contract: &c}
 }
 
+// pdCmd is a command result; each survivor is one surviving operation of pdContract, written as the
+// comma-joined scenarios that stimulate it ("a" or "a,b"), and named Op<scenarios>.
 func pdCmd(id, status string, survivors ...string) projectstate.CheckResult {
 	r := projectstate.CheckResult{CheckId: "command:" + id, Kind: projectstate.CheckKindCommand, Status: status}
 	for _, s := range survivors {
-		r.Survivors = append(r.Survivors, projectstate.DiscriminateSurvivor{Contract: pdContract, Scenario: s, Operation: "Op"})
+		r.Survivors = append(r.Survivors, projectstate.DiscriminateSurvivor{Contract: pdContract, Operation: "Op" + s, Scenarios: strings.Split(s, ",")})
 	}
 	return r
 }
@@ -138,6 +218,12 @@ func pdDisc(status string, survivors, broken []string) projectstate.CheckResult 
 	for _, b := range broken {
 		r.Broken = append(r.Broken, projectstate.DiscriminateBroken{Contract: pdContract, Scenario: b})
 	}
+	return r
+}
+
+// pdUnjudged adds an operation of pdContract that the broken scenarios alone stimulate.
+func pdUnjudged(r projectstate.CheckResult, broken ...string) projectstate.CheckResult {
+	r.Unjudged = append(r.Unjudged, projectstate.DiscriminateUnjudged{Contract: pdContract, Operation: "Unjudged", Broken: broken})
 	return r
 }
 
@@ -185,7 +271,23 @@ func TestAdmitPlanDefects(t *testing.T) {
 		{name: "unnamed survivor refused", reports: pdReport("a"),
 			run: pdRun(pdScenario("a", "pass"), pdScenario("b", "pass"),
 				pdCmd("test-discriminate", "fail", "a", "b")),
-			want: "scenario:" + pdContract + ":b", today: "same (refused)"},
+			want: "survivor " + pdContract + ".Opb (stimulated by scenario:" + pdContract + ":b)", today: "same (refused)"},
+		{name: "survivor op is accounted for by one named scenario of those stimulating it", reports: pdReport("a"),
+			run: pdRun(pdScenario("a", "pass"), pdScenario("b", "pass"),
+				pdCmd("test-discriminate", "fail", "a,b")),
+			want: "", today: "REFUSED today (no survivor recorded: the per-op line was not parsed)"},
+		{name: "named survivor scenario passed is excused", reports: pdReport("b"),
+			run: pdRun(pdScenario("a", "pass"), pdScenario("b", "pass"),
+				pdCmd("test-discriminate", "fail", "a,b")),
+			want: "", today: "REFUSED today (no survivor recorded: the per-op line was not parsed)"},
+		{name: "unjudged op of named broken scenarios admitted", reports: pdReport("a"),
+			run: pdRun(pdScenario("a", "fail"), pdScenario("b", "pass"),
+				pdUnjudged(pdDisc("fail", nil, []string{"a"}), "a")),
+			want: "", today: "same"},
+		{name: "unjudged op with no broken scenario recorded refused", reports: pdReport("a"),
+			run: pdRun(pdScenario("a", "fail"), pdScenario("b", "pass"),
+				pdUnjudged(pdDisc("fail", nil, nil), "b")),
+			want: "red with unjudged " + pdContract + ".Unjudged (broken: scenario:" + pdContract + ":b)", today: "REFUSED today, but as red and not named"},
 		{name: "named passed non-survivor refused", reports: pdReport("a"),
 			run:  pdRun(pdScenario("a", "pass"), pdScenario("b", "pass"), pdCmd("test-discriminate", "pass")),
 			want: "named but passed", today: "same (refused)"},
@@ -215,7 +317,7 @@ func TestAdmitPlanDefects(t *testing.T) {
 		{name: "unnamed survivor refused before broken", reports: pdReport("a", "c"),
 			run: pdRun(pdScenario("a", "pass"), pdScenario("b", "pass"), pdScenario("c", "fail"),
 				pdDisc("fail", []string{"a", "b"}, []string{"c"})),
-			want: "red with survivor scenario:" + pdContract + ":b", today: "same (refused)"},
+			want: "red with survivor " + pdContract + ".Opb", today: "same (refused)"},
 		{name: "named broken but discriminate timeout refused", reports: pdReport("a"),
 			run: pdRun(pdScenario("a", "fail"), pdScenario("b", "pass"),
 				pdDisc("timeout", nil, []string{"a"})),

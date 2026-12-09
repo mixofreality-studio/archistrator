@@ -31,10 +31,15 @@
 #                      packages at once fail with SQLITE_BUSY (see `test` in
 #                      Makefile). -timeout $(GO_TEST_TIMEOUT) (Makefile): one
 #                      scenario package outlasts go test's 10m default
-#   test-discriminate — the null-subject run (TP-DISCRIMINATE): re-run every Go scenario once
-#                      per stimulus operation with that operation nulled; a scenario that still
-#                      passes would pass without the behavior it claims to test, and is printed
-#                      as `TP-DISCRIMINATE <component> <scenario> <op>` (exit 1). Run it on a
+#   test-discriminate — the null-subject run (TP-DISCRIMINATE): re-run every scenario once
+#                      per stimulus operation with that operation nulled. The unit is the
+#                      operation: one no scenario stimulating it kills would pass without the
+#                      behavior the plan claims to test, and is printed as `TP-DISCRIMINATE
+#                      <component> <op>: no scenario kills it (stimulated by …)` (exit 1); one
+#                      whose every scenario fails against its real subject (`TP-BROKEN
+#                      <component> <scenario>`, exit 1) is `TP-DISCRIMINATE <component> <op>:
+#                      unjudged — …`; a killed one is `TP-KILLED <component> <op>: killed by …`.
+#                      The check runner records the survivors and unjudged ops. Run it on a
 #                      tree gen-tests-check has just passed. Machine-client scenarios null the
 #                      Manager operation a call reaches in the app the test launches; web scenarios
 #                      run through the scenario host (`go tool webscenarios`) with the Manager
