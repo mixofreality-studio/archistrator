@@ -136,6 +136,7 @@ func (s *Session) reportPlanBlocker(in reportPlanBlockerInput) (string, error) {
 	if !slices.Contains(own, in.Contract) {
 		return "", fmt.Errorf("contract %q is not one of this activity's contracts: %s", in.Contract, strings.Join(own, ", "))
 	}
+	s.keepFill(in.Contract, in.Plan)
 	named, err := s.admitPlanBlockerOn(raw, in)
 	if err != nil {
 		return "", err

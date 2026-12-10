@@ -2190,7 +2190,7 @@ func (a *localExecAccess) dispatch(run *localRun, plan localDispatchPlan, episod
 	// needs no claude, no prompt surface and no MCP config.
 	var gate *localGate
 	var why string
-	gate, workspaces, why, err = a.prepareGateAndWorkspaces(plan.taskSpec, parentDir, workDir, branch, beforeSHA, rig)
+	gate, workspaces, why, err = a.prepareGateAndWorkspaces(plan.taskSpec, parentDir, workDir, gitDir, branch, beforeSHA, rig)
 	if err != nil || why != "" {
 		return why, err
 	}
@@ -2544,7 +2544,8 @@ func splitRegenerateDir(dir string) (repo, rel string) {
 }
 
 // excludeCheckOutput keeps the check output out of every commit (ruling R28): it
-// appends /test-results/, /check-results/ and the scenario host's Temporal database dir to
+// appends /test-results/, /check-results/, the scenario host's Temporal database dir and the
+// stp's fill dir (/.aiarch/fill/, seeded from the fill store, seedFills) to
 // the repository's info/exclude, each once, so an agent's `git add -A` cannot stage them. A linked worktree shares its
 // repository's exclude file, so this is the same file the cloud runner's clone uses.
 func excludeCheckOutput(workDir string) error {
@@ -2564,7 +2565,7 @@ func excludeCheckOutput(workDir string) error {
 	if err != nil && !errors.Is(err, os.ErrNotExist) {
 		return err
 	}
-	add := excludeLinesMissing(string(existing), "/"+testResultsDir+"/", "/"+checkResultsDir+"/", scenarioTemporalDir)
+	add := excludeLinesMissing(string(existing), "/"+testResultsDir+"/", "/"+checkResultsDir+"/", scenarioTemporalDir, "/"+seededFillDir+"/")
 	if add == "" {
 		return nil
 	}
@@ -6416,7 +6417,12 @@ func workspaceGlobProblem(glob string, grants map[string]bool) string {
 // adds their worktrees (addWorkspaceWorktrees); refused is why the job cannot start (a scope naming
 // a repo the project does not declare, a repo without a usable checkout). The caller removes the
 // returned worktrees on every completion path.
-func (a *localExecAccess) prepareGateAndWorkspaces(s dispatchedTaskSpec, parentDir, workDir, branch, beforeSHA string, rig map[string]string) (gate *localGate, ws []workspaceWorktree, refused string, err error) {
+//
+// An agent's gated run also gets the fill the last attempt on its branch offered (RUN-050 F6): the
+// agent's state session keeps it in the branch's store (fillStorePath, stamped on the rig), and the
+// worktree starts with it. It is seeded after prepareGate, so the fill dir is already kept out of
+// every commit (excludeCheckOutput).
+func (a *localExecAccess) prepareGateAndWorkspaces(s dispatchedTaskSpec, parentDir, workDir, gitDir, branch, beforeSHA string, rig map[string]string) (gate *localGate, ws []workspaceWorktree, refused string, err error) {
 	gate, refused, err = a.prepareGate(s, parentDir, workDir, branch, beforeSHA, rig)
 	if err != nil || refused != "" || gate == nil {
 		return gate, nil, refused, err
@@ -6428,6 +6434,14 @@ func (a *localExecAccess) prepareGateAndWorkspaces(s dispatchedTaskSpec, parentD
 	if err := stampEditScopeRange(gate, rig); err != nil {
 		a.removeWorkspaceWorktrees(ws)
 		return gate, nil, "", fwra.Wrap(fwra.Infrastructure, err, "localexec: stamp the edit scope range")
+	}
+	if !gate.isJob() {
+		store := fillStorePath(gitDir, branch)
+		rig[rigFillStoreKey] = store
+		if err := seedFills(store, workDir); err != nil {
+			a.removeWorkspaceWorktrees(ws)
+			return gate, nil, "", fwra.Wrap(fwra.Infrastructure, err, "localexec: seed the last attempt's plan fills")
+		}
 	}
 	return gate, ws, refused, nil
 }
@@ -8101,6 +8115,62 @@ const (
 	rigRefusalsKey   = "AIARCH_REFUSALS_FILE"
 	refusalsFileName = "write-refusals.jsonl"
 )
+
+// rigFillStoreKey is the dispatch's env name for the branch's fill store (fillStorePath); seededFillDir
+// the worktree dir the stp writes its fills in (aiarch-state-mcp's fillpath.go), which seedFills fills
+// from the store.
+const (
+	rigFillStoreKey = "AIARCH_FILL_STORE"
+	seededFillDir   = ".aiarch/fill"
+	// maxSeededFill bounds one seeded fill: a plan form runs to hundreds of KB, never this.
+	maxSeededFill = 16 << 20
+)
+
+// fillStorePath is the fill store of branch (RUN-050 F6): under the shared repo's git dir, so it
+// outlives every worktree of the branch and is never part of a commit, one per activity branch. The
+// state session keeps the latest fill each plan verb was offered there, one file per plan key, and
+// drops it once the plan records; the next dispatch on the branch seeds its worktree from it.
+func fillStorePath(gitDir, branch string) string {
+	return filepath.Join(gitDir, "aiarch-fill", url.PathEscape(branch))
+}
+
+// seedFills copies every fill the store keeps into the worktree's fill dir, leaving a file the
+// branch already holds there alone. Only plain *.json files are seeded: the store sits in the git dir,
+// which the agent's sandbox may write, so a link planted there is never followed.
+func seedFills(store, workDir string) error {
+	entries, err := os.ReadDir(store)
+	if errors.Is(err, os.ErrNotExist) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	dst := filepath.Join(workDir, seededFillDir)
+	for _, e := range entries {
+		name := e.Name()
+		if !e.Type().IsRegular() || strings.HasPrefix(name, ".") || filepath.Ext(name) != ".json" {
+			continue
+		}
+		info, err := e.Info()
+		if err != nil || info.Size() > maxSeededFill {
+			continue
+		}
+		b, err := readFileInDir(store, name)
+		if err != nil {
+			return err
+		}
+		if err := os.MkdirAll(dst, 0o750); err != nil {
+			return err
+		}
+		if _, err := os.Lstat(filepath.Join(dst, name)); err == nil {
+			continue
+		}
+		if err := os.WriteFile(filepath.Join(dst, name), b, 0o600); err != nil {
+			return err
+		}
+	}
+	return nil
+}
 
 // maxRefusalLine bounds one sidecar line: a refusal of every rule of a large state is still one line.
 const maxRefusalLine = 16 << 20

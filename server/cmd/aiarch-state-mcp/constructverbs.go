@@ -856,12 +856,9 @@ func (s *Session) recordPhaseArtifactJSON(mapKey string, payload json.RawMessage
 	if err != nil {
 		return err
 	}
-	if key, fill, ok, err := planPayload(mapKey, payload); err != nil {
+	planKey, isPlan, err := s.gatePlanPayload(mapKey, payload)
+	if err != nil {
 		return err
-	} else if ok {
-		if err := s.planGateRefusal(key, fill); err != nil {
-			return err
-		}
 	}
 	// The plan gate above is the plan's whole gate (the acceptance plan's includes the whole-document
 	// gate and the vacuous refusal), so its write is held to no other.
@@ -876,7 +873,7 @@ func (s *Session) recordPhaseArtifactJSON(mapKey string, payload json.RawMessage
 	if pl.TestPlan != nil || pl.AcceptancePlan != nil {
 		gate = planOwnGate
 	}
-	return s.applyGatedMutation("phase artifact", func(p *projectstate.Project) error {
+	if err := s.applyGatedMutation("phase artifact", func(p *projectstate.Project) error {
 		key := strings.TrimSpace(mapKey)
 		if pl.AcceptancePlan != nil {
 			// The one acceptance plan belongs to no component: whatever key the agent sent, it is
@@ -886,17 +883,35 @@ func (s *Session) recordPhaseArtifactJSON(mapKey string, payload json.RawMessage
 		projectstate.ApplyPhaseArtifactPayload(p, key, pl)
 		if pl.TestPlan != nil || pl.AcceptancePlan != nil {
 			// The plan is recorded, so no blocker report of it needs the plan it offered any longer.
-			planKey := key
+			offeredKey := key
 			if pl.AcceptancePlan != nil {
-				planKey = testplan.AcceptanceKey
+				offeredKey = testplan.AcceptanceKey
 			}
-			projectstate.ClearOfferedPlans(p, s.ActivityID, planKey)
+			projectstate.ClearOfferedPlans(p, s.ActivityID, offeredKey)
 		}
 		if pl.UIDesign != nil {
 			return projectstate.RecordBrowserContract(p, s.ComponentID)
 		}
 		return nil
-	}, gate, nil, phaseArtifactKinds(pl)...)
+	}, gate, nil, phaseArtifactKinds(pl)...); err != nil {
+		return err
+	}
+	if isPlan {
+		// The plan is recorded: no retry needs the fill kept for it.
+		s.dropFill(planKey)
+	}
+	return nil
+}
+
+// gatePlanPayload holds the plan a payload records, if any, to its gate (planGateRefusal), keeping its
+// fill for a retry first (keepFill): the key it is filed under and whether it is a plan.
+func (s *Session) gatePlanPayload(mapKey string, payload json.RawMessage) (string, bool, error) {
+	key, fill, ok, err := planPayload(mapKey, payload)
+	if err != nil || !ok {
+		return "", false, err
+	}
+	s.keepFill(key, fill)
+	return key, true, s.planGateRefusal(key, fill)
 }
 
 // planPayload is the plan a payload records, if any: the key it is filed under (mapKey for a test

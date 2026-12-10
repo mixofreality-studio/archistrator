@@ -85,7 +85,7 @@ func registerCheckTestPlan(srv *mcp.Server, s *Session) {
 }
 
 // checkTestPlan runs the plan gate over the checkout's document with the fill in it and reports what
-// it finds. It writes nothing.
+// it finds. It writes nothing to the document; the fill is kept for a retry (keepFill).
 func (s *Session) checkTestPlan(in checkTestPlanInput) (string, error) {
 	key := strings.TrimSpace(in.Contract)
 	if key == "" {
@@ -102,6 +102,7 @@ func (s *Session) checkTestPlan(in checkTestPlanInput) (string, error) {
 	if err != nil {
 		return "", err
 	}
+	s.keepFill(key, fill)
 	var v planVerdict
 	if in.Partial {
 		v, err = partialPlanGate(raw, key, fill)

@@ -85,6 +85,12 @@ const (
 	// reads it after the run: the refusal is otherwise visible only in the agent's own words. The
 	// cloud arm stamps none, and a session without one refuses exactly the same.
 	envRefusalsFile = "AIARCH_REFUSALS_FILE"
+	// envFillStore names the directory this session keeps the latest fill each plan verb was offered
+	// in, one file per plan key, dropped once the plan records (fillstore.go). The local venue stamps it,
+	// one per activity branch outside the worktree and outside git, and seeds the next attempt's
+	// .aiarch/fill/ from it (RUN-050 F6). The cloud arm stamps none, and a session without one keeps
+	// nothing.
+	envFillStore = "AIARCH_FILL_STORE"
 	// envEditScopeRange is the range the job's edit-scope gate will judge, JSON
 	// {"base":"<40-hex>","main":"<40-hex or empty>","workspaces":[{"id","dir","base","main"}]}
 	// (workspaces omitted when none): the gate's --base/--main/--workspace values the local
@@ -143,6 +149,10 @@ type Session struct {
 
 	// RefusalsFile is the sidecar the venue reads refusals from (AIARCH_REFUSALS_FILE), "" for none.
 	RefusalsFile string
+
+	// FillStore is the directory the venue seeds the next attempt's .aiarch/fill/ from
+	// (AIARCH_FILL_STORE, fillstore.go), "" for none.
+	FillStore string
 
 	// EditScopeRange is AIARCH_EDIT_SCOPE_RANGE verbatim ("" when the session is ungated).
 	EditScopeRange string
@@ -221,6 +231,7 @@ func newSessionFromEnv(getenv func(string) string, wd string) (*Session, error) 
 		Command:        strings.TrimSpace(getenv(envCommand)),
 		OperatorNote:   getenv(envOperatorNote),
 		RefusalsFile:   strings.TrimSpace(getenv(envRefusalsFile)),
+		FillStore:      strings.TrimSpace(getenv(envFillStore)),
 		EditScopeRange: strings.TrimSpace(getenv(envEditScopeRange)),
 		git:            runGit,
 	}
