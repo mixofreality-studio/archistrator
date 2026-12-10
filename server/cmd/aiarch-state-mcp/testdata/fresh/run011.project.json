@@ -9800,7 +9800,7 @@
    },
    "todoKeepingManager": {
     "contract": "todoKeepingManager",
-    "formDigest": "8e1670931596636e3d98d0f97a1ff4fe7a3b4c3e7c25e03d867c18b64d732204",
+    "formDigest": "73ff059aa07339e5b6b18c1ec54dd2453530cc0f5431d52707a71188434538bd",
     "principals": {
      "team-assistant": {
       "subject": "team-assistant-1",
@@ -13900,7 +13900,7 @@
    },
    "todoListAccess": {
     "contract": "todoListAccess",
-    "formDigest": "77b61d5a87c14afc7cf9a227097f88571983cc0ac039320cfa492b0a39ed4bf9",
+    "formDigest": "ea04606fadc84080bf5bf96e0d63ecbf063eda177fe0b7b1da262caea134949b",
     "principals": {},
     "subjects": {},
     "holes": {
