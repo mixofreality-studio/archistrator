@@ -40,7 +40,7 @@ const reportPlanBlockerTool = "reportPlanBlocker"
 
 // reportPlanBlockerDescription is the verb's description.
 const reportPlanBlockerDescription = "Report that THIS task's test plan is blocked only by design findings it cannot fix: a contract, a dynamic view, a use case or the platform must change first. " +
-	"Pass the best plan you have (it must have no finding of its own: check it with checkTestPlan first), each blocking finding as <code>@<locus> exactly as the run names it " +
+	"Pass the best plan you have by fillPath, the " + fillDir + "/<contract key>.json file you checked (inline plan is still taken, never both; it must have no finding of its own: check it with checkTestPlan first), each blocking finding as <code>@<locus> exactly as the run names it " +
 	"(e.g. OBS-E/no-reader@contract messageBus op Publish), and why the plan cannot be written honestly until they clear. " +
 	"The server re-runs the gates and admits the report only if every named finding exists and no finding is the plan's own; the system then routes each finding to its owner and re-dispatches this task once it is fixed. " +
 	"Call publishDraft after it, and finish without recording a plan."
@@ -50,6 +50,8 @@ const reportPlanBlockerDescription = "Report that THIS task's test plan is block
 type reportPlanBlockerInput struct {
 	Contract string          `json:"contract"`
 	Plan     json.RawMessage `json:"plan"`
+	// FillPath is the plan by path (fillpath.go), exclusive with Plan.
+	FillPath string `json:"fillPath"`
 	// FindingRefs name findings as "<code>@<locus>": Code already carries the family
 	// ("OBS-E/no-reader"), and the locus is the finding's location section (preflight F-14).
 	FindingRefs []string `json:"findingRefs"`
@@ -66,11 +68,12 @@ func registerReportPlanBlocker(srv *mcp.Server, s *Session) {
 			"type": "object",
 			"properties": map[string]any{
 				"contract":    map[string]any{"type": "string", "description": "the contract key whose test plan is blocked (one of this activity's contracts)"},
-				"plan":        map[string]any{"type": "object", "description": "the best fill of the plan form you can write, the same payload recordPhaseArtifact's testPlan field takes; it must have no finding of its own"},
+				"plan":        map[string]any{"type": "object", "description": "the best fill of the plan form you can write inline, the same payload recordPhaseArtifact's testPlan field takes; it must have no finding of its own; exclusive with fillPath"},
+				"fillPath":    map[string]any{"type": "string", "description": "the plan by path, as checkTestPlan takes it: " + fillPathDoc},
 				"findingRefs": map[string]any{"type": "array", "items": map[string]any{"type": "string"}, "description": "each blocking finding as <code>@<locus>, exactly as the gate names it"},
 				"rationale":   map[string]any{"type": "string", "description": "why the plan cannot be written honestly until the named findings are cleared"},
 			},
-			"required":             []string{"contract", "plan", "findingRefs", "rationale"},
+			"required":             []string{"contract", "findingRefs", "rationale"},
 			"additionalProperties": false,
 		},
 	}
@@ -107,9 +110,14 @@ func (s *Session) reportPlanBlocker(in reportPlanBlockerInput) (string, error) {
 	if len(in.FindingRefs) == 0 {
 		return "", fmt.Errorf("reportPlanBlocker needs the findings that block the plan, each as <code>@<locus>")
 	}
-	if p := bytes.TrimSpace(in.Plan); len(p) == 0 || p[0] != '{' {
+	plan, err := s.fillArg("reportPlanBlocker", in.Plan, in.FillPath)
+	if err != nil {
+		return "", err
+	}
+	if p := bytes.TrimSpace(plan); len(p) == 0 || p[0] != '{' {
 		return "", fmt.Errorf("reportPlanBlocker needs the plan you would record, as a JSON object")
 	}
+	in.Plan = plan
 	proj, raw, err := s.readProject()
 	if err != nil {
 		return "", err

@@ -240,6 +240,24 @@ func TestReportPlanBlocker_AdmittedWhenAllUpstream(t *testing.T) {
 	}
 }
 
+// The report takes its plan by fillPath as checkTestPlan does (the stp never resends a fill inline), and
+// files the file's plan; a plan given both inline and by path is refused.
+func TestReportPlanBlocker_TakesThePlanByFillPath(t *testing.T) {
+	r := blockedRig(t, "C-list-manager:stp:6")
+	rel := r.writeFill(t, ".aiarch/fill/"+reporterKey+".json", mustMarshal(t, r.ownPlan(t)))
+	in := reportPlanBlockerInput{Contract: reporterKey, FillPath: rel, FindingRefs: []string{busObsERef}, Rationale: "the bus's only reads block"}
+	if _, err := r.s.reportPlanBlocker(in); err != nil {
+		t.Fatalf("the report by fillPath was refused: %v", err)
+	}
+	if b := r.blockers(t); len(b) != 1 || b[0].Plan == nil || !jsonEqual(*b[0].Plan, mustMarshal(t, r.ownPlan(t))) {
+		t.Fatalf("the report does not carry the file's plan: %+v", b)
+	}
+	in.Plan = mustMarshal(t, r.ownPlan(t))
+	if _, err := r.s.reportPlanBlocker(in); err == nil {
+		t.Error("a plan given both inline and by fillPath was taken")
+	}
+}
+
 // Once the plan of a contract is recorded, the plans its earlier blocker reports offered are spent: the
 // record clears them, so a report's plan lives only while its plan is blocked.
 func TestRecordPhaseArtifact_ClearsTheOfferedPlansItSupersedes(t *testing.T) {
