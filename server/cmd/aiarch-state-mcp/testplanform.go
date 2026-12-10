@@ -26,6 +26,8 @@ const getTestPlanFormDescription = "Return the generated plan form of a contract
 	"and the context the values come from (the contract, the SRS, the glossary, the use cases). " +
 	"Fill every hole (holes keyed by hole id, principals keyed by the form's actors, formDigest copied from the form), check the fill with checkTestPlan, " +
 	"then record it with recordPhaseArtifact under the contract key. " +
+	"A hole that accepts fails lists the callee's declared error codes (codes): a fails answer names one of them exactly. " +
+	"A hole's ref targets are the first refTargetCount ids of its scenario's refTargetLists[<the hole's schema>], then its own refTargets. " +
 	"The form is pretty-printed JSON; a large one arrives as a saved file path: Read it in pages with offset/limit. " +
 	"A string too long for one line is folded into {\"foldedText\": [pieces]}: join the pieces with nothing between them to read it. " +
 	"Pass scenario to get one scenario's form alone (with the form's other fields), to re-read it cheaply."
