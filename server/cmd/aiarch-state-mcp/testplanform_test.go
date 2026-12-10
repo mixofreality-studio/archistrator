@@ -172,14 +172,7 @@ func TestGetTestPlanForm_EveryTodomvcFormReadsInPages(t *testing.T) {
 func TestGetTestPlanForm_OneScenario(t *testing.T) {
 	r := newPlanRig(t)
 	r.as(t)
-	whole, err := r.s.getTestPlanForm(getTestPlanFormInput{Contract: planKey})
-	if err != nil {
-		t.Fatal(err)
-	}
-	var full map[string]json.RawMessage
-	if err := json.Unmarshal([]byte(whole), &full); err != nil {
-		t.Fatal(err)
-	}
+	whole, full := formFields(t, r, "")
 	var scenarios []json.RawMessage
 	if err := json.Unmarshal(full["scenarios"], &scenarios); err != nil || len(scenarios) < 2 {
 		t.Fatalf("the form has %d scenarios (%v); the case needs two", len(scenarios), err)
@@ -190,15 +183,8 @@ func TestGetTestPlanForm_OneScenario(t *testing.T) {
 	if err := json.Unmarshal(scenarios[1], &second); err != nil || second.ID == "" {
 		t.Fatalf("the second scenario has no id: %v", err)
 	}
-	one, err := r.s.getTestPlanForm(getTestPlanFormInput{Contract: planKey, Scenario: second.ID})
-	if err != nil {
-		t.Fatal(err)
-	}
+	one, got := formFields(t, r, second.ID)
 	pageable(t, "scenario "+second.ID, one)
-	var got map[string]json.RawMessage
-	if err := json.Unmarshal([]byte(one), &got); err != nil {
-		t.Fatal(err)
-	}
 	for field, v := range full {
 		if field == "scenarios" {
 			continue
@@ -214,8 +200,23 @@ func TestGetTestPlanForm_OneScenario(t *testing.T) {
 	if len(one) >= len(whole) {
 		t.Errorf("one scenario (%d bytes) is not smaller than the whole form (%d bytes)", len(one), len(whole))
 	}
-	_, err = r.s.getTestPlanForm(getTestPlanFormInput{Contract: planKey, Scenario: "no-such-scenario"})
+	_, err := r.s.getTestPlanForm(getTestPlanFormInput{Contract: planKey, Scenario: "no-such-scenario"})
 	if err == nil || !strings.Contains(err.Error(), second.ID) {
 		t.Errorf("an unknown scenario must be refused naming the form's scenarios; got %v", err)
 	}
+}
+
+// formFields is planKey's form as the verb returns it (one scenario of it when scenario is set) and its
+// top-level fields.
+func formFields(t *testing.T, r planRig, scenario string) (string, map[string]json.RawMessage) {
+	t.Helper()
+	out, err := r.s.getTestPlanForm(getTestPlanFormInput{Contract: planKey, Scenario: scenario})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal([]byte(out), &fields); err != nil {
+		t.Fatal(err)
+	}
+	return out, fields
 }
