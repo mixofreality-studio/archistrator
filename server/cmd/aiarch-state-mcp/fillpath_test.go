@@ -139,6 +139,42 @@ func TestFillPath_RefusesAPathOutsideTheFillDirectory(t *testing.T) {
 	}
 }
 
+// A checkout reached through a link (macOS: /var is /private/var) reads a fill named by either
+// spelling of its absolute path, and still refuses one outside .aiarch/fill/.
+func TestFillPath_ReadsThroughASymlinkedCheckout(t *testing.T) {
+	real := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(real, fillDir), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(real, fillDir, "c.json"), []byte(`{"holes":{}}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(real, "outside.json"), []byte(`{}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	link := filepath.Join(t.TempDir(), "checkout")
+	if err := os.Symlink(real, link); err != nil {
+		t.Fatal(err)
+	}
+	resolved, err := filepath.EvalSymlinks(real)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, root := range []string{link, real} {
+		s := &Session{StateRoot: root}
+		for _, p := range []string{fillDir + "/c.json", filepath.Join(link, fillDir, "c.json"), filepath.Join(real, fillDir, "c.json"), filepath.Join(resolved, fillDir, "c.json")} {
+			if _, err := s.readFillPath(p); err != nil {
+				t.Errorf("root %s: fillPath %s refused: %v", root, p, err)
+			}
+		}
+		for _, p := range []string{filepath.Join(link, "outside.json"), filepath.Join(resolved, "outside.json")} {
+			if _, err := s.readFillPath(p); err == nil {
+				t.Errorf("root %s: fillPath %s outside %s/ was read", root, p, fillDir)
+			}
+		}
+	}
+}
+
 // The record gates the caller's bytes, not a re-encoding of them: a fill with a top-level key written
 // twice, which the check refuses, is refused by the record too, through the MCP server as the agent
 // calls both (reviewer C M-2).

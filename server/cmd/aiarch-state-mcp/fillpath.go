@@ -44,11 +44,10 @@ func (s *Session) readFillPath(p string) (json.RawMessage, error) {
 	if !filepath.IsAbs(full) {
 		full = filepath.Join(s.StateRoot, full)
 	}
-	dir := filepath.Join(s.StateRoot, fillDir)
-	if !under(dir, filepath.Clean(full)) {
-		return refuse("is not under " + fillDir + "/")
-	}
-	realDir, err := filepath.EvalSymlinks(dir)
+	// Both sides are compared resolved: the checkout itself may be reached through a link (macOS's
+	// /var is /private/var), so a lexical check would refuse the checkout's own absolute path, and a
+	// link inside it would escape one.
+	realDir, err := filepath.EvalSymlinks(filepath.Join(s.StateRoot, fillDir))
 	if err != nil {
 		return refuse("cannot be read: " + err.Error())
 	}
@@ -57,7 +56,7 @@ func (s *Session) readFillPath(p string) (json.RawMessage, error) {
 		return refuse("cannot be read: " + err.Error())
 	}
 	if !under(realDir, realFull) {
-		return refuse("links out of " + fillDir + "/")
+		return refuse("is not under " + fillDir + "/ (resolved: " + realFull + ")")
 	}
 	if info, err := os.Stat(realFull); err != nil || !info.Mode().IsRegular() {
 		return refuse("is not a file")
