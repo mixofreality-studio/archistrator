@@ -32,7 +32,7 @@ func (s *Session) recordRefusal(what string, errs []methodcheck.Finding, typed t
 	if s.RefusalsFile == "" {
 		return
 	}
-	line, err := json.Marshal(writeRefusal(what, errs, typed, ownContractKeys(proj, s.ComponentID)))
+	line, err := json.Marshal(writeRefusal(what, errs, typed, ownContractKeys(proj, s.ComponentID), projectstate.MachineClientMirrors(&proj)))
 	if err == nil {
 		err = appendLine(s.RefusalsFile, append(line, '\n'))
 	}
@@ -45,13 +45,14 @@ func (s *Session) recordRefusal(what string, errs []methodcheck.Finding, typed t
 // the artifact that owns it, or "" when the writing agent may cure it itself. A finding rendered from a
 // typed design finding takes its owner from that finding (refusalOwner), and its message names the
 // owner and the typed remedies (a contract's detailed design, cured by AddReadOp, ...); any other
-// finding is owned by its rule. own is the contract keys the writing component owns.
-func writeRefusal(what string, errs []methodcheck.Finding, typed typedIndex, own map[string]bool) agenticjob.WriteRefused {
+// finding is owned by its rule. own is the contract keys the writing component owns, and mirrors the
+// Manager each machine client's contract mirrors (projectstate.MachineClientMirrors).
+func writeRefusal(what string, errs []methodcheck.Finding, typed typedIndex, own map[string]bool, mirrors map[string]string) agenticjob.WriteRefused {
 	out := agenticjob.WriteRefused{Verb: what, Findings: make([]agenticjob.RefusedFinding, 0, len(errs))}
 	for i, f := range errs {
 		owner, msg := ruleOwner(string(f.RuleID)), f.Message
 		if t, ok := typed.at(i); ok {
-			owner, msg = refusalOwner(t.Owner(), own), msg+" ["+typedText(t)+"]"
+			owner, msg = refusalOwner(t.Owner(), own, mirrors), msg+" ["+typedText(t)+"]"
 		}
 		out.Findings = append(out.Findings, agenticjob.RefusedFinding{
 			RuleID: string(f.RuleID), Severity: refusalSeverity, Message: msg, OwnerSlot: owner,
@@ -67,7 +68,13 @@ func writeRefusal(what string, errs []methodcheck.Finding, typed typedIndex, own
 // retrying until noProgress (routing it to that contract's design review is Task 5.7's). The writer's
 // own contract, its plan and a platform gap name no owner: the agent may act on the first two, and a
 // platform gap is no artifact's.
-func refusalOwner(o testplan.Owner, own map[string]bool) string {
+//
+// A machine client's design is its Manager's (projectstate.MirroredOwner): a derived contract has no
+// design of its own to re-open. So the Manager's own write counts its derived clients' findings as its
+// own (cured in the Manager's contract, a retry's to clear), and a client's write names the Manager's
+// contract, never its own derived one.
+func refusalOwner(o testplan.Owner, own map[string]bool, mirrors map[string]string) string {
+	o = projectstate.MirroredOwner(mirrors, o)
 	if d, ok := o.(testplan.DetailedDesign); ok && !own[d.Component] {
 		return "serviceContracts." + d.Component
 	}

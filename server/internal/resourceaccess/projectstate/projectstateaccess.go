@@ -6556,7 +6556,7 @@ func ComponentContracts(p *Project, componentID string) []string {
 }
 
 // BlockerCandidates is every typed finding of a run as the admission of componentID's plan blocker
-// reads it.
+// reads it, owned as MirrorBlockerOwners says.
 func BlockerCandidates(p *Project, componentID string, fs []testplan.Finding) []BlockerCandidate {
 	scope := scopeOf(p, componentID, ComponentContracts(p, componentID))
 	out := make([]BlockerCandidate, 0, len(fs))
@@ -6571,6 +6571,20 @@ func BlockerCandidates(p *Project, componentID string, fs []testplan.Finding) []
 			InScope: scope.holds(f.At()),
 			Text:    f.Code + " at " + section + ": " + f.Message() + " (" + TypedFindingText(f) + ")",
 		})
+	}
+	return MirrorBlockerOwners(p, out)
+}
+
+// MirrorBlockerOwners is run with each candidate owned as MirroredOwner says: a machine client's design
+// finding is its Manager's, so a client stp's blocker re-opens the Manager's design review (a derived
+// contract has no review of its own), and the two halves of a finding the platform split between the
+// client and its Manager (one code@locus, two owners) are one owner's, so their reference names one
+// design to re-open. run is not modified.
+func MirrorBlockerOwners(p *Project, run []BlockerCandidate) []BlockerCandidate {
+	mirrors := MachineClientMirrors(p)
+	out := slices.Clone(run)
+	for i := range out {
+		out[i].Owner = MirroredOwner(mirrors, out[i].Owner)
 	}
 	return out
 }
@@ -15402,12 +15416,7 @@ func RecordMachineClientContracts(p *Project) error {
 }
 
 func recordMachineClient(p *Project, in scenario.Input, c *Component) error {
-	reached := scenario.ManagerOpsThrough(in, c.ID)
-	// A Client may call a Utility (a pub/sub subscription, say); that is no Manager operation to
-	// expose, so it is no part of the derived contract.
-	maps.DeleteFunc(reached, func(contract string, _ []scenario.ManagerOp) bool {
-		return strings.EqualFold(contractLayer(p, contract), "utility")
-	})
+	reached := machineClientReach(p, in, c)
 	if len(reached) == 0 {
 		return nil
 	}
@@ -15423,18 +15432,81 @@ func recordMachineClient(p *Project, in scenario.Input, c *Component) error {
 		return nil
 	}
 	maps.DeleteFunc(p.ServiceContracts, func(name string, other ServiceContract) bool { return other.Component == key && name != key })
-	for n, manager := range slices.Sorted(maps.Keys(reached)) {
+	filing := machineClientFiling(p, key, reached)
+	for _, filed := range slices.Sorted(maps.Keys(filing)) {
+		manager := filing[filed]
 		sc, err := machineClientContract(p, c, key, manager, reached[manager])
 		if err != nil {
 			return err
 		}
+		p.ServiceContracts[filed] = sc
+	}
+	return nil
+}
+
+// machineClientReach is what the views reach through the machine client c, by Manager contract key
+// (scenario.ManagerOpsThrough). A Client may call a Utility (a pub/sub subscription, say); that is no
+// Manager operation to expose, so it is no part of the derived contract.
+func machineClientReach(p *Project, in scenario.Input, c *Component) map[string][]scenario.ManagerOp {
+	reached := scenario.ManagerOpsThrough(in, c.ID)
+	maps.DeleteFunc(reached, func(contract string, _ []scenario.ManagerOp) bool {
+		return strings.EqualFold(contractLayer(p, contract), "utility")
+	})
+	return reached
+}
+
+// machineClientFiling is where the derivation files a machine client's view of each Manager it reaches,
+// filed key → the Manager's contract key: the first Manager (by key) under the client's own key, each
+// other under the key suffixed with the Manager's interface name less "Manager".
+func machineClientFiling(p *Project, key string, reached map[string][]scenario.ManagerOp) map[string]string {
+	out := map[string]string{}
+	for n, manager := range slices.Sorted(maps.Keys(reached)) {
 		filed := key
 		if n > 0 {
 			filed = key + strings.TrimSuffix(p.ServiceContracts[manager].Interface.Name, "Manager")
 		}
-		p.ServiceContracts[filed] = sc
+		out[filed] = manager
 	}
-	return nil
+	return out
+}
+
+// MachineClientMirrors is, for every contract a machine client files (RecordMachineClientContracts),
+// the Manager contract it mirrors. A machine client's contract is derived, never designed: no activity
+// drafts it and no review judges it, so a finding its detailed design owns is the mirrored Manager's
+// design to cure (MirroredOwner). Empty when the project has no System or its views do not load.
+func MachineClientMirrors(p *Project) map[string]string {
+	out := map[string]string{}
+	sys, ok := p.SystemDesign.Model.(*System)
+	if !ok || sys == nil {
+		return out
+	}
+	in, err := ScenarioInputOf(p)
+	if err != nil {
+		return out
+	}
+	for i := range sys.Components {
+		c := &sys.Components[i]
+		if c.Kind != CompClient || c.Surface == nil || !isMachineSurface(*c.Surface) {
+			continue
+		}
+		key, _ := ContractKeyFor(*c)
+		maps.Copy(out, machineClientFiling(p, key, machineClientReach(p, in, c)))
+	}
+	return out
+}
+
+// MirroredOwner is o with a machine client's detailed design replaced by the design of the Manager its
+// contract mirrors (MachineClientMirrors): the platform owns a finding at DetailedDesign{<Manager>}
+// when it redirected every remedy to the fronted Manager, and splits it into the Client's and the
+// Manager's otherwise; both halves are the Manager's design to cure, so both route there. Any other
+// owner is o.
+func MirroredOwner(mirrors map[string]string, o testplan.Owner) testplan.Owner {
+	if d, ok := o.(testplan.DetailedDesign); ok {
+		if manager, mirrored := mirrors[d.Component]; mirrored {
+			return testplan.DetailedDesign{Component: manager}
+		}
+	}
+	return o
 }
 
 // derivedContractMark is in the title of every contract derived from a Manager's.

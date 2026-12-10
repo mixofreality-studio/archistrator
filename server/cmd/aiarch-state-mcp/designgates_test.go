@@ -454,10 +454,10 @@ func TestRefusal_AnotherContractsDesignIsNotRetryable(t *testing.T) {
 func assertRefusalOwners(t *testing.T) {
 	t.Helper()
 	own := map[string]bool{"messageBus": true}
-	if o := refusalOwner(testplan.DetailedDesign{Component: "messageBus"}, own); o != "" {
+	if o := refusalOwner(testplan.DetailedDesign{Component: "messageBus"}, own, nil); o != "" {
 		t.Errorf("the writer's own contract names owner %q, want none", o)
 	}
-	if o := refusalOwner(testplan.Architecture{}, own); o != projectstate.KindSystem.WireName() {
+	if o := refusalOwner(testplan.Architecture{}, own, nil); o != projectstate.KindSystem.WireName() {
 		t.Errorf("an architecture finding names owner %q, want the System slot", o)
 	}
 }
