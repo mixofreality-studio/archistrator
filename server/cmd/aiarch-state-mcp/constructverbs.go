@@ -910,7 +910,9 @@ func (s *Session) gatePlanPayload(mapKey string, payload json.RawMessage) (strin
 	if err != nil || !ok {
 		return "", false, err
 	}
-	s.keepFill(key, fill)
+	if _, raw, err := s.readProject(); err == nil && planKeyRefusal(raw, key) == nil {
+		s.keepFill(key, fill) // only under a key the plan gate takes
+	}
 	return key, true, s.planGateRefusal(key, fill)
 }
 

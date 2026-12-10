@@ -22,6 +22,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"slices"
@@ -40,10 +41,12 @@ const reportPlanBlockerTool = "reportPlanBlocker"
 
 // reportPlanBlockerDescription is the verb's description.
 const reportPlanBlockerDescription = "Report that THIS task's test plan is blocked only by design findings it cannot fix: a contract, a dynamic view, a use case or the platform must change first. " +
-	"Pass the best plan you have by fillPath, the " + fillDir + "/<contract key>.json file you checked (inline plan is still taken, never both; it must have no finding of its own: check it with checkTestPlan first), each blocking finding as <code>@<locus> exactly as the run names it " +
+	"Pass the best plan you have by fillPath, the " + fillDir + "/<contract key>.json file you checked (inline plan is still taken, never both; check it with checkTestPlan first: it must have no finding of its own but a DISC/separate or DISC/kill it claims, below), each blocking finding as <code>@<locus> exactly as the run names it " +
 	"(e.g. OBS-E/no-reader@contract messageBus op Publish), and why the plan cannot be written honestly until they clear. " +
-	"The server re-runs the gates and admits the report only if every named finding exists and no finding is the plan's own; the system then routes each finding to its owner and re-dispatches this task once it is fixed. " +
-	"A DISC/separate or DISC/kill of your own plan that you believe no honest fill can meet may be named too (as <code>@hole <id>): the platform either hands back a counter-example fill (adopt it if honest, else call again with the same finding and a dispute saying where it contradicts the path's labels or the contract), names the design findings to report instead, or admits it as a platform defect. Never contort a fill to dodge one. " +
+	"The server re-runs the gates and admits the report only if every named finding exists and no unclaimed finding is the plan's own; the system then routes each finding to its owner and re-dispatches this task once it is fixed. " +
+	"A DISC/separate or DISC/kill of your own plan that you believe no honest fill can meet may be claimed by naming it as <code>@hole <id> (checkTestPlan's \"[DISC] (hole add-a-todo-P2/s1/expect) DISC/separate: ...\" is DISC/separate@hole add-a-todo-P2/s1/expect). " +
+	"The platform then hands back a counter-example fill (adopt it if honest, else call again with the same finding and a dispute saying where it contradicts the path's labels or the contract), " +
+	"or names design findings (call again naming the claim beside them: they are routed to their owners), or admits it as a platform defect. Never contort a fill to dodge one. " +
 	"Call publishDraft after it, and finish without recording a plan."
 
 // reportPlanBlockerInput is the stp's report. The attempt and the routes are not inputs: the verb
@@ -71,11 +74,11 @@ func registerReportPlanBlocker(srv *mcp.Server, s *Session) {
 			"type": "object",
 			"properties": map[string]any{
 				"contract":    map[string]any{"type": "string", "description": "the contract key whose test plan is blocked (one of this activity's contracts)"},
-				"plan":        map[string]any{"type": "object", "description": "the best fill of the plan form you can write inline, the same payload recordPhaseArtifact's testPlan field takes; it must have no finding of its own; exclusive with fillPath"},
+				"plan":        map[string]any{"type": "object", "description": "the best fill of the plan form you can write inline, the same payload recordPhaseArtifact's testPlan field takes; it must have no finding of its own but a DISC/separate or DISC/kill the report claims; exclusive with fillPath"},
 				"fillPath":    map[string]any{"type": "string", "description": "the plan by path, as checkTestPlan takes it: " + fillPathDoc},
 				"findingRefs": map[string]any{"type": "array", "items": map[string]any{"type": "string"}, "description": "each blocking finding as <code>@<locus>, exactly as the gate names it"},
 				"rationale":   map[string]any{"type": "string", "description": "why the plan cannot be written honestly until the named findings are cleared"},
-				"dispute":     map[string]any{"type": "string", "description": "only after a no-honest-fill claim came back refused with a counter-example: where that counter-example contradicts its path's labels or the contract (cite the label or the contract text)"},
+				"dispute":     map[string]any{"type": "string", "description": "only after a no-honest-fill claim came back refused with a counter-example in this session: where that counter-example contradicts its path's labels or the contract (cite the label or the contract text), at most 4 KB"},
 			},
 			"required":             []string{"contract", "findingRefs", "rationale"},
 			"additionalProperties": false,
@@ -108,11 +111,8 @@ func (s *Session) reportPlanBlocker(in reportPlanBlockerInput) (string, error) {
 		return "", fmt.Errorf("reportPlanBlocker needs the ambient activity, task and attempt; this job has none")
 	}
 	in.Contract, in.Rationale, in.Dispute = strings.TrimSpace(in.Contract), strings.TrimSpace(in.Rationale), strings.TrimSpace(in.Dispute)
-	if in.Rationale == "" {
-		return "", fmt.Errorf("reportPlanBlocker needs a rationale: why the plan cannot be written honestly until the named findings clear")
-	}
-	if len(in.FindingRefs) == 0 {
-		return "", fmt.Errorf("reportPlanBlocker needs the findings that block the plan, each as <code>@<locus>")
+	if err := s.refuseReportInput(in); err != nil {
+		return "", err
 	}
 	plan, err := s.fillArg("reportPlanBlocker", in.Plan, in.FillPath)
 	if err != nil {
@@ -139,7 +139,7 @@ func (s *Session) reportPlanBlocker(in reportPlanBlockerInput) (string, error) {
 	s.keepFill(in.Contract, in.Plan)
 	named, err := s.admitPlanBlockerOn(raw, in)
 	if err != nil {
-		return "", err
+		return "", s.noteClaimRefusal(err)
 	}
 	// The offered plan is filed with the report: it was never recorded (it is blocked), so the delivery
 	// Manager's re-admission over main overlaid with the branch's own work would otherwise lack it, and
@@ -158,6 +158,61 @@ func (s *Session) reportPlanBlocker(in reportPlanBlockerInput) (string, error) {
 	}
 	return fmt.Sprintf("The report naming %d finding(s) was admitted and recorded. Call publishDraft, then finish without recording a plan: "+
 		"the system routes each finding to its owner and re-dispatches this task once it is fixed.", len(named)), nil
+}
+
+// maxDisputeBytes bounds a dispute: it cites a label or a sentence of the contract, never a fill.
+const maxDisputeBytes = 4096
+
+// maxClaimRefusals is how many times one session is handed a claim's counter-example: after that the
+// refusal only says to adopt it or dispute it.
+const maxClaimRefusals = 3
+
+// refuseReportInput refuses a report that names no finding or gives no rationale, and a dispute that
+// rebuts no counter-example this session was handed (noteClaimRefusal) or runs past maxDisputeBytes.
+func (s *Session) refuseReportInput(in reportPlanBlockerInput) error {
+	if in.Rationale == "" {
+		return fmt.Errorf("reportPlanBlocker needs a rationale: why the plan cannot be written honestly until the named findings clear")
+	}
+	if len(in.FindingRefs) == 0 {
+		return fmt.Errorf("reportPlanBlocker needs the findings that block the plan, each as <code>@<locus>")
+	}
+	if in.Dispute == "" {
+		return nil
+	}
+	if len(in.Dispute) > maxDisputeBytes {
+		return fmt.Errorf("the dispute runs to %d bytes; cite the label or the contract text it rests on in at most %d", len(in.Dispute), maxDisputeBytes)
+	}
+	claims := 0
+	for _, ref := range in.FindingRefs {
+		if _, _, ok := projectstate.ClaimOf(ref); !ok {
+			continue
+		}
+		claims++
+		if s.claimRefusals[strings.TrimSpace(ref)] == 0 {
+			return fmt.Errorf("dispute only after a counter-example: %s has not been refused with one in this session; report it without a dispute first", strings.TrimSpace(ref))
+		}
+	}
+	if claims == 0 {
+		return fmt.Errorf("dispute only after a counter-example: a dispute rebuts the counter-example a DISC/separate or DISC/kill claim came back with, and the report names no such claim")
+	}
+	return nil
+}
+
+// noteClaimRefusal counts a claim refused with a counter-example, so a later dispute of it is taken
+// (refuseReportInput), and past maxClaimRefusals of one claim it says only to adopt or dispute.
+func (s *Session) noteClaimRefusal(err error) error {
+	var refusal *projectstate.HonestFillRefusal
+	if !errors.As(err, &refusal) || len(refusal.Verdict.DesignFindings) > 0 {
+		return err
+	}
+	if s.claimRefusals == nil {
+		s.claimRefusals = map[string]int{}
+	}
+	s.claimRefusals[refusal.Ref]++
+	if s.claimRefusals[refusal.Ref] > maxClaimRefusals {
+		return fmt.Errorf("the claim on %s is refused again, as before: adopt the counter-example or dispute it (the same reference with a dispute)", refusal.Ref)
+	}
+	return err
 }
 
 // disputeOf is the report's dispute, filed with it so the Manager re-admits a disputed claim with it;

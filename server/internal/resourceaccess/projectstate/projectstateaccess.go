@@ -6844,16 +6844,22 @@ func WithPlan(raw []byte, key string, fill json.RawMessage) ([]byte, error) {
 //
 // A reference naming a DISC/separate or DISC/kill at a hole of the plan is a claim that no honest fill
 // meets it (RUN-050 F3), judged by the platform (claim.Judge, testplan.ClaimNoHonestFill) over the
-// document's plan of contract: refused, the report is refused with a HonestFillRefusal; admitted (or a
-// refused counter-example disputed, claim.Dispute), the claimed finding is routed as a platform stop,
-// and it alone of the plan's own findings no longer refuses the report.
+// document's plan of contract: refused with a counter-example, the report is refused with a
+// HonestFillRefusal; admitted (or a refused counter-example disputed, claim.Dispute), the claimed finding
+// is routed as a platform stop. When the design gates answer the claim with findings of the contract, the
+// report that names those findings beside the claim is admitted: they and the claim are routed by their
+// owners (routeDesignClaims), whether or not this run raises them. Only the claimed findings of the plan's
+// own no longer refuse the report.
 func AdmitPlanBlocker(raw []byte, o validate.Options, today time.Time, componentID, contract string, refs []string, claim PlanBlockerClaim) ([]PlanBlockerFinding, error) {
-	claimed, err := judgeClaims(raw, contract, refs, claim)
+	claimed, design, err := judgeClaims(raw, contract, refs, claim)
 	if err != nil {
 		return nil, err
 	}
 	cands, own, err := blockerRun(raw, o, today, componentID, contract)
 	if err != nil {
+		return nil, err
+	}
+	if err := routeDesignClaims(raw, componentID, contract, own, refs, design, claimed); err != nil {
 		return nil, err
 	}
 	var rest []string
@@ -6902,14 +6908,18 @@ type PlanBlockerClaim struct {
 type HonestFillRefusal struct {
 	Ref     string
 	Verdict testplan.HonestFillVerdict
+	// Missing is, when the design gates answered the claim, the design findings' references the report
+	// did not name beside it.
+	Missing []string
 }
 
 func (e *HonestFillRefusal) Error() string {
 	var b strings.Builder
 	fmt.Fprintf(&b, "the claim that no honest fill meets %s is %s. Nothing was filed.", e.Ref, e.Verdict.Reason)
 	if len(e.Verdict.DesignFindings) > 0 {
-		b.WriteString(" Report these design findings instead (reportPlanBlocker, each as named): ")
-		b.WriteString(strings.Join(findingRefs(e.Verdict.DesignFindings), "; "))
+		b.WriteString(" Call reportPlanBlocker again naming " + e.Ref + " together with these design findings, each exactly as written: ")
+		b.WriteString(strings.Join(e.Missing, "; "))
+		b.WriteString(". The claim and they are then routed to the findings' owners (the design is re-opened); the claimed finding no longer refuses the report.")
 		return b.String()
 	}
 	ce, err := json.Marshal(e.Verdict.CounterExample)
@@ -6955,29 +6965,32 @@ func ClaimOf(ref string) (code string, hole testplan.HoleID, ok bool) {
 }
 
 // judgeClaims judges every claim refs make over raw's plan of contract, each once: the admitted ones
-// (and the disputed counter-examples) by reference, routed as the platform's; or the first refusal.
-func judgeClaims(raw []byte, contract string, refs []string, claim PlanBlockerClaim) (map[string]PlanBlockerFinding, error) {
+// (and the disputed counter-examples) by reference, routed as the platform's; the ones the design gates
+// answer, by reference, with that verdict (routeDesignClaims routes them); or the first refusal.
+func judgeClaims(raw []byte, contract string, refs []string, claim PlanBlockerClaim) (map[string]PlanBlockerFinding, map[string]testplan.HonestFillVerdict, error) {
 	judge := claim.Judge
 	if judge == nil {
 		judge = testplan.ClaimNoHonestFill
 	}
 	out := map[string]PlanBlockerFinding{}
+	design := map[string]testplan.HonestFillVerdict{}
 	var p methodcheck.Project
 	decoded := false
 	for _, r := range refs {
 		ref := strings.TrimSpace(r)
 		code, hole, ok := ClaimOf(ref)
-		if _, seen := out[ref]; !ok || seen {
+		_, seen := out[ref]
+		if _, judged := design[ref]; !ok || seen || judged {
 			continue
 		}
 		if !decoded {
 			var has bool
 			var err error
 			if p, has, err = methodcheck.DecodeProject(raw); err != nil {
-				return nil, fmt.Errorf("the document does not decode for the claim on %s: %w", ref, err)
+				return nil, nil, fmt.Errorf("the document does not decode for the claim on %s: %w", ref, err)
 			}
 			if !has {
-				return nil, fmt.Errorf("no project document to judge the claim on %s over", ref)
+				return nil, nil, fmt.Errorf("no project document to judge the claim on %s over", ref)
 			}
 			decoded = true
 		}
@@ -6987,19 +7000,21 @@ func judgeClaims(raw []byte, contract string, refs []string, claim PlanBlockerCl
 		}
 		v, err := judge(p, contract, plan, code, hole)
 		if err != nil {
-			return nil, fmt.Errorf("the claim on %s: %w", ref, err)
+			return nil, nil, fmt.Errorf("the claim on %s: %w", ref, err)
 		}
 		dispute := strings.TrimSpace(claim.Dispute)
 		switch {
 		case v.Admitted:
 			out[ref] = PlanBlockerFinding{Ref: ref, Message: v.Finding.Code + " at " + ref + ": " + v.Finding.Message() + " (" + TypedFindingText(v.Finding) + ")",
 				Route: RouteByOwner(contract, v.Finding.Owner())}
-		case len(v.DesignFindings) > 0 || dispute == "":
-			return nil, &HonestFillRefusal{Ref: ref, Verdict: v}
+		case len(v.DesignFindings) > 0:
+			design[ref] = v
+		case dispute == "":
+			return nil, nil, &HonestFillRefusal{Ref: ref, Verdict: v}
 		default:
 			ce, err := json.Marshal(v.CounterExample)
 			if err != nil {
-				return nil, fmt.Errorf("the claim on %s: render the counter-example: %w", ref, err)
+				return nil, nil, fmt.Errorf("the claim on %s: render the counter-example: %w", ref, err)
 			}
 			owner := testplan.Platform{Capability: "an honest fill of " + code + " at " + string(hole) + " (disputed counter-example)"}
 			out[ref] = PlanBlockerFinding{Ref: ref, Route: RouteByOwner(contract, owner), Message: fmt.Sprintf(
@@ -7007,6 +7022,79 @@ func judgeClaims(raw []byte, contract string, refs []string, claim PlanBlockerCl
 				testplan.CodeDiscNoHonestFill, ref, v.Reason, ce, dispute, FindingOwnerText(owner))}
 		}
 	}
+	return out, design, nil
+}
+
+// routeDesignClaims routes each claim the design gates answered (design, by the claim's reference) by
+// those design findings' owners, into claimed. Every design finding the verdict names must be named by
+// the report beside the claim, else the claim is refused naming the missing references. Each is routed
+// by its owner as the run's own candidates are (BlockerCandidates: mirrored; routeSelf), but taken from
+// the verdict rather than the run, since the gates may raise it at another scope; the platform named
+// them, so they are Errors in the plan's scope. The claim takes its first design finding's route.
+func routeDesignClaims(raw []byte, componentID, contract string, own, refs []string, design map[string]testplan.HonestFillVerdict, claimed map[string]PlanBlockerFinding) error {
+	if len(design) == 0 {
+		return nil
+	}
+	p, ok, err := DecodeProjectJSON(raw, "")
+	if err != nil {
+		return fmt.Errorf("the document does not decode for the design findings of a claim: %w", err)
+	}
+	if !ok {
+		return fmt.Errorf("no project document to route the design findings of a claim over")
+	}
+	named := map[string]bool{}
+	for _, r := range refs {
+		named[strings.TrimSpace(r)] = true
+	}
+	for _, r := range refs {
+		ref := strings.TrimSpace(r)
+		v, isDesign := design[ref]
+		if _, done := claimed[ref]; !isDesign || done {
+			continue
+		}
+		routed, err := routeDesignFindings(&p, componentID, contract, own, ref, v, named)
+		if err != nil {
+			return err
+		}
+		maps.Copy(claimed, routed)
+	}
+	return nil
+}
+
+// routeDesignFindings is routeDesignClaims for the one claim ref the verdict v answered with design
+// findings: the claim and every design finding, routed, by reference.
+func routeDesignFindings(p *Project, componentID, contract string, own []string, ref string, v testplan.HonestFillVerdict, named map[string]bool) (map[string]PlanBlockerFinding, error) {
+	drefs := findingRefs(v.DesignFindings)
+	var missing []string
+	for _, d := range drefs {
+		if !named[d] && !slices.Contains(missing, d) {
+			missing = append(missing, d)
+		}
+	}
+	if len(missing) > 0 {
+		return nil, &HonestFillRefusal{Ref: ref, Verdict: v, Missing: missing}
+	}
+	cands := BlockerCandidates(p, componentID, v.DesignFindings)
+	byRef := map[string][]BlockerCandidate{}
+	for i := range cands {
+		cands[i].IsError, cands[i].InScope = true, true
+		byRef[cands[i].Ref] = append(byRef[cands[i].Ref], cands[i])
+	}
+	out := map[string]PlanBlockerFinding{}
+	var first OwnerRoute
+	for _, d := range drefs {
+		f, err := oneCandidate(byRef[d], d, cands)
+		if err != nil {
+			return nil, err
+		}
+		route := RouteByOwner(routeSelf(f.Owner, own, contract), f.Owner)
+		if first == nil {
+			first = route
+		}
+		out[d] = PlanBlockerFinding{Ref: d, Message: f.Text, Route: route}
+	}
+	out[ref] = PlanBlockerFinding{Ref: ref, Route: first, Message: ref + ": the plan claims no honest fill meets it, and the design gates answer that " +
+		contract + " admits no legal plan until " + strings.Join(slices.Compact(slices.Clone(drefs)), "; ") + " clear; routed with them, by their owners"}
 	return out, nil
 }
 

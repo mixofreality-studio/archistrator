@@ -183,6 +183,9 @@ type Session struct {
 	// honestFill judges reportPlanBlocker's no-honest-fill claims (injected in tests); nil is the
 	// platform's own, testplan.ClaimNoHonestFill.
 	honestFill projectstate.HonestFillJudge
+	// claimRefusals counts, per claimed reference, the counter-example refusals reportPlanBlocker
+	// handed this session: a dispute is taken only for one of them (planblocker.go).
+	claimRefusals map[string]int
 }
 
 // newSessionFromEnv resolves the ambient session context from process env. artifact

@@ -17,7 +17,6 @@ import (
 
 	"github.com/mixofreality-studio/archistrator-platform/framework-go/methodcheck"
 	"github.com/mixofreality-studio/archistrator-platform/framework-go/testplan"
-	"github.com/mixofreality-studio/archistrator-platform/framework-go/validate"
 
 	"github.com/mixofreality-studio/archistrator/server/internal/resourceaccess/projectstate"
 )
@@ -127,44 +126,6 @@ func TestReportPlanBlocker_ClaimRefusedWithACounterExample(t *testing.T) {
 	}
 }
 
-// A claim the design gates answer is refused with the design findings, as the references to report
-// instead, and nothing is filed.
-func TestReportPlanBlocker_ClaimRefusedWithDesignFindings(t *testing.T) {
-	r := blockedRigAs(t, "C-list-ruling-engine:stp:2", planKey)
-	plan, ref, _ := separated(t, r)
-	_, raw, err := r.s.readProject()
-	if err != nil {
-		t.Fatal(err)
-	}
-	res, err := validate.Run(raw, validateOptions())
-	if err != nil {
-		t.Fatal(err)
-	}
-	var design []testplan.Finding
-	for _, f := range res.Plan {
-		if f.Code == "OBS-E/no-reader" {
-			design = append(design, f)
-		}
-	}
-	if len(design) == 0 {
-		t.Fatal("the blocked rig raises no OBS-E: the case proves nothing")
-	}
-	r.s.honestFill = func(methodcheck.Project, string, json.RawMessage, string, testplan.HoleID) (testplan.HonestFillVerdict, error) {
-		return testplan.HonestFillVerdict{DesignFindings: design, Reason: "refused: the design gates name findings"}, nil
-	}
-	_, err = r.claim(t, plan, "", ref)
-	if err == nil || !strings.Contains(err.Error(), busObsERef) || !strings.Contains(err.Error(), "report") {
-		t.Fatalf("the refusal must name the design findings to report instead, got %v", err)
-	}
-	// A dispute does not turn a design refusal into a platform stop: those findings are the blockers.
-	if _, err := r.claim(t, plan, "the witness is wrong", ref); err == nil {
-		t.Error("a disputed design refusal was admitted")
-	}
-	if b, d := r.blockers(t), r.defects(t); len(b) != 0 || len(d) != 0 {
-		t.Errorf("a refused claim filed %d blocker(s) and %d defect(s)", len(b), len(d))
-	}
-}
-
 // An admitted claim is the Platform's DISC/no-honest-fill: routed as a platform stop and filed as a
 // platform defect on the first report. The plan's claimed finding no longer refuses the report.
 func TestReportPlanBlocker_ClaimAdmittedStopsOnThePlatform(t *testing.T) {
@@ -201,7 +162,7 @@ func TestReportPlanBlocker_ClaimDoesNotCoverOtherPlanFindings(t *testing.T) {
 			break
 		}
 	}
-	_, err := r.claim(t, plan, "the witness answers the pair alike", ref)
+	_, err := r.claim(t, plan, "", ref)
 	if err == nil || !strings.Contains(err.Error(), "finding(s) of its own") {
 		t.Fatalf("a plan with another finding of its own must be refused, got %v", err)
 	}
