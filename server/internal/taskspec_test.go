@@ -481,6 +481,41 @@ func TestTaskSpecForEveryActivityTask(t *testing.T) {
 	}
 }
 
+// The test-plan tasks fill their form by path (final-review A2): the agent writes the fill to
+// .aiarch/fill/<planKey>.json, edits it, and Reads a form saved to a file in pages, with no Bash. So
+// the --tools allowlist every test-plan task's claude runs with (the spec's tools.builtin, from the
+// step manifest) grants Read, Write and Edit, on every command that fills a plan form.
+func TestTaskSpec_TestPlanTasksReadWriteAndEditTheFill(t *testing.T) {
+	p := ownProject(t)
+	seen := map[string]bool{}
+	for _, a := range allActivities(t, p) {
+		l, ok := methodassets.LifecycleFor(projectstate.LifecycleKeyFor(a.typ, a.variant))
+		if !ok {
+			t.Fatalf("%s: no lifecycle", a.id)
+		}
+		for _, task := range l.Tasks {
+			s, err := deriveSpecErr(p, a.id, task.ID)
+			if err != nil {
+				t.Fatalf("%s/%s: %v", a.id, task.ID, err)
+			}
+			switch cmd := s.Identity.Command; cmd {
+			case "service-test-plan", "frontend-test-plan", "acceptance-test-plan":
+				seen[cmd] = true
+				for _, tool := range []string{"Read", "Write", "Edit"} {
+					if !slices.Contains(s.Tools.Builtin, tool) {
+						t.Errorf("%s/%s (%s): the builtin allowlist %v lacks %s", a.id, task.ID, cmd, s.Tools.Builtin, tool)
+					}
+				}
+			}
+		}
+	}
+	for _, cmd := range []string{"service-test-plan", "frontend-test-plan", "acceptance-test-plan"} {
+		if !seen[cmd] {
+			t.Errorf("no task of the own project runs %s: the case proves nothing for it", cmd)
+		}
+	}
+}
+
 // FPC plan 2 (GC-1): an agent writes no test code, so no integration task's edit scope admits a
 // path the real testgen produces (the generated Go scenarios, the Playwright output), and no
 // construction scope does either. The platform's pre-step regenerates them; gen-tests-check holds

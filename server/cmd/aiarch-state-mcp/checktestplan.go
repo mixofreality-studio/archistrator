@@ -27,10 +27,12 @@ import (
 )
 
 // checkTestPlanInput is the dry run's input: the contract whose form the fill answers, the fill
-// exactly as recordPhaseArtifact's testPlan field takes it, and whether holes may still be missing.
+// exactly as recordPhaseArtifact's testPlan field takes it (inline, or the file at fillPath, exactly
+// one: fillpath.go), and whether holes may still be missing.
 type checkTestPlanInput struct {
 	Contract string          `json:"contract"`
 	Fill     json.RawMessage `json:"fill"`
+	FillPath string          `json:"fillPath"`
 	Partial  bool            `json:"partial"`
 }
 
@@ -39,8 +41,9 @@ const checkTestPlanTool = "checkTestPlan"
 
 // checkTestPlanDescription is the verb's description.
 const checkTestPlanDescription = "Check a fill of a contract's plan form (getTestPlanForm) without writing it. Returns every finding at once, grouped by hole. " +
+	"Pass the fill by fillPath: write it once to " + fillDir + "/<contract key>.json, Edit it between checks, and name that path (an inline fill is still taken, never both). " +
 	"With partial: true the holes you have not filled yet are counted in one line, so you can fill the form scenario by scenario. " +
-	"Call it until it reports nothing without partial, then record the fill once with recordPhaseArtifact (testPlan, under the contract key)."
+	"Call it until it reports nothing without partial, then record the fill once with recordPhaseArtifact (mapKey the contract key, or acceptance, and the same fillPath)."
 
 // registerCheckTestPlan registers the verb. The fill reaches the gate as the exact bytes the caller
 // sent (the low-level AddTool leaves the arguments alone), as the record verb's plan does.
@@ -52,10 +55,11 @@ func registerCheckTestPlan(srv *mcp.Server, s *Session) {
 			"type": "object",
 			"properties": map[string]any{
 				"contract": map[string]any{"type": "string", "description": "the serviceContracts key whose plan form the fill answers (exactly the mapKey recordPhaseArtifact takes), or " + testplan.AcceptanceKey + " for the acceptance plan"},
-				"fill":     map[string]any{"type": "object", "description": "the fill, the same payload recordPhaseArtifact's testPlan field takes: " + testPlanShape},
+				"fill":     map[string]any{"type": "object", "description": "the fill inline, the same payload recordPhaseArtifact's testPlan field takes: " + testPlanShape + "; exclusive with fillPath"},
+				"fillPath": map[string]any{"type": "string", "description": fillPathDoc},
 				"partial":  map[string]any{"type": "boolean", "description": "true while you fill the form part by part: the missing holes are one summary line"},
 			},
-			"required":             []string{"contract", "fill"},
+			"required":             []string{"contract"},
 			"additionalProperties": false,
 		},
 		Annotations: &mcp.ToolAnnotations{ReadOnlyHint: true},
@@ -94,11 +98,15 @@ func (s *Session) checkTestPlan(in checkTestPlanInput) (string, error) {
 	if err := planKeyRefusal(raw, key); err != nil {
 		return "", err
 	}
+	fill, err := s.fillArg("checkTestPlan", in.Fill, in.FillPath)
+	if err != nil {
+		return "", err
+	}
 	var v planVerdict
 	if in.Partial {
-		v, err = partialPlanGate(raw, key, in.Fill)
+		v, err = partialPlanGate(raw, key, fill)
 	} else {
-		v, err = gateFor(raw, key, in.Fill)
+		v, err = gateFor(raw, key, fill)
 	}
 	if err != nil {
 		return "", err

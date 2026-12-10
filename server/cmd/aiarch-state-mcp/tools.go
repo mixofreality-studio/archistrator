@@ -362,19 +362,7 @@ func composedVerbs(s *Session) []composedVerb {
 				return s.withAdmissionNotes("The service contract passed the server codec, the Method CI rules and Tier 1 admission and was written. Call publishDraft to commit it."), nil
 			})
 		}},
-		{name: "recordPhaseArtifact", modes: construct, register: func(srv *mcp.Server) {
-			mcp.AddTool(srv, &mcp.Tool{
-				Name: "recordPhaseArtifact",
-				Description: "Record a non-contract phase artifact (SRS, UI design, integration note, provisioning spec, deploy note, doc outline/note, test plan) into the project state under the given mapKey (the component/surface/resource/doc name). " +
-					"A test plan (testPlan) is the complete fill of the contract's plan form (getTestPlanForm), recorded under the contract key exactly; it is held to the gate checkTestPlan runs, so check it first. " +
-					"Set EXACTLY ONE field of the payload. Validated through the server codec + the Method CI rules before it is accepted; on failure it writes nothing and returns the errors. Finish with publishDraft.",
-			}, textHandler(func(_ context.Context, in recordPhaseArtifactInput) (string, error) {
-				if err := s.recordPhaseArtifact(in.MapKey, in.Payload); err != nil {
-					return "", err
-				}
-				return s.withAdmissionNotes("The phase artifact passed validation and was written. Call publishDraft to commit it."), nil
-			}))
-		}},
+		{name: "recordPhaseArtifact", modes: construct, register: func(srv *mcp.Server) { registerRecordPhaseArtifact(srv, s) }},
 		{name: getTestPlanFormTool, modes: construct, register: func(srv *mcp.Server) {
 			mcp.AddTool(srv, &mcp.Tool{
 				Name:        getTestPlanFormTool,

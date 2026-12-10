@@ -24,6 +24,7 @@ package main
 // target slot, exactly as the design job's ambient kind fixes its slot.
 
 import (
+	"bytes"
 	"encoding/json"
 	"fmt"
 	"go/token"
@@ -45,12 +46,20 @@ import (
 )
 
 // recordPhaseArtifactInput carries a phase-artifact payload (a PhaseArtifactPayload
-// tagged union — exactly one field set) plus the mapKey it is stored under (the
-// component/surface/resource/doc name).
+// tagged union — exactly one field set), exactly as the caller sent it, plus the mapKey it is
+// stored under (the component/surface/resource/doc name); or, for a test plan, the path of its
+// fill (fillpath.go) in place of the payload.
 type recordPhaseArtifactInput struct {
-	MapKey  string         `json:"mapKey" jsonschema:"the map key this artifact is stored under (the component/surface/resource/doc name; a testPlan is filed under its serviceContracts key, exactly)"`
-	Payload map[string]any `json:"payload" jsonschema:"a PhaseArtifactPayload with EXACTLY ONE phase-artifact field set (e.g. SRS, UIDesign, IntegrationNote, ProvisioningSpec, DeployNote, DocOutline, DocNote). A text record's markdown goes in content: SRS and IntegrationNote {component, content}, UXRequirements and UIDesign {surface, content}, ProvisioningSpec and DeployNote {resource, content}, DocOutline and DocNote {doc, content}; a testPlan (or the acceptancePlan) is the fill of the plan form getTestPlanForm returns, {contract, formDigest, principals, subjects, holes:{<hole id>:{kind, model}}}, checked first with checkTestPlan. A key the record does not declare is refused, never dropped"`
+	MapKey   string          `json:"mapKey"`
+	Payload  json.RawMessage `json:"payload"`
+	FillPath string          `json:"fillPath"`
 }
+
+// recordPhaseArtifactMapKeyDoc and recordPhaseArtifactPayloadDoc are the verb's argument descriptions.
+const (
+	recordPhaseArtifactMapKeyDoc  = "the map key this artifact is stored under (the component/surface/resource/doc name; a testPlan is filed under its serviceContracts key, exactly, and the acceptance plan under acceptance)"
+	recordPhaseArtifactPayloadDoc = "a PhaseArtifactPayload with EXACTLY ONE phase-artifact field set (e.g. SRS, UIDesign, IntegrationNote, ProvisioningSpec, DeployNote, DocOutline, DocNote). A text record's markdown goes in content: SRS and IntegrationNote {component, content}, UXRequirements and UIDesign {surface, content}, ProvisioningSpec and DeployNote {resource, content}, DocOutline and DocNote {doc, content}; a testPlan (or the acceptancePlan) is the fill of the plan form getTestPlanForm returns, {contract, formDigest, principals, subjects, holes:{<hole id>:{kind, model}}}, checked first with checkTestPlan, and is better sent by fillPath. A key the record does not declare is refused, never dropped"
+)
 
 // recordTestingStateInput carries a testing-state payload (a PhaseArtifactPayload with
 // exactly one project-level testing field set). mapKey is unused for testing-state
@@ -828,8 +837,24 @@ func contractComponent(p projectstate.Project, componentID string) (projectstate
 // own record. The acceptance plan keeps the whole-document gate its task's rule:atp check agrees with
 // (ISS-028-2).
 func (s *Session) recordPhaseArtifact(mapKey string, payload map[string]any) error {
+	b, err := json.Marshal(payload)
+	if err != nil {
+		return fmt.Errorf("encode the payload: %w", err)
+	}
+	return s.recordPhaseArtifactJSON(mapKey, b, "")
+}
+
+// recordPhaseArtifactJSON is recordPhaseArtifact over the payload exactly as the caller sent it, or
+// over a test plan's fill read from fillPath (fillpath.go). The plan gate judges the caller's own
+// bytes, as checkTestPlan's does, never a re-encoding of them: a re-encoding drops a key written twice
+// and rounds a long number, so the dry run and the record could disagree (reviewer C M-2).
+func (s *Session) recordPhaseArtifactJSON(mapKey string, payload json.RawMessage, fillPath string) error {
 	if s.ActivityID == "" {
 		return fmt.Errorf("recordPhaseArtifact needs the ambient activity (AIARCH_ACTIVITY_ID); this construct job has none")
+	}
+	payload, err := s.phasePayloadArg(mapKey, payload, fillPath)
+	if err != nil {
+		return err
 	}
 	if key, fill, ok, err := planPayload(mapKey, payload); err != nil {
 		return err
@@ -840,7 +865,7 @@ func (s *Session) recordPhaseArtifact(mapKey string, payload map[string]any) err
 	}
 	// The plan gate above is the plan's whole gate (the acceptance plan's includes the whole-document
 	// gate and the vacuous refusal), so its write is held to no other.
-	pl, err := decodePhaseArtifactPayload(payload)
+	pl, err := decodePhaseArtifactPayloadJSON(payload)
 	if err != nil {
 		return err
 	}
@@ -870,13 +895,17 @@ func (s *Session) recordPhaseArtifact(mapKey string, payload map[string]any) err
 // plan, acceptance for the acceptance plan) and the fill exactly as the agent sent it. The payload's
 // field names match case-insensitively, as its decode does. A payload of more than one field is
 // refused before any is picked: one payload records one artifact.
-func planPayload(mapKey string, payload map[string]any) (key string, fill json.RawMessage, ok bool, err error) {
-	if len(payload) > 1 {
-		names := slices.Sorted(maps.Keys(payload))
+func planPayload(mapKey string, payload json.RawMessage) (key string, fill json.RawMessage, ok bool, err error) {
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(payload, &fields); err != nil {
+		return "", nil, false, fmt.Errorf("the payload must be a JSON object: %w", err)
+	}
+	if len(fields) > 1 {
+		names := slices.Sorted(maps.Keys(fields))
 		return "", nil, false, fmt.Errorf("the payload sets %d fields (%s): set exactly one payload field per record, and record each artifact separately",
 			len(names), strings.Join(names, ", "))
 	}
-	for k, v := range payload {
+	for k, v := range fields {
 		switch {
 		case strings.EqualFold(k, "testPlan"):
 			key = strings.TrimSpace(mapKey)
@@ -885,12 +914,35 @@ func planPayload(mapKey string, payload map[string]any) (key string, fill json.R
 		default:
 			continue
 		}
-		if fill, err = json.Marshal(v); err != nil {
-			return "", nil, false, fmt.Errorf("re-encode the plan: %w", err)
-		}
-		return key, fill, true, nil
+		return key, v, true, nil
 	}
 	return "", nil, false, nil
+}
+
+// phasePayloadArg is the payload recordPhaseArtifact records: the one sent, or a test plan's fill read
+// from fillPath, filed as the acceptance plan under acceptance and as mapKey's testPlan otherwise.
+// Exactly one of payload and fillPath is taken.
+func (s *Session) phasePayloadArg(mapKey string, payload json.RawMessage, fillPath string) (json.RawMessage, error) {
+	payload = bytes.TrimSpace(payload)
+	sent := len(payload) > 0 && !bytes.Equal(payload, []byte("null"))
+	if strings.TrimSpace(fillPath) == "" {
+		if !sent {
+			return nil, fmt.Errorf("recordPhaseArtifact needs a payload, or for a test plan its fillPath (a file under %s/)", fillDir)
+		}
+		return payload, nil
+	}
+	if sent {
+		return nil, fmt.Errorf("recordPhaseArtifact takes a payload or a fillPath, not both: a fillPath is a test plan's whole fill")
+	}
+	fill, err := s.readFillPath(fillPath)
+	if err != nil {
+		return nil, err
+	}
+	field := "testPlan"
+	if strings.TrimSpace(mapKey) == testplan.AcceptanceKey {
+		field = "acceptancePlan"
+	}
+	return json.RawMessage(`{"` + field + `":` + string(fill) + `}`), nil
 }
 
 // planGateRefusal holds a plan's fill to its gate (gateFor, recordtestplan.go: the one checkTestPlan
@@ -1108,11 +1160,18 @@ func decodePhaseArtifactPayload(payload map[string]any) (projectstate.PhaseArtif
 	if err != nil {
 		return projectstate.PhaseArtifactPayload{}, err
 	}
+	return decodePhaseArtifactPayloadJSON(b)
+}
+
+// decodePhaseArtifactPayloadJSON is decodePhaseArtifactPayload over the payload's bytes.
+func decodePhaseArtifactPayloadJSON(b json.RawMessage) (projectstate.PhaseArtifactPayload, error) {
 	// Strict, as recordServiceContract is: RUN-011 and RUN-012 committed integration notes with
 	// empty content because the agent's text was under summary or markdown and was dropped. The
 	// payload's untagged field names still match case-insensitively (srs, testPlan).
 	var pl projectstate.PhaseArtifactPayload
 	if err := decodeDraftStrict(b, &pl); err != nil {
+		var payload map[string]json.RawMessage
+		_ = json.Unmarshal(b, &payload)
 		hint := ""
 		for k := range payload {
 			switch {

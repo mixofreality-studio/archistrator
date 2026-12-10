@@ -46,6 +46,10 @@ server/cmd/server/webappdist/
 # check logs and results.json from the agent's own pre-flight runs, never committed.
 /.aiarch/tmp/
 
+# A test engineer's plan fill by path (server/cmd/aiarch-state-mcp/fillpath.go): written once to
+# .aiarch/fill/<planKey>.json, edited, and recorded through recordPhaseArtifact, never committed.
+/.aiarch/fill/
+
 # The check runner's frontend-integration copy of the Playwright results
 # (server/cmd/aiarch-state-mcp/checks.go): the gate artifact uploads it, nothing commits it.
 /test-results/
