@@ -49079,7 +49079,7 @@
     "testPlan": {
       "activityExecutionAccess": {
         "contract": "activityExecutionAccess",
-        "formDigest": "d9c656106166df2d9fe971f7716881cf6c3bc9ce22bf76a41baefb2ad53ef1ae",
+        "formDigest": "cc4dce5174a17df80e56bd77217007525f42431a2342d4b43444a35b5c9f94e9",
         "principals": {},
         "subjects": {},
         "holes": {
@@ -49094,8 +49094,8 @@
             "model": {
               "value": {
                 "activityId": "D-REQ",
-                "branch": "activity/D-REQ",
-                "taskId": "coreUseCasesDraft"
+                "taskId": "coreUseCasesDraft",
+                "branch": "activity/D-REQ"
               }
             }
           },
@@ -49140,24 +49140,19 @@
                 "model": {
                   "decisions": [
                     {
-                      "essenceRationale": "Amendment staged for review by the test plan.",
-                      "rejectionReason": "",
                       "useCase": {
+                        "id": "stp-added-use-case",
+                        "name": "STP Added Use Case",
+                        "actors": [
+                          {
+                            "id": "architect-user",
+                            "role": "Architect User"
+                          }
+                        ],
+                        "trigger": "clientAction",
+                        "classification": "nonCore",
+                        "variationOf": "view-the-project-state-log",
                         "activity": {
-                          "edges": [
-                            {
-                              "from": "start",
-                              "guard": "",
-                              "kind": "controlFlow",
-                              "to": "export-audit-trail"
-                            },
-                            {
-                              "from": "export-audit-trail",
-                              "guard": "",
-                              "kind": "controlFlow",
-                              "to": "end"
-                            }
-                          ],
                           "nodes": [
                             {
                               "id": "start",
@@ -49168,28 +49163,33 @@
                               "id": "export-audit-trail",
                               "kind": "action",
                               "label": "Download every state commit with its operation name as one archive",
-                              "linkedActorId": "architect-user",
-                              "roleName": "Architect User"
+                              "roleName": "Architect User",
+                              "linkedActorId": "architect-user"
                             },
                             {
                               "id": "end",
                               "kind": "end",
                               "label": ""
                             }
+                          ],
+                          "edges": [
+                            {
+                              "from": "start",
+                              "to": "export-audit-trail",
+                              "kind": "controlFlow",
+                              "guard": ""
+                            },
+                            {
+                              "from": "export-audit-trail",
+                              "to": "end",
+                              "kind": "controlFlow",
+                              "guard": ""
+                            }
                           ]
-                        },
-                        "actors": [
-                          {
-                            "id": "architect-user",
-                            "role": "Architect User"
-                          }
-                        ],
-                        "classification": "nonCore",
-                        "id": "stp-added-use-case",
-                        "name": "STP Added Use Case",
-                        "trigger": "clientAction",
-                        "variationOf": "view-the-project-state-log"
-                      }
+                        }
+                      },
+                      "essenceRationale": "Amendment staged for review by the test plan.",
+                      "rejectionReason": ""
                     }
                   ]
                 }
@@ -49269,12 +49269,12 @@
             "kind": "literal",
             "model": {
               "json": {
-                "actor": "operator",
-                "at": "",
-                "attemptId": "D-REQ:missionDraft:1",
                 "reviewerRole": "operator",
+                "actor": "operator",
+                "verdict": "abstain",
                 "summary": "Clarifying questions before a verdict.",
-                "verdict": "abstain"
+                "attemptId": "D-REQ:missionDraft:1",
+                "at": ""
               }
             }
           }
@@ -49282,7 +49282,7 @@
       },
       "agenticJobAccess": {
         "contract": "agenticJobAccess",
-        "formDigest": "b3fc5e1fee3a39cb9ba19dcfcada49f056911b599d737e18d7d7ca756160700b",
+        "formDigest": "eaa44651fb9f75ee43c6d0f8ce6eb099bfb54b61aaf9907937ab14a2ccea600c",
         "principals": {},
         "subjects": {},
         "holes": {}
@@ -49310,12 +49310,12 @@
             "kind": "returns",
             "model": {
               "value": {
-                "Delta": 0,
                 "Kind": 0,
+                "Delta": 0,
+                "ToBaseline": 0,
                 "Reason": {
                   "Code": 10
-                },
-                "ToBaseline": 0
+                }
               }
             }
           },
@@ -49323,10 +49323,10 @@
             "kind": "literal",
             "model": {
               "json": {
-                "InfrastructureKind": 1,
-                "LastDecisionAt": "2026-10-03T11:00:00Z",
                 "OperatedAppID": "6f1c2b9e-0a11-4c00-8000-0000000000a1",
-                "Replicas": 2
+                "InfrastructureKind": 1,
+                "Replicas": 2,
+                "LastDecisionAt": "2026-10-03T11:00:00Z"
               }
             }
           },
@@ -49340,19 +49340,19 @@
             "kind": "literal",
             "model": {
               "json": {
-                "BaselineReplicas": 1,
-                "IdleThreshold": 600000000000,
                 "Kind": 1,
-                "MaxBurstCap": 4,
-                "MaxReplicas": 5,
-                "MaxStepDelta": 2,
-                "MinReplicas": 1,
                 "Mode": 0,
-                "Pinned": false,
-                "SLATier": 1,
+                "MinReplicas": 1,
+                "MaxReplicas": 5,
+                "BaselineReplicas": 1,
+                "MaxStepDelta": 2,
+                "IdleThreshold": 600000000000,
+                "ScaleUpCPU": 0.8,
                 "ScaleDownCPU": 0.2,
                 "ScaleDownGrace": 300000000000,
-                "ScaleUpCPU": 0.8
+                "SLATier": 1,
+                "Pinned": false,
+                "MaxBurstCap": 4
               }
             }
           },
@@ -49360,15 +49360,15 @@
             "kind": "literal",
             "model": {
               "json": {
-                "CPUUtilization": 0.5,
-                "CurrentReplicas": 2,
-                "Health": 1,
-                "InflightRequests": 3,
-                "MemoryUtilization": 0.4,
-                "ObservedAt": "2026-10-03T12:00:00Z",
                 "OperatedAppID": "6f1c2b9e-0a11-4c00-8000-0000000000a1",
-                "P95LatencyMs": 85,
+                "ObservedAt": "2026-10-03T12:00:00Z",
                 "RequestsPerSecond": 12.5,
+                "P95LatencyMs": 85,
+                "InflightRequests": 3,
+                "CurrentReplicas": 2,
+                "CPUUtilization": 0.5,
+                "MemoryUtilization": 0.4,
+                "Health": 1,
                 "SLOStatus": 1,
                 "TimeSinceLastRequest": 1000000000
               }
@@ -49390,12 +49390,12 @@
             "kind": "returns",
             "model": {
               "value": {
-                "Delta": 2,
                 "Kind": 1,
+                "Delta": 2,
+                "ToBaseline": 0,
                 "Reason": {
                   "Code": 1
-                },
-                "ToBaseline": 0
+                }
               }
             }
           },
@@ -49403,10 +49403,10 @@
             "kind": "literal",
             "model": {
               "json": {
-                "InfrastructureKind": 1,
-                "LastDecisionAt": "2026-10-03T11:00:00Z",
                 "OperatedAppID": "6f1c2b9e-0a11-4c00-8000-0000000000a1",
-                "Replicas": 2
+                "InfrastructureKind": 1,
+                "Replicas": 2,
+                "LastDecisionAt": "2026-10-03T11:00:00Z"
               }
             }
           },
@@ -49420,19 +49420,19 @@
             "kind": "literal",
             "model": {
               "json": {
-                "BaselineReplicas": 1,
-                "IdleThreshold": 600000000000,
                 "Kind": 1,
-                "MaxBurstCap": 4,
-                "MaxReplicas": 5,
-                "MaxStepDelta": 2,
-                "MinReplicas": 1,
                 "Mode": 0,
-                "Pinned": false,
-                "SLATier": 1,
+                "MinReplicas": 1,
+                "MaxReplicas": 5,
+                "BaselineReplicas": 1,
+                "MaxStepDelta": 2,
+                "IdleThreshold": 600000000000,
+                "ScaleUpCPU": 0.8,
                 "ScaleDownCPU": 0.2,
                 "ScaleDownGrace": 300000000000,
-                "ScaleUpCPU": 0.8
+                "SLATier": 1,
+                "Pinned": false,
+                "MaxBurstCap": 4
               }
             }
           },
@@ -49440,15 +49440,15 @@
             "kind": "literal",
             "model": {
               "json": {
-                "CPUUtilization": 0.92,
-                "CurrentReplicas": 2,
-                "Health": 1,
-                "InflightRequests": 25,
-                "MemoryUtilization": 0.6,
-                "ObservedAt": "2026-10-03T12:00:00Z",
                 "OperatedAppID": "6f1c2b9e-0a11-4c00-8000-0000000000a1",
-                "P95LatencyMs": 310,
+                "ObservedAt": "2026-10-03T12:00:00Z",
                 "RequestsPerSecond": 40,
+                "P95LatencyMs": 310,
+                "InflightRequests": 25,
+                "CurrentReplicas": 2,
+                "CPUUtilization": 0.92,
+                "MemoryUtilization": 0.6,
+                "Health": 1,
                 "SLOStatus": 1,
                 "TimeSinceLastRequest": 0
               }
@@ -49470,12 +49470,12 @@
             "kind": "returns",
             "model": {
               "value": {
-                "Delta": 0,
                 "Kind": 0,
+                "Delta": 0,
+                "ToBaseline": 0,
                 "Reason": {
                   "Code": 9
-                },
-                "ToBaseline": 0
+                }
               }
             }
           },
@@ -49483,10 +49483,10 @@
             "kind": "literal",
             "model": {
               "json": {
-                "InfrastructureKind": 1,
-                "LastDecisionAt": "2026-10-03T11:00:00Z",
                 "OperatedAppID": "6f1c2b9e-0a11-4c00-8000-0000000000a1",
-                "Replicas": 5
+                "InfrastructureKind": 1,
+                "Replicas": 5,
+                "LastDecisionAt": "2026-10-03T11:00:00Z"
               }
             }
           },
@@ -49500,19 +49500,19 @@
             "kind": "literal",
             "model": {
               "json": {
-                "BaselineReplicas": 1,
-                "IdleThreshold": 600000000000,
                 "Kind": 1,
-                "MaxBurstCap": 4,
-                "MaxReplicas": 5,
-                "MaxStepDelta": 2,
-                "MinReplicas": 1,
                 "Mode": 0,
-                "Pinned": false,
-                "SLATier": 1,
+                "MinReplicas": 1,
+                "MaxReplicas": 5,
+                "BaselineReplicas": 1,
+                "MaxStepDelta": 2,
+                "IdleThreshold": 600000000000,
+                "ScaleUpCPU": 0.8,
                 "ScaleDownCPU": 0.2,
                 "ScaleDownGrace": 300000000000,
-                "ScaleUpCPU": 0.8
+                "SLATier": 1,
+                "Pinned": false,
+                "MaxBurstCap": 4
               }
             }
           },
@@ -49520,15 +49520,15 @@
             "kind": "literal",
             "model": {
               "json": {
-                "CPUUtilization": 0.95,
-                "CurrentReplicas": 5,
-                "Health": 2,
-                "InflightRequests": 60,
-                "MemoryUtilization": 0.7,
-                "ObservedAt": "2026-10-03T12:00:00Z",
                 "OperatedAppID": "6f1c2b9e-0a11-4c00-8000-0000000000a1",
-                "P95LatencyMs": 820,
+                "ObservedAt": "2026-10-03T12:00:00Z",
                 "RequestsPerSecond": 90,
+                "P95LatencyMs": 820,
+                "InflightRequests": 60,
+                "CurrentReplicas": 5,
+                "CPUUtilization": 0.95,
+                "MemoryUtilization": 0.7,
+                "Health": 2,
                 "SLOStatus": 1,
                 "TimeSinceLastRequest": 0
               }
@@ -49550,12 +49550,12 @@
             "kind": "returns",
             "model": {
               "value": {
-                "Delta": 0,
                 "Kind": 4,
+                "Delta": 0,
+                "ToBaseline": 2,
                 "Reason": {
                   "Code": 4
-                },
-                "ToBaseline": 2
+                }
               }
             }
           },
@@ -49563,10 +49563,10 @@
             "kind": "literal",
             "model": {
               "json": {
-                "InfrastructureKind": 1,
-                "LastDecisionAt": "2026-10-03T10:00:00Z",
                 "OperatedAppID": "6f1c2b9e-0a11-4c00-8000-0000000000a1",
-                "Replicas": 0
+                "InfrastructureKind": 1,
+                "Replicas": 0,
+                "LastDecisionAt": "2026-10-03T10:00:00Z"
               }
             }
           },
@@ -49580,19 +49580,19 @@
             "kind": "literal",
             "model": {
               "json": {
-                "BaselineReplicas": 1,
-                "IdleThreshold": 600000000000,
                 "Kind": 1,
-                "MaxBurstCap": 4,
-                "MaxReplicas": 5,
-                "MaxStepDelta": 2,
-                "MinReplicas": 0,
                 "Mode": 0,
-                "Pinned": false,
-                "SLATier": 1,
+                "MinReplicas": 0,
+                "MaxReplicas": 5,
+                "BaselineReplicas": 1,
+                "MaxStepDelta": 2,
+                "IdleThreshold": 600000000000,
+                "ScaleUpCPU": 0.8,
                 "ScaleDownCPU": 0.2,
                 "ScaleDownGrace": 300000000000,
-                "ScaleUpCPU": 0.8
+                "SLATier": 1,
+                "Pinned": false,
+                "MaxBurstCap": 4
               }
             }
           },
@@ -49600,15 +49600,15 @@
             "kind": "literal",
             "model": {
               "json": {
-                "CPUUtilization": 0,
-                "CurrentReplicas": 0,
-                "Health": 0,
-                "InflightRequests": 2,
-                "MemoryUtilization": 0,
-                "ObservedAt": "2026-10-03T12:00:00Z",
                 "OperatedAppID": "6f1c2b9e-0a11-4c00-8000-0000000000a1",
-                "P95LatencyMs": 0,
+                "ObservedAt": "2026-10-03T12:00:00Z",
                 "RequestsPerSecond": 3.5,
+                "P95LatencyMs": 0,
+                "InflightRequests": 2,
+                "CurrentReplicas": 0,
+                "CPUUtilization": 0,
+                "MemoryUtilization": 0,
+                "Health": 0,
                 "SLOStatus": 1,
                 "TimeSinceLastRequest": 0
               }
@@ -49638,14 +49638,14 @@
             "kind": "returns",
             "model": {
               "value": {
-                "ComputeCostApplied": {
-                  "currency": "USD",
-                  "minorUnits": 60000
+                "SignedNet": {
+                  "minorUnits": -45000,
+                  "currency": "USD"
                 },
                 "RoutingDirective": 2,
-                "SignedNet": {
-                  "currency": "USD",
-                  "minorUnits": -45000
+                "ComputeCostApplied": {
+                  "minorUnits": 60000,
+                  "currency": "USD"
                 }
               }
             }
@@ -49654,11 +49654,11 @@
             "kind": "literal",
             "model": {
               "json": {
-                "EventCount": 42,
                 "GrossInbound": {
-                  "currency": "USD",
-                  "minorUnits": 15000
-                }
+                  "minorUnits": 15000,
+                  "currency": "USD"
+                },
+                "EventCount": 42
               }
             }
           },
@@ -49677,8 +49677,8 @@
             "model": {
               "json": {
                 "ComputeUnitSeconds": 50000,
-                "EgressBytes": 1048576,
-                "StorageBytesMonths": 3.5
+                "StorageBytesMonths": 3.5,
+                "EgressBytes": 1048576
               }
             }
           },
@@ -49698,14 +49698,14 @@
             "kind": "returns",
             "model": {
               "value": {
-                "ComputeCostApplied": {
-                  "currency": "USD",
-                  "minorUnits": 12346
+                "SignedNet": {
+                  "minorUnits": -12000,
+                  "currency": "USD"
                 },
                 "RoutingDirective": 2,
-                "SignedNet": {
-                  "currency": "USD",
-                  "minorUnits": -12000
+                "ComputeCostApplied": {
+                  "minorUnits": 12346,
+                  "currency": "USD"
                 }
               }
             }
@@ -49714,11 +49714,11 @@
             "kind": "literal",
             "model": {
               "json": {
-                "EventCount": 7,
                 "GrossInbound": {
-                  "currency": "USD",
-                  "minorUnits": 346
-                }
+                  "minorUnits": 346,
+                  "currency": "USD"
+                },
+                "EventCount": 7
               }
             }
           },
@@ -49737,8 +49737,8 @@
             "model": {
               "json": {
                 "ComputeUnitSeconds": 12345.5,
-                "EgressBytes": 0,
-                "StorageBytesMonths": 0
+                "StorageBytesMonths": 0,
+                "EgressBytes": 0
               }
             }
           },
@@ -50194,7 +50194,7 @@
       },
       "billingManager": {
         "contract": "billingManager",
-        "formDigest": "49f91cbc95411bbedcee889463433203bfe7e53f738fa4d4f11572729ecf76ed",
+        "formDigest": "f46d3e5dca3e4dbbcb9d3d1006f973f75516712d930241a52acdc8ced14a1596",
         "principals": {},
         "subjects": {},
         "holes": {}
@@ -50208,7 +50208,7 @@
       },
       "deliveryManager": {
         "contract": "deliveryManager",
-        "formDigest": "b3fb50de0765a3ff483f26bdbbdab49197fadb619d0014d7d9c3e9f8d5826d93",
+        "formDigest": "261bdf325fc9b145be80d430597d57c5ad6d0f8e82ce63e72847b5bf20a37eea",
         "principals": {},
         "subjects": {},
         "holes": {}
@@ -50328,46 +50328,46 @@
                   "model": {
                     "value": [
                       {
-                        "CostUSD": 3.75,
-                        "EndedAt": "2026-10-01T09:42:10Z",
                         "EpisodeID": "ep-exec-P1-a1",
                         "Kind": 1,
-                        "Lineage": {
-                          "ActivityID": "C-dct-ep-alpha",
-                          "RunID": "run-p1-0001",
-                          "WorkflowID": "dct-ep-exec-P1:activity:C-dct-ep-alpha"
-                        },
-                        "Model": "claude-opus-5-5",
-                        "NumTurns": 37,
+                        "TargetRef": "C-dct-ep-alpha",
                         "Outcome": 0,
-                        "StartedAt": "2026-10-01T09:00:00Z",
+                        "Lineage": {
+                          "WorkflowID": "dct-ep-exec-P1:activity:C-dct-ep-alpha",
+                          "RunID": "run-p1-0001",
+                          "ActivityID": "C-dct-ep-alpha"
+                        },
+                        "WorkerClass": "senior-developer",
+                        "Model": "claude-opus-5-5",
+                        "Usage": {
+                          "In": 41200,
+                          "Out": 3900,
+                          "CacheRead": 512000,
+                          "CacheCreate": 18000
+                        },
                         "StreamedUsage": {
-                          "CacheCreate": 17950,
-                          "CacheRead": 511000,
                           "In": 41000,
-                          "Out": 3850
+                          "Out": 3850,
+                          "CacheRead": 511000,
+                          "CacheCreate": 17950
+                        },
+                        "CostUSD": 3.75,
+                        "NumTurns": 37,
+                        "ToolCallCounts": {
+                          "Read": 21,
+                          "Edit": 9,
+                          "Bash": 14
                         },
                         "SubagentSpans": [
                           {
-                            "EndedAt": "2026-10-01T09:18:30Z",
+                            "ToolUseID": "toolu_p1_01",
                             "StartedAt": "2026-10-01T09:05:00Z",
-                            "ToolUseID": "toolu_p1_01"
+                            "EndedAt": "2026-10-01T09:18:30Z"
                           }
                         ],
-                        "TargetRef": "C-dct-ep-alpha",
-                        "ToolCallCounts": {
-                          "Bash": 14,
-                          "Edit": 9,
-                          "Read": 21
-                        },
-                        "TracePath": "episodes/traces/ep-exec-P1-a1.jsonl",
-                        "Usage": {
-                          "CacheCreate": 18000,
-                          "CacheRead": 512000,
-                          "In": 41200,
-                          "Out": 3900
-                        },
-                        "WorkerClass": "senior-developer"
+                        "StartedAt": "2026-10-01T09:00:00Z",
+                        "EndedAt": "2026-10-01T09:42:10Z",
+                        "TracePath": "episodes/traces/ep-exec-P1-a1.jsonl"
                       }
                     ]
                   }
@@ -50398,46 +50398,46 @@
             "kind": "literal",
             "model": {
               "json": {
-                "CostUSD": 3.75,
-                "EndedAt": "2026-10-01T09:42:10Z",
                 "EpisodeID": "ep-exec-P1-a1",
                 "Kind": 1,
-                "Lineage": {
-                  "ActivityID": "C-dct-ep-alpha",
-                  "RunID": "run-p1-0001",
-                  "WorkflowID": "dct-ep-exec-P1:activity:C-dct-ep-alpha"
+                "TargetRef": "C-dct-ep-alpha",
+                "Usage": {
+                  "In": 41200,
+                  "Out": 3900,
+                  "CacheRead": 512000,
+                  "CacheCreate": 18000
                 },
-                "Model": "claude-opus-5-5",
-                "NumTurns": 37,
-                "Outcome": 0,
                 "StartedAt": "2026-10-01T09:00:00Z",
+                "EndedAt": "2026-10-01T09:42:10Z",
+                "Outcome": 0,
+                "Lineage": {
+                  "WorkflowID": "dct-ep-exec-P1:activity:C-dct-ep-alpha",
+                  "RunID": "run-p1-0001",
+                  "ActivityID": "C-dct-ep-alpha"
+                },
+                "WorkerClass": "senior-developer",
+                "Model": "claude-opus-5-5",
                 "StreamedUsage": {
-                  "CacheCreate": 17950,
-                  "CacheRead": 511000,
                   "In": 41000,
-                  "Out": 3850
+                  "Out": 3850,
+                  "CacheRead": 511000,
+                  "CacheCreate": 17950
+                },
+                "CostUSD": 3.75,
+                "NumTurns": 37,
+                "ToolCallCounts": {
+                  "Read": 21,
+                  "Edit": 9,
+                  "Bash": 14
                 },
                 "SubagentSpans": [
                   {
-                    "EndedAt": "2026-10-01T09:18:30Z",
+                    "ToolUseID": "toolu_p1_01",
                     "StartedAt": "2026-10-01T09:05:00Z",
-                    "ToolUseID": "toolu_p1_01"
+                    "EndedAt": "2026-10-01T09:18:30Z"
                   }
                 ],
-                "TargetRef": "C-dct-ep-alpha",
-                "ToolCallCounts": {
-                  "Bash": 14,
-                  "Edit": 9,
-                  "Read": 21
-                },
-                "TracePath": "episodes/traces/ep-exec-P1-a1.jsonl",
-                "Usage": {
-                  "CacheCreate": 18000,
-                  "CacheRead": 512000,
-                  "In": 41200,
-                  "Out": 3900
-                },
-                "WorkerClass": "senior-developer"
+                "TracePath": "episodes/traces/ep-exec-P1-a1.jsonl"
               }
             }
           },
@@ -50463,18 +50463,18 @@
                   "model": {
                     "value": [
                       {
-                        "EndedAt": "2026-10-01T10:31:00Z",
                         "EpisodeID": "ep-exec-P2-a3",
                         "Kind": 1,
-                        "Outcome": 1,
-                        "StartedAt": "2026-10-01T10:00:00Z",
                         "TargetRef": "C-dct-ep-bravo",
+                        "Outcome": 1,
                         "Usage": {
-                          "CacheCreate": 18000,
-                          "CacheRead": 512000,
                           "In": 41200,
-                          "Out": 3900
-                        }
+                          "Out": 3900,
+                          "CacheRead": 512000,
+                          "CacheCreate": 18000
+                        },
+                        "StartedAt": "2026-10-01T10:00:00Z",
+                        "EndedAt": "2026-10-01T10:31:00Z"
                       }
                     ]
                   }
@@ -50505,18 +50505,18 @@
             "kind": "literal",
             "model": {
               "json": {
-                "EndedAt": "2026-10-01T10:31:00Z",
                 "EpisodeID": "ep-exec-P2-a3",
                 "Kind": 1,
-                "Outcome": 1,
-                "StartedAt": "2026-10-01T10:00:00Z",
                 "TargetRef": "C-dct-ep-bravo",
                 "Usage": {
-                  "CacheCreate": 18000,
-                  "CacheRead": 512000,
                   "In": 41200,
-                  "Out": 3900
-                }
+                  "Out": 3900,
+                  "CacheRead": 512000,
+                  "CacheCreate": 18000
+                },
+                "StartedAt": "2026-10-01T10:00:00Z",
+                "EndedAt": "2026-10-01T10:31:00Z",
+                "Outcome": 1
               }
             }
           },
@@ -50544,8 +50544,8 @@
                       {
                         "EpisodeID": "ep-exec-P5-a1",
                         "Kind": 1,
-                        "Outcome": 1,
-                        "TargetRef": "C-dct-ep-charlie"
+                        "TargetRef": "C-dct-ep-charlie",
+                        "Outcome": 1
                       }
                     ]
                   }
@@ -50576,25 +50576,25 @@
             "kind": "literal",
             "model": {
               "json": {
-                "CostUSD": 1.9,
-                "EndedAt": "2026-10-01T11:20:00Z",
                 "EpisodeID": "ep-exec-P5-a1",
                 "Kind": 1,
-                "Lineage": {
-                  "ActivityID": "C-dct-ep-charlie",
-                  "RunID": "run-p5-0001",
-                  "WorkflowID": "dct-ep-exec-P5:activity:C-dct-ep-charlie"
-                },
-                "NumTurns": 22,
-                "Outcome": 1,
-                "StartedAt": "2026-10-01T11:00:00Z",
                 "TargetRef": "C-dct-ep-charlie",
                 "Usage": {
-                  "CacheCreate": 18000,
-                  "CacheRead": 512000,
                   "In": 41200,
-                  "Out": 3900
-                }
+                  "Out": 3900,
+                  "CacheRead": 512000,
+                  "CacheCreate": 18000
+                },
+                "StartedAt": "2026-10-01T11:00:00Z",
+                "EndedAt": "2026-10-01T11:20:00Z",
+                "Outcome": 1,
+                "Lineage": {
+                  "WorkflowID": "dct-ep-exec-P5:activity:C-dct-ep-charlie",
+                  "RunID": "run-p5-0001",
+                  "ActivityID": "C-dct-ep-charlie"
+                },
+                "NumTurns": 22,
+                "CostUSD": 1.9
               }
             }
           },
@@ -50610,14 +50610,14 @@
                       {
                         "EpisodeID": "ep-exec-P5-a1",
                         "Kind": 1,
-                        "Outcome": 1,
-                        "TargetRef": "C-dct-ep-charlie"
+                        "TargetRef": "C-dct-ep-charlie",
+                        "Outcome": 1
                       },
                       {
                         "EpisodeID": "ep-exec-P5-a2",
                         "Kind": 1,
-                        "Outcome": 0,
-                        "TargetRef": "C-dct-ep-charlie"
+                        "TargetRef": "C-dct-ep-charlie",
+                        "Outcome": 0
                       }
                     ]
                   }
@@ -50648,25 +50648,25 @@
             "kind": "literal",
             "model": {
               "json": {
-                "CostUSD": 2.6,
-                "EndedAt": "2026-10-01T11:51:00Z",
                 "EpisodeID": "ep-exec-P5-a2",
                 "Kind": 1,
-                "Lineage": {
-                  "ActivityID": "C-dct-ep-charlie",
-                  "RunID": "run-p5-0002",
-                  "WorkflowID": "dct-ep-exec-P5:activity:C-dct-ep-charlie"
-                },
-                "NumTurns": 30,
-                "Outcome": 0,
-                "StartedAt": "2026-10-01T11:25:00Z",
                 "TargetRef": "C-dct-ep-charlie",
                 "Usage": {
-                  "CacheCreate": 18000,
-                  "CacheRead": 512000,
                   "In": 41200,
-                  "Out": 3900
-                }
+                  "Out": 3900,
+                  "CacheRead": 512000,
+                  "CacheCreate": 18000
+                },
+                "StartedAt": "2026-10-01T11:25:00Z",
+                "EndedAt": "2026-10-01T11:51:00Z",
+                "Outcome": 0,
+                "Lineage": {
+                  "WorkflowID": "dct-ep-exec-P5:activity:C-dct-ep-charlie",
+                  "RunID": "run-p5-0002",
+                  "ActivityID": "C-dct-ep-charlie"
+                },
+                "NumTurns": 30,
+                "CostUSD": 2.6
               }
             }
           },
@@ -50694,12 +50694,12 @@
                       {
                         "EpisodeID": "ep-exec-P6-a3",
                         "Kind": 1,
-                        "Lineage": {
-                          "RunID": "run-p6-0003",
-                          "WorkflowID": "dct-ep-exec-P6:activity:C-dct-ep-delta"
-                        },
-                        "Outcome": 1,
                         "TargetRef": "C-dct-ep-delta",
+                        "Outcome": 1,
+                        "Lineage": {
+                          "WorkflowID": "dct-ep-exec-P6:activity:C-dct-ep-delta",
+                          "RunID": "run-p6-0003"
+                        },
                         "ToolCallCounts": {
                           "Bash": 40
                         }
@@ -50733,26 +50733,26 @@
             "kind": "literal",
             "model": {
               "json": {
-                "EndedAt": "2026-10-01T12:44:00Z",
                 "EpisodeID": "ep-exec-P6-a3",
                 "Kind": 1,
-                "Lineage": {
-                  "RunID": "run-p6-0003",
-                  "WorkflowID": "dct-ep-exec-P6:activity:C-dct-ep-delta"
-                },
-                "Outcome": 1,
-                "StartedAt": "2026-10-01T12:00:00Z",
                 "TargetRef": "C-dct-ep-delta",
+                "Usage": {
+                  "In": 41200,
+                  "Out": 3900,
+                  "CacheRead": 512000,
+                  "CacheCreate": 18000
+                },
+                "StartedAt": "2026-10-01T12:00:00Z",
+                "EndedAt": "2026-10-01T12:44:00Z",
+                "Outcome": 1,
+                "Lineage": {
+                  "WorkflowID": "dct-ep-exec-P6:activity:C-dct-ep-delta",
+                  "RunID": "run-p6-0003"
+                },
+                "WorkerClass": "senior-developer",
                 "ToolCallCounts": {
                   "Bash": 40
-                },
-                "Usage": {
-                  "CacheCreate": 18000,
-                  "CacheRead": 512000,
-                  "In": 41200,
-                  "Out": 3900
-                },
-                "WorkerClass": "senior-developer"
+                }
               }
             }
           },
@@ -50780,8 +50780,8 @@
                       {
                         "EpisodeID": "ep-exec-P7-r2",
                         "Kind": 3,
-                        "Outcome": 0,
                         "TargetRef": "C-dct-ep-echo",
+                        "Outcome": 0,
                         "WorkerClass": "senior-developer"
                       }
                     ]
@@ -50813,22 +50813,22 @@
             "kind": "literal",
             "model": {
               "json": {
-                "EndedAt": "2026-10-01T13:22:00Z",
                 "EpisodeID": "ep-exec-P7-r2",
                 "Kind": 3,
-                "Lineage": {
-                  "ActivityID": "C-dct-ep-echo",
-                  "RunID": "run-p7-0002",
-                  "WorkflowID": "dct-ep-exec-P7:activity:C-dct-ep-echo"
-                },
-                "Outcome": 0,
-                "StartedAt": "2026-10-01T13:00:00Z",
                 "TargetRef": "C-dct-ep-echo",
                 "Usage": {
-                  "CacheCreate": 18000,
-                  "CacheRead": 512000,
                   "In": 41200,
-                  "Out": 3900
+                  "Out": 3900,
+                  "CacheRead": 512000,
+                  "CacheCreate": 18000
+                },
+                "StartedAt": "2026-10-01T13:00:00Z",
+                "EndedAt": "2026-10-01T13:22:00Z",
+                "Outcome": 0,
+                "Lineage": {
+                  "WorkflowID": "dct-ep-exec-P7:activity:C-dct-ep-echo",
+                  "RunID": "run-p7-0002",
+                  "ActivityID": "C-dct-ep-echo"
                 },
                 "WorkerClass": "senior-developer"
               }
@@ -50858,18 +50858,18 @@
             "kind": "returns",
             "model": {
               "value": {
-                "BuildCost": {
-                  "currency": "USD",
-                  "minorUnits": 1960000
-                },
-                "DirectCost": {
-                  "currency": "USD",
-                  "minorUnits": 1680000
-                },
                 "DurationDays": 28,
+                "DirectCost": {
+                  "minorUnits": 1680000,
+                  "currency": "USD"
+                },
                 "IndirectCost": {
-                  "currency": "USD",
-                  "minorUnits": 280000
+                  "minorUnits": 280000,
+                  "currency": "USD"
+                },
+                "BuildCost": {
+                  "minorUnits": 1960000,
+                  "currency": "USD"
                 }
               }
             }
@@ -50878,42 +50878,36 @@
             "kind": "literal",
             "model": {
               "json": {
-                "bufferDays": 0,
-                "calendarDaysPerWeek": 7,
-                "criticalSpeedup": 1,
-                "indirectDailyRate": {
-                  "currency": "USD",
-                  "minorUnits": 10000
-                },
+                "optionId": "normal",
                 "network": {
                   "activities": [
                     {
                       "activityId": "C-orders-access",
                       "effortDays": 14,
+                      "workerClass": "junior-developer",
                       "onCriticalPath": true,
-                      "riskBucket": 2,
-                      "workerClass": "junior-developer"
+                      "riskBucket": 2
                     },
                     {
                       "activityId": "C-orders-manager",
                       "effortDays": 14,
+                      "workerClass": "junior-developer",
                       "onCriticalPath": true,
-                      "riskBucket": 2,
-                      "workerClass": "junior-developer"
+                      "riskBucket": 2
                     },
                     {
                       "activityId": "C-pricing-engine",
                       "effortDays": 7,
+                      "workerClass": "junior-developer",
                       "onCriticalPath": false,
-                      "riskBucket": 2,
-                      "workerClass": "junior-developer"
+                      "riskBucket": 2
                     },
                     {
                       "activityId": "C-notify-access",
                       "effortDays": 7,
+                      "workerClass": "junior-developer",
                       "onCriticalPath": false,
-                      "riskBucket": 2,
-                      "workerClass": "junior-developer"
+                      "riskBucket": 2
                     }
                   ],
                   "dependencies": [
@@ -50942,16 +50936,22 @@
                   ],
                   "milestones": null
                 },
-                "optionId": "normal",
                 "workerMix": {
                   "classRates": {
                     "junior-developer": {
-                      "currency": "USD",
-                      "minorUnits": 40000
+                      "minorUnits": 40000,
+                      "currency": "USD"
                     }
                   },
                   "staffingCap": 4
-                }
+                },
+                "calendarDaysPerWeek": 7,
+                "indirectDailyRate": {
+                  "minorUnits": 10000,
+                  "currency": "USD"
+                },
+                "bufferDays": 0,
+                "criticalSpeedup": 1
               }
             }
           },
@@ -50971,18 +50971,18 @@
             "kind": "returns",
             "model": {
               "value": {
-                "BuildCost": {
-                  "currency": "USD",
-                  "minorUnits": 1960000
-                },
-                "DirectCost": {
-                  "currency": "USD",
-                  "minorUnits": 1680000
-                },
                 "DurationDays": 28,
+                "DirectCost": {
+                  "minorUnits": 1680000,
+                  "currency": "USD"
+                },
                 "IndirectCost": {
-                  "currency": "USD",
-                  "minorUnits": 280000
+                  "minorUnits": 280000,
+                  "currency": "USD"
+                },
+                "BuildCost": {
+                  "minorUnits": 1960000,
+                  "currency": "USD"
                 }
               }
             }
@@ -50991,42 +50991,36 @@
             "kind": "literal",
             "model": {
               "json": {
-                "bufferDays": 0,
-                "calendarDaysPerWeek": 7,
-                "criticalSpeedup": 1,
-                "indirectDailyRate": {
-                  "currency": "USD",
-                  "minorUnits": 10000
-                },
+                "optionId": "decompressed-normal",
                 "network": {
                   "activities": [
                     {
                       "activityId": "C-orders-access",
                       "effortDays": 14,
+                      "workerClass": "junior-developer",
                       "onCriticalPath": true,
-                      "riskBucket": 2,
-                      "workerClass": "junior-developer"
+                      "riskBucket": 2
                     },
                     {
                       "activityId": "C-orders-manager",
                       "effortDays": 14,
+                      "workerClass": "junior-developer",
                       "onCriticalPath": true,
-                      "riskBucket": 2,
-                      "workerClass": "junior-developer"
+                      "riskBucket": 2
                     },
                     {
                       "activityId": "C-pricing-engine",
                       "effortDays": 7,
+                      "workerClass": "junior-developer",
                       "onCriticalPath": false,
-                      "riskBucket": 2,
-                      "workerClass": "junior-developer"
+                      "riskBucket": 2
                     },
                     {
                       "activityId": "C-notify-access",
                       "effortDays": 7,
+                      "workerClass": "junior-developer",
                       "onCriticalPath": false,
-                      "riskBucket": 2,
-                      "workerClass": "junior-developer"
+                      "riskBucket": 2
                     }
                   ],
                   "dependencies": [
@@ -51055,16 +51049,22 @@
                   ],
                   "milestones": null
                 },
-                "optionId": "decompressed-normal",
                 "workerMix": {
                   "classRates": {
                     "junior-developer": {
-                      "currency": "USD",
-                      "minorUnits": 40000
+                      "minorUnits": 40000,
+                      "currency": "USD"
                     }
                   },
                   "staffingCap": 4
-                }
+                },
+                "calendarDaysPerWeek": 7,
+                "indirectDailyRate": {
+                  "minorUnits": 10000,
+                  "currency": "USD"
+                },
+                "bufferDays": 0,
+                "criticalSpeedup": 1
               }
             }
           },
@@ -51086,36 +51086,36 @@
               "value": {
                 "activities": [
                   {
-                    "coding": false,
-                    "derived": true,
-                    "effortDays": 5,
                     "name": "requirements",
+                    "effortDays": 5,
+                    "workerClass": "system-architect",
+                    "coding": false,
                     "riskBucket": 2,
-                    "workerClass": "system-architect"
+                    "derived": true
                   },
                   {
-                    "coding": false,
-                    "derived": true,
-                    "effortDays": 5,
                     "name": "architecture",
+                    "effortDays": 5,
+                    "workerClass": "system-architect",
+                    "coding": false,
                     "riskBucket": 2,
-                    "workerClass": "system-architect"
+                    "derived": true
                   },
                   {
-                    "coding": false,
-                    "derived": true,
-                    "effortDays": 5,
                     "name": "projectDesign",
+                    "effortDays": 5,
+                    "workerClass": "system-architect",
+                    "coding": false,
                     "riskBucket": 2,
-                    "workerClass": "system-architect"
+                    "derived": true
                   }
                 ],
                 "milestones": [
                   {
+                    "id": "M0",
                     "dependsOn": [
                       "projectDesign"
-                    ],
-                    "id": "M0"
+                    ]
                   }
                 ]
               }
@@ -51140,46 +51140,46 @@
             "kind": "returns",
             "model": {
               "value": {
-                "Milestones": [
-                  {
-                    "EventTime": 15,
-                    "ID": "M0",
-                    "OnCriticalPath": true
-                  }
-                ],
                 "Nodes": {
-                  "architecture": {
-                    "EarliestFinish": 10,
-                    "EarliestStart": 5,
+                  "requirements": {
+                    "EarliestStart": 0,
+                    "EarliestFinish": 5,
+                    "LatestStart": 0,
+                    "LatestFinish": 5,
+                    "TotalFloat": 0,
                     "FreeFloat": 0,
-                    "LatestFinish": 10,
+                    "OnCriticalPath": true
+                  },
+                  "architecture": {
+                    "EarliestStart": 5,
+                    "EarliestFinish": 10,
                     "LatestStart": 5,
-                    "OnCriticalPath": true,
-                    "TotalFloat": 0
+                    "LatestFinish": 10,
+                    "TotalFloat": 0,
+                    "FreeFloat": 0,
+                    "OnCriticalPath": true
                   },
                   "projectDesign": {
-                    "EarliestFinish": 15,
                     "EarliestStart": 10,
-                    "FreeFloat": 0,
-                    "LatestFinish": 15,
+                    "EarliestFinish": 15,
                     "LatestStart": 10,
-                    "OnCriticalPath": true,
-                    "TotalFloat": 0
-                  },
-                  "requirements": {
-                    "EarliestFinish": 5,
-                    "EarliestStart": 0,
+                    "LatestFinish": 15,
+                    "TotalFloat": 0,
                     "FreeFloat": 0,
-                    "LatestFinish": 5,
-                    "LatestStart": 0,
-                    "OnCriticalPath": true,
-                    "TotalFloat": 0
+                    "OnCriticalPath": true
                   }
                 },
+                "Milestones": [
+                  {
+                    "ID": "M0",
+                    "OnCriticalPath": true,
+                    "EventTime": 15
+                  }
+                ],
                 "Summary": {
+                  "TotalDurationDays": 15,
                   "CriticalPathDays": 15,
-                  "MaxFloat": 0,
-                  "TotalDurationDays": 15
+                  "MaxFloat": 0
                 }
               }
             }
@@ -51190,16 +51190,16 @@
               "json": {
                 "activities": [
                   {
-                    "effortDays": 5,
-                    "name": "requirements"
+                    "name": "requirements",
+                    "effortDays": 5
                   },
                   {
-                    "effortDays": 5,
-                    "name": "architecture"
+                    "name": "architecture",
+                    "effortDays": 5
                   },
                   {
-                    "effortDays": 5,
-                    "name": "projectDesign"
+                    "name": "projectDesign",
+                    "effortDays": 5
                   }
                 ]
               }
@@ -51225,11 +51225,11 @@
                 ],
                 "milestones": [
                   {
+                    "id": "M0",
+                    "name": "SDP Review Approved",
                     "dependsOn": [
                       "projectDesign"
-                    ],
-                    "id": "M0",
-                    "name": "SDP Review Approved"
+                    ]
                   }
                 ]
               }
@@ -51253,36 +51253,36 @@
               "value": {
                 "activities": [
                   {
-                    "coding": false,
-                    "derived": true,
-                    "effortDays": 5,
                     "name": "requirements",
+                    "effortDays": 5,
+                    "workerClass": "system-architect",
+                    "coding": false,
                     "riskBucket": 2,
-                    "workerClass": "system-architect"
+                    "derived": true
                   },
                   {
-                    "coding": false,
-                    "derived": true,
-                    "effortDays": 5,
                     "name": "architecture",
+                    "effortDays": 5,
+                    "workerClass": "system-architect",
+                    "coding": false,
                     "riskBucket": 2,
-                    "workerClass": "system-architect"
+                    "derived": true
                   },
                   {
-                    "coding": false,
-                    "derived": true,
-                    "effortDays": 5,
                     "name": "projectDesign",
+                    "effortDays": 5,
+                    "workerClass": "system-architect",
+                    "coding": false,
                     "riskBucket": 2,
-                    "workerClass": "system-architect"
+                    "derived": true
                   }
                 ],
                 "milestones": [
                   {
+                    "id": "M0",
                     "dependsOn": [
                       "projectDesign"
-                    ],
-                    "id": "M0"
+                    ]
                   }
                 ]
               }
@@ -51307,46 +51307,46 @@
             "kind": "returns",
             "model": {
               "value": {
-                "Milestones": [
-                  {
-                    "EventTime": 15,
-                    "ID": "M0",
-                    "OnCriticalPath": true
-                  }
-                ],
                 "Nodes": {
-                  "architecture": {
-                    "EarliestFinish": 10,
-                    "EarliestStart": 5,
+                  "requirements": {
+                    "EarliestStart": 0,
+                    "EarliestFinish": 5,
+                    "LatestStart": 0,
+                    "LatestFinish": 5,
+                    "TotalFloat": 0,
                     "FreeFloat": 0,
-                    "LatestFinish": 10,
+                    "OnCriticalPath": true
+                  },
+                  "architecture": {
+                    "EarliestStart": 5,
+                    "EarliestFinish": 10,
                     "LatestStart": 5,
-                    "OnCriticalPath": true,
-                    "TotalFloat": 0
+                    "LatestFinish": 10,
+                    "TotalFloat": 0,
+                    "FreeFloat": 0,
+                    "OnCriticalPath": true
                   },
                   "projectDesign": {
-                    "EarliestFinish": 15,
                     "EarliestStart": 10,
-                    "FreeFloat": 0,
-                    "LatestFinish": 15,
+                    "EarliestFinish": 15,
                     "LatestStart": 10,
-                    "OnCriticalPath": true,
-                    "TotalFloat": 0
-                  },
-                  "requirements": {
-                    "EarliestFinish": 5,
-                    "EarliestStart": 0,
+                    "LatestFinish": 15,
+                    "TotalFloat": 0,
                     "FreeFloat": 0,
-                    "LatestFinish": 5,
-                    "LatestStart": 0,
-                    "OnCriticalPath": true,
-                    "TotalFloat": 0
+                    "OnCriticalPath": true
                   }
                 },
+                "Milestones": [
+                  {
+                    "ID": "M0",
+                    "OnCriticalPath": true,
+                    "EventTime": 15
+                  }
+                ],
                 "Summary": {
+                  "TotalDurationDays": 15,
                   "CriticalPathDays": 15,
-                  "MaxFloat": 0,
-                  "TotalDurationDays": 15
+                  "MaxFloat": 0
                 }
               }
             }
@@ -51357,16 +51357,16 @@
               "json": {
                 "activities": [
                   {
-                    "effortDays": 5,
-                    "name": "requirements"
+                    "name": "requirements",
+                    "effortDays": 5
                   },
                   {
-                    "effortDays": 5,
-                    "name": "architecture"
+                    "name": "architecture",
+                    "effortDays": 5
                   },
                   {
-                    "effortDays": 5,
-                    "name": "projectDesign"
+                    "name": "projectDesign",
+                    "effortDays": 5
                   }
                 ]
               }
@@ -51392,11 +51392,11 @@
                 ],
                 "milestones": [
                   {
+                    "id": "M0",
+                    "name": "SDP Review Approved",
                     "dependsOn": [
                       "projectDesign"
-                    ],
-                    "id": "M0",
-                    "name": "SDP Review Approved"
+                    ]
                   }
                 ]
               }
@@ -51428,12 +51428,12 @@
               "json": {
                 "activities": [
                   {
-                    "effortDays": 3,
-                    "name": "C-orders-access"
+                    "name": "C-orders-access",
+                    "effortDays": 3
                   },
                   {
-                    "effortDays": 1,
-                    "name": "C-orders-manager"
+                    "name": "C-orders-manager",
+                    "effortDays": 1
                   }
                 ]
               }
@@ -51505,12 +51505,12 @@
               "json": {
                 "activities": [
                   {
-                    "effortDays": 3,
-                    "name": "C-orders-access"
+                    "name": "C-orders-access",
+                    "effortDays": 3
                   },
                   {
-                    "effortDays": 1,
-                    "name": "C-orders-manager"
+                    "name": "C-orders-manager",
+                    "effortDays": 1
                   }
                 ]
               }
@@ -51560,18 +51560,18 @@
             "kind": "returns",
             "model": {
               "value": {
-                "BuildCost": {
-                  "currency": "USD",
-                  "minorUnits": 2030000
-                },
-                "DirectCost": {
-                  "currency": "USD",
-                  "minorUnits": 1680000
-                },
                 "DurationDays": 35,
+                "DirectCost": {
+                  "minorUnits": 1680000,
+                  "currency": "USD"
+                },
                 "IndirectCost": {
-                  "currency": "USD",
-                  "minorUnits": 350000
+                  "minorUnits": 350000,
+                  "currency": "USD"
+                },
+                "BuildCost": {
+                  "minorUnits": 2030000,
+                  "currency": "USD"
                 }
               }
             }
@@ -51580,42 +51580,36 @@
             "kind": "literal",
             "model": {
               "json": {
-                "bufferDays": 0,
-                "calendarDaysPerWeek": 7,
-                "criticalSpeedup": 1,
-                "indirectDailyRate": {
-                  "currency": "USD",
-                  "minorUnits": 10000
-                },
+                "optionId": "normal-rev1",
                 "network": {
                   "activities": [
                     {
                       "activityId": "C-orders-access",
                       "effortDays": 14,
+                      "workerClass": "junior-developer",
                       "onCriticalPath": true,
-                      "riskBucket": 2,
-                      "workerClass": "junior-developer"
+                      "riskBucket": 2
                     },
                     {
                       "activityId": "C-orders-manager",
                       "effortDays": 14,
+                      "workerClass": "junior-developer",
                       "onCriticalPath": true,
-                      "riskBucket": 2,
-                      "workerClass": "junior-developer"
+                      "riskBucket": 2
                     },
                     {
                       "activityId": "C-orders-export",
                       "effortDays": 7,
+                      "workerClass": "junior-developer",
                       "onCriticalPath": true,
-                      "riskBucket": 2,
-                      "workerClass": "junior-developer"
+                      "riskBucket": 2
                     },
                     {
                       "activityId": "C-pricing-engine",
                       "effortDays": 7,
+                      "workerClass": "junior-developer",
                       "onCriticalPath": false,
-                      "riskBucket": 2,
-                      "workerClass": "junior-developer"
+                      "riskBucket": 2
                     }
                   ],
                   "dependencies": [
@@ -51644,20 +51638,26 @@
                   ],
                   "milestones": null
                 },
-                "optionId": "normal-rev1",
                 "workerMix": {
                   "classRates": {
                     "junior-developer": {
-                      "currency": "USD",
-                      "minorUnits": 40000
+                      "minorUnits": 40000,
+                      "currency": "USD"
                     },
                     "senior-developer": {
-                      "currency": "USD",
-                      "minorUnits": 60000
+                      "minorUnits": 60000,
+                      "currency": "USD"
                     }
                   },
                   "staffingCap": 4
-                }
+                },
+                "calendarDaysPerWeek": 7,
+                "indirectDailyRate": {
+                  "minorUnits": 10000,
+                  "currency": "USD"
+                },
+                "bufferDays": 0,
+                "criticalSpeedup": 1
               }
             }
           },
@@ -51687,12 +51687,12 @@
               "json": {
                 "activities": [
                   {
-                    "effortDays": 3,
-                    "name": "C-orders-access"
+                    "name": "C-orders-access",
+                    "effortDays": 3
                   },
                   {
-                    "effortDays": 1,
-                    "name": "C-orders-manager"
+                    "name": "C-orders-manager",
+                    "effortDays": 1
                   }
                 ]
               }
@@ -51743,18 +51743,18 @@
             "kind": "returns",
             "model": {
               "value": {
-                "BuildCost": {
-                  "currency": "USD",
-                  "minorUnits": 2170000
-                },
-                "DirectCost": {
-                  "currency": "USD",
-                  "minorUnits": 1820000
-                },
                 "DurationDays": 35,
+                "DirectCost": {
+                  "minorUnits": 1820000,
+                  "currency": "USD"
+                },
                 "IndirectCost": {
-                  "currency": "USD",
-                  "minorUnits": 350000
+                  "minorUnits": 350000,
+                  "currency": "USD"
+                },
+                "BuildCost": {
+                  "minorUnits": 2170000,
+                  "currency": "USD"
                 }
               }
             }
@@ -51763,42 +51763,36 @@
             "kind": "literal",
             "model": {
               "json": {
-                "bufferDays": 0,
-                "calendarDaysPerWeek": 7,
-                "criticalSpeedup": 1,
-                "indirectDailyRate": {
-                  "currency": "USD",
-                  "minorUnits": 10000
-                },
+                "optionId": "normal-rev1",
                 "network": {
                   "activities": [
                     {
                       "activityId": "C-orders-access",
                       "effortDays": 14,
+                      "workerClass": "junior-developer",
                       "onCriticalPath": true,
-                      "riskBucket": 2,
-                      "workerClass": "junior-developer"
+                      "riskBucket": 2
                     },
                     {
                       "activityId": "C-orders-manager",
                       "effortDays": 14,
+                      "workerClass": "junior-developer",
                       "onCriticalPath": true,
-                      "riskBucket": 2,
-                      "workerClass": "junior-developer"
+                      "riskBucket": 2
                     },
                     {
                       "activityId": "C-orders-export",
                       "effortDays": 7,
+                      "workerClass": "senior-developer",
                       "onCriticalPath": true,
-                      "riskBucket": 2,
-                      "workerClass": "senior-developer"
+                      "riskBucket": 2
                     },
                     {
                       "activityId": "C-pricing-engine",
                       "effortDays": 7,
+                      "workerClass": "junior-developer",
                       "onCriticalPath": false,
-                      "riskBucket": 2,
-                      "workerClass": "junior-developer"
+                      "riskBucket": 2
                     }
                   ],
                   "dependencies": [
@@ -51827,20 +51821,26 @@
                   ],
                   "milestones": null
                 },
-                "optionId": "normal-rev1",
                 "workerMix": {
                   "classRates": {
                     "junior-developer": {
-                      "currency": "USD",
-                      "minorUnits": 40000
+                      "minorUnits": 40000,
+                      "currency": "USD"
                     },
                     "senior-developer": {
-                      "currency": "USD",
-                      "minorUnits": 60000
+                      "minorUnits": 60000,
+                      "currency": "USD"
                     }
                   },
                   "staffingCap": 4
-                }
+                },
+                "calendarDaysPerWeek": 7,
+                "indirectDailyRate": {
+                  "minorUnits": 10000,
+                  "currency": "USD"
+                },
+                "bufferDays": 0,
+                "criticalSpeedup": 1
               }
             }
           },
@@ -51870,12 +51870,12 @@
               "json": {
                 "activities": [
                   {
-                    "effortDays": 3,
-                    "name": "C-orders-access"
+                    "name": "C-orders-access",
+                    "effortDays": 3
                   },
                   {
-                    "effortDays": 1,
-                    "name": "C-orders-manager"
+                    "name": "C-orders-manager",
+                    "effortDays": 1
                   }
                 ]
               }
@@ -51947,12 +51947,12 @@
               "json": {
                 "activities": [
                   {
-                    "effortDays": 3,
-                    "name": "C-orders-access"
+                    "name": "C-orders-access",
+                    "effortDays": 3
                   },
                   {
-                    "effortDays": 1,
-                    "name": "C-orders-manager"
+                    "name": "C-orders-manager",
+                    "effortDays": 1
                   }
                 ]
               }
@@ -52025,12 +52025,12 @@
               "json": {
                 "activities": [
                   {
-                    "effortDays": 3,
-                    "name": "C-orders-access"
+                    "name": "C-orders-access",
+                    "effortDays": 3
                   },
                   {
-                    "effortDays": 1,
-                    "name": "C-orders-manager"
+                    "name": "C-orders-manager",
+                    "effortDays": 1
                   }
                 ]
               }
@@ -52090,12 +52090,12 @@
               "json": {
                 "activities": [
                   {
-                    "effortDays": 3,
-                    "name": "C-orders-access"
+                    "name": "C-orders-access",
+                    "effortDays": 3
                   },
                   {
-                    "effortDays": 1,
-                    "name": "C-orders-manager"
+                    "name": "C-orders-manager",
+                    "effortDays": 1
                   }
                 ]
               }
@@ -52167,12 +52167,12 @@
               "json": {
                 "activities": [
                   {
-                    "effortDays": 3,
-                    "name": "C-orders-access"
+                    "name": "C-orders-access",
+                    "effortDays": 3
                   },
                   {
-                    "effortDays": 1,
-                    "name": "C-orders-manager"
+                    "name": "C-orders-manager",
+                    "effortDays": 1
                   }
                 ]
               }
@@ -52233,12 +52233,12 @@
               "json": {
                 "activities": [
                   {
-                    "effortDays": 3,
-                    "name": "C-orders-access"
+                    "name": "C-orders-access",
+                    "effortDays": 3
                   },
                   {
-                    "effortDays": 1,
-                    "name": "C-orders-manager"
+                    "name": "C-orders-manager",
+                    "effortDays": 1
                   }
                 ]
               }
@@ -52295,7 +52295,7 @@
       },
       "gitActivityStatusAccess": {
         "contract": "gitActivityStatusAccess",
-        "formDigest": "a723c9cf7fc4fe13ebc12e60140482ba9a13535b97af248711d4bd700533676f",
+        "formDigest": "bd78f4d20073c115facb1a805e4585fd5d8f947df935dda7461069b256837f88",
         "principals": {},
         "subjects": {},
         "holes": {}
@@ -52322,17 +52322,17 @@
             "kind": "literal",
             "model": {
               "json": {
+                "ProjectID": "stp-ie-project-0001",
                 "ActivityID": "stp-ie-act-P2",
-                "AttemptCount": 3,
                 "Kind": 1,
+                "AttemptCount": 3,
+                "Severity": 0,
                 "Policy": {
                   "Mode": 2,
-                  "RetryBudget": 3,
                   "SLATier": 0,
+                  "RetryBudget": 3,
                   "ShortfallToleranceSweeps": 0
-                },
-                "ProjectID": "stp-ie-project-0001",
-                "Severity": 0
+                }
               }
             }
           },
@@ -52358,17 +52358,17 @@
             "kind": "literal",
             "model": {
               "json": {
+                "ProjectID": "stp-ie-project-0001",
                 "ActivityID": "stp-ie-act-P5",
-                "AttemptCount": 1,
                 "Kind": 2,
+                "AttemptCount": 1,
+                "Severity": 0,
                 "Policy": {
                   "Mode": 2,
-                  "RetryBudget": 3,
                   "SLATier": 0,
+                  "RetryBudget": 3,
                   "ShortfallToleranceSweeps": 0
-                },
-                "ProjectID": "stp-ie-project-0001",
-                "Severity": 0
+                }
               }
             }
           },
@@ -52394,17 +52394,17 @@
             "kind": "literal",
             "model": {
               "json": {
+                "ProjectID": "stp-ie-project-0001",
                 "ActivityID": "stp-ie-act-P6",
-                "AttemptCount": 0,
                 "Kind": 3,
+                "AttemptCount": 0,
+                "Severity": 0,
                 "Policy": {
                   "Mode": 1,
-                  "RetryBudget": 0,
                   "SLATier": 0,
+                  "RetryBudget": 0,
                   "ShortfallToleranceSweeps": 0
-                },
-                "ProjectID": "stp-ie-project-0001",
-                "Severity": 0
+                }
               }
             }
           },
@@ -52424,11 +52424,11 @@
             "kind": "returns",
             "model": {
               "value": {
+                "RecordPaused": true,
                 "NotifyTargets": [
                   "operator",
                   "architect"
-                ],
-                "RecordPaused": true
+                ]
               }
             }
           },
@@ -52436,14 +52436,14 @@
             "kind": "literal",
             "model": {
               "json": {
+                "ProjectID": "stp-ie-project-0001",
+                "Reason": "operator pause: stp-ie P1",
                 "Policy": {
                   "Mode": 2,
-                  "RetryBudget": 2,
                   "SLATier": 2,
+                  "RetryBudget": 2,
                   "ShortfallToleranceSweeps": 0
-                },
-                "ProjectID": "stp-ie-project-0001",
-                "Reason": "operator pause: stp-ie P1"
+                }
               }
             }
           },
@@ -52469,17 +52469,17 @@
             "kind": "literal",
             "model": {
               "json": {
-                "AttemptCount": 0,
                 "CustomerID": "6f1c2b9e-0c00-4c00-8000-0000000000c1",
                 "CycleID": "2026-08",
                 "Kind": 1,
+                "AttemptCount": 0,
+                "ShortfallAge": 0,
                 "Policy": {
                   "Mode": 2,
-                  "RetryBudget": 3,
                   "SLATier": 0,
+                  "RetryBudget": 3,
                   "ShortfallToleranceSweeps": 2
-                },
-                "ShortfallAge": 0
+                }
               }
             }
           },
@@ -52505,17 +52505,17 @@
             "kind": "literal",
             "model": {
               "json": {
-                "AttemptCount": 0,
                 "CustomerID": "6f1c2b9e-0c00-4c00-8000-0000000000c1",
                 "CycleID": "2026-08",
                 "Kind": 1,
+                "AttemptCount": 0,
+                "ShortfallAge": 0,
                 "Policy": {
                   "Mode": 2,
-                  "RetryBudget": 3,
                   "SLATier": 0,
+                  "RetryBudget": 3,
                   "ShortfallToleranceSweeps": 2
-                },
-                "ShortfallAge": 0
+                }
               }
             }
           },
@@ -52541,17 +52541,17 @@
             "kind": "literal",
             "model": {
               "json": {
-                "AttemptCount": 3,
                 "CustomerID": "6f1c2b9e-0c00-4c00-8000-0000000000c1",
                 "CycleID": "2026-08",
                 "Kind": 1,
+                "AttemptCount": 3,
+                "ShortfallAge": 0,
                 "Policy": {
                   "Mode": 2,
-                  "RetryBudget": 3,
                   "SLATier": 0,
+                  "RetryBudget": 3,
                   "ShortfallToleranceSweeps": 2
-                },
-                "ShortfallAge": 0
+                }
               }
             }
           },
@@ -52577,17 +52577,17 @@
             "kind": "literal",
             "model": {
               "json": {
-                "AttemptCount": 3,
                 "CustomerID": "6f1c2b9e-0c00-4c00-8000-0000000000c1",
                 "CycleID": "2026-08",
                 "Kind": 1,
+                "AttemptCount": 3,
+                "ShortfallAge": 2,
                 "Policy": {
                   "Mode": 2,
-                  "RetryBudget": 3,
                   "SLATier": 0,
+                  "RetryBudget": 3,
                   "ShortfallToleranceSweeps": 2
-                },
-                "ShortfallAge": 2
+                }
               }
             }
           },
@@ -52601,21 +52601,21 @@
       },
       "mcpClient": {
         "contract": "mcpClient",
-        "formDigest": "35faced7052b795c4026472fb159e273da94542bc5bbc29931dbfc71ef0b5aac",
+        "formDigest": "6edf614e2a9c97434f0dd24df2bdf273d74cedc112fab6ab1f32a82208019adf",
         "principals": {},
         "subjects": {},
         "holes": {}
       },
       "mcpClientBilling": {
         "contract": "mcpClientBilling",
-        "formDigest": "e2e0c7f7a05316cbe30bb0f247bf4942f570ade305241afc8a1778c1b86c0ed3",
+        "formDigest": "00501100f2381d05de0a9ac57dce6fbef84bb8f6aace0e382daf5972e59e3072",
         "principals": {},
         "subjects": {},
         "holes": {}
       },
       "mcpClientOperations": {
         "contract": "mcpClientOperations",
-        "formDigest": "334dfb7a303c252fbdcf2aac9ac5968a316c0fd98493ffa1399b9a7b78a942f2",
+        "formDigest": "2c9895366767217f009b7ff589878e387070d38f2472e355e5d371f40ce36caf",
         "principals": {},
         "subjects": {},
         "holes": {}
@@ -52642,8 +52642,8 @@
             "kind": "literal",
             "model": {
               "json": {
-                "Currency": "USD",
-                "MinorUnits": 4200
+                "MinorUnits": 4200,
+                "Currency": "USD"
               }
             }
           },
@@ -52681,8 +52681,8 @@
             "kind": "literal",
             "model": {
               "json": {
-                "Currency": "USD",
-                "MinorUnits": 4200
+                "MinorUnits": 4200,
+                "Currency": "USD"
               }
             }
           },
@@ -52722,7 +52722,7 @@
       },
       "operatedSystemStateAccess": {
         "contract": "operatedSystemStateAccess",
-        "formDigest": "7fde244e065b910b4f589abf073cc041e12d08983dd7086e6ab8ebab2dd0990c",
+        "formDigest": "c04202b27609d99bc9923d790260843aa5a6ad9491667d0cc888028349e5236c",
         "principals": {},
         "subjects": {},
         "holes": {
@@ -52816,58 +52816,58 @@
             "kind": "returns",
             "model": {
               "value": {
-                "CostSensitivityForecast": {
-                  "ExpectedPerCycleCharge": {
-                    "currency": "USD",
-                    "minorUnits": -8696
-                  },
-                  "SensitivityHigh": {
-                    "currency": "USD",
-                    "minorUnits": -12392
-                  },
-                  "SensitivityLow": {
-                    "currency": "USD",
-                    "minorUnits": -6848
-                  }
-                },
                 "UsageCostCurve": {
                   "Points": [
                     {
                       "LoadMultiplier": 0.5,
                       "ProjectedMonthlyCost": {
-                        "currency": "USD",
-                        "minorUnits": 6848
+                        "minorUnits": 6848,
+                        "currency": "USD"
                       }
                     },
                     {
                       "LoadMultiplier": 1,
                       "ProjectedMonthlyCost": {
-                        "currency": "USD",
-                        "minorUnits": 8696
+                        "minorUnits": 8696,
+                        "currency": "USD"
                       }
                     },
                     {
                       "LoadMultiplier": 2,
                       "ProjectedMonthlyCost": {
-                        "currency": "USD",
-                        "minorUnits": 12392
+                        "minorUnits": 12392,
+                        "currency": "USD"
                       }
                     },
                     {
                       "LoadMultiplier": 5,
                       "ProjectedMonthlyCost": {
-                        "currency": "USD",
-                        "minorUnits": 23480
+                        "minorUnits": 23480,
+                        "currency": "USD"
                       }
                     },
                     {
                       "LoadMultiplier": 10,
                       "ProjectedMonthlyCost": {
-                        "currency": "USD",
-                        "minorUnits": 41960
+                        "minorUnits": 41960,
+                        "currency": "USD"
                       }
                     }
                   ]
+                },
+                "CostSensitivityForecast": {
+                  "SensitivityLow": {
+                    "minorUnits": -6848,
+                    "currency": "USD"
+                  },
+                  "SensitivityHigh": {
+                    "minorUnits": -12392,
+                    "currency": "USD"
+                  },
+                  "ExpectedPerCycleCharge": {
+                    "minorUnits": -8696,
+                    "currency": "USD"
+                  }
                 }
               }
             }
@@ -52876,9 +52876,9 @@
             "kind": "literal",
             "model": {
               "json": {
-                "avgPayloadBytes": 2048,
                 "expectedDailyActiveUsers": 1000,
-                "requestsPerMinute": 10
+                "requestsPerMinute": 10,
+                "avgPayloadBytes": 2048
               }
             }
           },
@@ -52917,58 +52917,58 @@
             "kind": "returns",
             "model": {
               "value": {
-                "CostSensitivityForecast": {
-                  "ExpectedPerCycleCharge": {
-                    "currency": "USD",
-                    "minorUnits": -5924
-                  },
-                  "SensitivityHigh": {
-                    "currency": "USD",
-                    "minorUnits": -6848
-                  },
-                  "SensitivityLow": {
-                    "currency": "USD",
-                    "minorUnits": -5462
-                  }
-                },
                 "UsageCostCurve": {
                   "Points": [
                     {
                       "LoadMultiplier": 0.5,
                       "ProjectedMonthlyCost": {
-                        "currency": "USD",
-                        "minorUnits": 5462
+                        "minorUnits": 5462,
+                        "currency": "USD"
                       }
                     },
                     {
                       "LoadMultiplier": 1,
                       "ProjectedMonthlyCost": {
-                        "currency": "USD",
-                        "minorUnits": 5924
+                        "minorUnits": 5924,
+                        "currency": "USD"
                       }
                     },
                     {
                       "LoadMultiplier": 2,
                       "ProjectedMonthlyCost": {
-                        "currency": "USD",
-                        "minorUnits": 6848
+                        "minorUnits": 6848,
+                        "currency": "USD"
                       }
                     },
                     {
                       "LoadMultiplier": 5,
                       "ProjectedMonthlyCost": {
-                        "currency": "USD",
-                        "minorUnits": 9620
+                        "minorUnits": 9620,
+                        "currency": "USD"
                       }
                     },
                     {
                       "LoadMultiplier": 10,
                       "ProjectedMonthlyCost": {
-                        "currency": "USD",
-                        "minorUnits": 14240
+                        "minorUnits": 14240,
+                        "currency": "USD"
                       }
                     }
                   ]
+                },
+                "CostSensitivityForecast": {
+                  "SensitivityLow": {
+                    "minorUnits": -5462,
+                    "currency": "USD"
+                  },
+                  "SensitivityHigh": {
+                    "minorUnits": -6848,
+                    "currency": "USD"
+                  },
+                  "ExpectedPerCycleCharge": {
+                    "minorUnits": -5924,
+                    "currency": "USD"
+                  }
                 }
               }
             }
@@ -52977,9 +52977,9 @@
             "kind": "literal",
             "model": {
               "json": {
-                "avgPayloadBytes": 4096,
                 "expectedDailyActiveUsers": 250,
-                "requestsPerMinute": 2.5
+                "requestsPerMinute": 2.5,
+                "avgPayloadBytes": 4096
               }
             }
           },
@@ -53018,58 +53018,58 @@
             "kind": "returns",
             "model": {
               "value": {
-                "CostSensitivityForecast": {
-                  "ExpectedPerCycleCharge": {
-                    "currency": "USD",
-                    "minorUnits": -5120
-                  },
-                  "SensitivityHigh": {
-                    "currency": "USD",
-                    "minorUnits": -5240
-                  },
-                  "SensitivityLow": {
-                    "currency": "USD",
-                    "minorUnits": -5060
-                  }
-                },
                 "UsageCostCurve": {
                   "Points": [
                     {
                       "LoadMultiplier": 0.5,
                       "ProjectedMonthlyCost": {
-                        "currency": "USD",
-                        "minorUnits": 5060
+                        "minorUnits": 5060,
+                        "currency": "USD"
                       }
                     },
                     {
                       "LoadMultiplier": 1,
                       "ProjectedMonthlyCost": {
-                        "currency": "USD",
-                        "minorUnits": 5120
+                        "minorUnits": 5120,
+                        "currency": "USD"
                       }
                     },
                     {
                       "LoadMultiplier": 2,
                       "ProjectedMonthlyCost": {
-                        "currency": "USD",
-                        "minorUnits": 5240
+                        "minorUnits": 5240,
+                        "currency": "USD"
                       }
                     },
                     {
                       "LoadMultiplier": 5,
                       "ProjectedMonthlyCost": {
-                        "currency": "USD",
-                        "minorUnits": 5600
+                        "minorUnits": 5600,
+                        "currency": "USD"
                       }
                     },
                     {
                       "LoadMultiplier": 10,
                       "ProjectedMonthlyCost": {
-                        "currency": "USD",
-                        "minorUnits": 6200
+                        "minorUnits": 6200,
+                        "currency": "USD"
                       }
                     }
                   ]
+                },
+                "CostSensitivityForecast": {
+                  "SensitivityLow": {
+                    "minorUnits": -5060,
+                    "currency": "USD"
+                  },
+                  "SensitivityHigh": {
+                    "minorUnits": -5240,
+                    "currency": "USD"
+                  },
+                  "ExpectedPerCycleCharge": {
+                    "minorUnits": -5120,
+                    "currency": "USD"
+                  }
                 }
               }
             }
@@ -53078,9 +53078,9 @@
             "kind": "literal",
             "model": {
               "json": {
-                "avgPayloadBytes": 0,
                 "expectedDailyActiveUsers": 500,
-                "requestsPerMinute": 0
+                "requestsPerMinute": 0,
+                "avgPayloadBytes": 0
               }
             }
           },
@@ -53119,58 +53119,58 @@
             "kind": "returns",
             "model": {
               "value": {
-                "CostSensitivityForecast": {
-                  "ExpectedPerCycleCharge": {
-                    "currency": "USD",
-                    "minorUnits": -18824
-                  },
-                  "SensitivityHigh": {
-                    "currency": "USD",
-                    "minorUnits": -32648
-                  },
-                  "SensitivityLow": {
-                    "currency": "USD",
-                    "minorUnits": -11912
-                  }
-                },
                 "UsageCostCurve": {
                   "Points": [
                     {
                       "LoadMultiplier": 0.5,
                       "ProjectedMonthlyCost": {
-                        "currency": "USD",
-                        "minorUnits": 11912
+                        "minorUnits": 11912,
+                        "currency": "USD"
                       }
                     },
                     {
                       "LoadMultiplier": 1,
                       "ProjectedMonthlyCost": {
-                        "currency": "USD",
-                        "minorUnits": 18824
+                        "minorUnits": 18824,
+                        "currency": "USD"
                       }
                     },
                     {
                       "LoadMultiplier": 2,
                       "ProjectedMonthlyCost": {
-                        "currency": "USD",
-                        "minorUnits": 32648
+                        "minorUnits": 32648,
+                        "currency": "USD"
                       }
                     },
                     {
                       "LoadMultiplier": 5,
                       "ProjectedMonthlyCost": {
-                        "currency": "USD",
-                        "minorUnits": 74120
+                        "minorUnits": 74120,
+                        "currency": "USD"
                       }
                     },
                     {
                       "LoadMultiplier": 10,
                       "ProjectedMonthlyCost": {
-                        "currency": "USD",
-                        "minorUnits": 143240
+                        "minorUnits": 143240,
+                        "currency": "USD"
                       }
                     }
                   ]
+                },
+                "CostSensitivityForecast": {
+                  "SensitivityLow": {
+                    "minorUnits": -11912,
+                    "currency": "USD"
+                  },
+                  "SensitivityHigh": {
+                    "minorUnits": -32648,
+                    "currency": "USD"
+                  },
+                  "ExpectedPerCycleCharge": {
+                    "minorUnits": -18824,
+                    "currency": "USD"
+                  }
                 }
               }
             }
@@ -53179,9 +53179,9 @@
             "kind": "literal",
             "model": {
               "json": {
-                "avgPayloadBytes": 0,
                 "expectedDailyActiveUsers": 0,
-                "requestsPerMinute": 40
+                "requestsPerMinute": 40,
+                "avgPayloadBytes": 0
               }
             }
           },
@@ -53220,58 +53220,58 @@
             "kind": "returns",
             "model": {
               "value": {
-                "CostSensitivityForecast": {
-                  "ExpectedPerCycleCharge": {
-                    "currency": "USD",
-                    "minorUnits": -51272
-                  },
-                  "SensitivityHigh": {
-                    "currency": "USD",
-                    "minorUnits": -97544
-                  },
-                  "SensitivityLow": {
-                    "currency": "USD",
-                    "minorUnits": -28136
-                  }
-                },
                 "UsageCostCurve": {
                   "Points": [
                     {
                       "LoadMultiplier": 0.5,
                       "ProjectedMonthlyCost": {
-                        "currency": "USD",
-                        "minorUnits": 28136
+                        "minorUnits": 28136,
+                        "currency": "USD"
                       }
                     },
                     {
                       "LoadMultiplier": 1,
                       "ProjectedMonthlyCost": {
-                        "currency": "USD",
-                        "minorUnits": 51272
+                        "minorUnits": 51272,
+                        "currency": "USD"
                       }
                     },
                     {
                       "LoadMultiplier": 2,
                       "ProjectedMonthlyCost": {
-                        "currency": "USD",
-                        "minorUnits": 97544
+                        "minorUnits": 97544,
+                        "currency": "USD"
                       }
                     },
                     {
                       "LoadMultiplier": 5,
                       "ProjectedMonthlyCost": {
-                        "currency": "USD",
-                        "minorUnits": 236360
+                        "minorUnits": 236360,
+                        "currency": "USD"
                       }
                     },
                     {
                       "LoadMultiplier": 10,
                       "ProjectedMonthlyCost": {
-                        "currency": "USD",
-                        "minorUnits": 467720
+                        "minorUnits": 467720,
+                        "currency": "USD"
                       }
                     }
                   ]
+                },
+                "CostSensitivityForecast": {
+                  "SensitivityLow": {
+                    "minorUnits": -28136,
+                    "currency": "USD"
+                  },
+                  "SensitivityHigh": {
+                    "minorUnits": -97544,
+                    "currency": "USD"
+                  },
+                  "ExpectedPerCycleCharge": {
+                    "minorUnits": -51272,
+                    "currency": "USD"
+                  }
                 }
               }
             }
@@ -53280,9 +53280,9 @@
             "kind": "literal",
             "model": {
               "json": {
-                "avgPayloadBytes": 8192,
                 "expectedDailyActiveUsers": 20000,
-                "requestsPerMinute": 120
+                "requestsPerMinute": 120,
+                "avgPayloadBytes": 8192
               }
             }
           },
@@ -53321,58 +53321,58 @@
             "kind": "returns",
             "model": {
               "value": {
-                "CostSensitivityForecast": {
-                  "ExpectedPerCycleCharge": {
-                    "currency": "USD",
-                    "minorUnits": -5191
-                  },
-                  "SensitivityHigh": {
-                    "currency": "USD",
-                    "minorUnits": -5382
-                  },
-                  "SensitivityLow": {
-                    "currency": "USD",
-                    "minorUnits": -5095
-                  }
-                },
                 "UsageCostCurve": {
                   "Points": [
                     {
                       "LoadMultiplier": 0.5,
                       "ProjectedMonthlyCost": {
-                        "currency": "USD",
-                        "minorUnits": 5095
+                        "minorUnits": 5095,
+                        "currency": "USD"
                       }
                     },
                     {
                       "LoadMultiplier": 1,
                       "ProjectedMonthlyCost": {
-                        "currency": "USD",
-                        "minorUnits": 5191
+                        "minorUnits": 5191,
+                        "currency": "USD"
                       }
                     },
                     {
                       "LoadMultiplier": 2,
                       "ProjectedMonthlyCost": {
-                        "currency": "USD",
-                        "minorUnits": 5382
+                        "minorUnits": 5382,
+                        "currency": "USD"
                       }
                     },
                     {
                       "LoadMultiplier": 5,
                       "ProjectedMonthlyCost": {
-                        "currency": "USD",
-                        "minorUnits": 5954
+                        "minorUnits": 5954,
+                        "currency": "USD"
                       }
                     },
                     {
                       "LoadMultiplier": 10,
                       "ProjectedMonthlyCost": {
-                        "currency": "USD",
-                        "minorUnits": 6908
+                        "minorUnits": 6908,
+                        "currency": "USD"
                       }
                     }
                   ]
+                },
+                "CostSensitivityForecast": {
+                  "SensitivityLow": {
+                    "minorUnits": -5095,
+                    "currency": "USD"
+                  },
+                  "SensitivityHigh": {
+                    "minorUnits": -5382,
+                    "currency": "USD"
+                  },
+                  "ExpectedPerCycleCharge": {
+                    "minorUnits": -5191,
+                    "currency": "USD"
+                  }
                 }
               }
             }
@@ -53381,9 +53381,9 @@
             "kind": "literal",
             "model": {
               "json": {
-                "avgPayloadBytes": 512,
                 "expectedDailyActiveUsers": 75,
-                "requestsPerMinute": 0.5
+                "requestsPerMinute": 0.5,
+                "avgPayloadBytes": 512
               }
             }
           },
@@ -53422,58 +53422,58 @@
             "kind": "returns",
             "model": {
               "value": {
-                "CostSensitivityForecast": {
-                  "ExpectedPerCycleCharge": {
-                    "currency": "USD",
-                    "minorUnits": -14360
-                  },
-                  "SensitivityHigh": {
-                    "currency": "USD",
-                    "minorUnits": -23720
-                  },
-                  "SensitivityLow": {
-                    "currency": "USD",
-                    "minorUnits": -9680
-                  }
-                },
                 "UsageCostCurve": {
                   "Points": [
                     {
                       "LoadMultiplier": 0.5,
                       "ProjectedMonthlyCost": {
-                        "currency": "USD",
-                        "minorUnits": 9680
+                        "minorUnits": 9680,
+                        "currency": "USD"
                       }
                     },
                     {
                       "LoadMultiplier": 1,
                       "ProjectedMonthlyCost": {
-                        "currency": "USD",
-                        "minorUnits": 14360
+                        "minorUnits": 14360,
+                        "currency": "USD"
                       }
                     },
                     {
                       "LoadMultiplier": 2,
                       "ProjectedMonthlyCost": {
-                        "currency": "USD",
-                        "minorUnits": 23720
+                        "minorUnits": 23720,
+                        "currency": "USD"
                       }
                     },
                     {
                       "LoadMultiplier": 5,
                       "ProjectedMonthlyCost": {
-                        "currency": "USD",
-                        "minorUnits": 51800
+                        "minorUnits": 51800,
+                        "currency": "USD"
                       }
                     },
                     {
                       "LoadMultiplier": 10,
                       "ProjectedMonthlyCost": {
-                        "currency": "USD",
-                        "minorUnits": 98600
+                        "minorUnits": 98600,
+                        "currency": "USD"
                       }
                     }
                   ]
+                },
+                "CostSensitivityForecast": {
+                  "SensitivityLow": {
+                    "minorUnits": -9680,
+                    "currency": "USD"
+                  },
+                  "SensitivityHigh": {
+                    "minorUnits": -23720,
+                    "currency": "USD"
+                  },
+                  "ExpectedPerCycleCharge": {
+                    "minorUnits": -14360,
+                    "currency": "USD"
+                  }
                 }
               }
             }
@@ -53482,9 +53482,9 @@
             "kind": "literal",
             "model": {
               "json": {
-                "avgPayloadBytes": 1500,
                 "expectedDailyActiveUsers": 3000,
-                "requestsPerMinute": 25
+                "requestsPerMinute": 25,
+                "avgPayloadBytes": 1500
               }
             }
           },
@@ -53523,58 +53523,58 @@
             "kind": "returns",
             "model": {
               "value": {
-                "CostSensitivityForecast": {
-                  "ExpectedPerCycleCharge": {
-                    "currency": "USD",
-                    "minorUnits": -28136
-                  },
-                  "SensitivityHigh": {
-                    "currency": "USD",
-                    "minorUnits": -51272
-                  },
-                  "SensitivityLow": {
-                    "currency": "USD",
-                    "minorUnits": -16568
-                  }
-                },
                 "UsageCostCurve": {
                   "Points": [
                     {
                       "LoadMultiplier": 0.5,
                       "ProjectedMonthlyCost": {
-                        "currency": "USD",
-                        "minorUnits": 16568
+                        "minorUnits": 16568,
+                        "currency": "USD"
                       }
                     },
                     {
                       "LoadMultiplier": 1,
                       "ProjectedMonthlyCost": {
-                        "currency": "USD",
-                        "minorUnits": 28136
+                        "minorUnits": 28136,
+                        "currency": "USD"
                       }
                     },
                     {
                       "LoadMultiplier": 2,
                       "ProjectedMonthlyCost": {
-                        "currency": "USD",
-                        "minorUnits": 51272
+                        "minorUnits": 51272,
+                        "currency": "USD"
                       }
                     },
                     {
                       "LoadMultiplier": 5,
                       "ProjectedMonthlyCost": {
-                        "currency": "USD",
-                        "minorUnits": 120680
+                        "minorUnits": 120680,
+                        "currency": "USD"
                       }
                     },
                     {
                       "LoadMultiplier": 10,
                       "ProjectedMonthlyCost": {
-                        "currency": "USD",
-                        "minorUnits": 236360
+                        "minorUnits": 236360,
+                        "currency": "USD"
                       }
                     }
                   ]
+                },
+                "CostSensitivityForecast": {
+                  "SensitivityLow": {
+                    "minorUnits": -16568,
+                    "currency": "USD"
+                  },
+                  "SensitivityHigh": {
+                    "minorUnits": -51272,
+                    "currency": "USD"
+                  },
+                  "ExpectedPerCycleCharge": {
+                    "minorUnits": -28136,
+                    "currency": "USD"
+                  }
                 }
               }
             }
@@ -53583,9 +53583,9 @@
             "kind": "literal",
             "model": {
               "json": {
-                "avgPayloadBytes": 4096,
                 "expectedDailyActiveUsers": 10000,
-                "requestsPerMinute": 60
+                "requestsPerMinute": 60,
+                "avgPayloadBytes": 4096
               }
             }
           },
@@ -53624,58 +53624,58 @@
             "kind": "returns",
             "model": {
               "value": {
-                "CostSensitivityForecast": {
-                  "ExpectedPerCycleCharge": {
-                    "currency": "USD",
-                    "minorUnits": -5000
-                  },
-                  "SensitivityHigh": {
-                    "currency": "USD",
-                    "minorUnits": -5000
-                  },
-                  "SensitivityLow": {
-                    "currency": "USD",
-                    "minorUnits": -5000
-                  }
-                },
                 "UsageCostCurve": {
                   "Points": [
                     {
                       "LoadMultiplier": 0.5,
                       "ProjectedMonthlyCost": {
-                        "currency": "USD",
-                        "minorUnits": 5000
+                        "minorUnits": 5000,
+                        "currency": "USD"
                       }
                     },
                     {
                       "LoadMultiplier": 1,
                       "ProjectedMonthlyCost": {
-                        "currency": "USD",
-                        "minorUnits": 5000
+                        "minorUnits": 5000,
+                        "currency": "USD"
                       }
                     },
                     {
                       "LoadMultiplier": 2,
                       "ProjectedMonthlyCost": {
-                        "currency": "USD",
-                        "minorUnits": 5000
+                        "minorUnits": 5000,
+                        "currency": "USD"
                       }
                     },
                     {
                       "LoadMultiplier": 5,
                       "ProjectedMonthlyCost": {
-                        "currency": "USD",
-                        "minorUnits": 5000
+                        "minorUnits": 5000,
+                        "currency": "USD"
                       }
                     },
                     {
                       "LoadMultiplier": 10,
                       "ProjectedMonthlyCost": {
-                        "currency": "USD",
-                        "minorUnits": 5000
+                        "minorUnits": 5000,
+                        "currency": "USD"
                       }
                     }
                   ]
+                },
+                "CostSensitivityForecast": {
+                  "SensitivityLow": {
+                    "minorUnits": -5000,
+                    "currency": "USD"
+                  },
+                  "SensitivityHigh": {
+                    "minorUnits": -5000,
+                    "currency": "USD"
+                  },
+                  "ExpectedPerCycleCharge": {
+                    "minorUnits": -5000,
+                    "currency": "USD"
+                  }
                 }
               }
             }
@@ -53684,9 +53684,9 @@
             "kind": "literal",
             "model": {
               "json": {
-                "avgPayloadBytes": 1024,
                 "expectedDailyActiveUsers": 0,
-                "requestsPerMinute": 0
+                "requestsPerMinute": 0,
+                "avgPayloadBytes": 1024
               }
             }
           },
@@ -53725,58 +53725,58 @@
             "kind": "returns",
             "model": {
               "value": {
-                "CostSensitivityForecast": {
-                  "ExpectedPerCycleCharge": {
-                    "currency": "USD",
-                    "minorUnits": -8053
-                  },
-                  "SensitivityHigh": {
-                    "currency": "USD",
-                    "minorUnits": -11106
-                  },
-                  "SensitivityLow": {
-                    "currency": "USD",
-                    "minorUnits": -6526
-                  }
-                },
                 "UsageCostCurve": {
                   "Points": [
                     {
                       "LoadMultiplier": 0.5,
                       "ProjectedMonthlyCost": {
-                        "currency": "USD",
-                        "minorUnits": 6526
+                        "minorUnits": 6526,
+                        "currency": "USD"
                       }
                     },
                     {
                       "LoadMultiplier": 1,
                       "ProjectedMonthlyCost": {
-                        "currency": "USD",
-                        "minorUnits": 8053
+                        "minorUnits": 8053,
+                        "currency": "USD"
                       }
                     },
                     {
                       "LoadMultiplier": 2,
                       "ProjectedMonthlyCost": {
-                        "currency": "USD",
-                        "minorUnits": 11106
+                        "minorUnits": 11106,
+                        "currency": "USD"
                       }
                     },
                     {
                       "LoadMultiplier": 5,
                       "ProjectedMonthlyCost": {
-                        "currency": "USD",
-                        "minorUnits": 20264
+                        "minorUnits": 20264,
+                        "currency": "USD"
                       }
                     },
                     {
                       "LoadMultiplier": 10,
                       "ProjectedMonthlyCost": {
-                        "currency": "USD",
-                        "minorUnits": 35528
+                        "minorUnits": 35528,
+                        "currency": "USD"
                       }
                     }
                   ]
+                },
+                "CostSensitivityForecast": {
+                  "SensitivityLow": {
+                    "minorUnits": -6526,
+                    "currency": "USD"
+                  },
+                  "SensitivityHigh": {
+                    "minorUnits": -11106,
+                    "currency": "USD"
+                  },
+                  "ExpectedPerCycleCharge": {
+                    "minorUnits": -8053,
+                    "currency": "USD"
+                  }
                 }
               }
             }
@@ -53785,9 +53785,9 @@
             "kind": "literal",
             "model": {
               "json": {
-                "avgPayloadBytes": 2048,
                 "expectedDailyActiveUsers": 1200,
-                "requestsPerMinute": 8
+                "requestsPerMinute": 8,
+                "avgPayloadBytes": 2048
               }
             }
           },
@@ -53826,58 +53826,58 @@
             "kind": "returns",
             "model": {
               "value": {
-                "CostSensitivityForecast": {
-                  "ExpectedPerCycleCharge": {
-                    "currency": "USD",
-                    "minorUnits": -6133
-                  },
-                  "SensitivityHigh": {
-                    "currency": "USD",
-                    "minorUnits": -7266
-                  },
-                  "SensitivityLow": {
-                    "currency": "USD",
-                    "minorUnits": -5566
-                  }
-                },
                 "UsageCostCurve": {
                   "Points": [
                     {
                       "LoadMultiplier": 0.5,
                       "ProjectedMonthlyCost": {
-                        "currency": "USD",
-                        "minorUnits": 5566
+                        "minorUnits": 5566,
+                        "currency": "USD"
                       }
                     },
                     {
                       "LoadMultiplier": 1,
                       "ProjectedMonthlyCost": {
-                        "currency": "USD",
-                        "minorUnits": 6133
+                        "minorUnits": 6133,
+                        "currency": "USD"
                       }
                     },
                     {
                       "LoadMultiplier": 2,
                       "ProjectedMonthlyCost": {
-                        "currency": "USD",
-                        "minorUnits": 7266
+                        "minorUnits": 7266,
+                        "currency": "USD"
                       }
                     },
                     {
                       "LoadMultiplier": 5,
                       "ProjectedMonthlyCost": {
-                        "currency": "USD",
-                        "minorUnits": 10664
+                        "minorUnits": 10664,
+                        "currency": "USD"
                       }
                     },
                     {
                       "LoadMultiplier": 10,
                       "ProjectedMonthlyCost": {
-                        "currency": "USD",
-                        "minorUnits": 16328
+                        "minorUnits": 16328,
+                        "currency": "USD"
                       }
                     }
                   ]
+                },
+                "CostSensitivityForecast": {
+                  "SensitivityLow": {
+                    "minorUnits": -5566,
+                    "currency": "USD"
+                  },
+                  "SensitivityHigh": {
+                    "minorUnits": -7266,
+                    "currency": "USD"
+                  },
+                  "ExpectedPerCycleCharge": {
+                    "minorUnits": -6133,
+                    "currency": "USD"
+                  }
                 }
               }
             }
@@ -53886,9 +53886,9 @@
             "kind": "literal",
             "model": {
               "json": {
-                "avgPayloadBytes": 1024,
                 "expectedDailyActiveUsers": 400,
-                "requestsPerMinute": 3
+                "requestsPerMinute": 3,
+                "avgPayloadBytes": 1024
               }
             }
           },
@@ -53928,41 +53928,41 @@
             "model": {
               "value": {
                 "CurrentRunRate": {
-                  "currency": "USD",
-                  "minorUnits": 76630
+                  "minorUnits": 76630,
+                  "currency": "USD"
                 },
                 "ProjectedMonthlyCost": {
-                  "currency": "USD",
-                  "minorUnits": 76630
+                  "minorUnits": 76630,
+                  "currency": "USD"
                 },
                 "ScaleWhatIfCurve": {
                   "Points": [
                     {
                       "LoadMultiplier": 0.5,
                       "ProjectedMonthlyCost": {
-                        "currency": "USD",
-                        "minorUnits": 40365
+                        "minorUnits": 40365,
+                        "currency": "USD"
                       }
                     },
                     {
                       "LoadMultiplier": 1,
                       "ProjectedMonthlyCost": {
-                        "currency": "USD",
-                        "minorUnits": 76630
+                        "minorUnits": 76630,
+                        "currency": "USD"
                       }
                     },
                     {
                       "LoadMultiplier": 2,
                       "ProjectedMonthlyCost": {
-                        "currency": "USD",
-                        "minorUnits": 149160
+                        "minorUnits": 149160,
+                        "currency": "USD"
                       }
                     },
                     {
                       "LoadMultiplier": 5,
                       "ProjectedMonthlyCost": {
-                        "currency": "USD",
-                        "minorUnits": 366750
+                        "minorUnits": 366750,
+                        "currency": "USD"
                       }
                     }
                   ]
@@ -53981,10 +53981,10 @@
             "model": {
               "json": {
                 "ComputeUnitSeconds": 3600000,
-                "EgressBytes": 53687091200,
-                "ObservedReplicas": 2,
                 "RequestCount": 2000000,
-                "StorageBytesMonths": 10737418240
+                "StorageBytesMonths": 10737418240,
+                "EgressBytes": 53687091200,
+                "ObservedReplicas": 2
               }
             }
           },
@@ -54014,7 +54014,7 @@
       },
       "operationsManager": {
         "contract": "operationsManager",
-        "formDigest": "936c3557d1f9d4c8f33102560f035f9701fe5e9ee700660facf64cfed461cb63",
+        "formDigest": "da70b78fd554f16f1b8842478c14218e0c9d122d4d12f147a75b8808b27b4528",
         "principals": {},
         "subjects": {},
         "holes": {
@@ -54142,7 +54142,7 @@
       },
       "projectStateAccess": {
         "contract": "projectStateAccess",
-        "formDigest": "59fa0294a9d6a64cd9066b004bfe31c11b557edbcbc4f2df2dffc69bb7defe8e",
+        "formDigest": "39c56696309ab011264265f133040d41183a763bac3b3257acee01cd25a3d1dc",
         "principals": {},
         "subjects": {},
         "holes": {
@@ -54162,11 +54162,11 @@
                   "model": {
                     "value": {
                       "ID": "stp-psa-mp-p1",
-                      "Name": "STP Manage Projects P1",
-                      "OperatingModel": "selfOperated",
-                      "Owner": "stp-psa-owner-mp-p1",
+                      "Version": 1,
                       "Phase": 0,
-                      "Version": 1
+                      "Owner": "stp-psa-owner-mp-p1",
+                      "Name": "STP Manage Projects P1",
+                      "OperatingModel": "selfOperated"
                     }
                   }
                 },
@@ -54208,10 +54208,10 @@
             "model": {
               "value": {
                 "ID": "stp-psa-mp-p1",
-                "Name": "STP Manage Projects P1",
+                "Version": 1,
                 "Owner": "stp-psa-owner-mp-p1",
-                "Phase": 0,
-                "Version": 1
+                "Name": "STP Manage Projects P1",
+                "Phase": 0
               }
             }
           },
@@ -54226,10 +54226,10 @@
             "model": {
               "value": [
                 {
+                  "ProjectID": "stp-psa-mp-p1",
                   "Name": "STP Manage Projects P1",
                   "Owner": "stp-psa-owner-mp-p1",
-                  "Phase": 0,
-                  "ProjectID": "stp-psa-mp-p1"
+                  "Phase": 0
                 }
               ]
             }
@@ -54306,16 +54306,16 @@
                   "kind": "returns",
                   "model": {
                     "value": {
+                      "Version": 3,
                       "Research": {
                         "sources": [
                           {
-                            "contentBytes": 67,
+                            "title": "Founder brief",
                             "path": ".aiarch/state/research/00-founder-brief.txt",
-                            "title": "Founder brief"
+                            "contentBytes": 67
                           }
                         ]
-                      },
-                      "Version": 3
+                      }
                     }
                   }
                 },
@@ -54352,8 +54352,8 @@
               "json": {
                 "Sources": [
                   {
-                    "Content": "Archistrator designs, builds and operates software with The Method.",
-                    "Title": "Founder brief"
+                    "Title": "Founder brief",
+                    "Content": "Archistrator designs, builds and operates software with The Method."
                   }
                 ]
               }
@@ -54462,8 +54462,8 @@
                         "json": {
                           "Sources": [
                             {
-                              "Content": "Archistrator designs, builds and operates software with The Method.",
-                              "Title": "Founder brief"
+                              "Title": "Founder brief",
+                              "Content": "Archistrator designs, builds and operates software with The Method."
                             }
                           ]
                         }
@@ -54724,14 +54724,14 @@
             "model": {
               "value": {
                 "activity": "requirements",
+                "task": "glossaryDraft",
+                "identity": {
+                  "kind": "dispatch",
+                  "command": "glossary-draft"
+                },
                 "editScope": {
                   "stateOnly": true
-                },
-                "identity": {
-                  "command": "glossary-draft",
-                  "kind": "dispatch"
-                },
-                "task": "glossaryDraft"
+                }
               }
             }
           },
@@ -54878,14 +54878,14 @@
             "model": {
               "value": {
                 "activity": "requirements",
+                "task": "glossaryDraft",
+                "identity": {
+                  "kind": "dispatch",
+                  "command": "glossary-draft"
+                },
                 "editScope": {
                   "stateOnly": true
-                },
-                "identity": {
-                  "command": "glossary-draft",
-                  "kind": "dispatch"
-                },
-                "task": "glossaryDraft"
+                }
               }
             }
           },
@@ -55024,8 +55024,8 @@
             "kind": "returns",
             "model": {
               "value": {
-                "ArtifactKind": "Construction",
-                "RequiresHuman": false
+                "RequiresHuman": false,
+                "ArtifactKind": "Construction"
               }
             }
           },
@@ -55100,8 +55100,8 @@
             "kind": "returns",
             "model": {
               "value": {
-                "ArtifactKind": "Construction",
-                "RequiresHuman": true
+                "RequiresHuman": true,
+                "ArtifactKind": "Construction"
               }
             }
           },
@@ -55177,14 +55177,14 @@
             "model": {
               "value": {
                 "activity": "requirements",
+                "task": "glossaryDraft",
+                "identity": {
+                  "kind": "dispatch",
+                  "command": "glossary-draft"
+                },
                 "editScope": {
                   "stateOnly": true
-                },
-                "identity": {
-                  "command": "glossary-draft",
-                  "kind": "dispatch"
-                },
-                "task": "glossaryDraft"
+                }
               }
             }
           },
@@ -55325,14 +55325,14 @@
             "model": {
               "value": {
                 "activity": "requirements",
+                "task": "glossaryDraft",
+                "identity": {
+                  "kind": "dispatch",
+                  "command": "glossary-draft"
+                },
                 "editScope": {
                   "stateOnly": true
-                },
-                "identity": {
-                  "command": "glossary-draft",
-                  "kind": "dispatch"
-                },
-                "task": "glossaryDraft"
+                }
               }
             }
           },
@@ -55472,14 +55472,14 @@
             "model": {
               "value": {
                 "activity": "requirements",
+                "task": "glossaryDraft",
+                "identity": {
+                  "kind": "dispatch",
+                  "command": "glossary-draft"
+                },
                 "editScope": {
                   "stateOnly": true
-                },
-                "identity": {
-                  "command": "glossary-draft",
-                  "kind": "dispatch"
-                },
-                "task": "glossaryDraft"
+                }
               }
             }
           },
@@ -55618,8 +55618,8 @@
             "kind": "returns",
             "model": {
               "value": {
-                "ArtifactKind": "DetailedDesign",
-                "RequiresHuman": false
+                "RequiresHuman": false,
+                "ArtifactKind": "DetailedDesign"
               }
             }
           },
@@ -55687,14 +55687,14 @@
             "model": {
               "value": {
                 "activity": "requirements",
+                "task": "glossaryDraft",
+                "identity": {
+                  "kind": "dispatch",
+                  "command": "glossary-draft"
+                },
                 "editScope": {
                   "stateOnly": true
-                },
-                "identity": {
-                  "command": "glossary-draft",
-                  "kind": "dispatch"
-                },
-                "task": "glossaryDraft"
+                }
               }
             }
           },
@@ -55882,7 +55882,7 @@
       },
       "sourceControlAccess": {
         "contract": "sourceControlAccess",
-        "formDigest": "378bfb37ffef6564c7327b62b5ccac9d30515f5f9e728a32fc0e8ec920a9039b",
+        "formDigest": "e7412c9584f8182c9f232e0fb2b8cc728cddb2dd2592d9771d6d216ecae0e546",
         "principals": {},
         "subjects": {},
         "holes": {
@@ -56958,8 +56958,8 @@
                     "value": [
                       {
                         "CustomerID": "3b0e6c1a-7d2f-4e5b-9a10-0000000c0004",
-                        "CycleID": "2026-10",
                         "OperatedAppID": "6f1c2b9e-0a11-4c00-8000-0000000000a1",
+                        "CycleID": "2026-10",
                         "RuntimeEventID": "rt-ops-p4-tick-0001",
                         "Units": {
                           "Amount": 0.25,
@@ -56988,19 +56988,19 @@
               "json": [
                 {
                   "CustomerID": "3b0e6c1a-7d2f-4e5b-9a10-0000000c0004",
-                  "CycleID": "2026-10",
-                  "OccurredAt": "2026-10-03T10:15:00Z",
                   "OperatedAppID": "6f1c2b9e-0a11-4c00-8000-0000000000a1",
-                  "RawMeter": "eyJjcHUiOjEyLjV9",
-                  "RecordedAt": "2026-10-03T10:15:00Z",
-                  "Ref": "stp-usage-ops-p4-ref-1",
-                  "RuntimeEventID": "rt-ops-p4-tick-0001",
+                  "CycleID": "2026-10",
                   "Units": {
                     "Amount": 0.25,
                     "Unit": "vCPU-hour"
                   },
+                  "RuntimeEventID": "rt-ops-p4-tick-0001",
+                  "RawMeter": "eyJjcHUiOjEyLjV9",
+                  "WindowStart": "2026-10-03T10:00:00Z",
                   "WindowEnd": "2026-10-03T10:15:00Z",
-                  "WindowStart": "2026-10-03T10:00:00Z"
+                  "OccurredAt": "2026-10-03T10:15:00Z",
+                  "RecordedAt": "2026-10-03T10:15:00Z",
+                  "Ref": "stp-usage-ops-p4-ref-1"
                 }
               ]
             }
@@ -57028,8 +57028,8 @@
                     "value": [
                       {
                         "CustomerID": "3b0e6c1a-7d2f-4e5b-9a10-0000000c0005",
-                        "CycleID": "2026-10",
                         "OperatedAppID": "6f1c2b9e-0a11-4c00-8000-0000000000a1",
+                        "CycleID": "2026-10",
                         "RuntimeEventID": "rt-ops-p5-tick-0001",
                         "Units": {
                           "Amount": 0.25,
@@ -57038,11 +57038,11 @@
                       },
                       {
                         "CustomerID": "3b0e6c1a-7d2f-4e5b-9a10-0000000c0005",
-                        "CycleID": "2026-10",
                         "OperatedAppID": "6f1c2b9e-0a11-4c00-8000-0000000000a1",
+                        "CycleID": "2026-10",
                         "RuntimeEventID": "rt-ops-p5-tick-0002",
                         "Units": {
-                          "Amount": 1,
+                          "Amount": 1.0,
                           "Unit": "vCPU-hour"
                         }
                       }
@@ -57068,35 +57068,35 @@
               "json": [
                 {
                   "CustomerID": "3b0e6c1a-7d2f-4e5b-9a10-0000000c0005",
-                  "CycleID": "2026-10",
-                  "OccurredAt": "2026-10-03T10:15:00Z",
                   "OperatedAppID": "6f1c2b9e-0a11-4c00-8000-0000000000a1",
-                  "RawMeter": "eyJjcHUiOjEyLjV9",
-                  "RecordedAt": "2026-10-03T10:15:00Z",
-                  "Ref": "stp-usage-ops-p5-ref-1",
-                  "RuntimeEventID": "rt-ops-p5-tick-0001",
+                  "CycleID": "2026-10",
                   "Units": {
                     "Amount": 0.25,
                     "Unit": "vCPU-hour"
                   },
+                  "RuntimeEventID": "rt-ops-p5-tick-0001",
+                  "RawMeter": "eyJjcHUiOjEyLjV9",
+                  "WindowStart": "2026-10-03T10:00:00Z",
                   "WindowEnd": "2026-10-03T10:15:00Z",
-                  "WindowStart": "2026-10-03T10:00:00Z"
+                  "OccurredAt": "2026-10-03T10:15:00Z",
+                  "RecordedAt": "2026-10-03T10:15:00Z",
+                  "Ref": "stp-usage-ops-p5-ref-1"
                 },
                 {
                   "CustomerID": "3b0e6c1a-7d2f-4e5b-9a10-0000000c0005",
-                  "CycleID": "2026-10",
-                  "OccurredAt": "2026-10-03T10:30:00Z",
                   "OperatedAppID": "6f1c2b9e-0a11-4c00-8000-0000000000a1",
-                  "RawMeter": "eyJjcHUiOjEyLjV9",
-                  "RecordedAt": "2026-10-03T10:30:00Z",
-                  "Ref": "stp-usage-ops-p5-ref-2",
-                  "RuntimeEventID": "rt-ops-p5-tick-0002",
+                  "CycleID": "2026-10",
                   "Units": {
-                    "Amount": 1,
+                    "Amount": 1.0,
                     "Unit": "vCPU-hour"
                   },
+                  "RuntimeEventID": "rt-ops-p5-tick-0002",
+                  "RawMeter": "eyJjcHUiOjEyLjV9",
+                  "WindowStart": "2026-10-03T10:15:00Z",
                   "WindowEnd": "2026-10-03T10:30:00Z",
-                  "WindowStart": "2026-10-03T10:15:00Z"
+                  "OccurredAt": "2026-10-03T10:30:00Z",
+                  "RecordedAt": "2026-10-03T10:30:00Z",
+                  "Ref": "stp-usage-ops-p5-ref-2"
                 }
               ]
             }
@@ -57124,8 +57124,8 @@
                     "value": [
                       {
                         "CustomerID": "3b0e6c1a-7d2f-4e5b-9a10-0000000c0007",
-                        "CycleID": "2026-10",
                         "OperatedAppID": "6f1c2b9e-0a11-4c00-8000-0000000000a1",
+                        "CycleID": "2026-10",
                         "RuntimeEventID": "rt-withdraw-p2-final-0001",
                         "Units": {
                           "Amount": 2.75,
@@ -57154,19 +57154,19 @@
               "json": [
                 {
                   "CustomerID": "3b0e6c1a-7d2f-4e5b-9a10-0000000c0007",
-                  "CycleID": "2026-10",
-                  "OccurredAt": "2026-10-03T11:42:00Z",
                   "OperatedAppID": "6f1c2b9e-0a11-4c00-8000-0000000000a1",
-                  "RawMeter": "eyJjcHUiOjEyLjV9",
-                  "RecordedAt": "2026-10-03T11:42:00Z",
-                  "Ref": "stp-usage-withdraw-p2-ref-final",
-                  "RuntimeEventID": "rt-withdraw-p2-final-0001",
+                  "CycleID": "2026-10",
                   "Units": {
                     "Amount": 2.75,
                     "Unit": "vCPU-hour"
                   },
+                  "RuntimeEventID": "rt-withdraw-p2-final-0001",
+                  "RawMeter": "eyJjcHUiOjEyLjV9",
+                  "WindowStart": "2026-10-03T00:00:00Z",
                   "WindowEnd": "2026-10-03T11:42:00Z",
-                  "WindowStart": "2026-10-03T00:00:00Z"
+                  "OccurredAt": "2026-10-03T11:42:00Z",
+                  "RecordedAt": "2026-10-03T11:42:00Z",
+                  "Ref": "stp-usage-withdraw-p2-ref-final"
                 }
               ]
             }

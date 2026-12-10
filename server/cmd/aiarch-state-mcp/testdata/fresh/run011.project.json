@@ -9800,7 +9800,7 @@
    },
    "todoKeepingManager": {
     "contract": "todoKeepingManager",
-    "formDigest": "73ff059aa07339e5b6b18c1ec54dd2453530cc0f5431d52707a71188434538bd",
+    "formDigest": "e767eec4bb9194a857ba9ce0bcc4be75fe73def08792992fec58f7b6502752e6",
     "principals": {
      "team-assistant": {
       "subject": "team-assistant-1",
@@ -9874,7 +9874,6 @@
         "itemsLeft": 0,
         "todo": {
          "completed": false,
-         "id": "",
          "title": ""
         }
        }
@@ -10074,9 +10073,9 @@
       }
      },
      "let-the-team-s-agent-tooling-drive-the-list-P1/s2/in/todo": {
-      "kind": "literal",
+      "kind": "ref",
       "model": {
-       "json": "todo-W"
+       "target": "s1.result.todo.id"
       }
      },
      "let-the-team-s-agent-tooling-drive-the-list-P1/s3/expect": {
@@ -10096,9 +10095,9 @@
       }
      },
      "let-the-team-s-agent-tooling-drive-the-list-P1/s3/in/todo": {
-      "kind": "literal",
+      "kind": "ref",
       "model": {
-       "json": "todo-W"
+       "target": "s1.result.todo.id"
       }
      },
      "let-the-team-s-agent-tooling-drive-the-list-P1/s4/expect": {
@@ -10124,9 +10123,9 @@
       }
      },
      "let-the-team-s-agent-tooling-drive-the-list-P1/s4/in/todo": {
-      "kind": "literal",
+      "kind": "ref",
       "model": {
-       "json": "todo-S"
+       "target": "s1.result.todo.id"
       }
      },
      "let-the-team-s-agent-tooling-drive-the-list-P1/s5/expect": {
@@ -10635,9 +10634,9 @@
       }
      },
      "work-the-todo-list-P1/s2/in/todo": {
-      "kind": "literal",
+      "kind": "ref",
       "model": {
-       "json": "todo-S"
+       "target": "s1.result.todo.id"
       }
      },
      "work-the-todo-list-P1/s3/expect": {
@@ -10657,9 +10656,9 @@
       }
      },
      "work-the-todo-list-P1/s3/in/todo": {
-      "kind": "literal",
+      "kind": "ref",
       "model": {
-       "json": "todo-S"
+       "target": "s1.result.todo.id"
       }
      },
      "work-the-todo-list-P1/s4/expect": {
@@ -10685,9 +10684,9 @@
       }
      },
      "work-the-todo-list-P1/s4/in/todo": {
-      "kind": "literal",
+      "kind": "ref",
       "model": {
-       "json": "todo-W"
+       "target": "s1.result.todo.id"
       }
      },
      "work-the-todo-list-P1/s5/expect": {
@@ -10784,9 +10783,9 @@
       }
      },
      "work-the-todo-list-P2/s2/in/todo": {
-      "kind": "literal",
+      "kind": "ref",
       "model": {
-       "json": "todo-S"
+       "target": "s1.result.todo.id"
       }
      },
      "work-the-todo-list-P2/s3/expect": {
@@ -10806,9 +10805,9 @@
       }
      },
      "work-the-todo-list-P2/s3/in/todo": {
-      "kind": "literal",
+      "kind": "ref",
       "model": {
-       "json": "todo-S"
+       "target": "s1.result.todo.id"
       }
      },
      "work-the-todo-list-P2/s4/expect": {
@@ -10834,9 +10833,9 @@
       }
      },
      "work-the-todo-list-P2/s4/in/todo": {
-      "kind": "literal",
+      "kind": "ref",
       "model": {
-       "json": "todo-W"
+       "target": "s1.result.todo.id"
       }
      },
      "work-the-todo-list-P2/s5/expect": {
@@ -10859,7 +10858,7 @@
       "kind": "returns",
       "model": {
        "value": {
-        "itemsLeft": 1
+        "itemsLeft": 2
        }
       }
      },
@@ -10933,9 +10932,9 @@
       }
      },
      "work-the-todo-list-P3/s2/in/todo": {
-      "kind": "literal",
+      "kind": "ref",
       "model": {
-       "json": "todo-S"
+       "target": "s1.result.todo.id"
       }
      },
      "work-the-todo-list-P3/s3/expect": {
@@ -10955,9 +10954,9 @@
       }
      },
      "work-the-todo-list-P3/s3/in/todo": {
-      "kind": "literal",
+      "kind": "ref",
       "model": {
-       "json": "todo-S"
+       "target": "s1.result.todo.id"
       }
      },
      "work-the-todo-list-P3/s4/expect": {
@@ -10983,9 +10982,9 @@
       }
      },
      "work-the-todo-list-P3/s4/in/todo": {
-      "kind": "literal",
+      "kind": "ref",
       "model": {
-       "json": "todo-W"
+       "target": "s1.result.todo.id"
       }
      },
      "work-the-todo-list-P3/s5/expect": {
@@ -11008,7 +11007,7 @@
       "kind": "returns",
       "model": {
        "value": {
-        "itemsLeft": 1
+        "itemsLeft": 3
        }
       }
      },
@@ -11082,9 +11081,9 @@
       }
      },
      "work-the-todo-list-P4/s2/in/todo": {
-      "kind": "literal",
+      "kind": "ref",
       "model": {
-       "json": "todo-S"
+       "target": "s1.result.todo.id"
       }
      },
      "work-the-todo-list-P4/s3/expect": {
@@ -11104,9 +11103,9 @@
       }
      },
      "work-the-todo-list-P4/s3/in/todo": {
-      "kind": "literal",
+      "kind": "ref",
       "model": {
-       "json": "todo-S"
+       "target": "s1.result.todo.id"
       }
      },
      "work-the-todo-list-P4/s4/expect": {
@@ -11132,9 +11131,9 @@
       }
      },
      "work-the-todo-list-P4/s4/in/todo": {
-      "kind": "literal",
+      "kind": "ref",
       "model": {
-       "json": "todo-W"
+       "target": "s1.result.todo.id"
       }
      },
      "work-the-todo-list-P4/s5/expect": {
@@ -11157,7 +11156,7 @@
       "kind": "returns",
       "model": {
        "value": {
-        "itemsLeft": 1
+        "itemsLeft": 4
        }
       }
      },
@@ -11231,9 +11230,9 @@
       }
      },
      "work-the-todo-list-P5/s2/in/todo": {
-      "kind": "literal",
+      "kind": "ref",
       "model": {
-       "json": "todo-S"
+       "target": "s1.result.todo.id"
       }
      },
      "work-the-todo-list-P5/s3/expect": {
@@ -11253,9 +11252,9 @@
       }
      },
      "work-the-todo-list-P5/s3/in/todo": {
-      "kind": "literal",
+      "kind": "ref",
       "model": {
-       "json": "todo-S"
+       "target": "s1.result.todo.id"
       }
      },
      "work-the-todo-list-P5/s4/expect": {
@@ -11281,9 +11280,9 @@
       }
      },
      "work-the-todo-list-P5/s4/in/todo": {
-      "kind": "literal",
+      "kind": "ref",
       "model": {
-       "json": "todo-W"
+       "target": "s1.result.todo.id"
       }
      },
      "work-the-todo-list-P5/s5/expect": {
@@ -11306,7 +11305,7 @@
       "kind": "returns",
       "model": {
        "value": {
-        "itemsLeft": 1
+        "itemsLeft": 5
        }
       }
      },
@@ -11380,9 +11379,9 @@
       }
      },
      "work-the-todo-list-P6/s2/in/todo": {
-      "kind": "literal",
+      "kind": "ref",
       "model": {
-       "json": "todo-S"
+       "target": "s1.result.todo.id"
       }
      },
      "work-the-todo-list-P6/s3/expect": {
@@ -11402,9 +11401,9 @@
       }
      },
      "work-the-todo-list-P6/s3/in/todo": {
-      "kind": "literal",
+      "kind": "ref",
       "model": {
-       "json": "todo-S"
+       "target": "s1.result.todo.id"
       }
      },
      "work-the-todo-list-P6/s4/expect": {
@@ -11430,9 +11429,9 @@
       }
      },
      "work-the-todo-list-P6/s4/in/todo": {
-      "kind": "literal",
+      "kind": "ref",
       "model": {
-       "json": "todo-W"
+       "target": "s1.result.todo.id"
       }
      },
      "work-the-todo-list-P6/s5/expect": {
@@ -11455,7 +11454,7 @@
       "kind": "returns",
       "model": {
        "value": {
-        "itemsLeft": 1
+        "itemsLeft": 6
        }
       }
      },
@@ -11529,9 +11528,9 @@
       }
      },
      "work-the-todo-list-P7/s2/in/todo": {
-      "kind": "literal",
+      "kind": "ref",
       "model": {
-       "json": "todo-S"
+       "target": "s1.result.todo.id"
       }
      },
      "work-the-todo-list-P7/s3/expect": {
@@ -11551,9 +11550,9 @@
       }
      },
      "work-the-todo-list-P7/s3/in/todo": {
-      "kind": "literal",
+      "kind": "ref",
       "model": {
-       "json": "todo-S"
+       "target": "s1.result.todo.id"
       }
      },
      "work-the-todo-list-P7/s4/expect": {
@@ -11579,9 +11578,9 @@
       }
      },
      "work-the-todo-list-P7/s4/in/todo": {
-      "kind": "literal",
+      "kind": "ref",
       "model": {
-       "json": "todo-W"
+       "target": "s1.result.todo.id"
       }
      },
      "work-the-todo-list-P7/s5/expect": {
@@ -11604,7 +11603,7 @@
       "kind": "returns",
       "model": {
        "value": {
-        "itemsLeft": 1
+        "itemsLeft": 7
        }
       }
      },
@@ -11636,7 +11635,6 @@
         "itemsLeft": 2,
         "todo": {
          "completed": false,
-         "id": "",
          "title": ""
         }
        }
@@ -11679,9 +11677,9 @@
       }
      },
      "work-the-todo-list-P8/s2/in/todo": {
-      "kind": "literal",
+      "kind": "ref",
       "model": {
-       "json": "todo-S"
+       "target": "s1.result.todo.id"
       }
      },
      "work-the-todo-list-P8/s3/expect": {
@@ -11701,9 +11699,9 @@
       }
      },
      "work-the-todo-list-P8/s3/in/todo": {
-      "kind": "literal",
+      "kind": "ref",
       "model": {
-       "json": "todo-S"
+       "target": "s1.result.todo.id"
       }
      },
      "work-the-todo-list-P8/s4/expect": {
@@ -11729,9 +11727,9 @@
       }
      },
      "work-the-todo-list-P8/s4/in/todo": {
-      "kind": "literal",
+      "kind": "ref",
       "model": {
-       "json": "todo-T"
+       "target": "s1.result.todo.id"
       }
      },
      "work-the-todo-list-P8/s5/expect": {
@@ -11826,7 +11824,6 @@
            "itemsLeft": 0,
            "todo": {
             "completed": false,
-            "id": "",
             "title": ""
            }
           }
@@ -11850,7 +11847,6 @@
         "itemsLeft": 0,
         "todo": {
          "completed": false,
-         "id": "",
          "title": ""
         }
        }
@@ -11867,7 +11863,6 @@
           "value": {
            "accepted": true,
            "todo": {
-            "id": "id-find-the-list-as-it-was-left-on-returning-P1",
             "title": "title-find-the-list-as-it-was-left-on-returning-P1",
             "completed": true
            },
@@ -11925,7 +11920,6 @@
           "value": {
            "accepted": true,
            "todo": {
-            "id": "id-fix-a-todo-s-wording-P1",
             "title": "title-fix-a-todo-s-wording-P1",
             "completed": true
            },
@@ -11983,7 +11977,6 @@
           "value": {
            "accepted": true,
            "todo": {
-            "id": "id-fix-a-todo-s-wording-P2",
             "title": "title-fix-a-todo-s-wording-P2",
             "completed": true
            },
@@ -12209,7 +12202,6 @@
           "value": {
            "accepted": true,
            "todo": {
-            "id": "id-mark-a-todo-done-or-not-done-P1",
             "title": "title-mark-a-todo-done-or-not-done-P1",
             "completed": true
            },
@@ -12238,7 +12230,6 @@
           "value": {
            "accepted": true,
            "todo": {
-            "id": "id-mark-everything-done-at-once-and-undo-it-P1",
             "title": "title-mark-everything-done-at-once-and-undo-it-P1",
             "completed": true
            },
@@ -12267,7 +12258,6 @@
           "value": {
            "accepted": true,
            "todo": {
-            "id": "id-mark-everything-done-at-once-and-undo-it-P2",
             "title": "title-mark-everything-done-at-once-and-undo-it-P2",
             "completed": true
            },
@@ -12325,7 +12315,6 @@
           "value": {
            "accepted": true,
            "todo": {
-            "id": "id-remove-a-todo-P1",
             "title": "title-remove-a-todo-P1",
             "completed": true
            },
@@ -12354,7 +12343,6 @@
           "value": {
            "accepted": true,
            "todo": {
-            "id": "id-review-the-todo-list-P1",
             "title": "title-review-the-todo-list-P1",
             "completed": true
            },
@@ -12383,7 +12371,6 @@
           "value": {
            "accepted": true,
            "todo": {
-            "id": "id-review-the-todo-list-P2",
             "title": "title-review-the-todo-list-P2",
             "completed": true
            },
@@ -12412,7 +12399,6 @@
           "value": {
            "accepted": true,
            "todo": {
-            "id": "id-see-how-many-todos-are-left-P1",
             "title": "title-see-how-many-todos-are-left-P1",
             "completed": true
            },
@@ -12441,7 +12427,6 @@
           "value": {
            "accepted": true,
            "todo": {
-            "id": "id-sweep-away-finished-todos-P1",
             "title": "title-sweep-away-finished-todos-P1",
             "completed": true
            },
@@ -12470,7 +12455,6 @@
           "value": {
            "accepted": true,
            "todo": {
-            "id": "id-sweep-away-finished-todos-P2",
             "title": "title-sweep-away-finished-todos-P2",
             "completed": true
            },
@@ -12499,7 +12483,6 @@
           "value": {
            "accepted": true,
            "todo": {
-            "id": "id-switch-between-all-active-and-done-todos-P1",
             "title": "title-switch-between-all-active-and-done-todos-P1",
             "completed": true
            },
@@ -12528,7 +12511,6 @@
           "value": {
            "accepted": true,
            "todo": {
-            "id": "id-use-the-todo-list-embedded-in-an-mcp-hosted-screen-P1",
             "title": "title-use-the-todo-list-embedded-in-an-mcp-hosted-screen-P1",
             "completed": true
            },
@@ -13735,7 +13717,6 @@
            "itemsLeft": 2,
            "todo": {
             "completed": false,
-            "id": "",
             "title": ""
            }
           }
@@ -13764,7 +13745,6 @@
            "itemsLeft": 2,
            "todo": {
             "completed": false,
-            "id": "",
             "title": ""
            }
           }
@@ -13793,7 +13773,6 @@
            "itemsLeft": 2,
            "todo": {
             "completed": false,
-            "id": "",
             "title": ""
            }
           }
@@ -13822,7 +13801,6 @@
            "itemsLeft": 2,
            "todo": {
             "completed": false,
-            "id": "",
             "title": ""
            }
           }
@@ -13851,7 +13829,6 @@
            "itemsLeft": 2,
            "todo": {
             "completed": false,
-            "id": "",
             "title": ""
            }
           }
@@ -13880,7 +13857,6 @@
            "itemsLeft": 2,
            "todo": {
             "completed": false,
-            "id": "",
             "title": ""
            }
           }
@@ -13900,7 +13876,7 @@
    },
    "todoListAccess": {
     "contract": "todoListAccess",
-    "formDigest": "ea04606fadc84080bf5bf96e0d63ecbf063eda177fe0b7b1da262caea134949b",
+    "formDigest": "8757d0685e0b708068717ea736d81dc6b7e5c329e38db197a6bebac32e10718b",
     "principals": {},
     "subjects": {},
     "holes": {
@@ -14171,9 +14147,9 @@
       }
      },
      "let-the-team-s-agent-tooling-drive-the-list-P1/s2/in/todo": {
-      "kind": "literal",
+      "kind": "ref",
       "model": {
-       "json": "todo-id-supplied-by-hook"
+       "target": "s1.result.id"
       }
      },
      "let-the-team-s-agent-tooling-drive-the-list-P1/s3/expect": {
@@ -14187,9 +14163,9 @@
       }
      },
      "let-the-team-s-agent-tooling-drive-the-list-P1/s3/in/todo": {
-      "kind": "literal",
+      "kind": "ref",
       "model": {
-       "json": "todo-id-supplied-by-hook"
+       "target": "s1.result.id"
       }
      },
      "let-the-team-s-agent-tooling-drive-the-list-P1/s4/expect": {
@@ -14209,9 +14185,9 @@
       }
      },
      "let-the-team-s-agent-tooling-drive-the-list-P1/s4/in/todo": {
-      "kind": "literal",
+      "kind": "ref",
       "model": {
-       "json": "todo-id-supplied-by-hook"
+       "target": "s1.result.id"
       }
      },
      "let-the-team-s-agent-tooling-drive-the-list-P1/s5/expect": {
@@ -15219,7 +15195,6 @@
          "kind": "returns",
          "model": {
           "value": {
-           "id": "id-add-a-todo-P2",
            "title": "title-add-a-todo-P2",
            "completed": true
           }
@@ -15237,7 +15212,6 @@
          "kind": "returns",
          "model": {
           "value": {
-           "id": "id-find-the-list-as-it-was-left-on-returning-P1",
            "title": "title-find-the-list-as-it-was-left-on-returning-P1",
            "completed": true
           }
@@ -15255,7 +15229,6 @@
          "kind": "returns",
          "model": {
           "value": {
-           "id": "id-find-the-list-as-it-was-left-on-returning-P1",
            "title": "title-find-the-list-as-it-was-left-on-returning-P1",
            "completed": true
           }
@@ -15273,7 +15246,6 @@
          "kind": "returns",
          "model": {
           "value": {
-           "id": "id-find-the-list-as-it-was-left-on-returning-P1",
            "title": "title-find-the-list-as-it-was-left-on-returning-P1",
            "completed": true
           }
@@ -15311,7 +15283,6 @@
          "kind": "returns",
          "model": {
           "value": {
-           "id": "id-fix-a-todo-s-wording-P1",
            "title": "title-fix-a-todo-s-wording-P1",
            "completed": true
           }
@@ -15329,7 +15300,6 @@
          "kind": "returns",
          "model": {
           "value": {
-           "id": "id-fix-a-todo-s-wording-P1",
            "title": "title-fix-a-todo-s-wording-P1",
            "completed": true
           }
@@ -15367,7 +15337,6 @@
          "kind": "returns",
          "model": {
           "value": {
-           "id": "id-fix-a-todo-s-wording-P2",
            "title": "title-fix-a-todo-s-wording-P2",
            "completed": true
           }
@@ -15385,7 +15354,6 @@
          "kind": "returns",
          "model": {
           "value": {
-           "id": "id-fix-a-todo-s-wording-P2",
            "title": "title-fix-a-todo-s-wording-P2",
            "completed": true
           }
@@ -15542,7 +15510,6 @@
          "kind": "returns",
          "model": {
           "value": {
-           "id": "id-mark-a-todo-done-or-not-done-P1",
            "title": "title-mark-a-todo-done-or-not-done-P1",
            "completed": true
           }
@@ -15560,7 +15527,6 @@
          "kind": "returns",
          "model": {
           "value": {
-           "id": "id-mark-a-todo-done-or-not-done-P1",
            "title": "title-mark-a-todo-done-or-not-done-P1",
            "completed": true
           }
@@ -15578,7 +15544,6 @@
          "kind": "returns",
          "model": {
           "value": {
-           "id": "id-mark-everything-done-at-once-and-undo-it-P1",
            "title": "title-mark-everything-done-at-once-and-undo-it-P1",
            "completed": true
           }
@@ -15596,7 +15561,6 @@
          "kind": "returns",
          "model": {
           "value": {
-           "id": "id-mark-everything-done-at-once-and-undo-it-P1",
            "title": "title-mark-everything-done-at-once-and-undo-it-P1",
            "completed": true
           }
@@ -15614,7 +15578,6 @@
          "kind": "returns",
          "model": {
           "value": {
-           "id": "id-mark-everything-done-at-once-and-undo-it-P1",
            "title": "title-mark-everything-done-at-once-and-undo-it-P1",
            "completed": true
           }
@@ -15632,7 +15595,6 @@
          "kind": "returns",
          "model": {
           "value": {
-           "id": "id-mark-everything-done-at-once-and-undo-it-P2",
            "title": "title-mark-everything-done-at-once-and-undo-it-P2",
            "completed": true
           }
@@ -15650,7 +15612,6 @@
          "kind": "returns",
          "model": {
           "value": {
-           "id": "id-mark-everything-done-at-once-and-undo-it-P2",
            "title": "title-mark-everything-done-at-once-and-undo-it-P2",
            "completed": true
           }
@@ -15668,7 +15629,6 @@
          "kind": "returns",
          "model": {
           "value": {
-           "id": "id-mark-everything-done-at-once-and-undo-it-P2",
            "title": "title-mark-everything-done-at-once-and-undo-it-P2",
            "completed": true
           }
@@ -15706,7 +15666,6 @@
          "kind": "returns",
          "model": {
           "value": {
-           "id": "id-remove-a-todo-P1",
            "title": "title-remove-a-todo-P1",
            "completed": true
           }
@@ -15724,7 +15683,6 @@
          "kind": "returns",
          "model": {
           "value": {
-           "id": "id-remove-a-todo-P1",
            "title": "title-remove-a-todo-P1",
            "completed": true
           }
@@ -15742,7 +15700,6 @@
          "kind": "returns",
          "model": {
           "value": {
-           "id": "id-review-the-todo-list-P1",
            "title": "title-review-the-todo-list-P1",
            "completed": true
           }
@@ -15760,7 +15717,6 @@
          "kind": "returns",
          "model": {
           "value": {
-           "id": "id-review-the-todo-list-P1",
            "title": "title-review-the-todo-list-P1",
            "completed": true
           }
@@ -15778,7 +15734,6 @@
          "kind": "returns",
          "model": {
           "value": {
-           "id": "id-review-the-todo-list-P2",
            "title": "title-review-the-todo-list-P2",
            "completed": true
           }
@@ -15796,7 +15751,6 @@
          "kind": "returns",
          "model": {
           "value": {
-           "id": "id-review-the-todo-list-P2",
            "title": "title-review-the-todo-list-P2",
            "completed": true
           }
@@ -15814,7 +15768,6 @@
          "kind": "returns",
          "model": {
           "value": {
-           "id": "id-see-how-many-todos-are-left-P1",
            "title": "title-see-how-many-todos-are-left-P1",
            "completed": true
           }
@@ -15832,7 +15785,6 @@
          "kind": "returns",
          "model": {
           "value": {
-           "id": "id-see-how-many-todos-are-left-P1",
            "title": "title-see-how-many-todos-are-left-P1",
            "completed": true
           }
@@ -15850,7 +15802,6 @@
          "kind": "returns",
          "model": {
           "value": {
-           "id": "id-sweep-away-finished-todos-P1",
            "title": "title-sweep-away-finished-todos-P1",
            "completed": true
           }
@@ -15868,7 +15819,6 @@
          "kind": "returns",
          "model": {
           "value": {
-           "id": "id-sweep-away-finished-todos-P1",
            "title": "title-sweep-away-finished-todos-P1",
            "completed": true
           }
@@ -15886,7 +15836,6 @@
          "kind": "returns",
          "model": {
           "value": {
-           "id": "id-sweep-away-finished-todos-P2",
            "title": "title-sweep-away-finished-todos-P2",
            "completed": true
           }
@@ -15904,7 +15853,6 @@
          "kind": "returns",
          "model": {
           "value": {
-           "id": "id-switch-between-all-active-and-done-todos-P1",
            "title": "title-switch-between-all-active-and-done-todos-P1",
            "completed": true
           }
@@ -15922,7 +15870,6 @@
          "kind": "returns",
          "model": {
           "value": {
-           "id": "id-switch-between-all-active-and-done-todos-P1",
            "title": "title-switch-between-all-active-and-done-todos-P1",
            "completed": true
           }
@@ -15940,7 +15887,6 @@
          "kind": "returns",
          "model": {
           "value": {
-           "id": "id-switch-between-all-active-and-done-todos-P1",
            "title": "title-switch-between-all-active-and-done-todos-P1",
            "completed": true
           }
@@ -15958,7 +15904,6 @@
          "kind": "returns",
          "model": {
           "value": {
-           "id": "id-use-the-todo-list-embedded-in-an-mcp-hosted-screen-P1",
            "title": "title-use-the-todo-list-embedded-in-an-mcp-hosted-screen-P1",
            "completed": true
           }
@@ -15976,7 +15921,6 @@
          "kind": "returns",
          "model": {
           "value": {
-           "id": "id-use-the-todo-list-embedded-in-an-mcp-hosted-screen-P1",
            "title": "title-use-the-todo-list-embedded-in-an-mcp-hosted-screen-P1",
            "completed": true
           }
@@ -15994,7 +15938,6 @@
          "kind": "returns",
          "model": {
           "value": {
-           "id": "id-use-the-todo-list-embedded-in-an-mcp-hosted-screen-P1",
            "title": "title-use-the-todo-list-embedded-in-an-mcp-hosted-screen-P1",
            "completed": true
           }
@@ -16032,7 +15975,6 @@
          "kind": "returns",
          "model": {
           "value": {
-           "id": "id-work-the-todo-list-P1",
            "title": "title-work-the-todo-list-P1",
            "completed": true
           }
@@ -16050,7 +15992,6 @@
          "kind": "returns",
          "model": {
           "value": {
-           "id": "id-work-the-todo-list-P1",
            "title": "title-work-the-todo-list-P1",
            "completed": true
           }
@@ -16088,7 +16029,6 @@
          "kind": "returns",
          "model": {
           "value": {
-           "id": "id-work-the-todo-list-P2",
            "title": "title-work-the-todo-list-P2",
            "completed": true
           }
@@ -16106,7 +16046,6 @@
          "kind": "returns",
          "model": {
           "value": {
-           "id": "id-work-the-todo-list-P2",
            "title": "title-work-the-todo-list-P2",
            "completed": true
           }
@@ -16144,7 +16083,6 @@
          "kind": "returns",
          "model": {
           "value": {
-           "id": "id-work-the-todo-list-P3",
            "title": "title-work-the-todo-list-P3",
            "completed": true
           }
@@ -16162,7 +16100,6 @@
          "kind": "returns",
          "model": {
           "value": {
-           "id": "id-work-the-todo-list-P3",
            "title": "title-work-the-todo-list-P3",
            "completed": true
           }
@@ -16200,7 +16137,6 @@
          "kind": "returns",
          "model": {
           "value": {
-           "id": "id-work-the-todo-list-P4",
            "title": "title-work-the-todo-list-P4",
            "completed": true
           }
@@ -16218,7 +16154,6 @@
          "kind": "returns",
          "model": {
           "value": {
-           "id": "id-work-the-todo-list-P4",
            "title": "title-work-the-todo-list-P4",
            "completed": true
           }
@@ -16236,7 +16171,6 @@
          "kind": "returns",
          "model": {
           "value": {
-           "id": "id-work-the-todo-list-P5",
            "title": "title-work-the-todo-list-P5",
            "completed": true
           }
@@ -16254,7 +16188,6 @@
          "kind": "returns",
          "model": {
           "value": {
-           "id": "id-work-the-todo-list-P5",
            "title": "title-work-the-todo-list-P5",
            "completed": true
           }
@@ -16272,7 +16205,6 @@
          "kind": "returns",
          "model": {
           "value": {
-           "id": "id-work-the-todo-list-P6",
            "title": "title-work-the-todo-list-P6",
            "completed": true
           }
@@ -16290,7 +16222,6 @@
          "kind": "returns",
          "model": {
           "value": {
-           "id": "id-work-the-todo-list-P6",
            "title": "title-work-the-todo-list-P6",
            "completed": true
           }
@@ -16342,7 +16273,6 @@
          "kind": "returns",
          "model": {
           "value": {
-           "id": "id-work-the-todo-list-P8",
            "title": "title-work-the-todo-list-P8",
            "completed": true
           }

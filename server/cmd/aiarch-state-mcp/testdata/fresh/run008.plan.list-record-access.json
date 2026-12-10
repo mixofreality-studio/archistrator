@@ -1,6 +1,6 @@
 {
   "contract": "listRecordAccess",
-  "formDigest": "483bb6880d10f01746c7b3b60185c0af80dbb55ada825bdca53158a8f2434779",
+  "formDigest": "f0d9856b07f875cada17c36db58e9bcbbef6c13ef022fdd996c1f30f8772fd18",
   "principals": {},
   "subjects": {},
   "holes": {
@@ -192,9 +192,9 @@
       }
     },
     "drive-the-list-from-agent-tooling-P1/s3/in/todoId": {
-      "kind": "literal",
+      "kind": "ref",
       "model": {
-        "json": "id from step 2"
+        "target": "s1.result.todos[0].id"
       }
     },
     "drive-the-list-from-agent-tooling-P1/s4/expect": {
@@ -224,9 +224,9 @@
       }
     },
     "drive-the-list-from-agent-tooling-P1/s4/in/todoId": {
-      "kind": "literal",
+      "kind": "ref",
       "model": {
-        "json": "id from step 2"
+        "target": "s1.result.todos[0].id"
       }
     },
     "drive-the-list-from-agent-tooling-P1/s5/expect": {
@@ -272,9 +272,9 @@
       }
     },
     "drive-the-list-from-agent-tooling-P1/s6/in/todoId": {
-      "kind": "literal",
+      "kind": "ref",
       "model": {
-        "json": "id from step 2"
+        "target": "s1.result.todos[0].id"
       }
     },
     "drive-the-list-from-agent-tooling-P1/s7/expect": {
@@ -1244,9 +1244,9 @@
       }
     },
     "tend-the-list-P3/s3/in/todoId": {
-      "kind": "literal",
+      "kind": "ref",
       "model": {
-        "json": "id from step 2"
+        "target": "s1.result.todos[0].id"
       }
     },
     "tend-the-list-P3/s4/expect": {
@@ -1276,9 +1276,9 @@
       }
     },
     "tend-the-list-P3/s4/in/todoId": {
-      "kind": "literal",
+      "kind": "ref",
       "model": {
-        "json": "id from step 2"
+        "target": "s1.result.todos[0].id"
       }
     },
     "tend-the-list-P3/s5/expect": {
@@ -1324,9 +1324,9 @@
       }
     },
     "tend-the-list-P3/s6/in/todoId": {
-      "kind": "literal",
+      "kind": "ref",
       "model": {
-        "json": "id from step 2"
+        "target": "s1.result.todos[0].id"
       }
     },
     "tend-the-list-P3/s7/effect": {
@@ -1442,9 +1442,9 @@
       }
     },
     "tend-the-list-P4/s3/in/todoId": {
-      "kind": "literal",
+      "kind": "ref",
       "model": {
-        "json": "id from step 2"
+        "target": "s1.result.todos[0].id"
       }
     },
     "tend-the-list-P4/s4/expect": {
@@ -1474,9 +1474,9 @@
       }
     },
     "tend-the-list-P4/s4/in/todoId": {
-      "kind": "literal",
+      "kind": "ref",
       "model": {
-        "json": "id from step 2"
+        "target": "s1.result.todos[0].id"
       }
     },
     "tend-the-list-P4/s5/expect": {
@@ -1522,9 +1522,9 @@
       }
     },
     "tend-the-list-P4/s6/in/todoId": {
-      "kind": "literal",
+      "kind": "ref",
       "model": {
-        "json": "id from step 2"
+        "target": "s1.result.todos[0].id"
       }
     },
     "tend-the-list-P4/s7/effect": {
@@ -1654,9 +1654,9 @@
       }
     },
     "work-the-list-from-a-hosted-workspace-P1/s3/in/todoId": {
-      "kind": "literal",
+      "kind": "ref",
       "model": {
-        "json": "id from step 2"
+        "target": "s1.result.todos[0].id"
       }
     },
     "work-the-list-from-a-hosted-workspace-P1/s4/expect": {
@@ -1686,9 +1686,9 @@
       }
     },
     "work-the-list-from-a-hosted-workspace-P1/s4/in/todoId": {
-      "kind": "literal",
+      "kind": "ref",
       "model": {
-        "json": "id from step 2"
+        "target": "s1.result.todos[0].id"
       }
     },
     "work-the-list-from-a-hosted-workspace-P1/s5/expect": {
@@ -1734,9 +1734,9 @@
       }
     },
     "work-the-list-from-a-hosted-workspace-P1/s6/in/todoId": {
-      "kind": "literal",
+      "kind": "ref",
       "model": {
-        "json": "id from step 2"
+        "target": "s1.result.todos[0].id"
       }
     },
     "work-the-list-from-a-hosted-workspace-P1/s7/effect": {
@@ -1831,15 +1831,13 @@
       }
     },
     "add-a-todo-P1/s1/expect": {
-      "kind": "returns",
-      "model": {
-        "value": "chg-add-1"
-      }
+      "kind": "succeeds",
+      "model": {}
     },
     "drive-the-list-from-agent-tooling-P1/s2/expect": {
-      "kind": "returns",
+      "kind": "fails",
       "model": {
-        "value": "chg-drive1-2"
+        "code": "RateLimited"
       }
     },
     "drive-the-list-from-agent-tooling-P1/s2/effect": {
@@ -2087,9 +2085,9 @@
       }
     },
     "tend-the-list-P3/s2/expect": {
-      "kind": "returns",
+      "kind": "fails",
       "model": {
-        "value": "chg-tend3-2"
+        "code": "Infrastructure"
       }
     },
     "tend-the-list-P3/s2/effect": {
@@ -2203,9 +2201,9 @@
       }
     },
     "tend-the-list-P4/s2/expect": {
-      "kind": "returns",
+      "kind": "fails",
       "model": {
-        "value": "chg-tend4-2"
+        "code": "Auth"
       }
     },
     "tend-the-list-P4/s2/effect": {
@@ -2319,10 +2317,8 @@
       }
     },
     "work-the-list-from-a-hosted-workspace-P1/s2/expect": {
-      "kind": "returns",
-      "model": {
-        "value": "chg-host1-2"
-      }
+      "kind": "succeeds",
+      "model": {}
     },
     "work-the-list-from-a-hosted-workspace-P1/s2/effect": {
       "kind": "choose",
