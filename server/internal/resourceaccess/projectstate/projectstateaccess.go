@@ -6195,9 +6195,56 @@ type ContractOperation struct {
 	// by its name. A blocking read observes nothing a test can state, so the design gate OBS-E
 	// requires a non-blocking read beside it.
 	Blocking bool `json:"blocking"`
+	// BlockingDeclared is whether the operation said blocking at all (final-review A5): a read-only
+	// operation named for a long poll must say either way (methodcheck CONTRACT-BLOCKING-DECLARED), so
+	// the codec keeps the key's presence (UnmarshalJSON, MarshalJSON) and never writes a blocking the
+	// author did not.
+	BlockingDeclared bool `json:"-"`
 	// UI optionally marks this operation as rendering an MCP App view.
 	// Ops without it stay plain tools. See docs/superpowers/specs/2026-07-13-mcp-apps-design.md §3.5.
 	UI *OpUI `json:"ui,omitempty"`
+}
+
+// contractOperationWire is ContractOperation without its codec, blocking omitted when unsaid.
+type contractOperationWire struct {
+	Name     string          `json:"name"`
+	Params   []ContractParam `json:"params"`
+	Result   json.RawMessage `json:"result,omitempty"`
+	Error    bool            `json:"error"`
+	ReadOnly bool            `json:"readOnly,omitempty"`
+	Blocking *bool           `json:"blocking,omitempty"`
+	UI       *OpUI           `json:"ui,omitempty"`
+}
+
+// UnmarshalJSON decodes an operation and records whether it said blocking (BlockingDeclared).
+func (o *ContractOperation) UnmarshalJSON(raw []byte) error {
+	var w contractOperationWire
+	if err := json.Unmarshal(raw, &w); err != nil {
+		return err
+	}
+	*o = ContractOperation{Name: w.Name, Params: w.Params, Result: w.Result, Error: w.Error, ReadOnly: w.ReadOnly, UI: w.UI}
+	if w.Blocking != nil {
+		o.Blocking, o.BlockingDeclared = *w.Blocking, true
+	} else {
+		// A literal null is presence too, as methodcheck reads it (the key is there).
+		var keys map[string]json.RawMessage
+		if err := json.Unmarshal(raw, &keys); err != nil {
+			return err
+		}
+		_, o.BlockingDeclared = keys["blocking"]
+	}
+	return nil
+}
+
+// MarshalJSON writes the operation with blocking only when it was said or is set: an operation that
+// never said it keeps saying nothing, so CONTRACT-BLOCKING-DECLARED reads the author's word.
+func (o ContractOperation) MarshalJSON() ([]byte, error) {
+	w := contractOperationWire{Name: o.Name, Params: o.Params, Result: o.Result, Error: o.Error, ReadOnly: o.ReadOnly, UI: o.UI}
+	if o.Blocking || o.BlockingDeclared {
+		b := o.Blocking
+		w.Blocking = &b
+	}
+	return json.Marshal(w)
 }
 
 // OpUI is the MCP-Apps view annotation on a service-contract operation.

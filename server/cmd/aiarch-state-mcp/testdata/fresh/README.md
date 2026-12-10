@@ -112,6 +112,10 @@ Migrated (framework-go at PLAT 2d9251ee, after Task 5.3c fixed the remedies):
   - `curate-the-list` zb draws `todo-web-app → todo-list-manager` and
     `todo-list-manager → member-identity-access` `ReadTeamIdentityProvider`.
   - The recorded `run013.contract.message-bus.json` gains the read-only op `ReadPublished`.
+  - Final-review A5 (CONTRACT-BLOCKING-DECLARED): the recorded contract's `Subscribe` declares
+    `"blocking": true`. A read-only op named for a long poll must say whether it blocks, and RUN-013's
+    agent never did; its notes (c) describe a bounded wait for a Publish, so it blocks, and
+    `ReadPublished` stays the non-blocking read OBS-E asks for.
 
 Migrated in S6 (Task 6.12): run008, run010, run011 and run016. Their designs were migrated with their
 recorded plans set aside (the companions judged as the verb records them: layer and a leaf's readOnly

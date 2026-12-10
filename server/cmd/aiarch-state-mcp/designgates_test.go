@@ -238,8 +238,12 @@ func TestRecordServiceContract_CarriesBlocking(t *testing.T) {
 			for _, op := range contract["interface"].(map[string]any)["operations"].([]any) {
 				o := op.(map[string]any)
 				delete(o, "blocking")
-				if o["name"] == "GetSequence" {
+				switch o["name"] {
+				case "GetSequence":
 					o["blocking"] = true
+				case "Subscribe":
+					// Named for a long poll, so it must say (CONTRACT-BLOCKING-DECLARED): here, that it answers at once.
+					o["blocking"] = false
 				}
 			}
 		}
@@ -259,7 +263,7 @@ func TestRecordServiceContract_CarriesBlocking(t *testing.T) {
 		t.Errorf("the declared blocking:true of GetSequence did not survive the record: %+v", op)
 	}
 	if op, ok := got["Subscribe"]; !ok || op.Blocking || !op.ReadOnly {
-		t.Errorf("Subscribe, declared nothing, must stay a non-blocking read (never name-forced): %+v", op)
+		t.Errorf("Subscribe, declared non-blocking, must stay a non-blocking read (never name-forced): %+v", op)
 	}
 }
 

@@ -105,7 +105,8 @@
         "result": {
           "$ref": "#/$defs/Delivery"
         },
-        "error": true
+        "error": true,
+        "blocking": true
       },
       {
         "name": "ReadPublished",
