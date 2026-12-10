@@ -88,7 +88,7 @@ const everyFillKind = `{"contract":"c","formDigest":"d","principals":{"member":{
 	`"principal/x":{"kind":"principal","model":{"subject":"x","roles":[]}},` +
 	`"a/s4/act":{"kind":"uiActions","model":{"items":[{"kind":"click","model":{"target":{"element":"add"}}}]}},` +
 	`"a/s4/reply/n9":{"kind":"uiObservations","model":{"items":[{"kind":"visible","model":{"target":{"element":"row"}}}]}},` +
-	`"a/setup":{"kind":"setup","model":{"calls":[{"op":"setup:c.Add","inputs":{"title":{"kind":"literal","model":{"json":"x"}}},"expect":{"kind":"returns","model":{"value":{"title":"x"}}}}]}},` +
+	`"a/setup":{"kind":"setup","model":{"calls":[{"op":"setup:c.Add","inputs":{"setup/in/title":{"kind":"literal","model":{"json":"x"}}},"expect":{"kind":"returns","model":{"value":{"title":"x"}}}}]}},` +
 	`"a/env":{"kind":"env","model":{"steps":[{"kind":"advanceClock","model":{"duration":"1h"}},{"kind":"failNext","model":{"component":"d","op":"Put","code":"Unavailable","every":true}}]}},` +
 	`"subjects":{"kind":"subjects","model":{"extra":{"bob":{"actor":"member","subject":"bob","roles":["member"]}}}}` +
 	`}}`
