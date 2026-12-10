@@ -450,7 +450,7 @@ type ProbeVia struct{ Component, Op string }
 type UIObserve struct{}
 
 // For ObserveReply on a Machine surface: the reply IS the response; the step's Expect must be Returns or
-// Fails (never Succeeds). No extra hole.
+// Fails (never Succeeds, unless the call mints its whole response: erratum RUN-047, §5.6). No extra hole.
 type ResponseIsReply struct{}
 
 // For Precondition: a Writes op of Surface whose result carries Def at Path.
@@ -535,10 +535,24 @@ type Ref struct{ Target RefTargetID }       // must be one of Hole.RefTargets
 type Omit struct{}                          // a pointer (optional) parameter only
 
 // The typed expect: the sum the review asked for (REVIEW §5, step 1a). Raw JSON, never a JSON-in-a-string.
-type Returns struct{ Value json.RawMessage } // a subset of the result; non-empty; schema-valid
+type Returns struct{ Value json.RawMessage } // a subset of the result; non-empty; schema-valid; never a minted part
 type Fails struct{ Code string }             // only on an op with Error; Code from the contract's error model when declared
-type Succeeds struct{}                       // only on an op with no result, or on a setup call
+type Succeeds struct{}                       // on an op with no result, on an op whose result is wholly a Def it mints, or on a setup call
+```
 
+**Erratum (RUN-047): minted results.** A call's result may carry a value the call mints: an identity
+Def (a bare string `$def`, no enum or const) that the op hands out (`mintedBy`, the predicate `Mints`
+and `MintBySetup` read) at a path `mintPaths` finds. No design can know such a value before the call, so:
+- an expect hole names the minted parts of its call's result (`Hole.Minted`: `result`, `result.id`);
+- a `Returns` never states a minted part: Check refuses one (`VALUE/minted`, plan-owned, remedy "use
+  succeeds, and ref the minted value in later steps", or "leave the minted parts out");
+- an op whose result is wholly minted (nothing else of it to state) is expected as `Succeeds` (or
+  `Fails`), never `Returns`, on a machine reply too. Its write's effect probe (k3, §5.11) proves the
+  write, and a later step refs the result (`s<n>.result`);
+- the witness and the design gate (`canonicalResult`, `resultKills`, `outcomeStatable`) judge the result
+  with its minted parts left out, so gate 1 proves a fill that states no invented id.
+
+```go
 type Choose struct {
     Option OptionID
     Holes  map[HoleID]Fill // the chosen option's own holes, all filled
@@ -576,7 +590,7 @@ choice" holds.
 type SetupCall struct {
     Op     OptionID         // "setup:<component>.<Op>", one of Surface(c) (Writes, or Reads to fetch an id)
     As     string           // a principal key or an extra-subject key; required iff the callee Authorizes, else empty
-    Inputs map[string]Fill  // Literal | Ref | Omit, per parameter, all present
+    Inputs map[HoleID]Fill  // Literal | Ref | Omit, keyed by the catalog option's input hole id (setup/in/<param>), all present (erratum RUN-047)
     Expect Fill             // Succeeds | Returns. Never Fails: a setup call that fails sets nothing up
 }
 
@@ -1193,7 +1207,7 @@ pin bump into APP (FPC W8).
 **At $0, before any paid run (gates of stages 4–7):**
 - A witness exists for every fixture contract that passes the design gates (gate 1). Remedy closure is
   100% (gate 2).
-- Each of the six historical halts (REVIEW §4c) is a fixture and closes:
+- Each of the six historical halts (REVIEW §4c), and RUN-047 since, is a fixture and closes:
 
 | Halt | Closes because |
 |---|---|
@@ -1202,6 +1216,7 @@ pin bump into APP (FPC W8).
 | RUN-043 | The empty-list branch is legitimately zero; per-op Kill holds elsewhere. Arranging the read is legal |
 | RUN-044 | No A1 attachment of Manager replies to `Publish`. ObserveEffect is discharged by the bus's non-blocking read; without it, OBS-E refuses the contract at design |
 | RUN-040 / 041 | The entry-screen precondition and the principal-by-`InputEv.Actor` are one function shared by RUNAS and `Lower` |
+| RUN-047 | `RecordTodo` mints its whole result (`TodoId`), so its step is expected as `succeeds`, never a literal id: its effect probe kills it and a later call refs the id. Check refuses a literal at a minted path, and the witness states none, so gate 1 proves the form fillable honestly |
 
 **On the next todomvc paid run (after stage 7):**
 - Every stp task passes on **attempt 1**. **No stp halts.**
