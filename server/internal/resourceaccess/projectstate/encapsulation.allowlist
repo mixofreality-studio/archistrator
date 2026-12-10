@@ -631,6 +631,13 @@ AdmitBlockerRefs
 PlanBlockers
 BlockerCandidates
 BlockerCandidate
+# MachineClientMirrors / MirroredOwner / MirrorBlockerOwners (final-review A3): a machine client's
+# design finding is the Manager's it mirrors. aiarch-state-mcp's write refusal (refusalOwner) and the
+# blocker admission both own a finding through them, so the verb's refusal, its admission and the
+# Manager's re-admission cannot route a client's finding differently. Same category.
+MachineClientMirrors
+MirroredOwner
+MirrorBlockerOwners
 ComponentContracts
 FindingOwnerText
 RemedyText
