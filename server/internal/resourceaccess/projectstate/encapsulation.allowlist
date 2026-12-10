@@ -642,6 +642,9 @@ MirrorBlockerOwners
 # blocker admission and the Manager's re-admission over the offered plan all file it this way, so the
 # three judge the same document.
 WithPlan
+# ClearOfferedPlans (final-review A4 residual): the one rule that bounds the offered plans, which the
+# blocker's upsert and the plan's record verb both apply.
+ClearOfferedPlans
 ComponentContracts
 FindingOwnerText
 RemedyText

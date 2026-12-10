@@ -6412,11 +6412,28 @@ func UpsertPlanBlocker(p *Project, r PlanBlockerReport) {
 		p.TestingState = &TestingState{}
 	}
 	ts := p.TestingState
+	// Only the current report of an activity's contract keeps the plan it offered: an earlier attempt's
+	// plan is spent, and a fill runs to hundreds of KB.
+	ClearOfferedPlans(p, r.Activity, r.Contract)
 	if i := slices.IndexFunc(ts.PlanBlockers, func(o PlanBlockerReport) bool { return o.ID == r.ID }); i >= 0 {
 		ts.PlanBlockers[i] = r
 		return
 	}
 	ts.PlanBlockers = append(ts.PlanBlockers, r)
+}
+
+// ClearOfferedPlans drops the offered plan (PlanBlockerReport.Plan) of every report activity filed for
+// contract: a later report replaces it (UpsertPlanBlocker), and a recorded plan spends it (the plan is
+// no longer blocked). So the document holds at most one offered plan per blocked plan.
+func ClearOfferedPlans(p *Project, activity, contract string) {
+	if p.TestingState == nil {
+		return
+	}
+	for i := range p.TestingState.PlanBlockers {
+		if r := &p.TestingState.PlanBlockers[i]; r.Activity == activity && r.Contract == contract {
+			r.Plan = nil
+		}
+	}
 }
 
 // lifecycle artifact kinds the owner routes judge (method-assets lifecycles.json).

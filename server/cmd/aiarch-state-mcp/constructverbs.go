@@ -884,6 +884,14 @@ func (s *Session) recordPhaseArtifactJSON(mapKey string, payload json.RawMessage
 			key = projectstate.AcceptanceContract
 		}
 		projectstate.ApplyPhaseArtifactPayload(p, key, pl)
+		if pl.TestPlan != nil || pl.AcceptancePlan != nil {
+			// The plan is recorded, so no blocker report of it needs the plan it offered any longer.
+			planKey := key
+			if pl.AcceptancePlan != nil {
+				planKey = testplan.AcceptanceKey
+			}
+			projectstate.ClearOfferedPlans(p, s.ActivityID, planKey)
+		}
 		if pl.UIDesign != nil {
 			return projectstate.RecordBrowserContract(p, s.ComponentID)
 		}

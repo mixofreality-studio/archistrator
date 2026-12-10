@@ -9480,7 +9480,12 @@ func (wf *csWorkflows) readmitPlanBlockersOverOfferedLocal(
 		if err != nil || got.Refusal != "" {
 			return got, err
 		}
-		out = append(out, got.Reports...)
+		// The plan was needed only here: the result is recorded in the workflow's history, and the
+		// route and the note the walk acts on never read it.
+		for _, a := range got.Reports {
+			a.Plan = nil
+			out = append(out, a)
+		}
 	}
 	return planBlockerReadmission{Reports: out}, nil
 }

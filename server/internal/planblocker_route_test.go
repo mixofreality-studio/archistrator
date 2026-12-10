@@ -3,11 +3,13 @@ package internal_test
 import (
 	"context"
 	"encoding/json"
+	"maps"
 	"slices"
 	"strings"
 	"testing"
 	"time"
 
+	"go.temporal.io/sdk/activity"
 	"go.temporal.io/sdk/converter"
 	"go.temporal.io/sdk/workflow"
 
@@ -266,6 +268,19 @@ func TestPlanBlocker_PlanOnlyGapIsReadmittedOverTheOfferedPlan(t *testing.T) {
 	report := pbReport(ref, "platformStop", map[string]any{"capability": "plan-form"})
 	report["plan"] = plan
 	r := newPlanBlockerRun(t, mutate, report)
+	// The plan is read where it is needed (inside the local activity) and never rides its result into
+	// the workflow's history.
+	var carried []string
+	r.env.SetOnLocalActivityCompletedListener(func(_ *activity.Info, result converter.EncodedValue, _ error) {
+		var got struct{ Reports []map[string]any }
+		if result != nil && result.Get(&got) == nil {
+			for _, rep := range got.Reports {
+				if p, ok := rep["plan"]; ok && p != nil {
+					carried = append(carried, fmtAny(rep["id"]))
+				}
+			}
+		}
+	})
 	activity, resume := pastDesignReview(t)
 	r.runActivity(t, varActivity, activity, resume, func() bool {
 		return r.rowFailureOK() || len(r.attemptsOf(t, varActivity, "stp")) >= 2
@@ -282,6 +297,32 @@ func TestPlanBlocker_PlanOnlyGapIsReadmittedOverTheOfferedPlan(t *testing.T) {
 	}
 	if d := r.rowDetail(t); !strings.Contains(d, "plan-form") {
 		t.Errorf("the failure detail %q does not name the plan-form gap", d)
+	}
+	if len(carried) > 0 {
+		t.Errorf("the re-admission's result carries the offered plan of %v into history", carried)
+	}
+}
+
+// Only the current report of an activity's contract keeps its offered plan: a later attempt's report
+// clears the plan of every earlier one of the same activity and contract, so project.json holds one
+// plan per blocked plan, not one per attempt. Another contract's report keeps its own.
+func TestUpsertPlanBlocker_KeepsOnlyTheCurrentOfferedPlan(t *testing.T) {
+	plan := json.RawMessage(`{"contract":"todoListAccess","holes":{}}`)
+	rep := func(rev, contract string) projectstate.PlanBlockerReport {
+		p := plan
+		return projectstate.PlanBlockerReport{ID: rev + ":" + contract, Activity: varActivity, Task: "stp", Revision: rev, Contract: contract, Plan: &p}
+	}
+	var p projectstate.Project
+	projectstate.UpsertPlanBlocker(&p, rep(varActivity+":stp:1", "todoListAccess"))
+	projectstate.UpsertPlanBlocker(&p, rep(varActivity+":stp:1", "otherFacet"))
+	projectstate.UpsertPlanBlocker(&p, rep(varActivity+":stp:2", "todoListAccess"))
+	kept := map[string]bool{}
+	for _, r := range p.TestingState.PlanBlockers {
+		kept[r.ID] = r.Plan != nil
+	}
+	want := map[string]bool{varActivity + ":stp:1:todoListAccess": false, varActivity + ":stp:1:otherFacet": true, varActivity + ":stp:2:todoListAccess": true}
+	if !maps.Equal(kept, want) {
+		t.Errorf("plans kept %v, want %v", kept, want)
 	}
 }
 

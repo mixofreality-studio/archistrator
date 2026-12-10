@@ -240,6 +240,26 @@ func TestReportPlanBlocker_AdmittedWhenAllUpstream(t *testing.T) {
 	}
 }
 
+// Once the plan of a contract is recorded, the plans its earlier blocker reports offered are spent: the
+// record clears them, so a report's plan lives only while its plan is blocked.
+func TestRecordPhaseArtifact_ClearsTheOfferedPlansItSupersedes(t *testing.T) {
+	r := blockedRig(t, "C-list-manager:stp:5")
+	if _, err := r.report(t, r.ownPlan(t), busObsERef); err != nil {
+		t.Fatalf("the report was refused: %v", err)
+	}
+	if b := r.blockers(t); len(b) != 1 || b[0].Plan == nil {
+		t.Fatalf("the report does not carry its plan: %+v", b)
+	}
+	if err := r.s.recordPhaseArtifact(reporterKey, map[string]any{"testPlan": r.ownPlan(t)}); err != nil {
+		t.Fatalf("record the plan: %v", err)
+	}
+	for _, b := range r.blockers(t) {
+		if b.Plan != nil {
+			t.Errorf("report %s still carries its offered plan after the plan was recorded", b.ID)
+		}
+	}
+}
+
 // assertBusBlocker checks the one report on the document: the verb's stamps, the bus's OBS-E and the
 // route its owner earns (another component's detailed design), with the finding's change request.
 func assertBusBlocker(t *testing.T, r planRig, revision string) {
