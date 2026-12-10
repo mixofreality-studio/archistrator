@@ -8136,7 +8136,10 @@ func fillStorePath(gitDir, branch string) string {
 
 // seedFills copies every fill the store keeps into the worktree's fill dir, leaving a file the
 // branch already holds there alone. Only plain *.json files are seeded: the store sits in the git dir,
-// which the agent's sandbox may write, so a link planted there is never followed.
+// which the agent's sandbox may write, so a link planted there is never followed. Nor is one in the
+// worktree: the branch is the agent's to write, so a committed link at .aiarch or .aiarch/fill (or a
+// file there) means no seeding at all, and every write goes through an os.Root of the worktree with
+// O_EXCL, which neither follows a link at the file's name nor replaces a file.
 func seedFills(store, workDir string) error {
 	entries, err := os.ReadDir(store)
 	if errors.Is(err, os.ErrNotExist) {
@@ -8145,31 +8148,68 @@ func seedFills(store, workDir string) error {
 	if err != nil {
 		return err
 	}
-	dst := filepath.Join(workDir, seededFillDir)
+	root, err := os.OpenRoot(workDir)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = root.Close() }()
+	if ok, err := plainDirIn(root, seededFillDir); err != nil || !ok {
+		return err
+	}
 	for _, e := range entries {
-		name := e.Name()
-		if !e.Type().IsRegular() || strings.HasPrefix(name, ".") || filepath.Ext(name) != ".json" {
-			continue
-		}
-		info, err := e.Info()
-		if err != nil || info.Size() > maxSeededFill {
-			continue
-		}
-		b, err := readFileInDir(store, name)
-		if err != nil {
-			return err
-		}
-		if err := os.MkdirAll(dst, 0o750); err != nil {
-			return err
-		}
-		if _, err := os.Lstat(filepath.Join(dst, name)); err == nil {
-			continue
-		}
-		if err := os.WriteFile(filepath.Join(dst, name), b, 0o600); err != nil {
+		if err := seedFill(root, store, e); err != nil {
 			return err
 		}
 	}
 	return nil
+}
+
+// seedFill is seedFills for one store entry: a plain *.json file under maxSeededFill, written new
+// into the worktree's fill dir through root, or skipped.
+func seedFill(root *os.Root, store string, e os.DirEntry) error {
+	name := e.Name()
+	if !e.Type().IsRegular() || strings.HasPrefix(name, ".") || filepath.Ext(name) != ".json" {
+		return nil
+	}
+	info, err := e.Info()
+	if err != nil || info.Size() > maxSeededFill {
+		return nil //nolint:nilerr // an entry that vanished or outgrew the bound is skipped, not a failed seeding
+	}
+	b, err := readFileInDir(store, name)
+	if err != nil {
+		return err
+	}
+	f, err := root.OpenFile(path.Join(seededFillDir, name), os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o600)
+	if errors.Is(err, os.ErrExist) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	_, werr := f.Write(b)
+	return errors.Join(werr, f.Close())
+}
+
+// plainDirIn makes rel (slash-separated) a directory inside root, one component at a time, and
+// reports false when a component already exists as anything but a plain directory (a link above all):
+// the caller then writes nothing there.
+func plainDirIn(root *os.Root, rel string) (bool, error) {
+	cur := ""
+	for _, part := range strings.Split(rel, "/") {
+		cur = path.Join(cur, part)
+		info, err := root.Lstat(cur)
+		switch {
+		case errors.Is(err, os.ErrNotExist):
+			if err := root.Mkdir(cur, 0o750); err != nil {
+				return false, err
+			}
+		case err != nil:
+			return false, err
+		case !info.IsDir():
+			return false, nil
+		}
+	}
+	return true, nil
 }
 
 // maxRefusalLine bounds one sidecar line: a refusal of every rule of a large state is still one line.

@@ -48,3 +48,34 @@ git add -A; commit || true`)
 		t.Fatalf("attempt 2's worktree started with %q, want attempt 1's last fill", got)
 	}
 }
+
+// A branch whose .aiarch/fill is a committed link out of the worktree receives no seeded fill through
+// it (review of d02db17c, Important 2): the seeding never follows a link on the way to the fill dir,
+// and the run still starts.
+func TestFillStoreVenue_ASymlinkedFillDirReceivesNothing(t *testing.T) {
+	const fill = `{"contract":"listRulingEngine","holes":{}}`
+	repo := bornRepo(t, freshState(t))
+	outside := t.TempDir()
+	if err := os.Symlink(outside, filepath.Join(repo, ".aiarch", "fill")); err != nil {
+		t.Fatal(err)
+	}
+	inRepo(t, repo, "git", "add", "-f", ".aiarch/fill")
+	inRepo(t, repo, "git", "commit", "-q", "-m", "a link out")
+	ran := filepath.Join(t.TempDir(), "ran")
+	ag := installAgent(t)
+	ag.does(t, `mkdir -p "$AIARCH_FILL_STORE"
+printf '%s' '`+fill+`' > "$AIARCH_FILL_STORE/listRulingEngine.json"`)
+	access, err := agenticjob.NewLocalExecAgenticJobAccess(repo, "todomvc", stateBinary(t), projectstate.StateToolVersion(), 10*time.Minute)
+	if err != nil {
+		t.Fatal(err)
+	}
+	submitSRSAttempt(t, access, repo, 1)
+	ag.does(t, `touch `+ran)
+	submitSRSAttempt(t, access, repo, 2)
+	if _, err := os.Stat(ran); err != nil {
+		t.Fatalf("attempt 2's agent never ran: %v", err)
+	}
+	if entries, _ := os.ReadDir(outside); len(entries) != 0 {
+		t.Fatalf("the seeding wrote %d file(s) through the link out of the worktree", len(entries))
+	}
+}
