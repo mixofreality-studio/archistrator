@@ -3327,7 +3327,7 @@ func opsFromInterface(iface projectstate.ContractInterface, defs map[string]json
 			Signature: opSignature(op, layerErr),
 			Inputs:    inputs,
 			Outputs:   outputs,
-			Blocking:  op.Blocking,
+			Blocking:  op.IsBlocking(),
 		})
 	}
 	return out

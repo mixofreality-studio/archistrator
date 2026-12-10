@@ -305,7 +305,7 @@ func deriveManagerReadOnly(p *projectstate.Project, componentID, key string, sc 
 func refuseBlockingWrite(key string, sc projectstate.ServiceContract) error {
 	var bad []string
 	for _, op := range sc.Interface.Operations {
-		if op.Blocking && !op.ReadOnly {
+		if op.IsBlocking() && !op.ReadOnly {
 			bad = append(bad, op.Name)
 		}
 	}

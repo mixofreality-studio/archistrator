@@ -37,7 +37,7 @@ func tamperBus(branch *projectstate.Project) {
 	ops := append([]projectstate.ContractOperation(nil), bus.Interface.Operations...)
 	for i := range ops {
 		if ops[i].ReadOnly {
-			ops[i].Blocking = true
+			ops[i].Blocking = ptr(true)
 		}
 	}
 	bus.Interface.Operations = ops

@@ -54,8 +54,32 @@ func TestRecordServiceContract_PollingReadDeclaresBlocking(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, op := range proj.ServiceContracts["messageBus"].Interface.Operations {
-		if op.Name == "Subscribe" && (!op.Blocking || !op.BlockingDeclared) {
-			t.Errorf("Subscribe was stored blocking=%v declared=%v, want declared blocking", op.Blocking, op.BlockingDeclared)
+		if op.Name == "Subscribe" && !op.IsBlocking() {
+			t.Errorf("Subscribe was stored blocking=%v, want declared blocking", op.Blocking)
+		}
+	}
+}
+
+// The contract's strict decode reaches every operation and parameter (the RUN-013 class): a key an
+// operation or a parameter does not declare is refused, never dropped, so a misspelt "blocks" cannot
+// pass as an undeclared blocking.
+func TestRecordServiceContract_RefusesAnUnknownOperationOrParamKey(t *testing.T) {
+	r := newPlanRig(t)
+	for name, mutate := range map[string]func(op map[string]any){
+		"operation": func(op map[string]any) { op["blocks"] = true },
+		"param": func(op map[string]any) {
+			op["params"].([]any)[0].(map[string]any)["pointr"] = true
+		},
+	} {
+		bus := busWithSubscribe(t, r, true)
+		for _, op := range bus["interface"].(map[string]any)["operations"].([]any) {
+			if o := op.(map[string]any); o["name"] == "Subscribe" {
+				mutate(o)
+			}
+		}
+		err := recordContract(t, r.s, r.birth, "messageBus", bus)
+		if err == nil || !strings.Contains(err.Error(), "unknown field") {
+			t.Errorf("%s: an undeclared key was not refused: %v", name, err)
 		}
 	}
 }
@@ -83,7 +107,7 @@ func TestContractOperation_BlockingPresenceRoundTrips(t *testing.T) {
 			t.Errorf("%s: %s re-encodes as %s", c.name, c.in, got)
 		}
 	}
-	if out, _ := json.Marshal(projectstate.ContractOperation{Name: "Await", Blocking: true}); !strings.Contains(string(out), `"blocking":true`) {
+	if out, _ := json.Marshal(projectstate.ContractOperation{Name: "Await", Blocking: ptr(true)}); !strings.Contains(string(out), `"blocking":true`) {
 		t.Errorf("an operation set blocking in Go is written %s", out)
 	}
 }

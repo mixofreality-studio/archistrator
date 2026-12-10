@@ -47,7 +47,7 @@ func blockedRigAs(t *testing.T, revision, key string) planRig {
 	bus := proj.ServiceContracts["messageBus"]
 	for i, op := range bus.Interface.Operations {
 		if op.ReadOnly {
-			bus.Interface.Operations[i].Blocking = true
+			bus.Interface.Operations[i].Blocking = ptr(true)
 		}
 	}
 	proj.ServiceContracts["messageBus"] = bus

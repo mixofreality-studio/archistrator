@@ -122,7 +122,7 @@ func TestPlanWrite_NotBlockedByOtherContractsDesign(t *testing.T) {
 	bus := proj.ServiceContracts["messageBus"]
 	for i, op := range bus.Interface.Operations {
 		if op.ReadOnly {
-			bus.Interface.Operations[i].Blocking = true
+			bus.Interface.Operations[i].Blocking = ptr(true)
 		}
 	}
 	proj.ServiceContracts["messageBus"] = bus
@@ -259,10 +259,10 @@ func TestRecordServiceContract_CarriesBlocking(t *testing.T) {
 	for _, op := range proj.ServiceContracts["messageBus"].Interface.Operations {
 		got[op.Name] = op
 	}
-	if op, ok := got["GetSequence"]; !ok || !op.Blocking {
+	if op, ok := got["GetSequence"]; !ok || !op.IsBlocking() {
 		t.Errorf("the declared blocking:true of GetSequence did not survive the record: %+v", op)
 	}
-	if op, ok := got["Subscribe"]; !ok || op.Blocking || !op.ReadOnly {
+	if op, ok := got["Subscribe"]; !ok || op.IsBlocking() || !op.ReadOnly {
 		t.Errorf("Subscribe, declared non-blocking, must stay a non-blocking read (never name-forced): %+v", op)
 	}
 }
@@ -417,7 +417,7 @@ func TestRefusal_AnotherContractsDesignIsNotRetryable(t *testing.T) {
 	bus := proj.ServiceContracts["messageBus"]
 	for i, op := range bus.Interface.Operations {
 		if op.ReadOnly {
-			bus.Interface.Operations[i].Blocking = true
+			bus.Interface.Operations[i].Blocking = ptr(true)
 		}
 	}
 	proj.ServiceContracts["messageBus"] = bus
