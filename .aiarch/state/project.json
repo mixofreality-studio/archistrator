@@ -39868,6 +39868,10 @@
               "x-go-type": "json.RawMessage",
               "x-go-import": "encoding/json",
               "description": "The plan the report offered, exactly as the verb admitted it over the committed document. The delivery Manager re-admits a plan-located finding (a platform gap over the fill) over main overlaid with the component's own work and this plan, which the branch never holds: the blocked plan was never recorded."
+            },
+            "dispute": {
+              "type": "string",
+              "description": "The agent's rebuttal of the counter-example a refused no-honest-fill claim (a DISC/separate or DISC/kill the plan cannot meet honestly) came back with: where the platform witness's fill contradicts the path's labels or the contract. A disputed claim is admitted only as a Platform-owned stop and filed as a platform defect carrying both texts, never as a pass; the delivery Manager re-admits the report with it."
             }
           },
           "required": [

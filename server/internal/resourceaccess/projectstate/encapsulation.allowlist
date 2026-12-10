@@ -619,6 +619,16 @@ ReopensTestPlan
 # branch (a local activity), so a hand-written branch entry is never acted on and the two cannot admit or
 # route a finding differently. Same category as AdmitPlanDefects / AdmitUpstreamDefects.
 AdmitPlanBlocker
+# PlanBlockerClaim / HonestFillJudge / HonestFillRefusal (+ its Error) / ClaimOf (RUN-050 F3): the
+# no-honest-fill claim inside that ONE admission. The verb and the Manager pass the report's dispute
+# (and a test its stand-in judge) through PlanBlockerClaim; the verb reads which references are claims
+# (ClaimOf) to leave them to the claim's judgement, and a refusal comes back typed with its
+# counter-example. Same category.
+PlanBlockerClaim
+HonestFillJudge
+HonestFillRefusal
+HonestFillRefusal.Error
+ClaimOf
 # GateValidateOptions (Task 6.11 fix round 1): the validate options both admissions take (the verb's and
 # the Manager's re-admission), so they judge a document alike. Same category.
 GateValidateOptions

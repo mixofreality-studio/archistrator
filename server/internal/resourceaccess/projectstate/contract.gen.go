@@ -1402,6 +1402,7 @@ type PlanBlockerReport struct {
 	Rationale string               `json:"rationale"`
 	Findings  []PlanBlockerFinding `json:"findings"`
 	Plan      *json.RawMessage     `json:"plan,omitempty"`
+	Dispute   *string              `json:"dispute,omitempty"`
 }
 
 type PlanningAssumptions struct {

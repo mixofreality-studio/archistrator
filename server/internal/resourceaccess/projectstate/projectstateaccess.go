@@ -6623,9 +6623,26 @@ const maxBlockerRefsListed = 20
 // warning; and a finding outside the reported plan's scope. own is the reporting component's
 // contracts and contract the reported one. The named findings come back once each, in the order named.
 func AdmitBlockerRefs(run []BlockerCandidate, refs, own []string, contract string) ([]PlanBlockerFinding, error) {
+	named, err := admitBlockerRefs(run, refs, own, contract, nil)
+	if err != nil {
+		return nil, err
+	}
+	if len(named) == 0 {
+		return nil, fmt.Errorf("the report names no finding; name each blocking finding as <code>@<locus>")
+	}
+	return named, nil
+}
+
+// admitBlockerRefs is AdmitBlockerRefs with the plan's own findings under the references of claimed
+// (the claims the platform admitted, judgeClaims) not refusing the report, and no finding named
+// allowed.
+func admitBlockerRefs(run []BlockerCandidate, refs, own []string, contract string, claimed map[string]PlanBlockerFinding) ([]PlanBlockerFinding, error) {
 	var planOwned []string
 	byRef := map[string][]BlockerCandidate{}
 	for _, f := range run {
+		if _, admitted := claimed[f.Ref]; admitted {
+			continue
+		}
 		if _, mine := f.Owner.(testplan.ThisPlan); mine && f.IsError {
 			planOwned = append(planOwned, f.Ref)
 		}
@@ -6648,9 +6665,6 @@ func AdmitBlockerRefs(run []BlockerCandidate, refs, own []string, contract strin
 			return nil, err
 		}
 		named = append(named, PlanBlockerFinding{Ref: ref, Message: f.Text, Route: RouteByOwner(routeSelf(f.Owner, own, contract), f.Owner)})
-	}
-	if len(named) == 0 {
-		return nil, fmt.Errorf("the report names no finding; name each blocking finding as <code>@<locus>")
 	}
 	return named, nil
 }
@@ -6827,12 +6841,173 @@ func WithPlan(raw []byte, key string, fill json.RawMessage) ([]byte, error) {
 // design finding they downgrade blocks nothing, and a platform-owned one is never waived. The reported
 // plan's own findings are never waived: a waiver covers committed state, never a plan being written
 // (ruling 2 of Task 6.12).
-func AdmitPlanBlocker(raw []byte, o validate.Options, today time.Time, componentID, contract string, refs []string) ([]PlanBlockerFinding, error) {
+//
+// A reference naming a DISC/separate or DISC/kill at a hole of the plan is a claim that no honest fill
+// meets it (RUN-050 F3), judged by the platform (claim.Judge, testplan.ClaimNoHonestFill) over the
+// document's plan of contract: refused, the report is refused with a HonestFillRefusal; admitted (or a
+// refused counter-example disputed, claim.Dispute), the claimed finding is routed as a platform stop,
+// and it alone of the plan's own findings no longer refuses the report.
+func AdmitPlanBlocker(raw []byte, o validate.Options, today time.Time, componentID, contract string, refs []string, claim PlanBlockerClaim) ([]PlanBlockerFinding, error) {
+	claimed, err := judgeClaims(raw, contract, refs, claim)
+	if err != nil {
+		return nil, err
+	}
 	cands, own, err := blockerRun(raw, o, today, componentID, contract)
 	if err != nil {
 		return nil, err
 	}
-	return AdmitBlockerRefs(cands, refs, own, contract)
+	var rest []string
+	for _, ref := range refs {
+		if _, isClaim := claimed[strings.TrimSpace(ref)]; !isClaim {
+			rest = append(rest, ref)
+		}
+	}
+	named, err := admitBlockerRefs(cands, rest, own, contract, claimed)
+	if err != nil {
+		return nil, err
+	}
+	// In the order named, each once.
+	byRef := map[string]PlanBlockerFinding{}
+	for _, f := range named {
+		byRef[f.Ref] = f
+	}
+	maps.Copy(byRef, claimed)
+	var out []PlanBlockerFinding
+	for _, raw := range refs {
+		if f, ok := byRef[strings.TrimSpace(raw)]; ok {
+			out = append(out, f)
+			delete(byRef, f.Ref)
+		}
+	}
+	if len(out) == 0 {
+		return nil, fmt.Errorf("the report names no finding; name each blocking finding as <code>@<locus>")
+	}
+	return out, nil
+}
+
+// HonestFillJudge judges a plan's claim that its finding code at hole has no honest fill
+// (testplan.ClaimNoHonestFill's shape).
+type HonestFillJudge func(p methodcheck.Project, contract string, plan json.RawMessage, code string, hole testplan.HoleID) (testplan.HonestFillVerdict, error)
+
+// PlanBlockerClaim is how AdmitPlanBlocker judges a no-honest-fill claim: Judge (nil:
+// testplan.ClaimNoHonestFill, the platform's own) and the report's Dispute of a refused counter-example
+// ("" for none).
+type PlanBlockerClaim struct {
+	Judge   HonestFillJudge
+	Dispute string
+}
+
+// HonestFillRefusal is a refused no-honest-fill claim: the report files nothing, and the agent goes on
+// in the same episode, with the counter-example to adopt (or dispute) or the design findings to report.
+type HonestFillRefusal struct {
+	Ref     string
+	Verdict testplan.HonestFillVerdict
+}
+
+func (e *HonestFillRefusal) Error() string {
+	var b strings.Builder
+	fmt.Fprintf(&b, "the claim that no honest fill meets %s is %s. Nothing was filed.", e.Ref, e.Verdict.Reason)
+	if len(e.Verdict.DesignFindings) > 0 {
+		b.WriteString(" Report these design findings instead (reportPlanBlocker, each as named): ")
+		b.WriteString(strings.Join(findingRefs(e.Verdict.DesignFindings), "; "))
+		return b.String()
+	}
+	ce, err := json.Marshal(e.Verdict.CounterExample)
+	if err != nil {
+		ce = []byte(err.Error())
+	}
+	b.WriteString(" The counter-example, the platform witness's fills of the scenarios involved, by hole: ")
+	b.Write(ce)
+	b.WriteString(". If those fills are honest for their paths, adopt them and check again. If one contradicts its path's labels or the contract, " +
+		"call reportPlanBlocker again with the same finding and a dispute stating where (cite the label or the contract text): " +
+		"a disputed claim stops the activity as a platform defect for triage, never as a pass.")
+	return b.String()
+}
+
+// findingRefs is each finding as "<code>@<location section>", the reference a report names it by.
+func findingRefs(fs []testplan.Finding) []string {
+	out := make([]string, 0, len(fs))
+	for _, f := range fs {
+		section := ""
+		if l := f.ToMethodcheck().Location; l != nil {
+			section = l.Section
+		}
+		out = append(out, strings.TrimSpace(f.Code+"@"+section))
+	}
+	return out
+}
+
+// claimHolePrefix is the location section of a finding at a hole ("hole <id>").
+const claimHolePrefix = "hole "
+
+// ClaimOf is the code and hole of ref when it names a claimable finding (DISC/separate or DISC/kill at a
+// hole), ok false otherwise.
+func ClaimOf(ref string) (code string, hole testplan.HoleID, ok bool) {
+	code, section, found := strings.Cut(strings.TrimSpace(ref), "@")
+	if !found || (code != testplan.CodeDiscSeparateFill && code != testplan.CodeDiscKill) {
+		return "", "", false
+	}
+	h, isHole := strings.CutPrefix(section, claimHolePrefix)
+	if !isHole || strings.TrimSpace(h) == "" {
+		return "", "", false
+	}
+	return code, testplan.HoleID(h), true
+}
+
+// judgeClaims judges every claim refs make over raw's plan of contract, each once: the admitted ones
+// (and the disputed counter-examples) by reference, routed as the platform's; or the first refusal.
+func judgeClaims(raw []byte, contract string, refs []string, claim PlanBlockerClaim) (map[string]PlanBlockerFinding, error) {
+	judge := claim.Judge
+	if judge == nil {
+		judge = testplan.ClaimNoHonestFill
+	}
+	out := map[string]PlanBlockerFinding{}
+	var p methodcheck.Project
+	decoded := false
+	for _, r := range refs {
+		ref := strings.TrimSpace(r)
+		code, hole, ok := ClaimOf(ref)
+		if _, seen := out[ref]; !ok || seen {
+			continue
+		}
+		if !decoded {
+			var has bool
+			var err error
+			if p, has, err = methodcheck.DecodeProject(raw); err != nil {
+				return nil, fmt.Errorf("the document does not decode for the claim on %s: %w", ref, err)
+			}
+			if !has {
+				return nil, fmt.Errorf("no project document to judge the claim on %s over", ref)
+			}
+			decoded = true
+		}
+		var plan json.RawMessage
+		if p.PhaseArtifacts != nil {
+			plan = p.PhaseArtifacts.TestPlan[contract]
+		}
+		v, err := judge(p, contract, plan, code, hole)
+		if err != nil {
+			return nil, fmt.Errorf("the claim on %s: %w", ref, err)
+		}
+		dispute := strings.TrimSpace(claim.Dispute)
+		switch {
+		case v.Admitted:
+			out[ref] = PlanBlockerFinding{Ref: ref, Message: v.Finding.Code + " at " + ref + ": " + v.Finding.Message() + " (" + TypedFindingText(v.Finding) + ")",
+				Route: RouteByOwner(contract, v.Finding.Owner())}
+		case len(v.DesignFindings) > 0 || dispute == "":
+			return nil, &HonestFillRefusal{Ref: ref, Verdict: v}
+		default:
+			ce, err := json.Marshal(v.CounterExample)
+			if err != nil {
+				return nil, fmt.Errorf("the claim on %s: render the counter-example: %w", ref, err)
+			}
+			owner := testplan.Platform{Capability: "an honest fill of " + code + " at " + string(hole) + " (disputed counter-example)"}
+			out[ref] = PlanBlockerFinding{Ref: ref, Route: RouteByOwner(contract, owner), Message: fmt.Sprintf(
+				"%s at %s: the plan claims no honest fill meets it; the platform %s The counter-example: %s. The plan's dispute: %s (owner: %s)",
+				testplan.CodeDiscNoHonestFill, ref, v.Reason, ce, dispute, FindingOwnerText(owner))}
+		}
+	}
+	return out, nil
 }
 
 // blockerRun is the candidates a plan blocker of contract is admitted over (AdmitPlanBlocker): the

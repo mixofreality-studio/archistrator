@@ -9502,7 +9502,12 @@ func (wf *csWorkflows) readmitPlanBlockersLocal(
 		for _, f := range r.Findings {
 			refs = append(refs, f.Ref)
 		}
-		admitted, err := projectstate.AdmitPlanBlocker(raw, projectstate.GateValidateOptions(), time.Now().UTC(), componentID, r.Contract, refs)
+		// A no-honest-fill claim is judged again as the verb judged it, with the report's dispute (RUN-050 F3).
+		var claim projectstate.PlanBlockerClaim
+		if r.Dispute != nil {
+			claim.Dispute = *r.Dispute
+		}
+		admitted, err := projectstate.AdmitPlanBlocker(raw, projectstate.GateValidateOptions(), time.Now().UTC(), componentID, r.Contract, refs, claim)
 		if err != nil {
 			return planBlockerReadmission{Refusal: r.Contract + ": " + err.Error()}, nil
 		}

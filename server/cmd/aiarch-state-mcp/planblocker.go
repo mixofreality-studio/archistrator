@@ -43,6 +43,7 @@ const reportPlanBlockerDescription = "Report that THIS task's test plan is block
 	"Pass the best plan you have by fillPath, the " + fillDir + "/<contract key>.json file you checked (inline plan is still taken, never both; it must have no finding of its own: check it with checkTestPlan first), each blocking finding as <code>@<locus> exactly as the run names it " +
 	"(e.g. OBS-E/no-reader@contract messageBus op Publish), and why the plan cannot be written honestly until they clear. " +
 	"The server re-runs the gates and admits the report only if every named finding exists and no finding is the plan's own; the system then routes each finding to its owner and re-dispatches this task once it is fixed. " +
+	"A DISC/separate or DISC/kill of your own plan that you believe no honest fill can meet may be named too (as <code>@hole <id>): the platform either hands back a counter-example fill (adopt it if honest, else call again with the same finding and a dispute saying where it contradicts the path's labels or the contract), names the design findings to report instead, or admits it as a platform defect. Never contort a fill to dodge one. " +
 	"Call publishDraft after it, and finish without recording a plan."
 
 // reportPlanBlockerInput is the stp's report. The attempt and the routes are not inputs: the verb
@@ -56,6 +57,8 @@ type reportPlanBlockerInput struct {
 	// ("OBS-E/no-reader"), and the locus is the finding's location section (preflight F-14).
 	FindingRefs []string `json:"findingRefs"`
 	Rationale   string   `json:"rationale"`
+	// Dispute rebuts the counter-example a refused no-honest-fill claim came back with (RUN-050 F3).
+	Dispute string `json:"dispute"`
 }
 
 // registerReportPlanBlocker registers the verb with an explicit schema, so the plan reaches the gate
@@ -72,6 +75,7 @@ func registerReportPlanBlocker(srv *mcp.Server, s *Session) {
 				"fillPath":    map[string]any{"type": "string", "description": "the plan by path, as checkTestPlan takes it: " + fillPathDoc},
 				"findingRefs": map[string]any{"type": "array", "items": map[string]any{"type": "string"}, "description": "each blocking finding as <code>@<locus>, exactly as the gate names it"},
 				"rationale":   map[string]any{"type": "string", "description": "why the plan cannot be written honestly until the named findings are cleared"},
+				"dispute":     map[string]any{"type": "string", "description": "only after a no-honest-fill claim came back refused with a counter-example: where that counter-example contradicts its path's labels or the contract (cite the label or the contract text)"},
 			},
 			"required":             []string{"contract", "findingRefs", "rationale"},
 			"additionalProperties": false,
@@ -103,7 +107,7 @@ func (s *Session) reportPlanBlocker(in reportPlanBlockerInput) (string, error) {
 	if s.ActivityID == "" || s.TaskID == "" || revision == "" {
 		return "", fmt.Errorf("reportPlanBlocker needs the ambient activity, task and attempt; this job has none")
 	}
-	in.Contract, in.Rationale = strings.TrimSpace(in.Contract), strings.TrimSpace(in.Rationale)
+	in.Contract, in.Rationale, in.Dispute = strings.TrimSpace(in.Contract), strings.TrimSpace(in.Rationale), strings.TrimSpace(in.Dispute)
 	if in.Rationale == "" {
 		return "", fmt.Errorf("reportPlanBlocker needs a rationale: why the plan cannot be written honestly until the named findings clear")
 	}
@@ -142,7 +146,7 @@ func (s *Session) reportPlanBlocker(in reportPlanBlockerInput) (string, error) {
 	offered := json.RawMessage(bytes.Clone(bytes.TrimSpace(in.Plan)))
 	report := projectstate.PlanBlockerReport{
 		ID: projectstate.PlanBlockerID(revision, in.Contract), Activity: s.ActivityID, Task: s.TaskID, Revision: revision,
-		Contract: in.Contract, Rationale: in.Rationale, Findings: named, Plan: &offered,
+		Contract: in.Contract, Rationale: in.Rationale, Findings: named, Plan: &offered, Dispute: disputeOf(in),
 	}
 	if err := s.applyEvidenceMutation("plan blocker report", func(p *projectstate.Project) error {
 		projectstate.UpsertPlanBlocker(p, report)
@@ -153,6 +157,16 @@ func (s *Session) reportPlanBlocker(in reportPlanBlockerInput) (string, error) {
 	}
 	return fmt.Sprintf("The report naming %d finding(s) was admitted and recorded. Call publishDraft, then finish without recording a plan: "+
 		"the system routes each finding to its owner and re-dispatches this task once it is fixed.", len(named)), nil
+}
+
+// disputeOf is the report's dispute, filed with it so the Manager re-admits a disputed claim with it;
+// nil when there is none.
+func disputeOf(in reportPlanBlockerInput) *string {
+	if in.Dispute == "" {
+		return nil
+	}
+	d := in.Dispute
+	return &d
 }
 
 // refuseNonPlanTask refuses the verb outside a lifecycle task that drafts a test plan.
@@ -182,10 +196,22 @@ func (s *Session) admitPlanBlockerOn(raw []byte, in reportPlanBlockerInput) ([]p
 	if err != nil {
 		return nil, err
 	}
+	// A finding the report claims has no honest fill (DISC/separate or DISC/kill at a hole) is left to the
+	// platform's judgement of the claim (projectstate.AdmitPlanBlocker): admitted, it alone of the plan's
+	// own no longer refuses the report; refused, the whole report is.
+	claims := map[string]bool{}
+	for _, ref := range in.FindingRefs {
+		if _, _, ok := projectstate.ClaimOf(ref); ok {
+			claims[strings.TrimSpace(ref)] = true
+		}
+	}
 	var own []methodcheck.Finding
 	var ownTyped typedIndex
 	for i, f := range v.errors {
 		t, typed := v.typedErrors.at(i)
+		if typed && f.Location != nil && claims[strings.TrimSpace(t.Code+"@"+f.Location.Section)] {
+			continue
+		}
 		if _, mine := t.Owner().(testplan.ThisPlan); mine || !typed {
 			own, ownTyped = append(own, f), append(ownTyped, v.typedErrors[i])
 		}
@@ -194,7 +220,8 @@ func (s *Session) admitPlanBlockerOn(raw []byte, in reportPlanBlockerInput) ([]p
 		return nil, fmt.Errorf("the plan has %d finding(s) of its own, which only the plan can clear: a plan finding is never a blocker. Fix them (checkTestPlan) and report again only if design findings remain:\n%s",
 			len(own), renderPlanFindings(own, ownTyped))
 	}
-	return projectstate.AdmitPlanBlocker(v.candidate, validateOptions(), waiverToday(), s.ComponentID, in.Contract, in.FindingRefs)
+	return projectstate.AdmitPlanBlocker(v.candidate, validateOptions(), waiverToday(), s.ComponentID, in.Contract, in.FindingRefs,
+		projectstate.PlanBlockerClaim{Judge: s.honestFill, Dispute: in.Dispute})
 }
 
 // filePlatformDefects files a platform defect for every platform gap the report routes: no artifact of

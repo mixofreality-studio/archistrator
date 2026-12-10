@@ -170,6 +170,9 @@ type Session struct {
 	checks checkSessionState
 	// checkExec runs a check's process (injected in tests); nil is the real exec.
 	checkExec checkExecFunc
+	// honestFill judges reportPlanBlocker's no-honest-fill claims (injected in tests); nil is the
+	// platform's own, testplan.ClaimNoHonestFill.
+	honestFill projectstate.HonestFillJudge
 }
 
 // newSessionFromEnv resolves the ambient session context from process env. artifact
