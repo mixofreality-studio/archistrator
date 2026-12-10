@@ -255,6 +255,10 @@ func assertBusBlocker(t *testing.T, r planRig, revision string) {
 	if len(b.Findings) != 1 || b.Findings[0].Ref != busObsERef {
 		t.Fatalf("the report's findings = %+v, want the bus's OBS-E", b.Findings)
 	}
+	// The offered plan is filed with the report, for the Manager's re-admission over it (final-review A4).
+	if b.Plan == nil || !jsonEqual(*b.Plan, mustMarshal(t, r.ownPlan(t))) {
+		t.Errorf("the report does not carry the plan it offered")
+	}
 	want := &projectstate.ReopenPeerDesign{Component: "messageBus", Park: "designReview"}
 	if !reflect.DeepEqual(b.Findings[0].Route, projectstate.OwnerRoute(want)) {
 		t.Errorf("the route = %#v, want %#v", b.Findings[0].Route, want)

@@ -638,6 +638,10 @@ BlockerCandidate
 MachineClientMirrors
 MirroredOwner
 MirrorBlockerOwners
+# WithPlan (final-review A4): a plan filed in a document exactly as given. The plan gate, the verb's
+# blocker admission and the Manager's re-admission over the offered plan all file it this way, so the
+# three judge the same document.
+WithPlan
 ComponentContracts
 FindingOwnerText
 RemedyText

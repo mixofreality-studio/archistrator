@@ -9368,8 +9368,9 @@ func (wf *csWorkflows) judgePlanBlocker(
 		return obs
 	}
 	if v := workflow.GetVersion(ctx, changePlanBlockerReadmit, workflow.DefaultVersion, 2); v >= 1 {
+		offered := workflow.GetVersion(ctx, changePlanBlockerOfferedPlan, workflow.DefaultVersion, 1) >= 1
 		var refusal string
-		if reports, refusal = wf.readmitPlanBlockers(ctx, tc, proj, reports, v >= 2); refusal != "" {
+		if reports, refusal = wf.readmitPlanBlockers(ctx, tc, proj, reports, v >= 2, offered); refusal != "" {
 			workflow.GetLogger(ctx).Warn("delivery.planBlocker.refused", "activityId", tc.In.ActivityID,
 				"taskId", tc.Task.ID, "attemptId", attemptID, "reason", refusal)
 			obs.Diagnostic += " (the plan blocker report was refused: " + refusal + ")"
@@ -9398,6 +9399,12 @@ func (wf *csWorkflows) judgePlanBlocker(
 // the component's own work (projectstate.OverlayOwn) instead of over the branch document whole.
 const changePlanBlockerReadmit = "tpr57-plan-blocker-readmit"
 
+// changePlanBlockerOfferedPlan fences the re-admission over the plan each report offered
+// (PlanBlockerReport.Plan, final-review A4): a history recorded before it re-admitted over the overlay
+// alone, which lacks the blocked plan, so a finding located only in the plan was refused. Deploying it
+// needs a workflow drain.
+const changePlanBlockerOfferedPlan = "tpr-final-plan-blocker-offered-plan"
+
 // planBlockerReadmission is the local activity's answer: the reports as the gates admit them now, or
 // why they are refused. A refusal is a result, never the activity's error, so it is not retried.
 type planBlockerReadmission struct {
@@ -9418,8 +9425,13 @@ type planBlockerReadmission struct {
 // artifact on main. The component's own design is judged as the branch holds it (SendBackToDesign
 // re-opens the job's own activity). The run is heavy, so it is a LOCAL activity (the workflow's own
 // seam, as Tier 1 admission is), over the documents the recorded reads returned.
+//
+// With offered, each report is re-admitted over that document with the plan it offered filed under its
+// contract (readmitPlanBlockersOverOfferedLocal): the blocked plan was never recorded, so the document
+// lacks it, and a finding located only in the plan (a platform gap over the fill) is raised only with
+// it in.
 func (wf *csWorkflows) readmitPlanBlockers(
-	ctx workflow.Context, tc taskContext, branch projectstate.Project, reports []projectstate.PlanBlockerReport, overlay bool,
+	ctx workflow.Context, tc taskContext, branch projectstate.Project, reports []projectstate.PlanBlockerReport, overlay, offered bool,
 ) ([]projectstate.PlanBlockerReport, string) {
 	doc := branch
 	if overlay {
@@ -9438,10 +9450,39 @@ func (wf *csWorkflows) readmitPlanBlockers(
 		RetryPolicy:         &temporal.RetryPolicy{InitialInterval: time.Second, BackoffCoefficient: 2, MaximumAttempts: 3},
 	})
 	var got planBlockerReadmission
-	if err := workflow.ExecuteLocalActivity(lctx, wf.readmitPlanBlockersLocal, raw, tc.In.Activity.ComponentID, reports).Get(ctx, &got); err != nil {
+	local := wf.readmitPlanBlockersLocal
+	if offered {
+		local = wf.readmitPlanBlockersOverOfferedLocal
+	}
+	if err := workflow.ExecuteLocalActivity(lctx, local, raw, tc.In.Activity.ComponentID, reports).Get(ctx, &got); err != nil {
 		return nil, "the gates could not be run: " + err.Error()
 	}
 	return got.Reports, got.Refusal
+}
+
+// readmitPlanBlockersOverOfferedLocal is readmitPlanBlockersLocal with each report admitted over raw with
+// the plan it offered filed under its contract (projectstate.WithPlan, as the verb admitted it). A report
+// that offered no plan (filed before the report carried one) is admitted over raw as it is.
+func (wf *csWorkflows) readmitPlanBlockersOverOfferedLocal(
+	ctx context.Context, raw []byte, componentID string, reports []projectstate.PlanBlockerReport,
+) (planBlockerReadmission, error) {
+	out := make([]projectstate.PlanBlockerReport, 0, len(reports))
+	for _, r := range reports {
+		doc := raw
+		if r.Plan != nil && len(*r.Plan) > 0 {
+			withPlan, err := projectstate.WithPlan(raw, r.Contract, *r.Plan)
+			if err != nil {
+				return planBlockerReadmission{Refusal: r.Contract + ": the offered plan cannot be filed: " + err.Error()}, nil
+			}
+			doc = withPlan
+		}
+		got, err := wf.readmitPlanBlockersLocal(ctx, doc, componentID, []projectstate.PlanBlockerReport{r})
+		if err != nil || got.Refusal != "" {
+			return got, err
+		}
+		out = append(out, got.Reports...)
+	}
+	return planBlockerReadmission{Reports: out}, nil
 }
 
 // readmitPlanBlockersLocal is readmitPlanBlockers' local activity: each report's findings replaced by

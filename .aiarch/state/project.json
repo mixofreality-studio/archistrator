@@ -39936,6 +39936,11 @@
               "items": {
                 "$ref": "#/$defs/PlanBlockerFinding"
               }
+            },
+            "plan": {
+              "x-go-type": "json.RawMessage",
+              "x-go-import": "encoding/json",
+              "description": "The plan the report offered, exactly as the verb admitted it over the committed document. The delivery Manager re-admits a plan-located finding (a platform gap over the fill) over main overlaid with the component's own work and this plan, which the branch never holds: the blocked plan was never recorded."
             }
           },
           "required": [

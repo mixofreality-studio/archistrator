@@ -151,7 +151,7 @@ func warningsNote(v planVerdict) string {
 // validate.PlanWriteGate runs it, keeping the findings that gate keeps (the plan's and the platform's,
 // never a design artifact's), under the same plan write policies (planWritePolicies: no waivers).
 func partialPlanGate(raw []byte, key string, fill json.RawMessage) (planVerdict, error) {
-	candidate, err := withPlan(raw, key, fill)
+	candidate, err := projectstate.WithPlan(raw, key, fill)
 	if err != nil {
 		return planVerdict{}, err
 	}

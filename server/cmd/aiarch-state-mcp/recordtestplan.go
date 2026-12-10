@@ -155,7 +155,7 @@ func acceptanceGate(raw []byte, fill json.RawMessage) (planVerdict, error) {
 // refusal that is no finding: a document that does not hold the plan, or that the methodcheck rules
 // cannot load.
 func planGate(raw []byte, key string, fill json.RawMessage) (planVerdict, error) {
-	candidate, err := withPlan(raw, key, fill)
+	candidate, err := projectstate.WithPlan(raw, key, fill)
 	if err != nil {
 		return planVerdict{}, err
 	}
@@ -224,53 +224,6 @@ func planGateFindingsTyped(raw []byte, contract string, policy []byte) ([]method
 		typed = append(typed, &fs[i])
 	}
 	return planWritePolicies(proj, findings), typed, nil
-}
-
-// withPlan is raw with fill filed as the plan of key, exactly as given: under
-// phaseArtifacts.acceptancePlan for the acceptance plan, else phaseArtifacts.testPlan[key]. The fill is
-// not decoded here: a fill that does not decode is the gate's to report, hole by hole (Check's phase 1).
-func withPlan(raw []byte, key string, fill json.RawMessage) ([]byte, error) {
-	if p := bytes.TrimSpace(fill); len(p) == 0 || p[0] != '{' {
-		return nil, fmt.Errorf("the plan must be a JSON object, the fill of the %s plan form", key)
-	}
-	var doc map[string]json.RawMessage
-	if err := json.Unmarshal(raw, &doc); err != nil {
-		return nil, fmt.Errorf("the committed project state does not decode: %w", err)
-	}
-	var pa map[string]json.RawMessage
-	if r, ok := doc["phaseArtifacts"]; ok && string(r) != "null" {
-		if err := json.Unmarshal(r, &pa); err != nil {
-			return nil, fmt.Errorf("the committed phaseArtifacts do not decode: %w", err)
-		}
-	}
-	if pa == nil {
-		pa = map[string]json.RawMessage{}
-	}
-	if key == testplan.AcceptanceKey {
-		pa["acceptancePlan"] = fill
-	} else {
-		var plans map[string]json.RawMessage
-		if r, ok := pa["testPlan"]; ok && string(r) != "null" {
-			if err := json.Unmarshal(r, &plans); err != nil {
-				return nil, fmt.Errorf("the committed test plans do not decode: %w", err)
-			}
-		}
-		if plans == nil {
-			plans = map[string]json.RawMessage{}
-		}
-		plans[key] = fill
-		b, err := json.Marshal(plans)
-		if err != nil {
-			return nil, err
-		}
-		pa["testPlan"] = b
-	}
-	b, err := json.Marshal(pa)
-	if err != nil {
-		return nil, err
-	}
-	doc["phaseArtifacts"] = b
-	return json.Marshal(doc)
 }
 
 // planKeyRefusal refuses a plan filed under anything but a serviceContracts key or the acceptance

@@ -6566,8 +6566,10 @@ func BlockerCandidates(p *Project, componentID string, fs []testplan.Finding) []
 		if m.Location != nil {
 			section = m.Location.Section
 		}
+		// Trimmed as AdmitBlockerRefs trims a named ref: a contract-wide locus renders "... op " with
+		// nothing after it, which a trimmed ref would otherwise never match.
 		out = append(out, BlockerCandidate{
-			Ref: f.Code + "@" + section, Owner: f.Owner(), IsError: m.Severity == methodcheck.SeverityError,
+			Ref: strings.TrimSpace(f.Code + "@" + section), Owner: f.Owner(), IsError: m.Severity == methodcheck.SeverityError,
 			InScope: scope.holds(f.At()),
 			Text:    f.Code + " at " + section + ": " + f.Message() + " (" + TypedFindingText(f) + ")",
 		})
@@ -6743,6 +6745,54 @@ func overlayKeys[V any](base, over map[string]V, own map[string]bool) map[string
 		}
 	}
 	return out
+}
+
+// WithPlan is raw with fill filed as the plan of key, exactly as given: under
+// phaseArtifacts.acceptancePlan for the acceptance plan, else phaseArtifacts.testPlan[key]. The fill is
+// not decoded here: a fill that does not decode is the gate's to report, hole by hole (Check's phase 1).
+// The plan gate, the plan blocker's admission and its re-admission all put a plan in a document this way.
+func WithPlan(raw []byte, key string, fill json.RawMessage) ([]byte, error) {
+	if p := bytes.TrimSpace(fill); len(p) == 0 || p[0] != '{' {
+		return nil, fmt.Errorf("the plan must be a JSON object, the fill of the %s plan form", key)
+	}
+	var doc map[string]json.RawMessage
+	if err := json.Unmarshal(raw, &doc); err != nil {
+		return nil, fmt.Errorf("the committed project state does not decode: %w", err)
+	}
+	var pa map[string]json.RawMessage
+	if r, ok := doc["phaseArtifacts"]; ok && string(r) != "null" {
+		if err := json.Unmarshal(r, &pa); err != nil {
+			return nil, fmt.Errorf("the committed phaseArtifacts do not decode: %w", err)
+		}
+	}
+	if pa == nil {
+		pa = map[string]json.RawMessage{}
+	}
+	if key == testplan.AcceptanceKey {
+		pa["acceptancePlan"] = fill
+	} else {
+		var plans map[string]json.RawMessage
+		if r, ok := pa["testPlan"]; ok && string(r) != "null" {
+			if err := json.Unmarshal(r, &plans); err != nil {
+				return nil, fmt.Errorf("the committed test plans do not decode: %w", err)
+			}
+		}
+		if plans == nil {
+			plans = map[string]json.RawMessage{}
+		}
+		plans[key] = fill
+		b, err := json.Marshal(plans)
+		if err != nil {
+			return nil, err
+		}
+		pa["testPlan"] = b
+	}
+	b, err := json.Marshal(pa)
+	if err != nil {
+		return nil, err
+	}
+	doc["phaseArtifacts"] = b
+	return json.Marshal(doc)
 }
 
 // AdmitPlanBlocker re-derives a plan blocker over raw, the whole document (with the offered plan in it,

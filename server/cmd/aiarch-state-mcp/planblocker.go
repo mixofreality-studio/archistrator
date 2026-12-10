@@ -128,9 +128,13 @@ func (s *Session) reportPlanBlocker(in reportPlanBlockerInput) (string, error) {
 	if err != nil {
 		return "", err
 	}
+	// The offered plan is filed with the report: it was never recorded (it is blocked), so the delivery
+	// Manager's re-admission over main overlaid with the branch's own work would otherwise lack it, and
+	// refuse a finding located only in the plan (final-review A4).
+	offered := json.RawMessage(bytes.Clone(bytes.TrimSpace(in.Plan)))
 	report := projectstate.PlanBlockerReport{
 		ID: projectstate.PlanBlockerID(revision, in.Contract), Activity: s.ActivityID, Task: s.TaskID, Revision: revision,
-		Contract: in.Contract, Rationale: in.Rationale, Findings: named,
+		Contract: in.Contract, Rationale: in.Rationale, Findings: named, Plan: &offered,
 	}
 	if err := s.applyEvidenceMutation("plan blocker report", func(p *projectstate.Project) error {
 		projectstate.UpsertPlanBlocker(p, report)

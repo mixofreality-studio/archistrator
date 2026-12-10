@@ -1393,6 +1393,7 @@ type PlanBlockerReport struct {
 	Contract  string               `json:"contract"`
 	Rationale string               `json:"rationale"`
 	Findings  []PlanBlockerFinding `json:"findings"`
+	Plan      *json.RawMessage     `json:"plan,omitempty"`
 }
 
 type PlanningAssumptions struct {

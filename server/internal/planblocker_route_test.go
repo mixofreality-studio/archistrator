@@ -238,6 +238,53 @@ func TestPlanBlocker_PlatformGapStopsWithoutSpendingAnAttempt(t *testing.T) {
 	}
 }
 
+// pbUnrecordedPlan is pbRecursiveDef with todoListAccess's plan never recorded: the stp's plan was
+// blocked, so the branch holds none. It sets *plan to the fixture's fill, the plan the stp offered.
+func pbUnrecordedPlan(plan *any) func(map[string]any) {
+	return func(top map[string]any) {
+		pbRecursiveDef(top)
+		plans := top["phaseArtifacts"].(map[string]any)["testPlan"].(map[string]any)
+		*plan = plans["todoListAccess"]
+		delete(plans, "todoListAccess")
+	}
+}
+
+// A finding located only in the offered plan is re-admitted over the plan the report offered (final
+// review A4, reviewer C I-3): the plan form of a contract with a recursive schema cannot be derived, so
+// the plan's own check raises STALE/no-form, a platform gap the design run alone never raises. The
+// blocked plan was never recorded, so main overlaid with the branch's own work lacks it; the report
+// carries it, and the Manager admits the gap over the overlay with that plan in it and stops the
+// activity on it, instead of refusing it as no finding of the current run.
+func TestPlanBlocker_PlanOnlyGapIsReadmittedOverTheOfferedPlan(t *testing.T) {
+	var plan any
+	mutate := pbUnrecordedPlan(&plan)
+	const ref = "STALE/no-form@contract todoListAccess op "
+	pbDoc(t, mutate) // sets plan
+	if plan == nil {
+		t.Fatal("the fixture has no todoListAccess plan to offer")
+	}
+	report := pbReport(ref, "platformStop", map[string]any{"capability": "plan-form"})
+	report["plan"] = plan
+	r := newPlanBlockerRun(t, mutate, report)
+	activity, resume := pastDesignReview(t)
+	r.runActivity(t, varActivity, activity, resume, func() bool {
+		return r.rowFailureOK() || len(r.attemptsOf(t, varActivity, "stp")) >= 2
+	})
+	stp := r.attemptsOf(t, varActivity, "stp")
+	if len(stp) == 0 {
+		t.Fatal("the stp never ran")
+	}
+	if strings.Contains(stp[0].Detail, "the plan blocker report was refused") {
+		t.Fatalf("the plan-only gap was refused on re-admission: %s", stp[0].Detail)
+	}
+	if got := r.rowFailure(t); got != projectstate.PlatformGap {
+		t.Fatalf("the activity's failure = %v (%s), want PlatformGap on the plan-only gap", got, r.rowDetail(t))
+	}
+	if d := r.rowDetail(t); !strings.Contains(d, "plan-form") {
+		t.Errorf("the failure detail %q does not name the plan-form gap", d)
+	}
+}
+
 // listManagerInput is the list-manager service activity's walk input (it calls the bus).
 func listManagerInput(t *testing.T) map[string]any {
 	t.Helper()
