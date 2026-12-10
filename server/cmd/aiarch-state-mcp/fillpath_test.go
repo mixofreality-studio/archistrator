@@ -142,27 +142,27 @@ func TestFillPath_RefusesAPathOutsideTheFillDirectory(t *testing.T) {
 // A checkout reached through a link (macOS: /var is /private/var) reads a fill named by either
 // spelling of its absolute path, and still refuses one outside .aiarch/fill/.
 func TestFillPath_ReadsThroughASymlinkedCheckout(t *testing.T) {
-	real := t.TempDir()
-	if err := os.MkdirAll(filepath.Join(real, fillDir), 0o755); err != nil {
+	target := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(target, fillDir), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(real, fillDir, "c.json"), []byte(`{"holes":{}}`), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(target, fillDir, "c.json"), []byte(`{"holes":{}}`), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(real, "outside.json"), []byte(`{}`), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(target, "outside.json"), []byte(`{}`), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	link := filepath.Join(t.TempDir(), "checkout")
-	if err := os.Symlink(real, link); err != nil {
+	if err := os.Symlink(target, link); err != nil {
 		t.Fatal(err)
 	}
-	resolved, err := filepath.EvalSymlinks(real)
+	resolved, err := filepath.EvalSymlinks(target)
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, root := range []string{link, real} {
+	for _, root := range []string{link, target} {
 		s := &Session{StateRoot: root}
-		for _, p := range []string{fillDir + "/c.json", filepath.Join(link, fillDir, "c.json"), filepath.Join(real, fillDir, "c.json"), filepath.Join(resolved, fillDir, "c.json")} {
+		for _, p := range []string{fillDir + "/c.json", filepath.Join(link, fillDir, "c.json"), filepath.Join(target, fillDir, "c.json"), filepath.Join(resolved, fillDir, "c.json")} {
 			if _, err := s.readFillPath(p); err != nil {
 				t.Errorf("root %s: fillPath %s refused: %v", root, p, err)
 			}
