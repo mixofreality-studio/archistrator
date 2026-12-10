@@ -543,8 +543,10 @@ type Succeeds struct{}                       // on an op with no result, on an o
 **Erratum (RUN-047, revised after review): minted ids.** A minted id is a string id `$def` (`isIDSchema`,
 type string, no const) that a write of the contract mints (`mintedBy`, `mintedIDs`). No design can know one
 before the call, so no literal states it:
-- an input whose parameter is a minted id (`mintedInput`) takes a `Ref` only (`Hole.Minted: ["value"]`); a
-  probe parameter that the step's own Precondition mints is fixed to that mint (`Option.Fixed`, no hole);
+- an input whose parameter is a minted id (`mintedInput`) takes a `Ref` only (`Hole.Minted: ["value"]`),
+  with one exception: a step expected to `Fails` may state a literal id at its own such input, one no step
+  minted (`"absent-1"`), to reach a not-found refusal. A probe parameter that the step's own Precondition
+  mints is fixed to that mint (`Option.Fixed`, no hole);
 - an expect hole names the minted ids of its call's result (`Hole.Minted`: `result`, `result.id`,
   `result.todos[0].id`), and a `Returns` never states one. An array matches element by element, its length
   exact, so each element leaves the id out. Check refuses a literal at either (`VALUE/minted`, plan-owned);
@@ -552,14 +554,20 @@ before the call, so no literal states it:
   reply too, and a later step refs the result (`s<n>.result`). A number id is never refused; an op minting
   one also offers `Succeeds`;
 - its kill: an effect probe that reads with ids the step did not mint is a differential (k3); one keyed by
-  the id the step mints has no before-state and kills only by **k3′**, its `Returns` stating a value the
-  step wrote (a non-zero scalar of a literal input), which the null cannot answer from fresh state. DISC,
-  DISC-E (`probeKills`), the witness and testgen agree on it (static and runtime, testgen
+  the id the step mints (its own-result refs only on minted-id parameters) has no before-state and kills
+  only by **k3′**: its `Returns` states, at an answer member of the same identity as a step parameter
+  (`Option.Echoes`: the same `$def`, or an inline member of the parameter's name and schema), the literal
+  the step wrote there, a non-zero scalar (string, number, true) no setup call or earlier step of the
+  scenario also wrote. The null cannot answer it from fresh state. DISC, DISC-E (`probeKills`), the
+  witness and testgen agree on it (static and runtime, testgen
   `TestDiscriminate_K3PrimeKillsAMintingOpAtRuntime`);
 - a design that leaves such an op no honest kill is DISC-E/no-kill at design (remedy: a read that carries a
-  value the step writes, or typing an echoed input with the result's `$def`). Gate 1 thus witnesses only
-  designs an honest plan can fill. An input object that embeds a minted id (a member of a literal) is not
-  yet refused: the fill grammar has no ref inside a literal.
+  value the step writes, or typing an echoed input with the result's `$def`). What gate 1 then guarantees:
+  a witness exists, passes Check, and states no minted id and no write-back at a member of another
+  identity. It does not guarantee every assertion is the system's truth: k1 counts a declared error
+  whatever the scenario's branch, and the witness's synthetic values separate pairs only as far as its
+  variants vary. An input object that embeds a minted id (a member of a literal) is not yet refused: the
+  fill grammar has no ref inside a literal.
 
 ```go
 type Choose struct {
@@ -1225,7 +1233,7 @@ pin bump into APP (FPC W8).
 | RUN-043 | The empty-list branch is legitimately zero; per-op Kill holds elsewhere. Arranging the read is legal |
 | RUN-044 | No A1 attachment of Manager replies to `Publish`. ObserveEffect is discharged by the bus's non-blocking read; without it, OBS-E refuses the contract at design |
 | RUN-040 / 041 | The entry-screen precondition and the principal-by-`InputEv.Actor` are one function shared by RUNAS and `Lower` |
-| RUN-047 | `RecordTodo` mints its whole result (`TodoId`), so its step is expected as `succeeds`, and a later call refs the id. A minted id is never a literal (`VALUE/minted` at an input or an expectation), so the witness states none. The step is killed by an effect probe: a differential, or one keyed by the id itself that states a value the step wrote (k3′). A design with neither is DISC-E at design, so gate 1 witnesses only designs an honest plan can fill |
+| RUN-047 | `RecordTodo` mints its whole result (`TodoId`), so its step is expected as `succeeds`, and a later call refs the id. A minted id is never a literal (`VALUE/minted` at an input or an expectation), so the witness states none. The step is killed by an effect probe: a differential, or one keyed by the id itself that states, at the member of the same identity, the fresh value the step wrote (k3′). A design with neither is DISC-E at design, and the witness states no minted id and no write-back at another member's place |
 
 **On the next todomvc paid run (after stage 7):**
 - Every stp task passes on **attempt 1**. **No stp halts.**
