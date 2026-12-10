@@ -6,6 +6,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -230,23 +231,75 @@ func TestPlanDefect_ReportAdmittedOnARepeatedRedIsSentBack(t *testing.T) {
 	}
 }
 
-// A report the review already upheld unchanged is refused, so an identical red repeat is still
-// noProgress. Attempt 1 reported (sent back, round decided after it), the binding is unchanged, and
-// attempt 2 fails the same way and reports again: the report is refused as upheld and the repeat ends.
-func TestPlanDefect_UpheldReportRepeatEndsNoProgress(t *testing.T) {
-	r := newPlanDefectRun(t, 2, []int{1, 2}, []agenticjob.PipelineObservation{pdRedAttempt(), pdRedAttempt(), pdRedAttempt()})
-	activity, resume := serviceActivityInput(t)
-	r.runActivity(t, varActivity, activity, resume, func() bool { return r.rowFailureOK() })
-	if got := r.rowFailure(t); got != projectstate.NoProgress {
-		t.Fatalf("the activity's failure = %v (%s), want NoProgress", got, r.rowDetail(t))
+// A report the review already upheld unchanged is not the plan's to answer again (RUN-053): the stp
+// re-affirmed the plan unchanged because its form offers nothing else, and integration reports the same
+// holes. Two honest agents agreeing is never noProgress: the repeat escalates, as a typed decision, to the
+// component's own design (a system-authored send-back round on designReview), whose contract and views
+// the form is derived from. Attempt 1 reported (the plan was sent back and re-affirmed), and attempt 2
+// reports the same unchanged answer.
+func TestPlanDefect_UpheldReportRepeatEscalatesToTheDesign(t *testing.T) {
+	r := newPlanDefectRun(t, 2, []int{1, 2}, []agenticjob.PipelineObservation{pdRedAttempt(), pdRedAttempt(), success()})
+	activity, resume := designedServiceActivityInput(t)
+	r.runActivity(t, varActivity, activity, resume, func() bool {
+		return r.rowFailureOK() || roundsBy(t, r, "designReview", "plan-defect-escalation") > 0
+	})
+	if r.rowFailureOK() {
+		t.Fatalf("the activity ended (%v: %s) on a repeated upheld plan defect instead of re-opening the design", r.rowFailure(t), r.rowDetail(t))
 	}
-	kinds := causeKinds(r.attemptsOf(t, varActivity, "integration"))
-	if len(kinds) != 2 || kinds[0] != "gateRed" || kinds[1] != "noProgress" {
-		t.Errorf("integration causes %v, want gateRed then noProgress", kinds)
+	if n := roundsBy(t, r, "designReview", "plan-defect-escalation"); n != 1 {
+		t.Fatalf("%d escalation rounds on designReview, want 1", n)
 	}
 	if n := planSentBackRounds(t, r); n != 1 {
-		t.Errorf("%d send-back rounds, want 1: the second report is refused, so no second round", n)
+		t.Errorf("%d plan send-back rounds, want only the first report's: the repeat goes to the design, not the plan", n)
 	}
+	kinds := causeKinds(r.attemptsOf(t, varActivity, "integration"))
+	if len(kinds) < 2 || kinds[1] == "noProgress" {
+		t.Errorf("integration causes %v: the repeat must not read as noProgress", kinds)
+	}
+}
+
+// The ladder ends on the platform: when the same answer is reported again after the design was already
+// re-opened for it (and came back unchanged), the derivation the plan form comes from is the platform's,
+// so the activity stops as a platform gap, never as noProgress.
+func TestPlanDefect_RepeatAfterADesignEscalationStopsOnThePlatform(t *testing.T) {
+	r := newPlanDefectRun(t, 3, []int{1, 2, 3}, []agenticjob.PipelineObservation{pdRedAttempt(), pdRedAttempt(), pdRedAttempt(), pdRedAttempt()})
+	activity, resume := designedServiceActivityInput(t)
+	r.runActivity(t, varActivity, activity, resume, func() bool { return r.rowFailureOK() })
+	if got := r.rowFailure(t); got != projectstate.PlatformGap {
+		t.Fatalf("the activity's failure = %v (%s), want PlatformGap", got, r.rowDetail(t))
+	}
+	if d := r.rowDetail(t); !strings.Contains(d, pdHole) {
+		t.Errorf("the failure detail %q does not name the hole", d)
+	}
+	if n := roundsBy(t, r, "designReview", "plan-defect-escalation"); n != 1 {
+		t.Errorf("%d escalation rounds on designReview, want the one before the platform stop", n)
+	}
+	kinds := causeKinds(r.attemptsOf(t, varActivity, "integration"))
+	if len(kinds) != 3 || kinds[2] != "platformGap" {
+		t.Errorf("integration causes %v, want the third attempt's cause platformGap", kinds)
+	}
+}
+
+// designedServiceActivityInput is serviceActivityInput with the detailed design's output in hand, as a
+// walk that ran it (or seeded it from the ledger) has it: the subject a send-back on its gate cites.
+func designedServiceActivityInput(t *testing.T) (activity, resume map[string]any) {
+	t.Helper()
+	activity, resume = serviceActivityInput(t)
+	resume["produced"].(map[string]any)["detailedDesign"] = map[string]any{"AttemptID": varActivity + ":detailedDesign:1"}
+	return activity, resume
+}
+
+// roundsBy is how many sent-back rounds on gate carry a verdict of role.
+func roundsBy(t *testing.T, r *varianceRun, gate, role string) int {
+	t.Helper()
+	n := 0
+	for _, rd := range rowOf(t, r, varActivity).Reviews {
+		if string(rd.TaskID) == gate && rd.Outcome == projectstate.RoundSentBack &&
+			slices.ContainsFunc(rd.Verdicts, func(v projectstate.ReviewVerdict) bool { return v.ReviewerRole == role }) {
+			n++
+		}
+	}
+	return n
 }
 
 // A surviving operation reaches the stp: integration reports the hole the survivor's line names as

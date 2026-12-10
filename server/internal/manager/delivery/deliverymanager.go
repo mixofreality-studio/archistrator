@@ -9060,6 +9060,9 @@ type producedSubject struct {
 	PlanDefectSentBack bool
 	// PlanDefectNote is what the plan's redraft is sent back with.
 	PlanDefectNote string
+	// PlanDefectGate is the gate the send-back lands on when it is not the task's own route
+	// (sendsBackTo): a repeated upheld plan defect escalated to the component's design (RUN-053).
+	PlanDefectGate string `json:",omitempty"`
 	// UpstreamRedraft says the walk must run this dispatch again at revision n+1: its report of
 	// an upstream defect was settled (the amendment committed, or the report was refused and
 	// the redraft may correct it), or an operator retried its escalation.
@@ -9105,6 +9108,9 @@ type walkSnapshot struct {
 	// PlanDefects are admitted reports whose send-back round has not opened yet, by the task
 	// that reported them. The plan baseline they are judged against is on the activity branch.
 	PlanDefects map[string]string `json:"planDefects,omitempty"`
+	// PlanDefectGates are the gates a held task's send-back lands on when it is not the task's own
+	// route (a repeated plan defect escalated to the design), by task, until that gate passes again.
+	PlanDefectGates map[string]string `json:"planDefectGates,omitempty"`
 	// PumpHalt is the halt the project's pump announced to this activity, if it did (ISS-028-2).
 	PumpHalt *pumpHaltedSignal `json:"pumpHalt,omitempty"`
 }

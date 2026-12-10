@@ -3,6 +3,7 @@ package delivery
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"maps"
 	"slices"
@@ -1389,6 +1390,9 @@ func (wf *csWorkflows) produceConstructionChange(ctx workflow.Context, tc taskCo
 		if subject, ended, serr := wf.endOnPlanBlocker(ctx, tc, deferred, attemptID, obs); ended {
 			return subject, serr
 		}
+		if subject, ended, serr := wf.endOnRepeatedPlanDefect(ctx, tc, deferred, attemptID, obs); ended {
+			return subject, serr
+		}
 		if subject, ended, serr := wf.endOnDesignDefect(ctx, tc, deferred, attemptID, obs); ended {
 			return subject, serr
 		}
@@ -2611,6 +2615,9 @@ type walkState struct {
 	// planDefects are admitted reports whose send-back round has not opened yet, by the task
 	// that reported them; the value is the note the redraft is sent back with.
 	planDefects map[string]string
+	// planDefectGates are the gates a held task waits on when its send-back is not its own route
+	// (sendsBackTo): a repeated plan defect escalated to the component's design (RUN-053).
+	planDefectGates map[string]string
 
 	// rec is the lifecycle-shape oracle's delivery hook, nil in production. It is here
 	// rather than at the router because WHICH TASK received a message is the thing the
@@ -2643,7 +2650,8 @@ func newWalkState(lc methodassets.Lifecycle) *walkState {
 		inbox:    map[string]workflow.Channel{},
 		pending:  map[string][]routedSignal{},
 
-		planDefects: map[string]string{},
+		planDefects:     map[string]string{},
+		planDefectGates: map[string]string{},
 	}
 	for _, t := range lc.Tasks {
 		ws.byTask[t.ID] = walkTaskPending
@@ -2678,6 +2686,9 @@ func (ws *walkState) snapshot() *walkSnapshot {
 	if len(ws.planDefects) > 0 {
 		snap.PlanDefects = maps.Clone(ws.planDefects)
 	}
+	if len(ws.planDefectGates) > 0 {
+		snap.PlanDefectGates = maps.Clone(ws.planDefectGates)
+	}
 	return snap
 }
 
@@ -2696,6 +2707,7 @@ func walkStateFrom(lc methodassets.Lifecycle, snap *walkSnapshot) *walkState {
 		ws.pending[id] = append([]routedSignal(nil), msgs...)
 	}
 	maps.Copy(ws.planDefects, snap.PlanDefects)
+	maps.Copy(ws.planDefectGates, snap.PlanDefectGates)
 	return ws
 }
 
@@ -3246,6 +3258,9 @@ func (wf *csWorkflows) runTask(
 	if produced.PlanDefectSentBack {
 		ws.produced[t.ID] = produced
 		ws.planDefects[t.ID] = produced.PlanDefectNote
+		if produced.PlanDefectGate != "" {
+			ws.planDefectGates[t.ID] = produced.PlanDefectGate
+		}
 		return walkTaskSentBack, nil
 	}
 	if produced.UpstreamRedraft {
@@ -8144,10 +8159,111 @@ const changePlanDefectPrecedence = "iss0354-plan-defect-precedence"
 const planDefectReviewerRole = "plan-defect-route"
 
 // admittedPlanDefect is one attempt's admitted report: what the variance decision and the walk
-// need from it within the attempt's coroutine.
+// need from it within the attempt's coroutine. escalation is set when the report repeats an answer
+// the plan's review upheld unchanged (escalateRepeatedPlanDefect): it ends the attempt on its own
+// route, never on the plan's.
 type admittedPlanDefect struct {
-	trips int64
-	note  string
+	trips      int64
+	note       string
+	escalation planDefectEscalation
+}
+
+// changeRepeatedPlanDefectEscalation fences the escalation of a repeated upheld plan defect (RUN-053):
+// a history recorded before it refused the repeat, and an identical red then ended noProgress.
+// Deploying it needs a workflow drain.
+const changeRepeatedPlanDefectEscalation = "run053-repeated-plan-defect-escalation"
+
+// planDefectEscalationRole marks the verdict of the system-authored send-back round a repeated
+// upheld plan defect opens on the component's design gate. It is what the ladder counts, and it is not
+// planDefectReviewerRole, so the plan's own round-trip budget never spends on it.
+const planDefectEscalationRole = "plan-defect-escalation"
+
+// planDefectEscalation is where a repeated upheld plan defect goes (escalateRepeatedPlanDefect): two
+// honest agents agree (the stp re-affirmed the plan unchanged, since its form offers nothing else, and
+// integration reports the same answer again), so neither the plan nor the implementation can clear it,
+// and it is never noProgress.
+//
+//sumtype:decl
+type planDefectEscalation interface{ isPlanDefectEscalation() }
+
+// reopenComponentDesign re-opens the component's own design at Gate (the gate judging its detailed
+// design): the contract and the views the plan form is derived from are the design's.
+type reopenComponentDesign struct{ Gate string }
+
+// stopOnPlatformDerivation stops the activity as a platform gap: the design was already re-opened for
+// this repeat and the same answer came back, so the form's derivation is the platform's to fix.
+type stopOnPlatformDerivation struct{}
+
+func (reopenComponentDesign) isPlanDefectEscalation()    {}
+func (stopOnPlatformDerivation) isPlanDefectEscalation() {}
+
+// decideRepeatedPlanDefect is the ladder: the component's design first, once; the platform after.
+func decideRepeatedPlanDefect(lc methodassets.Lifecycle, row projectstate.ActivityExecution) planDefectEscalation {
+	gate := projectstate.ReviewGateOf(lc, "DetailedDesign")
+	if gate == "" {
+		return stopOnPlatformDerivation{}
+	}
+	for _, r := range row.Reviews {
+		if string(r.TaskID) == gate && r.Outcome == projectstate.RoundSentBack && slices.ContainsFunc(r.Verdicts,
+			func(v projectstate.ReviewVerdict) bool { return v.ReviewerRole == planDefectEscalationRole }) {
+			return stopOnPlatformDerivation{}
+		}
+	}
+	return reopenComponentDesign{Gate: gate}
+}
+
+// escalateRepeatedPlanDefect remembers the repeated report with its escalation (decideRepeatedPlanDefect)
+// for the loop to act on (endOnRepeatedPlanDefect), so the repeat reads as input, never noProgress.
+func (wf *csWorkflows) escalateRepeatedPlanDefect(
+	ctx workflow.Context, tc taskContext, attemptID string, obs csPipelineObservation,
+	row projectstate.ActivityExecution, reports []projectstate.PlanDefectReport, repeated projectstate.PlanDefectRepeated,
+) csPipelineObservation {
+	esc := decideRepeatedPlanDefect(tc.Lifecycle, row)
+	var note string
+	switch e := esc.(type) {
+	case reopenComponentDesign:
+		note = fmt.Sprintf("Integration reports again the %s test plan's answer to hole %s, which the plan's review upheld and its author "+
+			"re-affirmed unchanged: the plan form, derived from this component's contract and dynamic views, offers no other honest answer. "+
+			"Re-check the design the form is derived from (an operation's readOnly, the views that draw its calls) against the report: %s [plan defect escalation %s]",
+			repeated.Contract, repeated.Hole, planDefectNote(reports), attemptID)
+		workflow.GetLogger(ctx).Warn("delivery.planDefect.escalated", "activityId", tc.In.ActivityID, "gate", e.Gate, "hole", repeated.Hole)
+	case stopOnPlatformDerivation:
+		note = fmt.Sprintf("platform gap: integration reports the %s test plan's answer to hole %s again after the plan was re-affirmed unchanged "+
+			"and the component's design was re-opened for it; the plan form's derivation offers no honest answer (%s)",
+			repeated.Contract, repeated.Hole, planDefectNote(reports))
+		obs.Cause = &agenticjob.PlatformGapCause{Capability: "an honest plan-form option for " + repeated.Contract + " hole " + repeated.Hole}
+		workflow.GetLogger(ctx).Warn("delivery.planDefect.platformStop", "activityId", tc.In.ActivityID, "hole", repeated.Hole)
+	}
+	if tc.State.planDefects == nil {
+		tc.State.planDefects = map[string]admittedPlanDefect{}
+	}
+	tc.State.planDefects[tc.Task.ID] = admittedPlanDefect{trips: planDefectTrips(row, tc.Task.SendsBackTo), note: note, escalation: esc}
+	obs.Diagnostic += " (" + note + ")"
+	return obs
+}
+
+// endOnRepeatedPlanDefect ends the construction loop on an attempt whose report repeated an upheld
+// answer: the escalation decides, and no attempt is spent on it. ended is false otherwise.
+func (wf *csWorkflows) endOnRepeatedPlanDefect(
+	ctx workflow.Context, tc taskContext, deferred []routedSignal, attemptID string, obs csPipelineObservation,
+) (subject producedSubject, ended bool, err error) {
+	adm, ok := tc.State.planDefects[tc.Task.ID]
+	if !ok || adm.escalation == nil {
+		return producedSubject{}, false, nil
+	}
+	wf.reofferDeferred(ctx, tc, deferred)
+	switch e := adm.escalation.(type) {
+	case reopenComponentDesign:
+		tc.State.variance = nil
+		tc.State.stage = StageDispatching
+		return producedSubject{AttemptID: attemptID, Outcome: projectstate.OutcomeFailed,
+			Detail: dispatchJobFailedDetail(jobLabelConstruction, tc.Task.ID, obs), EpisodeID: episodeIDOf(obs),
+			AttemptRecorded: true, PlanDefectSentBack: true, PlanDefectNote: adm.note, PlanDefectGate: e.Gate}, true, nil
+	case stopOnPlatformDerivation:
+		subject, err = wf.blockerGaveUp(ctx, tc, attemptID, obs, projectstate.PlatformGap, adm.note)
+		return subject, true, err
+	}
+	return producedSubject{}, false, nil
 }
 
 // judgePlanDefectReport reads what a red attempt of a route-carrying task reported and decides
@@ -8193,6 +8309,10 @@ func (wf *csWorkflows) judgePlanDefectReport(
 	}
 	prior := tripReports(row, earlier, tc.Task.ID, tc.Task.SendsBackTo)
 	if err := projectstate.AdmitPlanDefects(reports, prior, judged, current); err != nil {
+		var repeated *projectstate.PlanDefectRepeated
+		if errors.As(err, &repeated) && workflow.GetVersion(ctx, changeRepeatedPlanDefectEscalation, workflow.DefaultVersion, 1) >= 1 {
+			return wf.escalateRepeatedPlanDefect(ctx, tc, attemptID, obs, row, reports, *repeated)
+		}
 		workflow.GetLogger(ctx).Warn("delivery.planDefect.refused", "activityId", tc.In.ActivityID,
 			"taskId", tc.Task.ID, "attemptId", attemptID, "reason", err.Error())
 		obs.Diagnostic += " (the plan defect report was refused: " + err.Error() + ")"
@@ -8310,16 +8430,21 @@ func (wf *csWorkflows) settleHeldTasks(
 	ctx workflow.Context, in deliveryActivityInput, lc methodassets.Lifecycle, ws *walkState, state *constructState,
 ) error {
 	for _, t := range lc.Tasks {
-		if ws.byTask[t.ID] != walkTaskHeld || ws.byTask[t.SendsBackTo] != walkTaskPassed {
+		gate, role := t.SendsBackTo, planDefectReviewerRole
+		if escalated, ok := ws.planDefectGates[t.ID]; ok {
+			gate, role = escalated, planDefectEscalationRole
+		}
+		if ws.byTask[t.ID] != walkTaskHeld || ws.byTask[gate] != walkTaskPassed {
 			continue
 		}
 		note, undelivered := ws.planDefects[t.ID]
 		if !undelivered {
 			ws.byTask[t.ID] = walkTaskPending
 			ws.revision[t.ID]++
+			delete(ws.planDefectGates, t.ID)
 			continue
 		}
-		if err := wf.openPlanDefectRound(ctx, in, lc, t.SendsBackTo, ws, state, note); err != nil {
+		if err := wf.openPlanDefectRound(ctx, in, lc, gate, role, ws, state, note); err != nil {
 			return err
 		}
 		delete(ws.planDefects, t.ID)
@@ -8331,7 +8456,7 @@ func (wf *csWorkflows) settleHeldTasks(
 // is decided in one step, so the rejection the redraft follows reads as any other on the ledger,
 // and the gate's passed attempt is superseded by a rejected one.
 func (wf *csWorkflows) openPlanDefectRound(
-	ctx workflow.Context, in deliveryActivityInput, lc methodassets.Lifecycle, gateID string,
+	ctx workflow.Context, in deliveryActivityInput, lc methodassets.Lifecycle, gateID, role string,
 	ws *walkState, state *constructState, note string,
 ) error {
 	t, ok := lifecycleTaskByID(lc, gateID)
@@ -8350,7 +8475,7 @@ func (wf *csWorkflows) openPlanDefectRound(
 	csIn := in.csIn()
 	if err := wf.appendVerdict(ctx, csIn, state, &gate, &state.walk.headVersion, state.walk.cred,
 		projectstate.ReviewVerdict{
-			ReviewerRole: planDefectReviewerRole,
+			ReviewerRole: role,
 			Actor:        gateActorSystem,
 			Verdict:      projectstate.VerdictSendBack,
 			Summary:      note,

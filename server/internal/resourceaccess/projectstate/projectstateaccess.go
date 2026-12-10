@@ -7612,19 +7612,32 @@ func discriminateEvidenceRefusal(res CheckResult, named, holes map[string]bool) 
 }
 
 // planDefectUpheld refuses a hole an earlier report named whose answer has not changed since: the
-// plan's review already ruled on it.
+// plan's review already ruled on it. The refusal is typed (PlanDefectRepeated), so the delivery
+// Manager can tell this repeat from every other refusal and escalate it (RUN-053).
 func planDefectUpheld(reports, prior []PlanDefectReport, current map[string]string) error {
 	for _, r := range reports {
 		for _, h := range r.Holes {
 			key := r.Contract + ":" + h
 			for _, p := range prior {
 				if p.Contract == r.Contract && slices.Contains(p.Holes, h) && p.Baseline[key] == current[key] {
-					return errors.New("the answer to hole " + h + " was reported before and upheld; integration must fix the component")
+					return &PlanDefectRepeated{Contract: r.Contract, Hole: h}
 				}
 			}
 		}
 	}
 	return nil
+}
+
+// PlanDefectRepeated is AdmitPlanDefects' refusal of a report naming a hole an earlier report named
+// and the plan's review upheld, unchanged since: the plan's author has already answered it the only
+// way its form allows.
+type PlanDefectRepeated struct {
+	Contract string
+	Hole     string
+}
+
+func (e *PlanDefectRepeated) Error() string {
+	return "the answer to hole " + e.Hole + " was reported before and upheld; integration must fix the component"
 }
 
 // StampUpstreamRuleRefs resolves each reference against errs, the Error findings the draft's
