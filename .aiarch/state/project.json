@@ -37502,6 +37502,13 @@
                 "$ref": "#/$defs/DiscriminateUnjudged"
               },
               "description": "The null-subject run's operations no scenario could judge, on the command:test-discriminate result only: one per `TP-DISCRIMINATE \u003ccontract\u003e \u003coperation\u003e: unjudged` line of its log, in log order. Absent on every other check and when every operation was judged."
+            },
+            "waiting": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/DiscriminateWaiting"
+              },
+              "description": "The null-subject run's operations whose killing scenarios all wait on an unintegrated component, on the command:test-discriminate result only: one per `TP-DISCRIMINATE \u003ccontract\u003e \u003coperation\u003e: unjudged — waits on` line of its log, in log order. Never a survivor and never a plan defect: they are judged once the component they wait on integrates. Absent on every other check and when nothing waits."
             }
           },
           "required": [
@@ -38454,6 +38461,41 @@
             "contract",
             "operation",
             "broken"
+          ],
+          "additionalProperties": false
+        },
+        "DiscriminateWaiting": {
+          "type": "object",
+          "description": "One operation of the null-subject run no scenario could judge yet (TP-DISCRIMINATE ... unjudged — waits on): every scenario expected to kill it is skipped until a component it calls integrates, so none was run with it nulled. Unjudged-waiting is never a survivor and never routed to reportPlanDefect. Parsed from the run's `TP-DISCRIMINATE \u003ccontract\u003e \u003coperation\u003e: unjudged — waits on \u003ccomponent\u003e (\u003cactivity\u003e), ...: every scenario expected to kill it is skipped until it integrates (\u003cscenario\u003e, ...)` line.",
+          "properties": {
+            "contract": {
+              "type": "string",
+              "description": "The serviceContracts key the operation belongs to."
+            },
+            "operation": {
+              "type": "string",
+              "description": "The operation no scenario could judge yet, as the plan names it."
+            },
+            "waitsOn": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "description": "What the skipped scenarios wait on, in log order, each as the log names it: \u003ccomponent\u003e (\u003cactivity\u003e)."
+            },
+            "scenarios": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "description": "The skipped scenarios expected to kill it, in log order."
+            }
+          },
+          "required": [
+            "contract",
+            "operation",
+            "waitsOn",
+            "scenarios"
           ],
           "additionalProperties": false
         },

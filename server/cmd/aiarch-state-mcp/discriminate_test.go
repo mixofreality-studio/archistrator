@@ -239,6 +239,65 @@ func TestDiscriminateSurvivorsSurviveFailedOnlyAndRecord(t *testing.T) {
 	}
 }
 
+// PLAT F7 a's line, verbatim from framework-go-app-generator cmd/testgen
+// (TestDiscriminate_WaitingKillersLeaveTheOpUnjudged): an operation whose killing scenarios all wait on
+// an unintegrated component.
+const (
+	waitingLine      = "TP-DISCRIMINATE listManager AddTodo: unjudged — waits on todo-list-access (C-todo-list-access): every scenario expected to kill it is skipped until it integrates (add-P2, add-P3)"
+	waitingLineTwoOn = "TP-DISCRIMINATE listManager ClearDone: unjudged — waits on todo-list-access (C-todo-list-access), message-bus (C-message-bus): every scenario expected to kill it is skipped until it integrates (clear-P1)"
+)
+
+// An operation waiting on an unintegrated component is unjudged-waiting (final-review A6): read, never a
+// survivor nor a broken-unjudged op (so never routed to reportPlanDefect), and no failure on its own
+// (testgen exits 0 for it: the plan cannot cure a component that has not integrated). Each wait and
+// scenario is recorded whole and in order.
+func TestDiscriminateWaitingOpIsUnjudgedWaiting(t *testing.T) {
+	for _, line := range []string{waitingLine, waitingLineTwoOn} {
+		if _, ok := parseDiscriminateLine(line); !ok {
+			t.Errorf("the parser does not read testgen's line %q", line)
+		}
+	}
+	res := runDiscriminateCommand(t, projectstate.DiscriminateCheckID,
+		"TP-KILLED listManager OpenList: killed by open-P1\n"+waitingLine+"\n"+waitingLineTwoOn+"\n", nil)
+	want := []projectstate.DiscriminateWaiting{
+		{Contract: "listManager", Operation: "AddTodo", WaitsOn: []string{"todo-list-access (C-todo-list-access)"}, Scenarios: []string{"add-P2", "add-P3"}},
+		{Contract: "listManager", Operation: "ClearDone", WaitsOn: []string{"todo-list-access (C-todo-list-access)", "message-bus (C-message-bus)"}, Scenarios: []string{"clear-P1"}},
+	}
+	if res.Status != checkPass {
+		t.Errorf("status %q, want pass: an op waiting on an unintegrated component is no failure of the plan", res.Status)
+	}
+	if !reflect.DeepEqual(res.Waiting, want) {
+		t.Errorf("waiting %+v, want %+v", res.Waiting, want)
+	}
+	if res.Survivors != nil || res.Unjudged != nil || res.Broken != nil {
+		t.Errorf("a waiting op was recorded as survivor %+v / unjudged %+v / broken %+v", res.Survivors, res.Unjudged, res.Broken)
+	}
+	digest := discriminateDigest(res)
+	for _, w := range []string{
+		"Waiting operations",
+		"listManager.AddTodo: waits on todo-list-access (C-todo-list-access); scenarios add-P2, add-P3",
+		"listManager.ClearDone: waits on todo-list-access (C-todo-list-access), message-bus (C-message-bus); scenarios clear-P1",
+	} {
+		if !strings.Contains(digest, w) {
+			t.Errorf("the digest does not show %q:\n%s", w, digest)
+		}
+	}
+	if strings.Contains(digest, "reportPlanDefect") {
+		t.Errorf("a digest of waiting ops alone sends the engineer to reportPlanDefect:\n%s", digest)
+	}
+	// Beside a survivor, a waiting op asks nothing of the plan defect report: naming the survivor's hole is
+	// enough to admit it.
+	red := runDiscriminateCommand(t, projectstate.DiscriminateCheckID, waitingLine+"\n"+
+		"TP-DISCRIMINATE "+pdContract+" OpA: no scenario kills it (stimulated by a); the assertions expected to kill it are a/s1/expect\n", errors.New("exit status 1"))
+	if len(red.Waiting) != 1 || len(red.Survivors) != 1 {
+		t.Fatalf("waiting %+v survivors %+v, want one of each", red.Waiting, red.Survivors)
+	}
+	run := pdRun(pdScenario("a", "pass"), pdScenario("b", "pass"), red)
+	if err := projectstate.AdmitPlanDefects(pdReport("a"), nil, run, nil); err != nil {
+		t.Errorf("a waiting op beside the reported survivor refused the report: %v", err)
+	}
+}
+
 // ---- AdmitPlanDefects ----
 
 const pdContract = "todoListAccess"

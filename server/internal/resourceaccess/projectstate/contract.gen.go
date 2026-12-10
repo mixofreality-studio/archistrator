@@ -239,6 +239,7 @@ type CheckResult struct {
 	Survivors  []DiscriminateSurvivor `json:"survivors,omitempty"`
 	Broken     []DiscriminateBroken   `json:"broken,omitempty"`
 	Unjudged   []DiscriminateUnjudged `json:"unjudged,omitempty"`
+	Waiting    []DiscriminateWaiting  `json:"waiting,omitempty"`
 }
 
 type CheckRun struct {
@@ -478,6 +479,13 @@ type DiscriminateUnjudged struct {
 	Contract  string   `json:"contract"`
 	Operation string   `json:"operation"`
 	Broken    []string `json:"broken"`
+}
+
+type DiscriminateWaiting struct {
+	Contract  string   `json:"contract"`
+	Operation string   `json:"operation"`
+	WaitsOn   []string `json:"waitsOn"`
+	Scenarios []string `json:"scenarios"`
 }
 
 type DocNoteRecord struct {

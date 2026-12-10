@@ -556,6 +556,7 @@ func (r checkRunner) runCommand(ctx context.Context, c review.SpecCheck) CheckRe
 	res := r.finish(c, status, r.since(start), out)
 	res.Survivors = disc.survivors
 	res.Unjudged = disc.unjudged
+	res.Waiting = disc.waiting
 	res.Broken = disc.broken
 	return res
 }
@@ -576,6 +577,7 @@ const (
 var (
 	discriminateSurvivorRe = regexp.MustCompile(`^TP-DISCRIMINATE (\S+) (\S+): no scenario kills it \(stimulated by ([^)]+)\)(?:; the assertions expected to kill it are (.+?))?(?: \(not judged in broken scenario\(s\): ([^)]+)\))?$`)
 	discriminateUnjudgedRe = regexp.MustCompile(`^TP-DISCRIMINATE (\S+) (\S+): unjudged — every scenario stimulating it is broken \(([^)]+)\)$`)
+	discriminateWaitingRe  = regexp.MustCompile(`^TP-DISCRIMINATE (\S+) (\S+): unjudged — waits on (.+): every scenario expected to kill it is skipped until it integrates \(([^)]+)\)$`)
 	discriminateKilledRe   = regexp.MustCompile(`^TP-KILLED (\S+) (\S+): killed by (.+)$`)
 	discriminateBrokenRe   = regexp.MustCompile(`^TP-BROKEN (\S+) (\S+)$`)
 )
@@ -596,6 +598,13 @@ type unjudgedOp struct {
 	projectstate.DiscriminateUnjudged
 }
 
+// waitingOp is a TP-DISCRIMINATE unjudged-waiting line (final-review A6): every scenario expected to
+// kill the operation waits on an unintegrated component. It is never a survivor nor a broken-unjudged
+// op, so never a plan defect, and it fails nothing (testgen exits 0 for it).
+type waitingOp struct {
+	projectstate.DiscriminateWaiting
+}
+
 // brokenScenario is a TP-BROKEN line: a scenario that failed against its real subject.
 type brokenScenario struct {
 	projectstate.DiscriminateBroken
@@ -609,6 +618,7 @@ type killedOp struct {
 
 func (survivedOp) discriminateLine()     {}
 func (unjudgedOp) discriminateLine()     {}
+func (waitingOp) discriminateLine()      {}
 func (brokenScenario) discriminateLine() {}
 func (killedOp) discriminateLine()       {}
 
@@ -631,6 +641,10 @@ func parseDiscriminateLine(line string) (discriminateLine, bool) {
 	if m := discriminateUnjudgedRe.FindStringSubmatch(line); m != nil {
 		return unjudgedOp{projectstate.DiscriminateUnjudged{Contract: m[1], Operation: m[2], Broken: discriminateList(m[3])}}, true
 	}
+	if m := discriminateWaitingRe.FindStringSubmatch(line); m != nil {
+		return waitingOp{projectstate.DiscriminateWaiting{Contract: m[1], Operation: m[2],
+			WaitsOn: discriminateList(m[3]), Scenarios: discriminateList(m[4])}}, true
+	}
 	if m := discriminateKilledRe.FindStringSubmatch(line); m != nil {
 		return killedOp{contract: m[1], operation: m[2], by: discriminateList(m[3])}, true
 	}
@@ -641,11 +655,13 @@ func parseDiscriminateLine(line string) (discriminateLine, bool) {
 }
 
 // discriminateRecord is what a discriminate check's log records: the surviving operations, the
-// operations no scenario could judge and the broken scenarios, each in log order (nil when none), and
-// the lines that carry a TP-DISCRIMINATE, TP-BROKEN or TP-KILLED mark in a shape the runner cannot read.
+// operations no scenario could judge, the operations waiting on an unintegrated component and the broken
+// scenarios, each in log order (nil when none), and the lines that carry a TP-DISCRIMINATE, TP-BROKEN or
+// TP-KILLED mark in a shape the runner cannot read.
 type discriminateRecord struct {
 	survivors  []projectstate.DiscriminateSurvivor
 	unjudged   []projectstate.DiscriminateUnjudged
+	waiting    []projectstate.DiscriminateWaiting
 	broken     []projectstate.DiscriminateBroken
 	unreadable []string
 }
@@ -653,7 +669,8 @@ type discriminateRecord struct {
 // verdict is the check's status and output once the log is read: the verdict follows the log, not
 // only the exit status, so a pass whose log records a survivor, an unjudged operation, a broken
 // scenario or an unreadable line is a fail (a wrapper that swallows testgen's exit must not pass a
-// plan the run found vacuous), and each unreadable line is named in the output.
+// plan the run found vacuous), and each unreadable line is named in the output. A waiting operation is
+// no failure: it is judged once the component it waits on integrates.
 func (d discriminateRecord) verdict(status string, out []byte) (string, []byte) {
 	if status == checkPass && (len(d.survivors) > 0 || len(d.unjudged) > 0 || len(d.broken) > 0 || len(d.unreadable) > 0) {
 		status = checkFail
@@ -688,6 +705,8 @@ func parseDiscriminateOutput(out []byte) discriminateRecord {
 			d.survivors = append(d.survivors, l.DiscriminateSurvivor)
 		case unjudgedOp:
 			d.unjudged = append(d.unjudged, l.DiscriminateUnjudged)
+		case waitingOp:
+			d.waiting = append(d.waiting, l.DiscriminateWaiting)
 		case brokenScenario:
 			d.broken = append(d.broken, l.DiscriminateBroken)
 		case killedOp:
@@ -699,9 +718,10 @@ func parseDiscriminateOutput(out []byte) discriminateRecord {
 // discriminateDigest renders what a discriminate result records ahead of its log's tail, so the tail
 // cap can never cut a survivor off what the agent sees: each surviving operation with the scenarios
 // that stimulate it and the holes expected to kill it (what reportPlanDefect names), then each
-// operation no scenario could judge, then each broken scenario. It is "" for any other result.
+// operation no scenario could judge, then each operation waiting on an unintegrated component (under its
+// own heading: no plan defect to report), then each broken scenario. It is "" for any other result.
 func discriminateDigest(c CheckResult) string {
-	if len(c.Survivors) == 0 && len(c.Unjudged) == 0 && len(c.Broken) == 0 {
+	if len(c.Survivors) == 0 && len(c.Unjudged) == 0 && len(c.Waiting) == 0 && len(c.Broken) == 0 {
 		return ""
 	}
 	var b strings.Builder
@@ -722,6 +742,12 @@ func discriminateDigest(c CheckResult) string {
 		b.WriteString("Unjudged operations (every scenario stimulating them is broken; make those scenarios pass):\n")
 		for _, u := range c.Unjudged {
 			fmt.Fprintf(&b, "  %s.%s: broken %s\n", u.Contract, u.Operation, strings.Join(u.Broken, ", "))
+		}
+	}
+	if len(c.Waiting) > 0 {
+		b.WriteString("Waiting operations (every scenario expected to kill them is skipped until a component they call integrates; nothing to report, they are judged then):\n")
+		for _, w := range c.Waiting {
+			fmt.Fprintf(&b, "  %s.%s: waits on %s; scenarios %s\n", w.Contract, w.Operation, strings.Join(w.WaitsOn, ", "), strings.Join(w.Scenarios, ", "))
 		}
 	}
 	if len(c.Broken) > 0 {
