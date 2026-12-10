@@ -546,7 +546,9 @@ before the call, so no literal states it:
 - an input whose parameter is a minted id (`mintedInput`) takes a `Ref` only (`Hole.Minted: ["value"]`),
   with one exception: a step expected to `Fails` may state a literal id at its own such input, one no step
   minted (`"absent-1"`), to reach a not-found refusal. A probe parameter that the step's own Precondition
-  mints is fixed to that mint (`Option.Fixed`, no hole);
+  mints is fixed to that mint (`Option.Fixed`, no hole). Known limit: an id a Precondition fixes on a
+  scenario's first stimulus has no input hole either, so "the first step on an unknown id → NotFound" is not
+  reachable there (not built; the not-found refusal is planned only at an id the step takes as an input);
 - an expect hole names the minted ids of its call's result (`Hole.Minted`: `result`, `result.id`,
   `result.todos[0].id`), and a `Returns` never states one. An array matches element by element, its length
   exact, so each element leaves the id out. Check refuses a literal at either (`VALUE/minted`, plan-owned);
@@ -561,12 +563,24 @@ before the call, so no literal states it:
   scenario also wrote. The null cannot answer it from fresh state. DISC, DISC-E (`probeKills`), the
   witness and testgen agree on it (static and runtime, testgen
   `TestDiscriminate_K3PrimeKillsAMintingOpAtRuntime`);
+- k1 is honest (review round 4): a declared error says an op *can* fail, not that a scenario of it does.
+  A step can honestly be expected to `Fails` only for one of three causes (`failCauseAt`): a decision the
+  subject can affect splits its path at the step (a Separate pair's `From`: one side refuses); it takes a
+  minted id as an input it can be given unminted (the not-found literal above); or the env offers a
+  `failNext` on a call it makes, which no earlier step of the scenario makes. DISC-E (`killable`, and
+  `DISC-E/no-outcome` for a step that could state nothing else), the witness (it writes exactly that `Fails`
+  and arranges its cause: the absent id, or the `failNext` in the env) and the plan's DISC/kill remedies (a
+  `Fails` is offered only there, said with its cause) read that one predicate. An op that declares an error
+  and has none of the three on any step is DISC-E/no-kill unless a Returns, a probe or a reply kills it;
 - a design that leaves such an op no honest kill is DISC-E/no-kill at design (remedy: a read that carries a
-  value the step writes, or typing an echoed input with the result's `$def`). What gate 1 then guarantees:
-  a witness exists, passes Check, and states no minted id and no write-back at a member of another
-  identity. It does not guarantee every assertion is the system's truth: k1 counts a declared error
-  whatever the scenario's branch, and the witness's synthetic values separate pairs only as far as its
-  variants vary. An input object that embeds a minted id (a member of a literal) is not yet refused: the
+  value the step writes; when the read's answer already echoes a parameter under another name, one `$def`
+  for the parameter and that member; or typing an echoed input with the result's `$def`). What gate 1 then
+  guarantees, over the kits, the own snapshot, every recorded run fixture and todomvc: every contract
+  `Unsatisfiable` admits has a witness that passes Check with every owed Kill killed, and that states no
+  minted id, no write-back at a member of another identity and no `Fails` on a path that succeeds. It does
+  not guarantee every assertion is the system's truth: the witness's synthetic values separate pairs only as
+  far as its variants vary, and a plan's own `Fails` is still credited as k1 wherever it is written (Check
+  steers by its remedies, it does not refuse one). An input object that embeds a minted id (a member of a literal) is not yet refused: the
   fill grammar has no ref inside a literal.
 
 ```go
