@@ -1,0 +1,369 @@
+{
+  "title": "ListManager \u2014 the person's todo list, kept current by people and agents at once: every change is made on the asker's seen revision and reconciled by policy before it is written",
+  "$defs": {
+    "TodoId": {
+      "type": "string",
+      "description": "Opaque identity of one todo in the person's list, minted by AddTodo (via TodoListAccess.RecordTodo). Never reused after discard."
+    },
+    "Revision": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Opaque list revision. A never-written list is at 0; every applied change moves it strictly higher. Every answer carries one; the caller passes the latest it has seen as seenRev on its next change."
+    },
+    "View": {
+      "type": "string",
+      "enum": [
+        "all",
+        "notDone",
+        "done"
+      ],
+      "description": "Which todos ListTodos answers: all of them, only those not done, or only those done. Selection is a Manager conditional over the retrieved list."
+    },
+    "Todo": {
+      "type": "object",
+      "required": [
+        "todoId",
+        "wording",
+        "done"
+      ],
+      "properties": {
+        "todoId": {
+          "$ref": "#/$defs/TodoId"
+        },
+        "wording": {
+          "type": "string",
+          "description": "The wording exactly as recorded; opaque text, never interpreted."
+        },
+        "done": {
+          "type": "boolean"
+        }
+      }
+    },
+    "ItemsLeft": {
+      "type": "object",
+      "required": [
+        "count",
+        "rev"
+      ],
+      "properties": {
+        "count": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Not-done todos across the whole list, regardless of view."
+        },
+        "rev": {
+          "$ref": "#/$defs/Revision",
+          "description": "The list revision the count was taken at (from TodoListAccess.RetrieveItemsLeft)."
+        }
+      }
+    },
+    "TodoList": {
+      "type": "object",
+      "required": [
+        "rev",
+        "todos"
+      ],
+      "properties": {
+        "rev": {
+          "$ref": "#/$defs/Revision"
+        },
+        "todos": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Todo"
+          },
+          "description": "Every todo in list order."
+        }
+      }
+    },
+    "ListView": {
+      "type": "object",
+      "required": [
+        "view",
+        "rev",
+        "todos",
+        "itemsLeft"
+      ],
+      "description": "ListTodos' answer. An empty todos array is a valid answer (empty list, or nothing under the view). rev is the seenRev for the caller's next change.",
+      "properties": {
+        "view": {
+          "$ref": "#/$defs/View"
+        },
+        "rev": {
+          "$ref": "#/$defs/Revision"
+        },
+        "todos": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Todo"
+          },
+          "description": "The todos under the view, in list order."
+        },
+        "itemsLeft": {
+          "$ref": "#/$defs/ItemsLeft"
+        }
+      }
+    },
+    "ChangeOutcome": {
+      "type": "string",
+      "enum": [
+        "applied",
+        "conflicts"
+      ],
+      "description": "applied: the change is durable at rev. conflicts: nothing was written; latest carries the list at rev for the asker to re-see. Both are business answers, never errors [DISC-E]."
+    },
+    "ChangeEffect": {
+      "type": "string",
+      "enum": [
+        "recorded",
+        "reworded",
+        "discarded",
+        "markedDone",
+        "markedNotDone",
+        "markedAllDone",
+        "markedAllNotDone",
+        "clearedCompleted"
+      ],
+      "description": "What an applied change did. RewordTodo answers reworded, or discarded when the new wording is blank; MarkAllTodos answers markedAllDone, or markedAllNotDone when the retrieved list showed every todo already done."
+    },
+    "ConflictCause": {
+      "type": "string",
+      "enum": [
+        "listMovedSinceSeen",
+        "todoMovedSinceSeen",
+        "todoAbsent",
+        "listKeptMoving"
+      ],
+      "description": "Why a change conflicts. The first three are ReconcilingEngine's causes, passed through. listKeptMoving: every write in the bounded stale-retry loop (5 rounds) found the list moved past its basis."
+    },
+    "ChangeAnswer": {
+      "type": "object",
+      "required": [
+        "outcome",
+        "rev"
+      ],
+      "description": "Every change's answer. applied: effect and itemsLeft are set, rev is the new revision, todoId is set for AddTodo (the new todo, not done, at the end of the list). conflicts: conflictCause and latest are set, rev is latest.rev, nothing was written. Each change runs as one Manager workflow: retrieve \u2192 Reconcile \u2192 at most one conditional write \u2192 RetrieveItemsLeft. Every write attempt carries requestId = <workflow id>:<round>, so retries of one attempt are idempotent in TodoListAccess, and a stale round re-retrieves, re-reconciles and writes on its new basis with a fresh id. listOwner comes from rc.Principal (a user principal: Subject; an application principal: the team member it acts for), never from the caller.",
+      "properties": {
+        "outcome": {
+          "$ref": "#/$defs/ChangeOutcome"
+        },
+        "rev": {
+          "$ref": "#/$defs/Revision"
+        },
+        "effect": {
+          "$ref": "#/$defs/ChangeEffect"
+        },
+        "todoId": {
+          "$ref": "#/$defs/TodoId"
+        },
+        "itemsLeft": {
+          "$ref": "#/$defs/ItemsLeft"
+        },
+        "conflictCause": {
+          "$ref": "#/$defs/ConflictCause"
+        },
+        "latest": {
+          "$ref": "#/$defs/TodoList"
+        }
+      }
+    },
+    "ListFault": {
+      "type": "object",
+      "required": [
+        "kind",
+        "message"
+      ],
+      "properties": {
+        "kind": {
+          "type": "string",
+          "enum": [
+            "ListOwnerUnresolved",
+            "BlankWording",
+            "InvalidView",
+            "SeenRevAhead",
+            "ListUnavailable"
+          ],
+          "description": "ListOwnerUnresolved: rc.Principal resolves to no list (no subject, or an application principal with no acts-for team member); nothing is read or written. BlankWording: AddTodo wording is empty after trimming whitespace. InvalidView: a view outside the View enum. SeenRevAhead: seenRev is greater than the list's current revision. ListUnavailable: TodoListAccess stayed unavailable or failed after the Activity retry policy was exhausted."
+        },
+        "message": {
+          "type": "string"
+        }
+      }
+    }
+  },
+  "interface": {
+    "name": "ListManager",
+    "operations": [
+      {
+        "name": "AddTodo",
+        "params": [
+          {
+            "name": "wording",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "seenRev",
+            "schema": {
+              "$ref": "#/$defs/Revision"
+            }
+          }
+        ],
+        "result": {
+          "$ref": "#/$defs/ChangeAnswer"
+        },
+        "error": true,
+        "blocking": false
+      },
+      {
+        "name": "RewordTodo",
+        "params": [
+          {
+            "name": "todoId",
+            "schema": {
+              "$ref": "#/$defs/TodoId"
+            }
+          },
+          {
+            "name": "wording",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "seenRev",
+            "schema": {
+              "$ref": "#/$defs/Revision"
+            }
+          }
+        ],
+        "result": {
+          "$ref": "#/$defs/ChangeAnswer"
+        },
+        "error": true,
+        "blocking": false
+      },
+      {
+        "name": "RemoveTodo",
+        "params": [
+          {
+            "name": "todoId",
+            "schema": {
+              "$ref": "#/$defs/TodoId"
+            }
+          },
+          {
+            "name": "seenRev",
+            "schema": {
+              "$ref": "#/$defs/Revision"
+            }
+          }
+        ],
+        "result": {
+          "$ref": "#/$defs/ChangeAnswer"
+        },
+        "error": true,
+        "blocking": false
+      },
+      {
+        "name": "MarkTodo",
+        "params": [
+          {
+            "name": "todoId",
+            "schema": {
+              "$ref": "#/$defs/TodoId"
+            }
+          },
+          {
+            "name": "done",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "seenRev",
+            "schema": {
+              "$ref": "#/$defs/Revision"
+            }
+          }
+        ],
+        "result": {
+          "$ref": "#/$defs/ChangeAnswer"
+        },
+        "error": true,
+        "blocking": false
+      },
+      {
+        "name": "MarkAllTodos",
+        "params": [
+          {
+            "name": "seenRev",
+            "schema": {
+              "$ref": "#/$defs/Revision"
+            }
+          }
+        ],
+        "result": {
+          "$ref": "#/$defs/ChangeAnswer"
+        },
+        "error": true,
+        "blocking": false
+      },
+      {
+        "name": "ClearCompleted",
+        "params": [
+          {
+            "name": "seenRev",
+            "schema": {
+              "$ref": "#/$defs/Revision"
+            }
+          }
+        ],
+        "result": {
+          "$ref": "#/$defs/ChangeAnswer"
+        },
+        "error": true,
+        "blocking": false
+      },
+      {
+        "name": "ListTodos",
+        "params": [
+          {
+            "name": "view",
+            "schema": {
+              "$ref": "#/$defs/View"
+            }
+          }
+        ],
+        "result": {
+          "$ref": "#/$defs/ListView"
+        },
+        "error": true,
+        "readOnly": true,
+        "blocking": false
+      },
+      {
+        "name": "GetItemsLeft",
+        "params": [],
+        "result": {
+          "$ref": "#/$defs/ItemsLeft"
+        },
+        "error": true,
+        "readOnly": true,
+        "blocking": false
+      }
+    ]
+  },
+  "errorModel": {
+    "def": "ListFault",
+    "discriminator": "kind"
+  },
+  "errorKinds": {
+    "ListOwnerUnresolved": "Unauthorized",
+    "BlankWording": "ContractMisuse",
+    "InvalidView": "ContractMisuse",
+    "SeenRevAhead": "ContractMisuse",
+    "ListUnavailable": "Infrastructure"
+  }
+}

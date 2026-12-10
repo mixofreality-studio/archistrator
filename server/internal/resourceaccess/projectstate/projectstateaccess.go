@@ -27,6 +27,7 @@ package projectstate
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"crypto/sha256"
 	_ "embed" // uidialect.defs.json
@@ -16396,6 +16397,49 @@ func recordedOpReadOnly(p *Project, normalizedKey, op string) bool {
 // whose label resolves no operation, a callee with no recorded contract (the derivation drops such
 // a call, so the views are consulted too) and an operation on no path are all writes.
 func ManagerOpsReadOnly(p *Project, managerID string) (map[string]bool, error) {
+	ds, err := ManagerOpsDerivation(p, managerID)
+	if err != nil {
+		return nil, err
+	}
+	out := make(map[string]bool, len(ds))
+	for op, d := range ds {
+		out[op] = d.ReadOnly
+	}
+	return out, nil
+}
+
+// ManagerOpDerivation is one Manager operation's derived readOnly flag (ManagerOpsReadOnly) and, for
+// a write, Why: the first segment that made it one.
+type ManagerOpDerivation struct {
+	ReadOnly bool
+	Why      *ManagerReadOnlyConflict
+}
+
+// ManagerReadOnlyConflict is an operation a Manager's contract authors readOnly that its designed call
+// chain derives a write (ManagerOpsDerivation): where the segment that made it a write was opened, and
+// why it is one. The record refuses it: a Manager's readOnly is derived from the views, so the designer
+// either drops the flag or amends the view the cause names.
+type ManagerReadOnlyConflict struct {
+	Manager  string
+	Op       string
+	UseCase  string // "" when the operation is on no derived path
+	Scenario string
+	Node     string // the node of the stimulus that entered the Manager
+	Cause    string
+}
+
+func (e *ManagerReadOnlyConflict) Error() string {
+	where := "it is on no path of the derived scenarios (no dynamic view draws a call to it)"
+	if e.UseCase != "" {
+		where = fmt.Sprintf("in use case %s (scenario %s), the call into %s at node %s %s", e.UseCase, e.Scenario, e.Op, e.Node, e.Cause)
+	}
+	return fmt.Sprintf("Manager %s authors %s readOnly, but its designed call chain derives a write: %s. A Manager's readOnly is derived "+
+		"from its dynamic views, never taken as authored: drop readOnly from %s if it changes state, or amend that view so every call it "+
+		"makes after %s is a read (an Engine, or a ResourceAccess or Utility read)", e.Manager, e.Op, where, e.Op, e.Op)
+}
+
+// ManagerOpsDerivation is ManagerOpsReadOnly with, for each write, the segment that made it one.
+func ManagerOpsDerivation(p *Project, managerID string) (map[string]ManagerOpDerivation, error) {
 	in, err := ScenarioInputOf(p)
 	if err != nil {
 		return nil, err
@@ -16414,23 +16458,38 @@ func ManagerOpsReadOnly(p *Project, managerID string) (map[string]bool, error) {
 	for _, s := range all {
 		w.walk(s)
 	}
-	out := map[string]bool{}
+	out := map[string]ManagerOpDerivation{}
 	for key, c := range in.Contracts {
 		if !w.owned[scenario.Normalize(key)] {
 			continue
 		}
 		for _, op := range c.Ops {
-			v := w.verdicts[op.Name]
-			out[op.Name] = v != nil && v.opened > 0 && v.ok
+			out[op.Name] = w.verdicts[op.Name].derivation(managerID, op.Name)
 		}
 	}
 	return out, nil
 }
 
-// opVerdict is what the segments of one Manager operation have shown so far.
+// derivation is the operation op's derivation from its verdict v (nil: on no path).
+func (v *opVerdict) derivation(managerID, op string) ManagerOpDerivation {
+	if v != nil && v.opened > 0 && v.ok {
+		return ManagerOpDerivation{ReadOnly: true}
+	}
+	why := &ManagerReadOnlyConflict{Manager: managerID, Op: op}
+	if v != nil && v.why != nil {
+		c := *v.why
+		c.Manager = managerID
+		why = &c
+	}
+	return ManagerOpDerivation{Why: why}
+}
+
+// opVerdict is what the segments of one Manager operation have shown so far, and the first segment
+// that made it a write.
 type opVerdict struct {
 	opened int
 	ok     bool
+	why    *ManagerReadOnlyConflict
 }
 
 // managerWalk reads the derived scenarios for one Manager's segments.
@@ -16446,8 +16505,12 @@ type managerWalk struct {
 // walk reads one scenario's stimuli in order, opening and closing segments. A segment's downstream
 // is the Manager and every Engine it calls, transitively: their calls are the segment's calls. A
 // stimulus from anything else (a sibling client's own call into a Utility, drawn in the same step)
-// belongs to another flow and leaves the segment open; only an actor's stimulus, an un-called
-// event, or the next call into the Manager closes it.
+// belongs to another flow and leaves the segment open. Only an un-called event, the next call into
+// the Manager, or an actor's stimulus into the segment's own client family closes it: the client that
+// entered the Manager (or the actor, when it called the Manager itself). An actor's stimulus into
+// another client is an alternative client of the same step, drawn interleaved (RUN-053:
+// actor→todo-api, todo-api→ListTodos, actor→todo-mcp-tools, …), and never ends another client's
+// segment.
 func (w *managerWalk) walk(s scenario.Scenario) {
 	var seg *managerSegment
 	for i := range s.Stimuli {
@@ -16463,24 +16526,43 @@ func (w *managerWalk) walk(s scenario.Scenario) {
 			w.finish(s, seg, st)
 			seg = nil
 			if st.Input.Op != "" {
-				seg = &managerSegment{op: st.Input.Op, ok: true, openNode: st.Node,
+				seg = &managerSegment{op: st.Input.Op, ok: true, openNode: st.Node, client: from,
 					down: map[string]bool{w.mgr: true}}
 			}
 		case st.Input.From == "" || w.in.Actors[st.Input.From]:
+			if seg.otherFamily(st) {
+				continue // an alternative client's entry: another family's flow
+			}
 			w.finish(s, seg, st)
 			seg = nil
 		case seg != nil && seg.down[from]:
-			seg.calls++
-			seg.ok = seg.ok && managerCallReadOnly(w.p, w.byID, st.Input)
-			if w.byID[st.Input.To].Kind == CompEngine {
-				seg.down[st.Input.To] = true
-			}
+			w.count(seg, st)
 		}
 	}
 	w.finish(s, seg, nil)
 }
 
-// finish counts a closed segment, if there is one, against its operation.
+// otherFamily reports whether the actor's (or event's) stimulus st enters another client family than
+// the open segment's: an actor's entry into a client other than the one that entered the Manager.
+// An un-called event is no family's.
+func (seg *managerSegment) otherFamily(st *scenario.Stimulus) bool {
+	return seg != nil && st.Input.From != "" && seg.client != scenario.Normalize(st.Input.From) && seg.client != scenario.Normalize(st.Input.To)
+}
+
+// count adds the segment's call st: a write keeps why, and an Engine joins its downstream.
+func (w *managerWalk) count(seg *managerSegment, st *scenario.Stimulus) {
+	seg.calls++
+	if !managerCallReadOnly(w.p, w.byID, st.Input) && seg.ok {
+		seg.ok = false
+		seg.write = fmt.Sprintf("calls %s.%s, which is not a read", st.Input.To, cmp.Or(st.Input.Op, "(an unresolved label)"))
+	}
+	if w.byID[st.Input.To].Kind == CompEngine {
+		seg.down[st.Input.To] = true
+	}
+}
+
+// finish counts a closed segment, if there is one, against its operation, and keeps the first
+// segment that makes the operation a write, with why.
 func (w *managerWalk) finish(s scenario.Scenario, seg *managerSegment, closer *scenario.Stimulus) {
 	if seg == nil {
 		return
@@ -16491,8 +16573,24 @@ func (w *managerWalk) finish(s scenario.Scenario, seg *managerSegment, closer *s
 		w.verdicts[seg.op] = v
 	}
 	v.opened++
-	if seg.calls == 0 || !seg.ok || managerSegmentUncontracted(w.in, seg.down, s, seg.openNode, closer) {
-		v.ok = false
+	cause := ""
+	switch {
+	case seg.calls == 0:
+		cause = "makes no call before the next stimulus closes it"
+		if closer != nil {
+			cause = fmt.Sprintf("makes no call before %s→%s at node %s closes it", closer.Input.From, closer.Input.To, closer.Node)
+		}
+	case !seg.ok:
+		cause = seg.write
+	case managerSegmentUncontracted(w.in, seg.down, s, seg.openNode, closer):
+		cause = "draws a call to a callee with no recorded contract"
+	}
+	if cause == "" {
+		return
+	}
+	v.ok = false
+	if v.why == nil {
+		v.why = &ManagerReadOnlyConflict{Op: seg.op, UseCase: s.UseCase, Scenario: s.ID, Node: seg.openNode, Cause: cause}
 	}
 }
 
@@ -16502,7 +16600,9 @@ type managerSegment struct {
 	op       string
 	calls    int
 	ok       bool
+	write    string // why ok went false: the first call that is not a read
 	openNode string
+	client   string          // Normalize of the caller that entered the Manager: the segment's client family
 	down     map[string]bool // Normalize of the Manager and the Engines its segment has reached
 }
 

@@ -346,6 +346,13 @@ OperationReadOnly
 # RefreshBrowserReadOnly re-derives the recorded browser contracts' flags from the recorded Managers;
 # recordServiceContract (cmd/aiarch-state-mcp) calls both.
 ManagerOpsReadOnly
+# ManagerOpsDerivation / ManagerOpDerivation / ManagerReadOnlyConflict (+ its Error) (RUN-053 Cause B):
+# the same derivation with, for each write, the segment that made it one, so recordServiceContract
+# refuses an authored readOnly the chain contradicts with a typed finding. Same category.
+ManagerOpsDerivation
+ManagerOpDerivation
+ManagerReadOnlyConflict
+ManagerReadOnlyConflict.Error
 RefreshBrowserReadOnly
 # IsTestCodePath is the edit-scope matcher's built-in exclusion (GC-1: no scope admits test
 # code); the aiarch-state-mcp gate and the task-spec tests read it through EditScopeGlobMatch.

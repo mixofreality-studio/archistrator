@@ -148,3 +148,12 @@ scenario's values; a principal is the actor's subject and role (an agent acts on
 The replayed runs' `TP-DISCRIMINATE` waiver (a rule S6 deleted) is now the `DISC` family waiver it became,
 same reason and expiry: the converted assertions do not separate every pair of branches (DISC/separate on
 run010 and run011).
+
+## run053.project.json and run053.contract.list-manager.json: RUN-053 Cause B (Manager readOnly)
+
+Both files are taken verbatim; neither was migrated.
+
+- `run053.project.json` is `main` of the RUN-053 state repo (run-20261210T192909Z-e2eb1a36). Todo-list-access and reconciling-engine are recorded there; list-manager's detailed design is not yet recorded.
+- `run053.contract.list-manager.json` is list-manager's contract exactly as its detailed-design agent passed it to recordServiceContract (trace e3ef813e, L95). The agent authored ListTodos and GetItemsLeft as readOnly.
+
+The agent-reviews-a-list view draws its two alternative clients interleaved. `run053_test.go` replays that record and checks two things: ListTodos derives as read-only, and an authored readOnly that the call chain contradicts is refused.

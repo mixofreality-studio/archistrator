@@ -228,7 +228,7 @@ func roRequire(t *testing.T, what string, got map[string]bool, want map[string]b
 func TestManagerReadOnlyComesFromItsCallChain(t *testing.T) {
 	p := roProject(t, roUseCases())
 	roRecordLeaves(&p)
-	if err := recordManagerContract(&p, roManager, "listManager", roManagerContract()); err != nil {
+	if err := recordManagerContract(&p, roManager, "listManager", roManagerContract(), nil); err != nil {
 		t.Fatal(err)
 	}
 	roRequire(t, "Manager", roFlags(p, "listManager"), map[string]bool{
@@ -254,7 +254,7 @@ func TestBrowserReadOnlyComesFromTheManagerOpsItFansInto(t *testing.T) {
 	t.Run("surface recorded after the Manager", func(t *testing.T) {
 		p := roProject(t, roUseCases())
 		roRecordLeaves(&p)
-		if err := recordManagerContract(&p, roManager, "listManager", roManagerContract()); err != nil {
+		if err := recordManagerContract(&p, roManager, "listManager", roManagerContract(), nil); err != nil {
 			t.Fatal(err)
 		}
 		if err := projectstate.RecordBrowserContract(&p, roWeb); err != nil {
@@ -271,7 +271,7 @@ func TestBrowserReadOnlyComesFromTheManagerOpsItFansInto(t *testing.T) {
 		}
 		roRequire(t, "web before the Manager", roFlags(p, "todoWebApp"),
 			map[string]bool{"ViewList": false, "CountItemsLeft": false, "AddTodo": false})
-		if err := recordManagerContract(&p, roManager, "listManager", roManagerContract()); err != nil {
+		if err := recordManagerContract(&p, roManager, "listManager", roManagerContract(), nil); err != nil {
 			t.Fatal(err)
 		}
 		roRequire(t, "web after the Manager", roFlags(p, "todoWebApp"), want)
@@ -283,7 +283,7 @@ func TestManagerReadOnlyFailsClosed(t *testing.T) {
 		p := roProject(t, roUseCases())
 		roRecordLeaves(&p)
 		delete(p.ServiceContracts, "todoListAccess") // the derivation drops a call into it
-		if err := recordManagerContract(&p, roManager, "listManager", roManagerContract()); err != nil {
+		if err := recordManagerContract(&p, roManager, "listManager", roManagerContract(), nil); err != nil {
 			t.Fatal(err)
 		}
 		roRequire(t, "Manager", roFlags(p, "listManager"), map[string]bool{"ViewList": false, "CountItemsLeft": false})
@@ -301,7 +301,7 @@ func TestManagerReadOnlyFailsClosed(t *testing.T) {
 				sys.Components[i].Kind = projectstate.CompManager
 			}
 		}
-		if err := recordManagerContract(&p, roManager, "listManager", roManagerContract()); err != nil {
+		if err := recordManagerContract(&p, roManager, "listManager", roManagerContract(), nil); err != nil {
 			t.Fatal(err)
 		}
 		roRequire(t, "Manager", roFlags(p, "listManager"), map[string]bool{"ViewList": false})
@@ -313,7 +313,7 @@ func TestManagerReadOnlyFailsClosed(t *testing.T) {
 		cu := p.CoreUseCases.Model.(*projectstate.CoreUseCases)
 		cu.Decisions[0].UseCase.Activity.Edges = append(cu.Decisions[0].UseCase.Activity.Edges,
 			projectstate.ActivityEdge{From: "n2", To: "nowhere"})
-		err := recordManagerContract(&p, roManager, "listManager", roManagerContract())
+		err := recordManagerContract(&p, roManager, "listManager", roManagerContract(), nil)
 		if err == nil || !strings.Contains(err.Error(), roManager) {
 			t.Fatalf("want a refusal naming %q, got %v", roManager, err)
 		}

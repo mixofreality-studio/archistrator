@@ -117,7 +117,7 @@ func rederiveOwnReadOnly(p *projectstate.Project) error {
 	}
 	slices.Sort(managers)
 	for _, key := range managers {
-		if err := recordManagerContract(p, p.ServiceContracts[key].Component, key, p.ServiceContracts[key]); err != nil {
+		if err := recordManagerContract(p, p.ServiceContracts[key].Component, key, p.ServiceContracts[key], nil); err != nil {
 			return err
 		}
 	}

@@ -277,12 +277,13 @@ func (s *Session) recordServiceContractJSON(b []byte) error {
 		if err := canonicalizeAmendment(key, &sc, committed, hadCommitted); err != nil {
 			return err
 		}
+		authored := authoredReadOnly(sc)
 		markReadOnlyOperations(&sc)
 		if p.ServiceContracts == nil {
 			p.ServiceContracts = make(map[string]projectstate.ServiceContract)
 		}
 		p.ServiceContracts[key] = sc
-		if err := deriveManagerReadOnly(p, comp.ID, key, sc); err != nil {
+		if err := deriveManagerReadOnly(p, comp.ID, key, sc, authored); err != nil {
 			return err
 		}
 		return refuseBlockingWrite(key, p.ServiceContracts[key])
@@ -290,12 +291,24 @@ func (s *Session) recordServiceContractJSON(b []byte) error {
 }
 
 // deriveManagerReadOnly files a Manager's contract through recordManagerContract, which derives its
-// readOnly flags; any other layer's contract is filed already.
-func deriveManagerReadOnly(p *projectstate.Project, componentID, key string, sc projectstate.ServiceContract) error {
+// readOnly flags and holds the authored ones to them; any other layer's contract is filed already.
+func deriveManagerReadOnly(p *projectstate.Project, componentID, key string, sc projectstate.ServiceContract, authored map[string]bool) error {
 	if strings.EqualFold(sc.Layer, "manager") || strings.EqualFold(sc.Interface.Layer, "manager") {
-		return recordManagerContract(p, componentID, key, sc)
+		return recordManagerContract(p, componentID, key, sc, authored)
 	}
 	return nil
+}
+
+// authoredReadOnly is the operations the contract, as sent, flags readOnly: read before the flags are
+// derived, so a Manager's derivation can be held to them (recordManagerContract).
+func authoredReadOnly(sc projectstate.ServiceContract) map[string]bool {
+	out := map[string]bool{}
+	for _, op := range sc.Interface.Operations {
+		if op.ReadOnly {
+			out[op.Name] = true
+		}
+	}
+	return out
 }
 
 // refuseBlockingWrite refuses a contract that declares blocking on an operation that is not a read:
@@ -317,19 +330,29 @@ func refuseBlockingWrite(key string, sc projectstate.ServiceContract) error {
 }
 
 // recordManagerContract files a Manager's contract with its readOnly flags derived from its designed
-// call chain, never from its names (projectstate.ManagerOpsReadOnly). The contract goes into the
+// call chain, never from its names (projectstate.ManagerOpsDerivation). The contract goes into the
 // project first, since the derivation reads the contracts recorded; the machine clients' contracts
 // are derived after the flags, so they copy them, and the recorded browser contracts that reach
 // the Manager are refreshed. A derivation that fails refuses the record, naming the Manager.
-func recordManagerContract(p *projectstate.Project, componentID, key string, sc projectstate.ServiceContract) error {
+//
+// The derivation is the Method's rule, so it decides; but an operation the contract authors readOnly
+// that the chain derives a write is refused with the typed conflict (which use case, node and call made
+// it a write), never silently overwritten (RUN-053: an authored read became a write, and its plan had
+// no honest probe). An operation authored without readOnly takes the derived flag: the wire carries no
+// "authored write", only the absence of the flag.
+func recordManagerContract(p *projectstate.Project, componentID, key string, sc projectstate.ServiceContract, authored map[string]bool) error {
 	p.ServiceContracts[key] = sc
-	flags, err := projectstate.ManagerOpsReadOnly(p, componentID)
+	derived, err := projectstate.ManagerOpsDerivation(p, componentID)
 	if err != nil {
 		return fmt.Errorf("recordServiceContract: deriving which operations of Manager %q are read-only: %w", componentID, err)
 	}
 	ops := slices.Clone(sc.Interface.Operations)
 	for i := range ops {
-		ops[i].ReadOnly = flags[ops[i].Name]
+		d := derived[ops[i].Name]
+		if authored[ops[i].Name] && !d.ReadOnly && d.Why != nil {
+			return fmt.Errorf("recordServiceContract: %w", d.Why)
+		}
+		ops[i].ReadOnly = d.ReadOnly
 	}
 	sc.Interface.Operations = ops
 	p.ServiceContracts[key] = sc
