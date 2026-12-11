@@ -704,7 +704,7 @@ func (wf *csWorkflows) pumpDrain(
 	if wf.pumpCanStartSomething(ctx, st, proj) {
 		return pumpDrainMoved, nil
 	}
-	giveUps := unresolvedGiveUps(proj)
+	giveUps := unresolvedGiveUps(proj, haltsOnStops(ctx))
 	if len(giveUps) == 0 || anyActivityLive(proj) {
 		return pumpDrainQuiescent, nil
 	}
@@ -751,7 +751,7 @@ func pumpRedispatchesRequeue(ctx workflow.Context, st *pumpState, id ActivityID,
 // absorbGiveUps adds a give-up that landed after the halt to Failed: a sibling can still be
 // running when a failed child halts the pump, and the ruling has Failed list all of them.
 func (st *pumpState) absorbGiveUps(ctx workflow.Context, proj projectstate.Project) {
-	giveUps := unresolvedGiveUps(proj)
+	giveUps := unresolvedGiveUps(proj, haltsOnStops(ctx))
 	if len(giveUps) == 0 || workflow.GetVersion(ctx, changePumpDrainHalt, workflow.DefaultVersion, 1) < 1 {
 		return
 	}
@@ -764,17 +764,38 @@ func (st *pumpState) absorbGiveUps(ctx workflow.Context, proj projectstate.Proje
 
 // isGiveUpReason names the failures only an operator resolves. A Skip records no failure reason,
 // so it never counts. The plan-defect reasons do not count either: re-running changes nothing
-// until the plan is amended.
-func isGiveUpReason(r projectstate.FailureReason) bool {
-	return r == projectstate.VarianceExhausted || r == projectstate.NoProgress || r == projectstate.EscalationTimedOut
+// until the plan is amended. With stops, an activity that stopped on its own route counts too
+// (isStopReason): it ended the activity as surely as a give-up, and nothing re-runs it either.
+func isGiveUpReason(r projectstate.FailureReason, stops bool) bool {
+	return r == projectstate.VarianceExhausted || r == projectstate.NoProgress || r == projectstate.EscalationTimedOut ||
+		(stops && isStopReason(r))
 }
 
-// unresolvedGiveUps is every activity of the committed plan whose row holds a give-up, earliest
-// exit first, ties by id, so the halt names the first one on every replay and every chain.
-func unresolvedGiveUps(proj projectstate.Project) []ActivityID {
+// isStopReason names an activity's own terminal stops (RUN-056): a platform gap (a PlatformStop:
+// an admitted no-honest-fill claim or dispute, a platform-owned plan blocker, a repeated plan defect
+// the platform's derivation owns) and an upstream design defect no route could open. Before them the
+// drain never halted on one: RUN-056's C-vetting-engine stopped on a PlatformGap, every pending
+// activity depended on it, and the pump reported "cascade quiescent" for 80 minutes.
+func isStopReason(r projectstate.FailureReason) bool {
+	return r == projectstate.PlatformGap || r == projectstate.UpstreamDesignDefect
+}
+
+// changePumpHaltOnStop fences the drain halt on a stop (isStopReason). Its DefaultVersion arm is the
+// pump that drained quiescent past one. Deploying it needs a workflow drain.
+const changePumpHaltOnStop = "run056-pump-halt-on-stop"
+
+// haltsOnStops is whether this pump's drain counts stops as give-ups (changePumpHaltOnStop).
+func haltsOnStops(ctx workflow.Context) bool {
+	return workflow.GetVersion(ctx, changePumpHaltOnStop, workflow.DefaultVersion, 1) >= 1
+}
+
+// unresolvedGiveUps is every activity of the committed plan whose row holds a give-up (and, with stops,
+// a stop), earliest exit first, ties by id, so the halt names the first one on every replay and every
+// chain.
+func unresolvedGiveUps(proj projectstate.Project, stops bool) []ActivityID {
 	var out []ActivityID
 	for id, row := range proj.ActivityExecution {
-		if !isGiveUpReason(row.FailureReason) {
+		if !isGiveUpReason(row.FailureReason, stops) {
 			continue
 		}
 		if _, planned := committedActivityItem(proj, id); planned {

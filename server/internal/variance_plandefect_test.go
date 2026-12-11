@@ -271,6 +271,7 @@ func TestPlanDefect_RepeatAfterADesignEscalationStopsOnThePlatform(t *testing.T)
 	if d := r.rowDetail(t); !strings.Contains(d, pdHole) {
 		t.Errorf("the failure detail %q does not name the hole", d)
 	}
+	assertFailedInView(t, r, varActivity, projectstate.PlatformGap)
 	if n := roundsBy(t, r, "designReview", "plan-defect-escalation"); n != 1 {
 		t.Errorf("%d escalation rounds on designReview, want the one before the platform stop", n)
 	}

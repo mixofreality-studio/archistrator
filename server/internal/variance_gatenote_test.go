@@ -130,4 +130,5 @@ func TestNoProgress_RepeatedGateRefusalSettlesDespiteTheGateNote(t *testing.T) {
 	if len(kinds) < 2 || kinds[0] != "toolRefusedByPolicy" || kinds[1] != "noProgress" {
 		t.Fatalf("the attempts' causes are %v, want toolRefusedByPolicy then noProgress", kinds)
 	}
+	assertFailedInView(t, r, varActivity, projectstate.NoProgress)
 }

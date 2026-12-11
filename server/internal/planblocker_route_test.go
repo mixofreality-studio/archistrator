@@ -238,6 +238,7 @@ func TestPlanBlocker_PlatformGapStopsWithoutSpendingAnAttempt(t *testing.T) {
 	if d := r.rowDetail(t); !strings.Contains(d, "platform gap") || !strings.Contains(d, "recursive-schema") {
 		t.Errorf("the failure detail %q does not name the platform gap", d)
 	}
+	assertFailedInView(t, r, varActivity, projectstate.PlatformGap)
 }
 
 // pbUnrecordedPlan is pbRecursiveDef with todoListAccess's plan never recorded: the stp's plan was

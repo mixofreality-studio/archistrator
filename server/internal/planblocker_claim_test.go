@@ -91,6 +91,7 @@ func TestPlanBlocker_DisputedClaimStopsWithoutSpendingAnAttempt(t *testing.T) {
 	if !strings.Contains(row.FailureDetail, "disputed") {
 		t.Errorf("the failure detail %q does not name the disputed claim", row.FailureDetail)
 	}
+	assertFailedInView(t, r, claimReporter, projectstate.PlatformGap)
 	stp := r.attemptsOf(t, claimReporter, "stp")
 	if len(stp) != 1 || causeKinds(stp)[0] != "platformGap" {
 		t.Fatalf("stp attempts %v, want exactly one, its cause platformGap", causeKinds(stp))

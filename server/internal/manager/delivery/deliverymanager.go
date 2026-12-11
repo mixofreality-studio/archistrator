@@ -6343,7 +6343,7 @@ func (m *constructionManager) clearPauseAndHalt(
 // counter is local to that walk, so the budget is fresh, while the ledger keeps its history and
 // every task that passed stays passed.
 func (m *constructionManager) returnGiveUps(ctx context.Context, projectID ProjectID, proj projectstate.Project, note string) error {
-	for _, id := range unresolvedGiveUps(proj) {
+	for _, id := range unresolvedGiveUps(proj, true) {
 		text := strings.TrimSpace(note)
 		if text == "" {
 			text = "Construction was resumed with no operator note after this activity gave up (" + proj.ActivityExecution[string(id)].FailureReason.String() + ")."
