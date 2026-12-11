@@ -16523,7 +16523,8 @@ type managerWalk struct {
 // entered the Manager (or the actor, when it called the Manager itself). An actor's stimulus into
 // another client is an alternative client of the same step, drawn interleaved (RUN-053:
 // actor→todo-api, todo-api→ListTodos, actor→todo-mcp-tools, …), and never ends another client's
-// segment.
+// segment. A segment the next alternative of its own alternation closes at once is no evidence at all
+// (finish, closedBySibling).
 func (w *managerWalk) walk(s scenario.Scenario) {
 	var seg *managerSegment
 	for i := range s.Stimuli {
@@ -16540,7 +16541,7 @@ func (w *managerWalk) walk(s scenario.Scenario) {
 			seg = nil
 			if st.Input.Op != "" {
 				seg = &managerSegment{op: st.Input.Op, ok: true, openNode: st.Node, client: from,
-					down: map[string]bool{w.mgr: true}}
+					alternation: st.Input.Alternation, openIdx: i, down: map[string]bool{w.mgr: true}}
 			}
 		case st.Input.From == "" || w.in.Actors[st.Input.From]:
 			if seg.otherFamily(st) {
@@ -16576,8 +16577,13 @@ func (w *managerWalk) count(seg *managerSegment, st *scenario.Stimulus) {
 
 // finish counts a closed segment, if there is one, against its operation, and keeps the first
 // segment that makes the operation a write, with why.
+//
+// A segment closed by its next sibling (closedBySibling) is neither counted nor a write: the op is one
+// alternative of a drawn call naming several (scenario.InputEv.Alternation), laid out one stimulus per op,
+// and the calls the path draws after the call are the taken alternative's, not this one's. It is the
+// segment testplan's closedBySibling owes no effect, so the two walks agree.
 func (w *managerWalk) finish(s scenario.Scenario, seg *managerSegment, closer *scenario.Stimulus) {
-	if seg == nil {
+	if seg == nil || seg.closedBySibling(s, closer) {
 		return
 	}
 	v := w.verdicts[seg.op]
@@ -16607,6 +16613,13 @@ func (w *managerWalk) finish(s scenario.Scenario, seg *managerSegment, closer *s
 	}
 }
 
+// closedBySibling reports whether closer, the stimulus closing seg, is the stimulus right after the one
+// that opened it on s and the next alternative of the same alternation: the segment holds no call.
+func (seg *managerSegment) closedBySibling(s scenario.Scenario, closer *scenario.Stimulus) bool {
+	return seg.alternation != "" && closer != nil && seg.openIdx+1 < len(s.Stimuli) &&
+		closer == &s.Stimuli[seg.openIdx+1] && closer.Input.Alternation == seg.alternation
+}
+
 // managerSegment is the calls one Manager operation's stimulus makes before the next stimulus that
 // is not its own (see walk).
 type managerSegment struct {
@@ -16615,8 +16628,12 @@ type managerSegment struct {
 	ok       bool
 	write    string // why ok went false: the first call that is not a read
 	openNode string
-	client   string          // Normalize of the caller that entered the Manager: the segment's client family
-	down     map[string]bool // Normalize of the Manager and the Engines its segment has reached
+	client   string // Normalize of the caller that entered the Manager: the segment's client family
+	// alternation is the opening stimulus's Alternation ("" for a call naming one op), and openIdx its
+	// index on the scenario's stimuli (closedBySibling).
+	alternation string
+	openIdx     int
+	down        map[string]bool // Normalize of the Manager and the Engines its segment has reached
 }
 
 // managerCallReadOnly reports whether one call a Manager makes only observes.
