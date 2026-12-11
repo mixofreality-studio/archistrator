@@ -8174,9 +8174,10 @@ type admittedPlanDefect struct {
 const changeRepeatedPlanDefectEscalation = "run053-repeated-plan-defect-escalation"
 
 // planDefectEscalationRole marks the verdict of the system-authored send-back round a repeated
-// upheld plan defect opens on the component's design gate. It is what the ladder counts, and it is not
-// planDefectReviewerRole, so the plan's own round-trip budget never spends on it.
-const planDefectEscalationRole = "plan-defect-escalation"
+// upheld plan defect (or a disputed claim) opens on the component's design gate. It is what the ladder
+// counts (projectstate.DesignEscalated), and it is not planDefectReviewerRole, so the plan's own
+// round-trip budget never spends on it.
+const planDefectEscalationRole = projectstate.PlanDefectEscalationRole
 
 // planDefectEscalation is where a repeated upheld plan defect goes (escalateRepeatedPlanDefect): two
 // honest agents agree (the stp re-affirmed the plan unchanged, since its form offers nothing else, and
@@ -8200,16 +8201,27 @@ func (stopOnPlatformDerivation) isPlanDefectEscalation() {}
 // decideRepeatedPlanDefect is the ladder: the component's design first, once; the platform after.
 func decideRepeatedPlanDefect(lc methodassets.Lifecycle, row projectstate.ActivityExecution) planDefectEscalation {
 	gate := projectstate.ReviewGateOf(lc, "DetailedDesign")
-	if gate == "" {
+	if gate == "" || projectstate.DesignEscalated(row, gate) {
 		return stopOnPlatformDerivation{}
 	}
-	for _, r := range row.Reviews {
-		if string(r.TaskID) == gate && r.Outcome == projectstate.RoundSentBack && slices.ContainsFunc(r.Verdicts,
-			func(v projectstate.ReviewVerdict) bool { return v.ReviewerRole == planDefectEscalationRole }) {
-			return stopOnPlatformDerivation{}
-		}
-	}
 	return reopenComponentDesign{Gate: gate}
+}
+
+// rememberEscalation is the ladder's one hand-off to the loop (endOnRepeatedPlanDefect): the escalation
+// and its note remembered for this task, so the attempt reads as input, never noProgress; on the platform
+// rung the attempt's cause is a platform gap.
+func rememberEscalation(tc taskContext, obs csPipelineObservation, row projectstate.ActivityExecution,
+	esc planDefectEscalation, note, capability string,
+) csPipelineObservation {
+	if _, platform := esc.(stopOnPlatformDerivation); platform {
+		obs.Cause = &agenticjob.PlatformGapCause{Capability: capability}
+	}
+	if tc.State.planDefects == nil {
+		tc.State.planDefects = map[string]admittedPlanDefect{}
+	}
+	tc.State.planDefects[tc.Task.ID] = admittedPlanDefect{trips: planDefectTrips(row, tc.Task.SendsBackTo), note: note, escalation: esc}
+	obs.Diagnostic += " (" + note + ")"
+	return obs
 }
 
 // escalateRepeatedPlanDefect remembers the repeated report with its escalation (decideRepeatedPlanDefect)
@@ -8231,15 +8243,57 @@ func (wf *csWorkflows) escalateRepeatedPlanDefect(
 		note = fmt.Sprintf("platform gap: integration reports the %s test plan's answer to hole %s again after the plan was re-affirmed unchanged "+
 			"and the component's design was re-opened for it; the plan form's derivation offers no honest answer (%s)",
 			repeated.Contract, repeated.Hole, planDefectNote(reports))
-		obs.Cause = &agenticjob.PlatformGapCause{Capability: "an honest plan-form option for " + repeated.Contract + " hole " + repeated.Hole}
 		workflow.GetLogger(ctx).Warn("delivery.planDefect.platformStop", "activityId", tc.In.ActivityID, "hole", repeated.Hole)
 	}
-	if tc.State.planDefects == nil {
-		tc.State.planDefects = map[string]admittedPlanDefect{}
+	return rememberEscalation(tc, obs, row, esc, note, "an honest plan-form option for "+repeated.Contract+" hole "+repeated.Hole)
+}
+
+// changeDisputeLadder fences the ladder for an admitted dispute (RUN-056): a history recorded before it
+// stopped the activity on a platform gap at the first dispute. Deploying it needs a workflow drain.
+const changeDisputeLadder = "run056-dispute-ladder"
+
+// escalateDispute sends an admitted dispute of a no-honest-fill claim up the repeated-plan-defect ladder
+// (decideRepeatedPlanDefect): the component's design first, with the counter-example and the rebuttal in
+// its send-back, and the platform only once the design was re-opened for it. RUN-056's dispute was a
+// contract-versus-use-case contradiction, the design's to fix, which the platform stop it got hid from
+// its owner. ok is false when the reports carry no dispute.
+func (wf *csWorkflows) escalateDispute(
+	ctx workflow.Context, tc taskContext, attemptID string, obs csPipelineObservation, reports []projectstate.PlanBlockerReport,
+) (csPipelineObservation, bool) {
+	var disputes []string
+	for _, r := range reports {
+		if r.Dispute == nil {
+			continue
+		}
+		for _, f := range r.Findings {
+			if _, _, claim := projectstate.ClaimOf(f.Ref); claim {
+				disputes = append(disputes, f.Message)
+			}
+		}
 	}
-	tc.State.planDefects[tc.Task.ID] = admittedPlanDefect{trips: planDefectTrips(row, tc.Task.SendsBackTo), note: note, escalation: esc}
-	obs.Diagnostic += " (" + note + ")"
-	return obs
+	if len(disputes) == 0 || workflow.GetVersion(ctx, changeDisputeLadder, workflow.DefaultVersion, 1) < 1 {
+		return obs, false
+	}
+	row, err := wf.Acts.ActivityExecutionReadActivityExecution(ctx, projectstate.ProjectID(tc.In.ProjectID), string(tc.In.ActivityID))
+	if err != nil {
+		workflow.GetLogger(ctx).Error("delivery.planBlocker.dispute.unreadable; its admitted route decides",
+			"activityId", tc.In.ActivityID, "taskId", tc.Task.ID, "err", err.Error())
+		return obs, false
+	}
+	esc := decideRepeatedPlanDefect(tc.Lifecycle, row)
+	var note string
+	switch esc.(type) {
+	case reopenComponentDesign:
+		note = fmt.Sprintf("The %s test plan's author disputes the platform's counter-example to its claim that no honest fill exists, "+
+			"so the design it is derived from may contradict itself (a contract that rules out what a use case draws, or the reverse). "+
+			"Check the contract and the use cases against the dispute: %s [plan defect escalation %s]",
+			tc.In.ActivityID, strings.Join(disputes, " | "), attemptID)
+	case stopOnPlatformDerivation:
+		note = fmt.Sprintf("platform gap: the %s test plan's dispute of the platform's counter-example came back after the design was "+
+			"re-opened for it; a platform defect was filed (%s)", tc.In.ActivityID, strings.Join(disputes, " | "))
+	}
+	workflow.GetLogger(ctx).Warn("delivery.planBlocker.dispute.escalated", "activityId", tc.In.ActivityID, "taskId", tc.Task.ID)
+	return rememberEscalation(tc, obs, row, esc, note, "an honest fill the dispute of "+string(tc.In.ActivityID)+" accepts"), true
 }
 
 // endOnRepeatedPlanDefect ends the construction loop on an attempt whose report repeated an upheld
@@ -9502,6 +9556,9 @@ func (wf *csWorkflows) judgePlanBlocker(
 			return obs
 		}
 	}
+	if escalated, ok := wf.escalateDispute(ctx, tc, attemptID, obs, reports); ok {
+		return escalated
+	}
 	route, ok := primaryBlockerRoute(reports)
 	if !ok {
 		obs.Diagnostic += " (the plan blocker report was refused: a finding it names carries no route)"
@@ -9628,7 +9685,7 @@ func (wf *csWorkflows) readmitPlanBlockersLocal(
 			refs = append(refs, f.Ref)
 		}
 		// A no-honest-fill claim is judged again as the verb judged it, with the report's dispute (RUN-050 F3).
-		var claim projectstate.PlanBlockerClaim
+		claim := projectstate.PlanBlockerClaim{Activity: r.Activity}
 		if r.Dispute != nil {
 			claim.Dispute = *r.Dispute
 		}

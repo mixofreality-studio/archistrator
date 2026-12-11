@@ -171,11 +171,13 @@ func TestReportPlanBlocker_ClaimDoesNotCoverOtherPlanFindings(t *testing.T) {
 	}
 }
 
-// A refused counter-example can be disputed (the ruling: a refusal is never a dead end). The disputed
-// claim is admitted only as a platform stop, filed as a platform defect carrying the counter-example
-// and the rebuttal, and the delivery Manager's re-admission (projectstate.AdmitPlanBlocker over the
-// document with the offered plan in it, with the report's dispute) agrees with the verb.
-func TestReportPlanBlocker_DisputedClaimStopsOnThePlatform(t *testing.T) {
+// A refused counter-example can be disputed (the ruling: a refusal is never a dead end), and a dispute goes
+// up the same ladder a repeated plan defect does (RUN-056: the dispute was a contract-versus-use-case
+// contradiction, the design's to fix, and a platform stop kept its owner from hearing of it). The first
+// dispute is routed to the component's own design, carrying the counter-example and the rebuttal, and
+// files no platform defect; a dispute after the design was re-opened for it (an escalation round on its
+// gate) stops on the platform and files the defect with both texts. The Manager's re-admission agrees.
+func TestReportPlanBlocker_DisputedClaimGoesToTheDesignFirst(t *testing.T) {
 	const revision = "C-list-ruling-engine:stp:5"
 	const rebuttal = "the witness answers P2 refused on a path whose guard is [permitted]"
 	r := claimRig(t, revision)
@@ -194,19 +196,75 @@ func TestReportPlanBlocker_DisputedClaimStopsOnThePlatform(t *testing.T) {
 		t.Errorf("the report's dispute = %v, want the rebuttal", b[0].Dispute)
 	}
 	f := b[0].Findings[0]
-	if _, stop := f.Route.(*projectstate.PlatformStop); !stop || f.Ref != ref {
-		t.Errorf("the finding = %+v, want %s routed as a platform stop", f, ref)
+	if !reflect.DeepEqual(f.Route, projectstate.OwnerRoute(&projectstate.SendBackToDesign{Component: planKey})) || f.Ref != ref {
+		t.Errorf("the finding = %+v, want %s routed to the component's own design", f, ref)
+	}
+	assertCarries(t, "the design send-back", f.Message, rebuttal, string(testplan.ExpectHole(sp.A, sp.From)), "counter-example")
+	if d := r.defects(t); len(d) != 0 {
+		t.Errorf("a first dispute filed %d platform defect(s); the design hears it first", len(d))
+	}
+	assertReadmissionAgrees(t, r, b[0], ref, rebuttal)
+
+	// The design was re-opened for it, and the same dispute comes back: the platform's.
+	escalatedOnDesign(t, r)
+	if _, err := r.claim(t, plan, rebuttal, ref); err != nil {
+		t.Fatalf("the repeated dispute was refused: %v", err)
+	}
+	b = r.blockers(t)
+	if f = b[len(b)-1].Findings[0]; !isPlatformStop(f.Route) {
+		t.Errorf("the repeated dispute routes %#v, want a platform stop", f.Route)
 	}
 	d := r.defects(t)
 	if len(d) != 1 {
 		t.Fatalf("defects %+v, want one platform defect", d)
 	}
-	for _, w := range []string{rebuttal, string(testplan.ExpectHole(sp.A, sp.From)), "counter-example"} {
-		if !strings.Contains(d[0].Note, w) {
-			t.Errorf("the defect does not carry %q: %s", w, d[0].Note)
+	assertCarries(t, "the defect", d[0].Note, rebuttal, string(testplan.ExpectHole(sp.A, sp.From)), "counter-example")
+	assertReadmissionAgrees(t, r, b[len(b)-1], ref, rebuttal)
+}
+
+// assertCarries fails for each of wants text does not contain.
+func assertCarries(t *testing.T, what, text string, wants ...string) {
+	t.Helper()
+	for _, w := range wants {
+		if !strings.Contains(text, w) {
+			t.Errorf("%s does not carry %q: %s", what, w, text)
 		}
 	}
-	assertReadmissionAgrees(t, r, b[0], ref, rebuttal)
+}
+
+// isPlatformStop reports whether route is a platform stop.
+func isPlatformStop(route projectstate.OwnerRoute) bool {
+	_, ok := route.(*projectstate.PlatformStop)
+	return ok
+}
+
+// escalatedOnDesign lands, on the rig's activity row, the escalation round the delivery Manager opens on
+// the component's design gate when it climbs the ladder (a system send-back on designReview).
+func escalatedOnDesign(t *testing.T, r planRig) {
+	t.Helper()
+	proj, _, err := r.s.readProject()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if proj.ActivityExecution == nil {
+		proj.ActivityExecution = map[string]projectstate.ActivityExecution{}
+	}
+	row := proj.ActivityExecution[r.s.ActivityID]
+	row.ActivityID = r.s.ActivityID
+	row.Reviews = append(row.Reviews, projectstate.ReviewRound{
+		RoundID: r.s.ActivityID + ":designReview:9", TaskID: "designReview", Reviews: "detailedDesign", Round: 9,
+		SubjectRef: projectstate.SubjectRef{Kind: projectstate.SubjectCommit, Ref: "abc"}, Outcome: projectstate.RoundSentBack, DecidedBy: "system",
+		Verdicts: []projectstate.ReviewVerdict{{ReviewerRole: projectstate.PlanDefectEscalationRole, Actor: "system", Verdict: projectstate.VerdictSendBack, Summary: "escalated"}},
+		OpenedAt: "2026-12-11T00:00:00Z", DecidedAt: "2026-12-11T00:00:01Z",
+	})
+	proj.ActivityExecution[r.s.ActivityID] = row
+	raw, err := projectstate.EncodeProjectJSON(proj)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := r.s.writeProjectBytes(raw); err != nil {
+		t.Fatal(err)
+	}
 }
 
 // assertReadmissionAgrees: the Manager's re-admission over the same document and offered plan, with the
@@ -222,14 +280,14 @@ func assertReadmissionAgrees(t *testing.T, r planRig, b projectstate.PlanBlocker
 	if err != nil {
 		t.Fatal(err)
 	}
-	again, err := projectstate.AdmitPlanBlocker(doc, validateOptions(), waiverToday(), r.s.ComponentID, planKey, []string{ref}, projectstate.PlanBlockerClaim{Dispute: rebuttal})
+	again, err := projectstate.AdmitPlanBlocker(doc, validateOptions(), waiverToday(), r.s.ComponentID, planKey, []string{ref}, projectstate.PlanBlockerClaim{Dispute: rebuttal, Activity: r.s.ActivityID})
 	if err != nil {
 		t.Fatalf("the re-admission refused the disputed report: %v", err)
 	}
 	if len(again) != 1 || !reflect.DeepEqual(again[0].Route, f.Route) {
 		t.Errorf("the re-admission = %+v, want the verb's route %#v", again, f.Route)
 	}
-	if _, err := projectstate.AdmitPlanBlocker(doc, validateOptions(), waiverToday(), r.s.ComponentID, planKey, []string{ref}, projectstate.PlanBlockerClaim{}); err == nil {
+	if _, err := projectstate.AdmitPlanBlocker(doc, validateOptions(), waiverToday(), r.s.ComponentID, planKey, []string{ref}, projectstate.PlanBlockerClaim{Activity: r.s.ActivityID}); err == nil {
 		t.Error("the re-admission admitted the undisputed claim the witness meets")
 	}
 }

@@ -6897,11 +6897,31 @@ func AdmitPlanBlocker(raw []byte, o validate.Options, today time.Time, component
 type HonestFillJudge func(p methodcheck.Project, contract string, plan json.RawMessage, code string, hole testplan.HoleID) (testplan.HonestFillVerdict, error)
 
 // PlanBlockerClaim is how AdmitPlanBlocker judges a no-honest-fill claim: Judge (nil:
-// testplan.ClaimNoHonestFill, the platform's own) and the report's Dispute of a refused counter-example
-// ("" for none).
+// testplan.ClaimNoHonestFill, the platform's own), the report's Dispute of a refused counter-example
+// ("" for none), and the reporting Activity, whose ledger row says which rung of the ladder a dispute
+// is on (DesignEscalated).
 type PlanBlockerClaim struct {
-	Judge   HonestFillJudge
-	Dispute string
+	Judge    HonestFillJudge
+	Dispute  string
+	Activity string
+}
+
+// PlanDefectEscalationRole marks the verdict of the system-authored send-back round the delivery
+// Manager opens on a component's design gate when it climbs the ladder (a repeated upheld plan defect,
+// RUN-053; a disputed no-honest-fill claim, RUN-056). It is what the ladder counts.
+const PlanDefectEscalationRole = "plan-defect-escalation"
+
+// DesignEscalated reports whether row holds a sent-back round on gate (the gate judging the component's
+// detailed design) carrying an escalation verdict: the design was already re-opened up the ladder, so a
+// repeat is the platform's.
+func DesignEscalated(row ActivityExecution, gate string) bool {
+	for _, r := range row.Reviews {
+		if string(r.TaskID) == gate && r.Outcome == RoundSentBack && slices.ContainsFunc(r.Verdicts,
+			func(v ReviewVerdict) bool { return v.ReviewerRole == PlanDefectEscalationRole }) {
+			return true
+		}
+	}
+	return false
 }
 
 // HonestFillRefusal is a refused no-honest-fill claim: the report files nothing, and the agent goes on
@@ -6931,7 +6951,7 @@ func (e *HonestFillRefusal) Error() string {
 	b.Write(ce)
 	b.WriteString(". If those fills are honest for their paths, adopt them and check again. If one contradicts its path's labels or the contract, " +
 		"call reportPlanBlocker again with the same finding and a dispute stating where (cite the label or the contract text): " +
-		"a disputed claim stops the activity as a platform defect for triage, never as a pass.")
+		"a disputed claim goes to this component's design first (the contract or a use case may contradict the other), and to the platform only if the same dispute comes back after that; never a pass.")
 	return b.String()
 }
 
@@ -7013,17 +7033,46 @@ func judgeClaims(raw []byte, contract string, refs []string, claim PlanBlockerCl
 		case dispute == "":
 			return nil, nil, &HonestFillRefusal{Ref: ref, Verdict: v}
 		default:
-			ce, err := json.Marshal(v.CounterExample)
+			f, err := disputedFinding(raw, contract, code, ref, hole, v, dispute, claim.Activity)
 			if err != nil {
-				return nil, nil, fmt.Errorf("the claim on %s: render the counter-example: %w", ref, err)
+				return nil, nil, err
 			}
-			owner := testplan.Platform{Capability: "an honest fill of " + code + " at " + string(hole) + " (disputed counter-example)"}
-			out[ref] = PlanBlockerFinding{Ref: ref, Route: RouteByOwner(contract, owner), Message: fmt.Sprintf(
-				"%s at %s: the plan claims no honest fill meets it; the platform %s The counter-example: %s. The plan's dispute: %s (owner: %s)",
-				testplan.CodeDiscNoHonestFill, ref, v.Reason, ce, dispute, FindingOwnerText(owner))}
+			out[ref] = f
 		}
 	}
 	return out, design, nil
+}
+
+// disputedFinding is a disputed counter-example's finding, with the counter-example and the rebuttal in
+// its message. The ladder (RUN-056): a dispute is first the component's design's to hear (a contract that
+// contradicts its use case is the common cause), and the platform's only once the design was re-opened
+// for it and the same dispute came back (disputeEscalated).
+func disputedFinding(raw []byte, contract, code, ref string, hole testplan.HoleID, v testplan.HonestFillVerdict, dispute, activity string) (PlanBlockerFinding, error) {
+	ce, err := json.Marshal(v.CounterExample)
+	if err != nil {
+		return PlanBlockerFinding{}, fmt.Errorf("the claim on %s: render the counter-example: %w", ref, err)
+	}
+	var owner testplan.Owner = testplan.DetailedDesign{Component: contract}
+	if disputeEscalated(raw, activity) {
+		owner = testplan.Platform{Capability: "an honest fill of " + code + " at " + string(hole) + " (disputed counter-example)"}
+	}
+	return PlanBlockerFinding{Ref: ref, Route: RouteByOwner(contract, owner), Message: fmt.Sprintf(
+		"%s at %s: the plan claims no honest fill meets it; the platform %s The counter-example: %s. The plan's dispute: %s (owner: %s)",
+		testplan.CodeDiscNoHonestFill, ref, v.Reason, ce, dispute, FindingOwnerText(owner))}, nil
+}
+
+// disputeEscalated is DesignEscalated over raw's ledger row of activity, on the gate that judges a
+// detailed design: whether a dispute is on the ladder's platform rung. A document that does not decode, or
+// names no activity, is on the first rung.
+func disputeEscalated(raw []byte, activity string) bool {
+	if activity == "" {
+		return false
+	}
+	p, ok, err := DecodeProjectJSON(raw, "")
+	if err != nil || !ok {
+		return false
+	}
+	return DesignEscalated(p.ActivityExecution[activity], firstReviewGateOf(lifecycleArtifactDetailedDesign))
 }
 
 // routeDesignClaims routes each claim the design gates answered (design, by the claim's reference) by

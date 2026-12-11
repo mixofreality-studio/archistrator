@@ -277,7 +277,7 @@ func (s *Session) admitPlanBlockerOn(raw []byte, in reportPlanBlockerInput) ([]p
 			len(own), renderPlanFindings(own, ownTyped))
 	}
 	return projectstate.AdmitPlanBlocker(v.candidate, validateOptions(), waiverToday(), s.ComponentID, in.Contract, in.FindingRefs,
-		projectstate.PlanBlockerClaim{Judge: s.honestFill, Dispute: in.Dispute})
+		projectstate.PlanBlockerClaim{Judge: s.honestFill, Dispute: in.Dispute, Activity: s.ActivityID})
 }
 
 // filePlatformDefects files a platform defect for every platform gap the report routes: no artifact of

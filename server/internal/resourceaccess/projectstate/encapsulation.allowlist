@@ -605,6 +605,11 @@ AdmitPlanDefects
 # which the delivery Manager escalates (design, then platform) instead of reading it as noProgress.
 PlanDefectRepeated
 PlanDefectRepeated.Error
+# PlanDefectEscalationRole / DesignEscalated (RUN-056): the ladder's one predicate, shared by the
+# delivery Manager (decideRepeatedPlanDefect) and AdmitPlanBlocker's dispute rung, so the verb and the
+# Manager put a dispute on the same rung.
+PlanDefectEscalationRole
+DesignEscalated
 DiscriminateCheckID
 # RouteByOwner / PlanBlockerID / UpsertPlanBlocker / ReviewGateOf / IsTestPlanTask / AttributeOwned
 # (test-plan redesign Task 5.7, SPEC §9): the plan blocker's route by its finding's owner and its

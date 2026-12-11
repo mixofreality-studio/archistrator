@@ -9,6 +9,7 @@ import (
 	"github.com/mixofreality-studio/archistrator-platform/framework-go/methodcheck"
 	"github.com/mixofreality-studio/archistrator-platform/framework-go/testplan"
 
+	"github.com/mixofreality-studio/archistrator/server/internal/resourceaccess/agenticjob"
 	"github.com/mixofreality-studio/archistrator/server/internal/resourceaccess/projectstate"
 )
 
@@ -81,30 +82,72 @@ func runClaim(t *testing.T, report map[string]any) *varianceRun {
 	return r
 }
 
-func TestPlanBlocker_DisputedClaimStopsWithoutSpendingAnAttempt(t *testing.T) {
+// A dispute goes up the repeated-plan-defect ladder (RUN-056): the first re-opens the component's own
+// design, an escalation round on designReview carrying the counter-example and the rebuttal, and the stp is
+// dispatched again after the design's round; it never stops the activity.
+func TestPlanBlocker_DisputedClaimReopensTheDesignFirst(t *testing.T) {
 	const rebuttal = "the counter-example answers a [permitted] path refused"
-	r := runClaim(t, claimReport(t, rebuttal))
+	r := runClaimAttempts(t, 2, claimReport(t, rebuttal))
+	row := rowOf(t, r, claimReporter)
+	if row.FailureReason != projectstate.FailureReasonUnknown {
+		t.Fatalf("the activity ended %v (%s) on a first dispute, want the design re-opened", row.FailureReason, row.FailureDetail)
+	}
+	escalations := 0
+	for _, rd := range row.Reviews {
+		if string(rd.TaskID) != "designReview" || rd.Outcome != projectstate.RoundSentBack {
+			continue
+		}
+		for _, v := range rd.Verdicts {
+			if v.ReviewerRole == projectstate.PlanDefectEscalationRole {
+				escalations++
+				if !strings.Contains(v.Summary, rebuttal) || !strings.Contains(v.Summary, "counter-example") {
+					t.Errorf("the design send-back does not carry the counter-example and the rebuttal: %s", v.Summary)
+				}
+			}
+		}
+	}
+	if escalations != 1 {
+		t.Fatalf("%d escalation rounds on designReview, want 1", escalations)
+	}
+	if stp := r.attemptsOf(t, claimReporter, "stp"); len(stp) < 2 {
+		t.Errorf("stp attempts %v: the stp is dispatched again after the design's round", causeKinds(stp))
+	}
+}
+
+// A dispute repeated after the design was re-opened for it is the platform's: the activity stops as a
+// platform gap, reads failed in the project view, and the stop spends no attempt of its own.
+func TestPlanBlocker_DisputeAfterTheDesignRoundStopsOnThePlatform(t *testing.T) {
+	const rebuttal = "the counter-example answers a [permitted] path refused"
+	first := claimReport(t, rebuttal)
+	second := claimReport(t, rebuttal)
+	rev := claimReporter + ":stp:2"
+	second["revision"], second["id"] = rev, rev+":listManager"
+	r := runClaimAttempts(t, 3, first, second)
 	row := rowOf(t, r, claimReporter)
 	if row.FailureReason != projectstate.PlatformGap {
-		t.Fatalf("the activity ended %v (%s), want PlatformGap on the disputed claim", row.FailureReason, row.FailureDetail)
-	}
-	if !strings.Contains(row.FailureDetail, "disputed") {
-		t.Errorf("the failure detail %q does not name the disputed claim", row.FailureDetail)
+		t.Fatalf("the activity ended %v (%s), want PlatformGap on the repeated dispute", row.FailureReason, row.FailureDetail)
 	}
 	assertFailedInView(t, r, claimReporter, projectstate.PlatformGap)
 	stp := r.attemptsOf(t, claimReporter, "stp")
-	if len(stp) != 1 || causeKinds(stp)[0] != "platformGap" {
-		t.Fatalf("stp attempts %v, want exactly one, its cause platformGap", causeKinds(stp))
+	if len(stp) != 2 || causeKinds(stp)[1] != "platformGap" {
+		t.Fatalf("stp attempts %v, want two, the second's cause platformGap", causeKinds(stp))
 	}
-	jobs := 0
-	for _, s := range *r.specs {
-		if s.DispatchInputs["task_id"] == "stp" {
-			jobs++
-		}
+}
+
+// runClaimAttempts walks list-manager with reports on its branch, the stp failing reds times.
+func runClaimAttempts(t *testing.T, reds int, reports ...map[string]any) *varianceRun {
+	t.Helper()
+	var red []agenticjob.PipelineObservation
+	for range reds {
+		red = append(red, failure(&agenticjob.GateRed{Checks: []string{"rule:tp:listManager"}}, true))
 	}
-	if jobs != 1 {
-		t.Errorf("%d stp jobs dispatched, want 1: a disputed claim is never retried", jobs)
-	}
+	r := newVarianceRunOn(t, committedRepo(t, claimReporter, noMutation, map[string]any{"planBlockers": reports}), nil,
+		map[string][]agenticjob.PipelineObservation{"stp": red})
+	r.runActivity(t, claimReporter, listManagerInput(t), pastDesignReviewOf(claimReporter), func() bool {
+		return rowOf(t, r, claimReporter).FailureReason != projectstate.FailureReasonUnknown ||
+			len(r.attemptsOf(t, claimReporter, "stp")) >= len(reports)+1 || r.env.Now().Sub(r.started) > 5*time.Minute
+	})
+	return r
 }
 
 func TestPlanBlocker_UndisputedClaimTheWitnessMeetsIsRefused(t *testing.T) {
