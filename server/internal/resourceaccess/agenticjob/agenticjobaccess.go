@@ -4123,7 +4123,8 @@ func recordCheckRun(g *localGate, workDir string) string {
 		}
 	}
 	args := []string{"record-check-run", "--spec", g.specPath, "--results", filepath.Join(checkResultsDir, "results.json"),
-		"--run-id", runID, "--artifact", localResultsRoot + "/" + runID}
+		"--run-id", runID, "--artifact", localResultsRoot + "/" + runID,
+		"--expect-hash", g.specHash}
 	if g.revision != "" {
 		args = append(args, "--revision", g.revision)
 	}

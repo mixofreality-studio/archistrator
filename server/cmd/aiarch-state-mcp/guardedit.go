@@ -20,6 +20,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -48,9 +49,9 @@ func runGuardEdit(args []string, stdin io.Reader, stderr io.Writer) (blocked boo
 		_, _ = fmt.Fprintf(stderr, "aiarch-state-mcp guard-edit: warning: takes no arguments, got %q; allowing the edit\n", args)
 		return false
 	}
-	root, err := os.Getwd()
+	root, err := guardRoot(stderr)
 	if err != nil {
-		_, _ = fmt.Fprintf(stderr, "aiarch-state-mcp guard-edit: warning: the working directory is unknown (%v); allowing the edit\n", err)
+		_, _ = fmt.Fprintf(stderr, "aiarch-state-mcp guard-edit: warning: the project root is unknown (%v); allowing the edit\n", err)
 		return false
 	}
 	allow, reason, err := guardEdit(stdin, os.Getenv("AIARCH_SPEC_PATH"), root)
@@ -64,6 +65,25 @@ func runGuardEdit(args []string, stdin io.Reader, stderr io.Writer) (blocked boo
 		_, _ = fmt.Fprintln(stderr, "aiarch-state-mcp guard-edit: warning: "+reason)
 	}
 	return false
+}
+
+// guardRoot is the checkout the edit is judged against: the project dir Claude Code names for
+// hooks ($CLAUDE_PROJECT_DIR), else the git toplevel of the process cwd, else the cwd itself. The
+// process cwd alone follows the agent's `cd`, so it is the last resort. A $CLAUDE_PROJECT_DIR that
+// is not a directory is ignored with a warning.
+func guardRoot(stderr io.Writer) (string, error) {
+	if dir := os.Getenv("CLAUDE_PROJECT_DIR"); dir != "" {
+		if info, err := os.Stat(dir); err == nil && info.IsDir() {
+			return dir, nil
+		}
+		_, _ = fmt.Fprintf(stderr, "aiarch-state-mcp guard-edit: warning: CLAUDE_PROJECT_DIR %q is not a directory; ignoring it\n", dir)
+	}
+	if out, err := exec.Command("git", "rev-parse", "--show-toplevel").Output(); err == nil { //nolint:gosec // G204: fixed argv.
+		if top := strings.TrimSpace(string(out)); top != "" {
+			return top, nil
+		}
+	}
+	return os.Getwd()
 }
 
 // guardEdit judges one hook payload read from stdin against the spec at specPath, for a
@@ -96,11 +116,11 @@ func guardEdit(stdin io.Reader, specPath, root string) (allow bool, reason strin
 	if err != nil {
 		return true, "the task spec could not be read (" + err.Error() + "); the edit was not judged", nil
 	}
-	sp := guardScopedPath(root, in.Cwd, target)
-	if sp == nil {
+	scoped := guardScopedPaths(root, in.Cwd, target)
+	if scoped == nil {
 		return false, guardRefusal(target, spec.EditScope), nil
 	}
-	bad, err := outsideScope(spec.EditScope, []scopedPath{*sp})
+	bad, err := outsideScope(spec.EditScope, scoped)
 	if err != nil {
 		return true, "the task spec's edit scope could not be applied (" + err.Error() + "); the edit was not judged", nil
 	}
@@ -126,11 +146,12 @@ func guardRefusal(target string, scope review.SpecEditScope) string {
 	return "edit refused: " + target + " is outside this task's edit scope (" + list + "). Edit only paths inside the scope; if the task truly needs this path, stop and report it — the scope comes from the design, not from you."
 }
 
-// guardScopedPath resolves target (absolute, or relative to cwd, or to root when cwd is empty)
-// to the repo-relative, slash-separated path the scope judges. A path inside a workspace repo
-// (AIARCH_WORKSPACE_ROOTS, id to dir) is that repo's. nil means the path lies outside the
-// checkout and every workspace repo.
-func guardScopedPath(root, cwd, target string) *scopedPath {
+// guardScopedPaths resolves target (absolute, or relative to cwd, or to root when cwd is empty)
+// to the repo-relative, slash-separated paths the scope must admit: the path as spelled and the
+// path with its symlinks resolved, each as the checkout's or a workspace repo's (AIARCH_WORKSPACE_ROOTS,
+// id to dir). nil means some form of the path lies outside the checkout and every workspace repo,
+// which is refused: a symlink in scope that leads out is as much an escape as a ../.
+func guardScopedPaths(root, cwd, target string) []scopedPath {
 	abs := target
 	if !filepath.IsAbs(abs) {
 		base := cwd
@@ -144,22 +165,32 @@ func guardScopedPath(root, cwd, target string) *scopedPath {
 	if r := evalExistingPrefix(abs); r != abs {
 		candidates = append(candidates, r)
 	}
-	for _, c := range candidates {
-		if rel, ok := relWithin(root, c); ok {
-			return &scopedPath{path: rel}
-		}
-	}
 	var roots map[string]string
-	if enc := os.Getenv(workspaceRootsEnv); enc != "" && json.Unmarshal([]byte(enc), &roots) == nil {
-		for id, dir := range roots {
-			for _, c := range candidates {
-				if rel, ok := relWithin(dir, c); ok {
-					return &scopedPath{repo: id, path: rel}
-				}
-			}
+	if enc := os.Getenv(workspaceRootsEnv); enc != "" {
+		_ = json.Unmarshal([]byte(enc), &roots)
+	}
+	var out []scopedPath
+	for _, c := range candidates {
+		sp, ok := scopedOf(root, roots, c)
+		if !ok {
+			return nil
+		}
+		out = append(out, sp)
+	}
+	return out
+}
+
+// scopedOf is abs as a repo-relative path of the checkout, or of a workspace repo.
+func scopedOf(root string, workspaces map[string]string, abs string) (scopedPath, bool) {
+	if rel, ok := relWithin(root, abs); ok {
+		return scopedPath{path: rel}, true
+	}
+	for id, dir := range workspaces {
+		if rel, ok := relWithin(dir, abs); ok {
+			return scopedPath{repo: id, path: rel}, true
 		}
 	}
-	return nil
+	return scopedPath{}, false
 }
 
 // relWithin is p relative to dir (also under dir's symlink-resolved name), slash-separated, and

@@ -4,12 +4,14 @@ package main
 // the check gate. The agent never records a run; the venue measures it:
 //
 //	aiarch-state-mcp record-check-run --spec FILE --results FILE --run-id ID \
-//	    --artifact NAME [--revision REV]
+//	    --artifact NAME [--revision REV] [--expect-hash HASH]
 //
 // It turns the gate's results.json (run-checks' []CheckResult) into the task's CheckRun
 // on .testingState.checkRuns: the spec names the activity, task and spec hash, the
 // flags the venue's run id, uploaded artifact and the dispatch attempt (--revision,
-// else $AIARCH_REVISION; stored verbatim, R15). A run id recorded again replaces its
+// else $AIARCH_REVISION; stored verbatim, R15). --expect-hash, when given, makes this process
+// verify the very bytes it reads (readSpecFile pins the hash to the content), so a spec swapped
+// after the caller's own check is refused. A run id recorded again replaces its
 // earlier record.
 //
 // EVIDENCE, RED OR GREEN (deviation 5). The write is an evidence mutation
@@ -46,6 +48,7 @@ func runRecordCheckRun(args []string) error {
 	runID := flags.String("run-id", "", "the venue run id (gh-<run_id>-<attempt>, or a local id)")
 	artifact := flags.String("artifact", "", "where the check results live: the uploaded artifact name or a local path")
 	revision := flags.String("revision", "", "the dispatch attempt id the run was produced under (default: $"+envRevision+")")
+	expect := flags.String("expect-hash", "", "the spec hash the caller dispatched: the spec read must carry it (refused otherwise)")
 	if err := flags.Parse(args); err != nil {
 		return err
 	}
@@ -66,6 +69,9 @@ func runRecordCheckRun(args []string) error {
 	spec, err := readSpecFile(*specPath)
 	if err != nil {
 		return err
+	}
+	if want := strings.TrimSpace(*expect); want != "" && spec.Hash != want {
+		return fmt.Errorf("the spec read carries hash %q, not the expected %q (--expect-hash): refusing to record under a spec the caller did not dispatch", spec.Hash, want)
 	}
 	if spec.Activity == "" || spec.Task == "" {
 		return fmt.Errorf("the spec names no activity or task (activity %q, task %q)", spec.Activity, spec.Task)

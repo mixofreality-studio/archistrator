@@ -55,6 +55,9 @@ func TestGuardEdit(t *testing.T) {
 		{"traversal back inside is judged by the resolved path", hookJSON(t, "Write", "file_path", "internal/engine/foo/../bar/x.go", root), spec, false, nil},
 		{"absolute inside root", hookJSON(t, "Write", "file_path", filepath.Join(root, "internal/engine/foo/x.go"), root), spec, true, nil},
 		{"absolute outside root", hookJSON(t, "Write", "file_path", "/etc/passwd", root), spec, false, nil},
+		{"dot-slash prefix", hookJSON(t, "Write", "file_path", "./internal/engine/foo/x.go", root), spec, true, nil},
+		{"double slashes", hookJSON(t, "Write", "file_path", "internal//engine//foo/x.go", root), spec, true, nil},
+		{"dot-slash out of scope", hookJSON(t, "Write", "file_path", "./cmd//x.go", root), spec, false, nil},
 		{"state path", hookJSON(t, "Write", "file_path", ".aiarch/state/project.json", root), spec, true, nil},
 		{"MultiEdit out of scope", hookJSON(t, "MultiEdit", "file_path", "cmd/x.go", root), spec, false, nil},
 		{"NotebookEdit uses notebook_path", hookJSON(t, "NotebookEdit", "notebook_path", "docs/a.ipynb", root), spec, false, nil},
@@ -79,6 +82,66 @@ func TestGuardEdit(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+// A symlink inside the checkout is judged by where it leads as well as where it is spelled: one
+// into another in-checkout directory is judged there, one out of the checkout is refused.
+func TestGuardEditSymlinks(t *testing.T) {
+	root, outside := t.TempDir(), t.TempDir()
+	spec := guardSpec(t)
+	for _, d := range []string{"internal/engine/foo", "internal/manager/bar"} {
+		if err := os.MkdirAll(filepath.Join(root, d), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for link, target := range map[string]string{
+		"internal/engine/foo/link": filepath.Join(root, "internal/manager/bar"),
+		"internal/engine/foo/out":  outside,
+	} {
+		if err := os.Symlink(target, filepath.Join(root, link)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, path := range []string{"internal/engine/foo/link/x.go", "internal/engine/foo/out/evil.sh"} {
+		allow, reason, err := guardEdit(strings.NewReader(hookJSON(t, "Write", "file_path", path, root)), spec, root)
+		if err != nil || allow {
+			t.Errorf("%s: allow=%v reason=%q err=%v, want a block", path, allow, reason, err)
+		}
+	}
+	allow, reason, _ := guardEdit(strings.NewReader(hookJSON(t, "Write", "file_path", "internal/engine/foo/real/x.go", root)), spec, root)
+	if !allow {
+		t.Errorf("a plain in-scope path was refused: %q", reason)
+	}
+}
+
+// The root is the project dir the hook names ($CLAUDE_PROJECT_DIR), not the process cwd, which
+// follows the agent's cd.
+func TestRunGuardEditRootIsTheProjectDirNotTheProcessCwd(t *testing.T) {
+	root := t.TempDir()
+	sub := filepath.Join(root, "internal")
+	if err := os.MkdirAll(sub, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("AIARCH_SPEC_PATH", guardSpec(t))
+	t.Setenv("CLAUDE_PROJECT_DIR", root)
+	t.Chdir(sub)
+	var stderr bytes.Buffer
+	in := hookJSON(t, "Write", "file_path", filepath.Join(root, "internal/engine/foo/x.go"), sub)
+	if runGuardEdit(nil, strings.NewReader(in), &stderr) {
+		t.Errorf("an in-scope absolute edit was blocked from a subdirectory cwd: %q", stderr.String())
+	}
+	stderr.Reset()
+	in = hookJSON(t, "Write", "file_path", filepath.Join(root, "internal/manager/bar/x.go"), sub)
+	if !runGuardEdit(nil, strings.NewReader(in), &stderr) {
+		t.Error("an out-of-scope edit was allowed from a subdirectory cwd")
+	}
+	// A project dir that does not exist is ignored with a warning, falling back to the cwd.
+	t.Setenv("CLAUDE_PROJECT_DIR", filepath.Join(root, "nope"))
+	stderr.Reset()
+	runGuardEdit(nil, strings.NewReader(hookJSON(t, "Bash", "command", "true", sub)), &stderr)
+	if !strings.Contains(stderr.String(), "CLAUDE_PROJECT_DIR") {
+		t.Errorf("no warning for a missing CLAUDE_PROJECT_DIR: %q", stderr.String())
 	}
 }
 
@@ -112,6 +175,7 @@ func TestRunGuardEditReportsOnStderr(t *testing.T) {
 	spec := guardSpec(t)
 	t.Setenv("AIARCH_SPEC_PATH", spec)
 	wd, _ := os.Getwd()
+	t.Setenv("CLAUDE_PROJECT_DIR", wd)
 	var stderr bytes.Buffer
 	if !runGuardEdit(nil, strings.NewReader(hookJSON(t, "Edit", "file_path", "cmd/x.go", wd)), &stderr) {
 		t.Fatal("an out-of-scope edit was not blocked")
@@ -138,7 +202,7 @@ func TestGuardHookCommandThroughShell(t *testing.T) {
 	run := func(path string) (int, string) {
 		cmd := exec.Command("sh", "-c", seatedHookCommand)
 		cmd.Dir = work
-		cmd.Env = append(os.Environ(), "PATH="+filepath.Dir(bin)+string(os.PathListSeparator)+os.Getenv("PATH"), "AIARCH_SPEC_PATH="+spec)
+		cmd.Env = append(os.Environ(), "PATH="+filepath.Dir(bin)+string(os.PathListSeparator)+os.Getenv("PATH"), "AIARCH_SPEC_PATH="+spec, "CLAUDE_PROJECT_DIR="+work)
 		cmd.Stdin = strings.NewReader(hookJSON(t, "Edit", "file_path", path, work))
 		var stderr bytes.Buffer
 		cmd.Stderr = &stderr

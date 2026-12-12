@@ -252,3 +252,23 @@ func TestOneShotDispatch_CheckSubcommands(t *testing.T) {
 		t.Fatal("record-test-run is retired; it must not be handled")
 	}
 }
+
+// TestRecordCheckRun_RefusesASpecThatIsNotTheExpectedHash: the gate passes the dispatched spec hash, and
+// the process that reads the spec refuses any other (a self-consistent spec a check swapped in
+// between the venue's own check and this read), recording nothing.
+func TestRecordCheckRun_RefusesASpecThatIsNotTheExpectedHash(t *testing.T) {
+	s := seedRecordCheckout(t, minimalProject())
+	spec := writeJSONFile(t, "spec.json", recordSpec())
+	results := writeJSONFile(t, "results.json", recordResults("pass"))
+	other := strings.Repeat("0", 64)
+	err := runRecordCheckRun(append(recordFlags(spec, results), "--expect-hash", other))
+	if err == nil || !strings.Contains(err.Error(), "expect") {
+		t.Fatalf("want a refusal naming the expected hash, got %v", err)
+	}
+	if proj, _, rerr := s.readProject(); rerr == nil && proj.TestingState != nil && len(proj.TestingState.CheckRuns) != 0 {
+		t.Fatalf("a run was recorded under an unexpected spec: %+v", proj.TestingState.CheckRuns)
+	}
+	if err := runRecordCheckRun(append(recordFlags(spec, results), "--expect-hash", recordSpec().Hash)); err != nil {
+		t.Fatalf("the matching hash must record: %v", err)
+	}
+}
