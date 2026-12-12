@@ -29,6 +29,7 @@ import (
 	"bytes"
 	"cmp"
 	"context"
+	"crypto/rand"
 	"crypto/sha256"
 	_ "embed" // uidialect.defs.json
 	"encoding/base32"
@@ -39,7 +40,7 @@ import (
 	"log/slog"
 	"maps"
 	"math"
-	"math/rand/v2"
+	"math/big"
 	"path"
 	"path/filepath"
 	"reflect"
@@ -1330,7 +1331,11 @@ func (s *GitStore) applyRowOnce(
 // the same outside push do not re-read in lockstep.
 func rowJitter(attempt int) time.Duration {
 	n := min(time.Duration(attempt)*5*time.Millisecond, rowReapplyJitter)
-	return n + time.Duration(rand.Int64N(int64(5*time.Millisecond))) //nolint:gosec // G404: retry jitter, not a secret
+	spread, err := rand.Int(rand.Reader, big.NewInt(int64(5*time.Millisecond)))
+	if err != nil {
+		return n // no entropy: the attempt-scaled pause alone still spreads the writers
+	}
+	return n + time.Duration(spread.Int64())
 }
 
 // sleepCtx sleeps d or until ctx is done.
