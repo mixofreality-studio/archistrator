@@ -38,7 +38,16 @@ Ruling R43 supersedes R42's M2 part: both venues run `make gen-tests` in the pro
 - **Local rail:** fixed in B6 fix round 2 (`projectModuleDir`, which refuses a dir that leaves the repo).
 - **Construct template:** platform task A10, to `make -C <moduleDir> gen-tests`.
 
-## E3: the check gate is not sandboxed (rulings R27, R39)
+## E3: the check gate is not sandboxed (rulings R27, R39). RESOLVED 2026-12-11 (app cc74d4e6)
+
+**Resolution.** The gates no longer run where the agent was.
+- **GitHub rail (method-assets):** a separate `gate` job runs on a fresh runner. It checks out only the candidate the construct job published, re-resolves the spec there, and records a red CheckRun (`agent-produced-nothing` or `candidate-not-published`) when it has no candidate to judge.
+- **Local rail (app cc74d4e6):** `runGates` judges a fresh detached worktree of the gated commit, added under a temp root the gates own (`freshGateDir`). The spec is re-resolved there from the commit the dispatch hashed and held to the dispatched hash; a mismatch fails the run red. The gates' env pins the git a check runs against the shared repo's hooks, fsmonitor, filter drivers and replace refs. `TestRunGatesIgnoresAgentWorkdirTampering` and `TestFreshGateDirIsOutsideAgentTree` pin it.
+- The GitHub arm reads the gate job's no-candidate record: `agent-produced-nothing` maps to AgentGaveUp and `candidate-not-published` maps to RunnerLost (host).
+
+**Residuals on the local rail** (listed at `freshGate`): the agent still shares the uid and the shared git dir. That leaves four ways in: an object it rewrote is read as is; repo-local config other than hooks, fsmonitor and filters still applies to the git a check runs; a committed symlink can point at agent-writable files; a lingering agent process can write the gate root. Closing them needs a separate uid or sandbox for the gate. The checks still run the agent's committed code unsandboxed, by design.
+
+The original text follows.
 
 The gate's subprocesses run code the agent wrote, outside the agent's sandbox. They run with an allowlisted env, and their git calls are isolated. Repo-local `.git/config` filter drivers remain the one open residual.
 
