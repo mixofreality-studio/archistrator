@@ -2304,6 +2304,7 @@ func (a *localExecAccess) dispatch(run *localRun, plan localDispatchPlan, episod
 		allowedDomains:  sandboxAllowedDomains(a.repoURL),
 		allowWritePaths: append([]string{workDir, gitDir, buildCacheDir(parentDir), lintCacheDir(parentDir)}, workspaceSandboxPaths(workspaces)...),
 		disallowedTools: gate.deniedTools(plan.command),
+		hooks:           seatedHooks(workDir),
 	}
 	if err := writeClaudeSettings(parentDir, settings); err != nil {
 		return "", err
@@ -2327,7 +2328,7 @@ func (a *localExecAccess) dispatch(run *localRun, plan localDispatchPlan, episod
 	}()
 
 	runCtx, runCancel := context.WithTimeout(context.Background(), a.runTimeout)
-	cmd := claudeCommand(runCtx, a.claudeBin, gate.agentModel(), gate.agentTools())
+	cmd := claudeCommand(runCtx, a.claudeBin, gate.agentModel(), gate.agentTools(), gate.agentSpecPath())
 	cmd.Dir = workDir
 	// The agent's Bash tool can build: GOCACHE points inside the write allowlist, where the
 	// default cache would be denied. Only this process gets it, so the gate keeps the warm
@@ -2337,8 +2338,12 @@ func (a *localExecAccess) dispatch(run *localRun, plan localDispatchPlan, episod
 	// the agent reads the operator's module cache (read-only to the sandbox, which has no module
 	// network) and a module missing from it is expected. A version bump is the job's to resolve:
 	// the gate runs the spec's regenerations outside the sandbox (runRegenerations).
-	cmd.Env = append(claudeSubprocessEnv(rig), "GOCACHE="+buildCacheDir(parentDir), "GOLANGCI_LINT_CACHE="+lintCacheDir(parentDir))
+	cmd.Env = append(cmd.Env, claudeSubprocessEnv(rig)...)
+	cmd.Env = append(cmd.Env, "GOCACHE="+buildCacheDir(parentDir), "GOLANGCI_LINT_CACHE="+lintCacheDir(parentDir))
 	cmd.Env = append(cmd.Env, allowlistedEnvFor(moduleEnvKeys)...)
+	// The seated PreToolUse hook runs `aiarch-state-mcp guard-edit` through PATH (and is a silent
+	// no-op when it is absent), so the job's own state tool leads the agent's PATH.
+	cmd.Env = a.withGuardOnPath(cmd.Env, parentDir)
 	// The prompt rides stdin, never argv (claudeCommand says why).
 	cmd.Stdin = strings.NewReader(plan.prompt + workspacePromptNote(workspaces) + gate.regeneratePromptNote())
 	// SIGTERM-then-bounded-pipe-close, the SAME shutdown mechanism serverchild.go's
@@ -2442,6 +2447,9 @@ type localGate struct {
 	fingerprint string
 	// specHash is the dispatched spec's hash, which the job held the resolved spec to.
 	specHash string
+	// specSum is the sha256 of the spec file's bytes as the gate re-resolved them (freshGate), taken
+	// before any check ran: the spec the checks must not have rewritten (verifySpecIntact).
+	specSum string
 	// branch is the branch the run is gated on — the activity (or session) branch the
 	// check gate and the record always land on, whatever the agent left checked out.
 	branch string
@@ -2863,6 +2871,18 @@ func (g *localGate) agentModel() string {
 		return ""
 	}
 	return g.model
+}
+
+// agentSpecPath is the absolute path of the spec the agent runs under, or "" for an ungated run.
+func (g *localGate) agentSpecPath() string {
+	if g == nil {
+		return ""
+	}
+	abs, err := filepath.Abs(g.specPath)
+	if err != nil {
+		return g.specPath
+	}
+	return abs
 }
 
 func (g *localGate) agentTools() []string {
@@ -3448,10 +3468,41 @@ func (a *localExecAccess) runGates(dispatched *localGate, headSHA string) gateVe
 	if !incomplete && (v.checksRed || v.scopeRed) {
 		g.fingerprint = progressFingerprint(g, workDir, headSHA, v, digest)
 	}
+	// A check runs the agent's committed code as this process's uid and can reach the gate root: the
+	// spec record-check-run reads must still be the one the gate re-resolved and held to the
+	// dispatched hash.
+	if why := g.verifySpecIntact(); why != "" {
+		v.failures = append(v.failures, why)
+		return v
+	}
 	if why := recordCheckRun(g, workDir); why != "" {
 		v.failures = append(v.failures, why)
 	}
 	return v
+}
+
+// fileSHA256 is the hex sha256 of the file at path.
+func fileSHA256(path string) (string, error) {
+	raw, err := readFileInDir(filepath.Dir(path), filepath.Base(path))
+	if err != nil {
+		return "", err
+	}
+	sum := sha256.Sum256(raw)
+	return hex.EncodeToString(sum[:]), nil
+}
+
+// verifySpecIntact says why the gate's spec file is no longer the one it re-resolved and held to
+// the dispatched hash (specSum), or "". A rewritten spec is a red failure: nothing is recorded
+// under it.
+func (g *localGate) verifySpecIntact() string {
+	got, err := fileSHA256(g.specPath)
+	switch {
+	case err != nil:
+		return "the gate's task spec could not be read back before the check run was recorded: " + err.Error()
+	case got != g.specSum:
+		return "the gate's task spec was rewritten while the checks ran (sha256 " + got + ", re-resolved as " + g.specSum + "; dispatched spec " + g.specHash + "): nothing is recorded under it"
+	}
+	return ""
 }
 
 // gateRootPattern names the temp root a gate run owns (freshGateDir): beside the agent's
@@ -3626,6 +3677,11 @@ func (a *localExecAccess) freshGate(dispatched *localGate, headSHA string) (gate
 		return fail("the gates could not read the repo's git config: " + singleLine(outputTail(err.Error(), 600)))
 	}
 	fresh.specPath, fresh.regenerate, fresh.checkTimeout = resolved.specPath, resolved.regenerate, resolved.checkTimeout
+	sum, err := fileSHA256(fresh.specPath)
+	if err != nil {
+		return fail("the gates could not read the spec they re-resolved: " + err.Error())
+	}
+	fresh.specSum = sum
 	fresh.env = slices.Concat(resolved.env, gitEnv)
 	return &fresh, dir, cleanup, ""
 }
@@ -6002,7 +6058,11 @@ func allowUnsandboxedFromEnv() bool {
 // its own default model, as every dispatch did before the task spec. A spec always
 // names a model, so its allowlist is passed even when empty (`--tools ""`: no
 // built-ins at all).
-func claudeCommand(ctx context.Context, claudeBin, model string, builtin []string) *exec.Cmd {
+//
+// specPath is the task spec the dispatch resolved (empty for an answer job, which has none): the
+// PreToolUse edit guard the seated settings name reads the edit scope from AIARCH_SPEC_PATH, which
+// is set here, absolute, in the returned command's environment (the caller appends the rest).
+func claudeCommand(ctx context.Context, claudeBin, model string, builtin []string, specPath string) *exec.Cmd {
 	args := []string{
 		"--dangerously-skip-permissions",
 		"--settings", "../" + claudeSettingsFile,
@@ -6017,8 +6077,15 @@ func claudeCommand(ctx context.Context, claudeBin, model string, builtin []strin
 		args = append(args, "--model", model, "--tools", strings.Join(builtin, ","))
 	}
 	//nolint:gosec // G204: claudeBin is the CLI resolved on PATH at construction; the only non-constant args are --model and --tools, from the resolved task spec held to plain shapes (localGate.readSpec). No shell.
-	return exec.CommandContext(ctx, claudeBin, append(args, "-p")...)
+	cmd := exec.CommandContext(ctx, claudeBin, append(args, "-p")...)
+	if specPath != "" {
+		cmd.Env = []string{specPathEnv + "=" + specPath}
+	}
+	return cmd
 }
+
+// specPathEnv names the spec file for the edit guard (aiarch-state-mcp guard-edit).
+const specPathEnv = "AIARCH_SPEC_PATH"
 
 // The fixed names of the two files dispatch writes beside the worktree (in its
 // parentDir) for claudeCommand to read.
@@ -6069,6 +6136,8 @@ func answerJobDeniedTools(command string) []string {
 type claudeSettingsJSON struct {
 	Sandbox     *sandboxConfigJSON   `json:"sandbox,omitempty"`
 	Permissions *settingsPermissions `json:"permissions,omitempty"`
+	// Hooks is the seated project settings' hooks block, carried verbatim (seatedHooks).
+	Hooks json.RawMessage `json:"hooks,omitempty"`
 }
 
 type settingsPermissions struct {
@@ -6115,6 +6184,54 @@ type claudeSettings struct {
 	// disallowedTools is an answer job's denied built-in tools (answerJobDeniedTools);
 	// empty for a gated run, whose --tools allowlist scopes the built-ins.
 	disallowedTools []string
+	// hooks is the "hooks" value of the seated worktree's .claude/settings.json (seatedHooks), so
+	// the PreToolUse edit guard rides in this file too and cannot be shadowed by it.
+	hooks json.RawMessage
+}
+
+// withGuardOnPath is env with the guard's bin dir leading PATH, or env unchanged when that dir
+// cannot be made (the hook is then a silent no-op and the gate stays the boundary).
+func (a *localExecAccess) withGuardOnPath(env []string, parentDir string) []string {
+	binDir, err := a.guardBinDir(parentDir)
+	if err != nil {
+		return env
+	}
+	return append(env, "PATH="+binDir+string(os.PathListSeparator)+os.Getenv("PATH"))
+}
+
+// guardBinDir is a directory beside the worktree holding one entry, aiarch-state-mcp, a link to
+// the job's state tool: the only directory added to the agent's PATH, so nothing else the tool's
+// own directory holds is exposed.
+func (a *localExecAccess) guardBinDir(parentDir string) (string, error) {
+	bin, err := filepath.Abs(a.stateMCPBin)
+	if err != nil {
+		return "", err
+	}
+	dir := filepath.Join(parentDir, "aiarch-bin")
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		return "", err
+	}
+	link := filepath.Join(dir, "aiarch-state-mcp")
+	_ = os.Remove(link)
+	return dir, os.Symlink(bin, link)
+}
+
+// seatedHooks is the "hooks" value of the seated worktree's .claude/settings.json, or nil when it
+// has none. The platform seats the PreToolUse edit guard there; the --settings file this rail
+// writes carries the same block so the guard holds whether or not Claude Code merges hook arrays
+// across settings sources (identical hook commands are deduplicated when it does).
+func seatedHooks(workDir string) json.RawMessage {
+	raw, err := readFileInDir(filepath.Join(workDir, ".claude"), "settings.json")
+	if err != nil {
+		return nil
+	}
+	var doc struct {
+		Hooks json.RawMessage `json:"hooks"`
+	}
+	if json.Unmarshal(raw, &doc) != nil || string(doc.Hooks) == "null" {
+		return nil
+	}
+	return doc.Hooks
 }
 
 // writeClaudeSettings writes the ephemeral --settings file into dir (dispatch's
@@ -6138,6 +6255,7 @@ func writeClaudeSettings(dir string, s claudeSettings) error {
 			cfg.Sandbox.Filesystem = &sandboxFilesystemJSON{AllowWrite: s.allowWritePaths}
 		}
 	}
+	cfg.Hooks = s.hooks
 	if len(s.disallowedTools) > 0 {
 		cfg.Permissions = &settingsPermissions{Deny: s.disallowedTools}
 	}
