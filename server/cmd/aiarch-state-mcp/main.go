@@ -70,6 +70,13 @@ func runOneShotCommand(argv []string) (handled bool, err error) {
 		return true, wrapOneShot("edit-scope", runEditScope(argv[1:]))
 	case "run-checks":
 		return true, wrapOneShot("run-checks", runRunChecks(argv[1:], os.Stdout))
+	// `guard-edit` is the PreToolUse hook's in-loop edit guard (guardedit.go): exit 2 refuses
+	// an edit outside the task's edit scope, anything else allows. It never serves MCP.
+	case "guard-edit":
+		if runGuardEdit(argv[1:], os.Stdin, os.Stderr) {
+			os.Exit(2)
+		}
+		return true, nil
 	case "record-check-run":
 		return true, wrapOneShot("record-check-run", runRecordCheckRun(argv[1:]))
 	// `record-test-plan` is the single writer for one component's test plan while the

@@ -1,0 +1,166 @@
+package main
+
+// guardedit_test.go pins the guard-edit verb the seated PreToolUse hook runs: an edit outside
+// the task's edit scope is refused at the tool call (exit 2, the reason on stderr), everything
+// the guard cannot judge is allowed (the gate is the boundary), and the exact hook command the
+// platform seats behaves so when run through sh against a real binary.
+
+import (
+	"bytes"
+	"encoding/json"
+	"errors"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/mixofreality-studio/archistrator/server/internal/engine/review"
+)
+
+// guardSpec writes a spec admitting internal/engine/foo/** and returns its path.
+func guardSpec(t *testing.T) string {
+	t.Helper()
+	s := review.TaskSpec{EditScope: review.SpecEditScope{
+		Components: []review.SpecScopeComponent{{ID: "foo", Paths: []string{"internal/engine/foo/**"}}},
+		Extra:      []string{},
+	}}
+	s.Hash = specHashMust(s)
+	return writeJSONFile(t, "spec.json", s)
+}
+
+func hookJSON(t *testing.T, tool, key, path, cwd string) string {
+	t.Helper()
+	b, err := json.Marshal(map[string]any{"tool_name": tool, "cwd": cwd, "tool_input": map[string]any{key: path}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(b)
+}
+
+func TestGuardEdit(t *testing.T) {
+	root := t.TempDir()
+	spec := guardSpec(t)
+	cases := []struct {
+		name, input, spec string
+		allow             bool
+		reasonHas         []string
+	}{
+		{"in scope", hookJSON(t, "Write", "file_path", "internal/engine/foo/foo.go", root), spec, true, nil},
+		{"in scope, cwd empty resolves against root", hookJSON(t, "Write", "file_path", "internal/engine/foo/foo.go", ""), spec, true, nil},
+		{"out of scope", hookJSON(t, "Edit", "file_path", "internal/manager/bar/bar.go", root), spec, false,
+			[]string{"internal/manager/bar/bar.go", "outside this task's edit scope", "internal/engine/foo/**", "the scope comes from the design, not from you."}},
+		{"generated test", hookJSON(t, "Edit", "file_path", "internal/engine/foo/foo_scenarios.gen_test.go", root), spec, false, []string{"outside this task's edit scope"}},
+		{"traversal", hookJSON(t, "Write", "file_path", "../../outside.go", root), spec, false, []string{"outside this task's edit scope"}},
+		{"traversal back inside is judged by the resolved path", hookJSON(t, "Write", "file_path", "internal/engine/foo/../bar/x.go", root), spec, false, nil},
+		{"absolute inside root", hookJSON(t, "Write", "file_path", filepath.Join(root, "internal/engine/foo/x.go"), root), spec, true, nil},
+		{"absolute outside root", hookJSON(t, "Write", "file_path", "/etc/passwd", root), spec, false, nil},
+		{"state path", hookJSON(t, "Write", "file_path", ".aiarch/state/project.json", root), spec, true, nil},
+		{"MultiEdit out of scope", hookJSON(t, "MultiEdit", "file_path", "cmd/x.go", root), spec, false, nil},
+		{"NotebookEdit uses notebook_path", hookJSON(t, "NotebookEdit", "notebook_path", "docs/a.ipynb", root), spec, false, nil},
+		{"NotebookEdit in scope", hookJSON(t, "NotebookEdit", "notebook_path", "internal/engine/foo/a.ipynb", root), spec, true, nil},
+		{"no spec env", hookJSON(t, "Edit", "file_path", "cmd/x.go", root), "", true, []string{"AIARCH_SPEC_PATH"}},
+		{"missing spec file", hookJSON(t, "Edit", "file_path", "cmd/x.go", root), filepath.Join(root, "nope.json"), true, []string{"could not be read"}},
+		{"malformed stdin fails open", `{not json`, spec, true, []string{"not JSON"}},
+		{"Bash not judged", hookJSON(t, "Bash", "command", "rm -rf /", root), spec, true, nil},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			allow, reason, err := guardEdit(strings.NewReader(c.input), c.spec, root)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if allow != c.allow {
+				t.Fatalf("allow = %v (%q), want %v", allow, reason, c.allow)
+			}
+			for _, w := range c.reasonHas {
+				if !strings.Contains(reason, w) {
+					t.Errorf("reason %q lacks %q", reason, w)
+				}
+			}
+		})
+	}
+}
+
+func TestGuardEditBashNotJudged(t *testing.T) {
+	root := t.TempDir()
+	allow, reason, err := guardEdit(strings.NewReader(hookJSON(t, "Bash", "command", "echo hi > cmd/x.go", root)), guardSpec(t), root)
+	if err != nil || !allow || reason != "" {
+		t.Fatalf("Bash: allow=%v reason=%q err=%v, want a silent allow", allow, reason, err)
+	}
+}
+
+// A path inside a workspace repo is that repo's, judged against the "@<id>/<glob>" globs, not
+// refused as lying outside the checkout.
+func TestGuardEditJudgesWorkspaceRepoPaths(t *testing.T) {
+	root, plat := t.TempDir(), t.TempDir()
+	enc, _ := json.Marshal(map[string]string{"plat": plat})
+	t.Setenv(workspaceRootsEnv, string(enc))
+	s := review.TaskSpec{EditScope: review.SpecEditScope{Extra: []string{"@plat/lib/**"}}}
+	s.Hash = specHashMust(s)
+	spec := writeJSONFile(t, "spec.json", s)
+	for path, want := range map[string]bool{filepath.Join(plat, "lib/a.go"): true, filepath.Join(plat, "other/a.go"): false} {
+		allow, reason, err := guardEdit(strings.NewReader(hookJSON(t, "Write", "file_path", path, root)), spec, root)
+		if err != nil || allow != want {
+			t.Errorf("%s: allow=%v reason=%q err=%v, want %v", path, allow, reason, err, want)
+		}
+	}
+}
+
+// runGuardEdit: exit semantics (blocked => the caller exits 2) and where the text goes.
+func TestRunGuardEditReportsOnStderr(t *testing.T) {
+	spec := guardSpec(t)
+	t.Setenv("AIARCH_SPEC_PATH", spec)
+	wd, _ := os.Getwd()
+	var stderr bytes.Buffer
+	if !runGuardEdit(nil, strings.NewReader(hookJSON(t, "Edit", "file_path", "cmd/x.go", wd)), &stderr) {
+		t.Fatal("an out-of-scope edit was not blocked")
+	}
+	if !strings.Contains(stderr.String(), "edit refused: cmd/x.go is outside this task's edit scope") {
+		t.Errorf("stderr = %q", stderr.String())
+	}
+	stderr.Reset()
+	if runGuardEdit(nil, strings.NewReader(`{bad`), &stderr) || !strings.Contains(stderr.String(), "warning") {
+		t.Errorf("malformed stdin: stderr = %q, want a warning and an allow", stderr.String())
+	}
+}
+
+// seatedHookCommand is the command the platform seats in .claude/settings.json (method-assets
+// guardhook_test.go pins it there); the test runs it verbatim.
+const seatedHookCommand = `command -v aiarch-state-mcp >/dev/null 2>&1 || exit 0; exec aiarch-state-mcp guard-edit`
+
+// The seated hook command, run through sh with a freshly built aiarch-state-mcp on PATH and real
+// hook JSON: exit 2 plus the reason for an out-of-scope path, exit 0 for an in-scope one.
+func TestGuardHookCommandThroughShell(t *testing.T) {
+	bin := stateBinary(t)
+	work := t.TempDir()
+	spec := guardSpec(t)
+	run := func(path string) (int, string) {
+		cmd := exec.Command("sh", "-c", seatedHookCommand)
+		cmd.Dir = work
+		cmd.Env = append(os.Environ(), "PATH="+filepath.Dir(bin)+string(os.PathListSeparator)+os.Getenv("PATH"), "AIARCH_SPEC_PATH="+spec)
+		cmd.Stdin = strings.NewReader(hookJSON(t, "Edit", "file_path", path, work))
+		var stderr bytes.Buffer
+		cmd.Stderr = &stderr
+		err := cmd.Run()
+		var ee *exec.ExitError
+		switch {
+		case err == nil:
+			return 0, stderr.String()
+		case errors.As(err, &ee):
+			return ee.ExitCode(), stderr.String()
+		}
+		t.Fatal(err)
+		return -1, ""
+	}
+	code, msg := run("internal/manager/bar/bar.go")
+	t.Logf("out of scope: exit %d, stderr %q", code, msg)
+	if code != 2 || !strings.Contains(msg, "edit refused: internal/manager/bar/bar.go is outside this task's edit scope (internal/engine/foo/**)") {
+		t.Errorf("out of scope: exit %d stderr %q, want exit 2 and the refusal", code, msg)
+	}
+	code, msg = run("internal/engine/foo/foo.go")
+	t.Logf("in scope: exit %d, stderr %q", code, msg)
+	if code != 0 || msg != "" {
+		t.Errorf("in scope: exit %d stderr %q, want a silent exit 0", code, msg)
+	}
+}
