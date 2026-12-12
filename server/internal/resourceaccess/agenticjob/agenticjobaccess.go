@@ -451,16 +451,44 @@ func (a *access) classifyRemote(ctx context.Context, tgt ghTarget, runID int64, 
 
 // remoteCause is classifyRemote's judgement; it also sets the observation's ReachedModel and
 // GateFailures, which it learned on the way.
+//
+// THE GATE JOB'S "NOTHING TO JUDGE" RECORD (the construct workflow's separate gate job): when the
+// construct job left no candidate, or one that failed verification, the gate job still records a
+// red CheckRun, every result pointing at one cause log (noCandidateCause). No check ran, so it is
+// not a red gate and names no gate failure: agent-produced-nothing is the agent's (AgentGaveUp,
+// once the model was reached; a run that never reached it stays the host's), and
+// candidate-not-published is the host's whatever the agent did (RunnerLost: the venue lost track
+// of the commit the agent published). The single-job workflow writes neither and reads as before.
+//
+// TIMEOUTS. InfraTimeout reads the RUN's conclusion. The single-job workflow concludes timed_out
+// when its job hits its bound. With construct and gate as two jobs, a timed-out construct job is
+// followed by a gate job that fails, so the run concludes failure, and the only API this RA reads
+// (the run, its artifacts) cannot tell that run from any other failed one. Such a run reads as
+// ModelUnreachable (host, as InfraTimeout is) when the execution log shows no model turn, as
+// AgentGaveUp when it shows one (the gate's agent-produced-nothing record), and as UnknownCause
+// when the job died before uploading a log. Telling the timeout apart needs the run's jobs (the
+// construct job's conclusion), which the GitHub seam does not list.
 func (a *access) remoteCause(ctx context.Context, tgt ghTarget, runID int64, run ghRun, obs *PipelineObservation) FailureCause {
 	arts, err := a.client.listArtifacts(ctx, tgt, runID)
 	if err != nil {
 		return &UnknownCause{Detail: "the run's artifacts could not be listed: " + err.Error()}
 	}
 	logArt, checksArt := runArtifacts(arts)
+	noCandidate := ""
 	if checksArt != nil {
-		if raw, rerr := a.readArtifactFile(ctx, tgt, checksArt.id, "check-results/results.json"); rerr == nil {
-			obs.GateFailures = redCheckIDs(raw)
+		if files, rerr := a.readArtifact(ctx, tgt, checksArt.id); rerr == nil {
+			if raw, ok := files[remoteResultsFile]; ok {
+				obs.GateFailures = redCheckIDs(raw)
+				noCandidate = noCandidateCause(raw, files)
+			}
 		}
+	}
+	if noCandidate != "" {
+		// No check ran: the record's every result is its cause log, not a gate failure.
+		obs.GateFailures = nil
+	}
+	if noCandidate == causeCandidateNotPublished {
+		return &RunnerLost{Detail: "candidate-not-published: the construct job's candidate is not the commit origin's activity branch holds, so no check ran; " + obs.Diagnostic}
 	}
 	if logArt == nil {
 		return &UnknownCause{Detail: "the run uploaded no execution log, so whether the agent reached the model is not known"}
@@ -475,11 +503,54 @@ func (a *access) remoteCause(ctx context.Context, tgt ghTarget, runID int64, run
 		return &InfraTimeout{Detail: obs.Diagnostic}
 	case !reached:
 		return &ModelUnreachable{Detail: obs.Diagnostic}
+	case noCandidate == causeAgentProducedNothing:
+		return &AgentGaveUp{Detail: "agent-produced-nothing: the agent published no commit, so no check ran; " + obs.Diagnostic}
 	case len(obs.GateFailures) > 0:
 		return &GateRed{Checks: slices.Clone(obs.GateFailures)}
 	default:
 		return &AgentGaveUp{Detail: obs.Diagnostic}
 	}
+}
+
+// The gate job's "nothing to judge" causes (method-assets aiarch-construct.yml.tmpl, job gate): the
+// cause log each result of such a record points at is check-results/<cause>.log.
+const (
+	causeAgentProducedNothing  = "agent-produced-nothing"
+	causeCandidateNotPublished = "candidate-not-published"
+	remoteResultsFile          = "check-results/results.json"
+)
+
+// noCandidateCause is the gate job's "nothing to judge" cause the check results record, or "": the
+// results are non-empty, EVERY result's outputRef is exactly check-results/<cause>.log for one known
+// cause, and that log is in the artifact with "cause: <cause>" as its first line. A real check's log
+// is check-results/checks/<id>.log, so no gate run that ran a check ever reads as one.
+func noCandidateCause(results []byte, files map[string][]byte) string {
+	var rs []struct {
+		OutputRef *string `json:"outputRef"`
+	}
+	if json.Unmarshal(results, &rs) != nil || len(rs) == 0 {
+		return ""
+	}
+	for _, cause := range []string{causeAgentProducedNothing, causeCandidateNotPublished} {
+		ref := "check-results/" + cause + ".log"
+		all := true
+		for _, r := range rs {
+			all = all && r.OutputRef != nil && *r.OutputRef == ref
+		}
+		if !all {
+			continue
+		}
+		log, ok := files[ref]
+		if !ok {
+			return ""
+		}
+		first, _, _ := strings.Cut(string(log), "\n")
+		if strings.TrimRight(first, "\r") != "cause: "+cause {
+			return ""
+		}
+		return cause
+	}
+	return ""
 }
 
 // runArtifacts picks the two artifacts the construct workflow uploads out of a run's: the first
@@ -580,19 +651,6 @@ func (a *access) readArtifact(ctx context.Context, tgt ghTarget, artifactID int6
 		files[f.Name] = body
 	}
 	return files, nil
-}
-
-// readArtifactFile is one named file of an artifact's zip, or an error when it holds none.
-func (a *access) readArtifactFile(ctx context.Context, tgt ghTarget, artifactID int64, name string) ([]byte, error) {
-	files, err := a.readArtifact(ctx, tgt, artifactID)
-	if err != nil {
-		return nil, err
-	}
-	body, ok := files[name]
-	if !ok {
-		return nil, fmt.Errorf("the artifact holds no %s", name)
-	}
-	return body, nil
 }
 
 // ---------------------------------------------------------------------------
@@ -2323,8 +2381,11 @@ func (a *localExecAccess) dispatch(run *localRun, plan localDispatchPlan, episod
 // its edit scope and its checks and record the check run as evidence, red or green.
 // This rail runs the same sequence through the same binary (aiarch-state-mcp's
 // task-spec, edit-scope, run-checks and record-check-run), so a local run and a cloud
-// run of one task are judged alike. The gates are drift guardrails, not a security
-// boundary (ruling R27): the agent shares the machine with them.
+// run of one task are judged alike. THE BOUNDARY (E3, closing R27): the gates run after the
+// agent, in a fresh worktree of the commit it left under a temp root of their own, by a spec
+// re-resolved there (runGates, freshGate), so they judge what the agent committed and nothing it
+// left beside it. The agent still shares the machine, the uid and the shared git dir with them;
+// what that leaves open is listed at freshGate.
 // ---------------------------------------------------------------------------
 
 // completionScope is what awaitCompletion needs of the dispatch beyond the process: the
@@ -2402,6 +2463,13 @@ type localGate struct {
 	checkTimeout time.Duration
 	// regenerate are the spec's module regenerations, in order (runRegenerations).
 	regenerate []regeneration
+	// task and rig are what the spec was resolved from (the dispatch's ids and hash, and the run's
+	// AIARCH_* rig), and specAt the commit it was resolved over: the branch tip before the job's
+	// generated output and the agent. The gates re-resolve the spec from them in their own fresh
+	// directory (freshGate) rather than trusting the file the agent had beside it.
+	task   dispatchedTaskSpec
+	rig    map[string]string
+	specAt string
 }
 
 // The fixed names and bounds of the local sequence.
@@ -2603,7 +2671,10 @@ func (a *localExecAccess) prepareGate(s dispatchedTaskSpec, parentDir, workDir, 
 	if why != "" {
 		return nil, why, nil
 	}
-	g.branch, g.baseSHA = branch, beforeSHA
+	if why := a.captureMain(g); why != "" {
+		return nil, why, nil
+	}
+	g.branch, g.baseSHA, g.specAt = branch, beforeSHA, beforeSHA
 	g.genRefusedBy, g.genFailure, g.genHostFault = generateScenarioTests(g, workDir)
 	if g.genFailure == "" {
 		// The job owns what it generated end to end: it commits it here, before any agent runs,
@@ -2680,7 +2751,7 @@ func (a *localExecAccess) gateWithoutAgent(run *localRun, scope completionScope)
 	refusal := scope.gate.generationRefusal()
 	var verdict gateVerdict
 	if revErr == nil {
-		verdict = a.runGates(scope.gate, scope.workDir, headSHA)
+		verdict = a.runGates(scope.gate, headSHA)
 		if why := verdict.failure(); why != "" {
 			diagnostic += "; " + why
 		}
@@ -2736,7 +2807,7 @@ func (a *localExecAccess) runJob(run *localRun, scope completionScope) {
 	}
 	if revErr != nil {
 		failures = append(failures, "the branch could not be read: "+revErr.Error())
-	} else if verdict = a.runGates(scope.gate, scope.workDir, headSHA); verdict.failure() != "" {
+	} else if verdict = a.runGates(scope.gate, headSHA); verdict.failure() != "" {
 		failures = append(failures, verdict.failure())
 	}
 	a.gitMu.Lock()
@@ -2825,11 +2896,11 @@ func excludeLinesMissing(existing string, lines ...string) string {
 }
 
 // resolveTaskSpec is step 2 of the local sequence: it resolves the task spec over the
-// worktree with the state tool's task-spec — the same code the server hashed with — and
-// returns the gate it holds the run to, or why the job refuses to start the agent: the
-// spec does not resolve, its hash differs from the dispatched one ("task spec drifted"),
-// its model or tools are not plain, or main cannot be read. main's tip is captured here,
-// before the agent runs (R26).
+// worktree with the state tool's task-spec — the same code the server hashed with — into
+// parentDir, and returns the gate it holds the run to, or why the job refuses to run on it:
+// the spec does not resolve, its hash differs from the dispatched one ("task spec
+// drifted"), or its model or tools are not plain. The gates call it again after the agent,
+// over a root of their own (freshGate), and judge by that spec, never by this one's file.
 func (a *localExecAccess) resolveTaskSpec(s dispatchedTaskSpec, parentDir, workDir string, rig map[string]string) (*localGate, string) {
 	g := &localGate{
 		stateMCPBin:  a.stateMCPBin,
@@ -2841,6 +2912,8 @@ func (a *localExecAccess) resolveTaskSpec(s dispatchedTaskSpec, parentDir, workD
 		revision:     rig[rigRevisionKey],
 		resultsRoot:  localResultsDir(a.repoPath),
 		checkTimeout: a.checkGateTimeout,
+		task:         s,
+		rig:          rig,
 	}
 	if why := g.staleStateTool(workDir, a.stateToolVer); why != "" {
 		return nil, why
@@ -2855,6 +2928,12 @@ func (a *localExecAccess) resolveTaskSpec(s dispatchedTaskSpec, parentDir, workD
 	if why := g.readSpec(); why != "" {
 		return nil, why
 	}
+	return g, ""
+}
+
+// captureMain records main's tip on the gate, before the agent runs (R26), or says why it
+// cannot be read. A repo with no main leaves it "".
+func (a *localExecAccess) captureMain(g *localGate) string {
 	a.gitMu.Lock()
 	mainSHA, err := revParseBranch(a.repoPath, localMainBranch)
 	a.gitMu.Unlock()
@@ -2862,9 +2941,9 @@ func (a *localExecAccess) resolveTaskSpec(s dispatchedTaskSpec, parentDir, workD
 	case err == nil:
 		g.mainSHA = mainSHA
 	case !errors.Is(err, plumbing.ErrReferenceNotFound):
-		return nil, "main could not be read before the agent ran: " + err.Error()
+		return "main could not be read before the agent ran: " + err.Error()
 	}
-	return g, ""
+	return ""
 }
 
 // staleStateTool is step 2's first move (R56): the state tool must carry the task-spec
@@ -3024,8 +3103,9 @@ func allowlistedEnvFor(keys []string) []string {
 // gateGit is one git call of the local sequence's own (never the agent's), isolated the
 // way edit-scope isolates its git (R26, R39): the allowlisted env with no GIT_* variable,
 // no replace objects or grafts, no system or global config or attributes, and no hooks.
-// Repo-local config the agent could plant (filter drivers) remains an R27 residual —
-// these gates are drift guardrails, not a security boundary.
+// Repo-local config the agent could plant is the shared git dir's, which the agent may write:
+// checkoutGit switches off its filter drivers for a checkout, and the git a gate's checks run
+// gets the same treatment through gateCheckGitEnv. The rest of it is freshGate's residual.
 func gateGit(args ...string) *exec.Cmd {
 	//nolint:gosec // G204: git is the fixed binary; args are this file's own subcommands and flags with executor-made paths and run ids.
 	cmd := exec.Command("git", append([]string{"-c", "core.hooksPath=/dev/null", "-c", "core.fsmonitor=false"}, args...)...)
@@ -3311,9 +3391,23 @@ func (v gateVerdict) failure() string { return strings.Join(v.failures, "; ") }
 // and fingerprinted like any other; "the checks could not run" is only for a gate that left none.
 // Each gate runs whatever the one before it found, as the
 // templates' always() steps do.
-func (a *localExecAccess) runGates(g *localGate, workDir, headSHA string) gateVerdict {
+//
+// THE GATES NEVER RUN IN THE AGENT'S WORKTREE (E3, closing R27 on this rail). They judge a fresh
+// worktree of headSHA under a temp root of their own (freshGate), by a spec re-resolved there and
+// held to the dispatched hash, so nothing the agent left uncommitted, ignored or beside its
+// worktree (the spec file the dispatch resolved, a script, a cache) reaches the verdict. A gate
+// that cannot get that checkout or that spec judges nothing: its verdict is red with the reason,
+// never a fall-back to the agent's directory or the dispatch's spec file.
+func (a *localExecAccess) runGates(dispatched *localGate, headSHA string) gateVerdict {
 	var v gateVerdict
-	g.fingerprint = ""
+	dispatched.fingerprint = ""
+	g, workDir, cleanup, why := a.freshGate(dispatched, headSHA)
+	defer cleanup()
+	if why != "" {
+		v.failures = append(v.failures, why)
+		return v
+	}
+	defer func() { dispatched.fingerprint = g.fingerprint }()
 	// incomplete is whether a gate or the checks could not run: such a verdict proves nothing about
 	// the agent's work, so it never earns a progress fingerprint.
 	incomplete := false
@@ -3333,10 +3427,10 @@ func (a *localExecAccess) runGates(g *localGate, workDir, headSHA string) gateVe
 		incomplete = regenFailed || !v.runEditScope(g, workDir, append(scope, flags...))
 	}
 
-	// The check gate judges exactly what the gated branch holds: the worktree back on that
-	// branch — whatever the agent left checked out — with nothing the agent left
-	// uncommitted, and no stale results from the agent's own run_checks calls. The reset keeps
-	// the job's generated output: the job committed it onto the branch before the agent ran.
+	// The check gate judges exactly what the gated branch holds: the gate's worktree back on that
+	// branch (after any regeneration commit), with nothing a regeneration left uncommitted and no
+	// results dir. The reset keeps the job's generated output: the job committed it onto the
+	// branch before the agent ran.
 	if err := g.resetWorktrees(workDir); err != nil {
 		v.failures = append(v.failures, "the checks could not run: "+err.Error())
 		return v
@@ -3358,6 +3452,229 @@ func (a *localExecAccess) runGates(g *localGate, workDir, headSHA string) gateVe
 		v.failures = append(v.failures, why)
 	}
 	return v
+}
+
+// gateRootPattern names the temp root a gate run owns (freshGateDir): beside the agent's
+// aiarch-construct-* dir, never inside it.
+const gateRootPattern = "aiarch-gate-*"
+
+// gateSpecRoot is the dir under the gate root the spec is re-resolved over: it holds only the
+// state document, taken from the commit the dispatch resolved the spec over.
+const gateSpecRoot = "spec-root"
+
+// gateCommitShape is a full commit SHA: the only revision freshGateDir checks out.
+var gateCommitShape = regexp.MustCompile(`^[0-9a-f]{40}$`)
+
+// freshGateDir is a fresh worktree of the shared repo at headSHA, detached, under a temp root the
+// gate owns (gateRootPattern), which the agent's process tree never had as a path: not its
+// worktree, not the dir beside it, nothing on its sandbox's write list. The checkout runs isolated
+// (checkoutGit: no hook, no system or global config, every filter driver the repo's config names
+// switched off), so it holds the commit's tracked files and nothing else. cleanup removes the
+// worktree (`git worktree remove --force`, then the directory and a prune, so a failed remove still
+// leaves no registration) and the whole root; it is safe to call on every path and more than once.
+func (a *localExecAccess) freshGateDir(headSHA string) (dir string, cleanup func(), err error) {
+	root, err := os.MkdirTemp("", gateRootPattern)
+	if err != nil {
+		return "", func() {}, err
+	}
+	removeRoot := func() { _ = os.RemoveAll(root) }
+	dir, removeTree, err := a.addGateWorktree(a.repoPath, root, filepath.Base(root), headSHA)
+	if err != nil {
+		removeRoot()
+		return "", func() {}, err
+	}
+	var once sync.Once
+	return dir, func() {
+		once.Do(func() {
+			removeTree()
+			removeRoot()
+		})
+	}, nil
+}
+
+// addGateWorktree adds a detached worktree of repoPath at sha, named name, in holder (a gate-owned
+// dir), and returns it with its removal. The worktree is added the way addWorktree adds the
+// agent's: cwd holder, the repo named by GIT_DIR, isolated, so no path but the new worktree's own
+// name is on git's argv.
+func (a *localExecAccess) addGateWorktree(repoPath, holder, name, sha string) (dir string, remove func(), err error) {
+	if !gateCommitShape.MatchString(sha) {
+		return "", func() {}, fmt.Errorf("%q is not a commit SHA", sha)
+	}
+	dir = filepath.Join(holder, name)
+	remove = func() { a.removeGateWorktree(repoPath, dir) }
+	if err := a.gitWorktreeAdd(repoPath, holder, name, sha); err != nil {
+		remove() // a half-made worktree may have registered itself
+		return "", func() {}, err
+	}
+	return dir, remove, nil
+}
+
+// gitWorktreeAdd is addGateWorktree's one git call, under gitMu (it registers a worktree in the
+// shared git dir).
+func (a *localExecAccess) gitWorktreeAdd(repoPath, holder, name, sha string) error {
+	a.gitMu.Lock()
+	defer a.gitMu.Unlock()
+	gitDir, err := absoluteGitDir(repoPath)
+	if err != nil {
+		return err
+	}
+	add, err := checkoutGit(repoPath, "worktree", "add", "--quiet", "--detach", name, sha)
+	if err != nil {
+		return err
+	}
+	add.Env = append(add.Env, "GIT_DIR="+gitDir)
+	_, err = gitExec(holder, add)
+	return err
+}
+
+// removeGateWorktree takes a gate worktree down: `git worktree remove --force` (twice forced, so a
+// locked one goes too), then the directory itself and a prune, which drop the registration even
+// when the remove failed. Best effort: every step runs whatever the one before it did.
+func (a *localExecAccess) removeGateWorktree(repoPath, dir string) {
+	a.gitMu.Lock()
+	defer a.gitMu.Unlock()
+	_, _ = gitExec(repoPath, gateGit("worktree", "remove", "--force", "--force", dir))
+	_ = os.RemoveAll(dir)
+	_, _ = gitExec(repoPath, gateGit("worktree", "prune"))
+}
+
+// freshGate is the gate the job judges the agent's work with, set up after the agent ran: a copy of
+// the dispatched gate (its SHAs, captured before the agent, are kept) whose worktree is a fresh one
+// of headSHA (freshGateDir), whose workspace repos are fresh worktrees of their branch tips beside
+// it, and whose spec is re-resolved under the gate's root (resolveTaskSpec, over the state document
+// of the commit the dispatch resolved it over: the agent's own records on the branch would not hash
+// to the dispatched spec) and held to the dispatched hash. The env points the state tool at the
+// fresh worktrees and drops what only the agent's session reads, and pins the git a check runs
+// against the shared repo's hooks, fsmonitor, filter drivers and replace refs (gateCheckGitEnv).
+// It returns the gate, its worktree and its cleanup (always callable), or why the gates cannot
+// judge, which fails the run: never the agent's directory, never the dispatch's spec file.
+//
+// RESIDUALS. The agent shares this machine, its uid and the shared git dir (on its sandbox's write
+// list), so on this rail some of what it touched still reaches the gate:
+//   - the object store: git does not re-hash an object it reads, so an object the agent rewrote
+//     (of base, main or its own commits) is what the checkout and the edit scope's diffs read;
+//   - repo-local config beyond hooks, fsmonitor and filter drivers (an alias, a url rewrite, an
+//     include) still applies to git a check runs, and info/attributes and info/exclude still
+//     apply to the checkout and to a regeneration's commit;
+//   - a committed symlink is checked out as one, so it can point a check at a file the agent left
+//     where it could write (the shared git dir, its own worktree until the run removes it);
+//   - a process the agent left running as the same uid can write the gate's root while it runs.
+//
+// The GitHub rail's gate job, on a fresh runner that receives only the published commit, has
+// none of these; here they need a separate uid or sandbox for the gate.
+func (a *localExecAccess) freshGate(dispatched *localGate, headSHA string) (gate *localGate, workDir string, cleanup func(), why string) {
+	dir, cleanup, err := a.freshGateDir(headSHA)
+	if err != nil {
+		return nil, "", cleanup, "the gates could not check out " + headSHA + " in a directory of their own: " + singleLine(outputTail(err.Error(), 600))
+	}
+	root := filepath.Dir(dir)
+	fail := func(reason string) (*localGate, string, func(), string) {
+		return nil, "", cleanup, reason
+	}
+	fresh := *dispatched
+	fresh.workspaces = nil
+	fresh.fingerprint = ""
+	roots := map[string]string{}
+	configDirs := []string{a.repoPath}
+	for _, w := range dispatched.workspaces {
+		a.gitMu.Lock()
+		head, err := revParseBranch(w.repoPath, dispatched.branch)
+		a.gitMu.Unlock()
+		if err != nil {
+			return fail("the gates could not read workspace repo " + w.id + "'s branch: " + err.Error())
+		}
+		wsDir, remove, err := a.addGateWorktree(w.repoPath, root, "ws-"+w.id, head)
+		if err != nil {
+			return fail("the gates could not check out workspace repo " + w.id + " in a directory of their own: " + singleLine(outputTail(err.Error(), 600)))
+		}
+		prev := cleanup
+		cleanup = func() { remove(); prev() }
+		w.workDir = wsDir
+		fresh.workspaces = append(fresh.workspaces, w)
+		configDirs = append(configDirs, w.repoPath)
+		if !w.judgeOnly {
+			roots[w.id] = wsDir
+		}
+	}
+	rig := maps.Clone(dispatched.rig)
+	if rig == nil {
+		rig = map[string]string{}
+	}
+	rig["AIARCH_STATE_ROOT"] = dir
+	delete(rig, workspaceRootsKey)
+	if len(roots) > 0 {
+		enc, err := json.Marshal(roots)
+		if err != nil {
+			return fail("the gates could not name their workspace worktrees: " + err.Error())
+		}
+		rig[workspaceRootsKey] = string(enc)
+	}
+	// The agent's session plumbing: paths beside the agent's worktree that no gate verb reads.
+	for _, k := range []string{editScopeRangeKey, rigRefusalsKey, rigFillStoreKey} {
+		delete(rig, k)
+	}
+	specRoot := filepath.Join(root, gateSpecRoot)
+	if err := a.writeGateSpecRoot(specRoot, dispatched.specAt); err != nil {
+		return fail("the gates could not re-resolve the task spec: " + singleLine(outputTail(err.Error(), 600)))
+	}
+	resolved, why := a.resolveTaskSpec(dispatched.task, root, specRoot, rig)
+	if why != "" {
+		return fail("the gates could not re-resolve the task spec: " + why)
+	}
+	gitEnv, err := gateCheckGitEnv(configDirs)
+	if err != nil {
+		return fail("the gates could not read the repo's git config: " + singleLine(outputTail(err.Error(), 600)))
+	}
+	fresh.specPath, fresh.regenerate, fresh.checkTimeout = resolved.specPath, resolved.regenerate, resolved.checkTimeout
+	fresh.env = slices.Concat(resolved.env, gitEnv)
+	return &fresh, dir, cleanup, ""
+}
+
+// writeGateSpecRoot writes the state document of commit at into specRoot, the one file task-spec
+// reads, read from the shared repo through the isolated gateGit (no replace objects).
+func (a *localExecAccess) writeGateSpecRoot(specRoot, at string) error {
+	if !gateCommitShape.MatchString(at) {
+		return fmt.Errorf("the commit the spec was resolved over (%q) is not a commit SHA", at)
+	}
+	a.gitMu.Lock()
+	doc, err := gitStdout(a.repoPath, gateGit("cat-file", "blob", at+":"+localStateDocPath))
+	a.gitMu.Unlock()
+	if err != nil {
+		return err
+	}
+	file := filepath.Join(specRoot, filepath.FromSlash(localStateDocPath))
+	if err := os.MkdirAll(filepath.Dir(file), 0o700); err != nil {
+		return err
+	}
+	return os.WriteFile(file, []byte(doc), 0o600)
+}
+
+// gateCheckGitEnv is the git config the gate's subprocesses run under, as GIT_CONFIG_COUNT entries
+// and GIT_NO_REPLACE_OBJECTS: the checks run code (go build's VCS stamping, a script) that calls
+// git in the gate's worktree, which reads the shared repo's config, and that config is the agent's
+// to write. Hooks and the fsmonitor command are switched off and every filter driver any of the
+// repos' configs names (configDirs) is neutralised, as checkoutGit does for the job's own git.
+func gateCheckGitEnv(configDirs []string) ([]string, error) {
+	pairs := []string{"core.hooksPath=/dev/null", "core.fsmonitor=false"}
+	seen := map[string]bool{}
+	for _, dir := range configDirs {
+		overrides, err := filterDriverOverrides(dir)
+		if err != nil {
+			return nil, err
+		}
+		for _, o := range overrides {
+			if o != "-c" && !seen[o] {
+				seen[o] = true
+				pairs = append(pairs, o)
+			}
+		}
+	}
+	env := []string{"GIT_NO_REPLACE_OBJECTS=1", "GIT_CONFIG_COUNT=" + strconv.Itoa(len(pairs))}
+	for i, p := range pairs {
+		key, value, _ := strings.Cut(p, "=")
+		env = append(env, fmt.Sprintf("GIT_CONFIG_KEY_%d=%s", i, key), fmt.Sprintf("GIT_CONFIG_VALUE_%d=%s", i, value))
+	}
+	return env, nil
 }
 
 // runCheckGate runs run-checks and records its verdict in v. It returns the failure digest of a
@@ -4802,7 +5119,7 @@ func (a *localExecAccess) awaitCompletion(
 	// the gates add on top of it.
 	var verdict gateVerdict
 	if scope.gate != nil && revErr == nil {
-		verdict = a.runGates(scope.gate, workDir, afterSHA)
+		verdict = a.runGates(scope.gate, afterSHA)
 	}
 	gateFailure := verdict.failure()
 
@@ -6166,8 +6483,9 @@ const workspaceRootsKey = "AIARCH_WORKSPACE_ROOTS"
 // editScopeRangeKey is the rig key carrying the edit-scope gate's SHAs to the agent's state tool: a
 // JSON object {"base","main","workspaces":[{"id","dir","base","main"}]}, exactly runGates'
 // --base/--main/--workspace values minus the head. aiarch-state-mcp's run_checks runs the
-// edit-scope gate in-session with it, so green in session means green at the job. A guardrail, not
-// a security boundary (R27). Set on gated runs only.
+// edit-scope gate in-session with it, so green in session means green at the job. A guardrail for
+// the agent's own session: the job's gate never reads it (freshGate drops it), and judges in a fresh
+// worktree of its own. Set on gated runs only.
 const editScopeRangeKey = "AIARCH_EDIT_SCOPE_RANGE"
 
 // editScopeRange is editScopeRangeKey's value.

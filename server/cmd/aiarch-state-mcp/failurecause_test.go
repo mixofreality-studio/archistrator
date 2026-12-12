@@ -263,9 +263,9 @@ func TestAgenticJob_RunnerLostAfterRestart(t *testing.T) {
 	}
 }
 
-// ghActionsServer is the slice of GitHub the cloud arm reads of a finished run: the installation token, the
-// run itself (completed, failed) and the artifacts its workflow uploaded, each a zip.
-func ghActionsServer(t *testing.T, artifacts map[string][]byte) *fwgithub.AppClient {
+// ghActionsServerConcluded is the slice of GitHub the cloud arm reads of a finished run: the installation
+// token, the run itself (completed, with conclusion) and the artifacts its workflow uploaded, each a zip.
+func ghActionsServerConcluded(t *testing.T, conclusion string, artifacts map[string][]byte) *fwgithub.AppClient {
 	t.Helper()
 	ids := map[string]int64{}
 	var order []string
@@ -281,7 +281,7 @@ func ghActionsServer(t *testing.T, artifacts map[string][]byte) *fwgithub.AppCli
 		_, _ = w.Write([]byte(`{"token":"ghs_fake","expires_at":"2999-01-01T00:00:00Z"}`))
 	})
 	mux.HandleFunc("GET /repos/acme/app/actions/runs/7", func(w http.ResponseWriter, _ *http.Request) {
-		_, _ = w.Write([]byte(`{"id":7,"name":"aiarch-cp-x","status":"completed","conclusion":"failure"}`))
+		_, _ = w.Write([]byte(`{"id":7,"name":"aiarch-cp-x","status":"completed","conclusion":"` + conclusion + `"}`))
 	})
 	mux.HandleFunc("GET /repos/acme/app/actions/runs/7/artifacts", func(w http.ResponseWriter, _ *http.Request) {
 		var list []map[string]any
@@ -330,7 +330,13 @@ func zipOf(t *testing.T, name, body string) []byte {
 
 func observeGitHubRun(t *testing.T, artifacts map[string][]byte) agenticjob.PipelineObservation {
 	t.Helper()
-	app := ghActionsServer(t, artifacts)
+	return observeGitHubRunConcluded(t, "failure", artifacts)
+}
+
+// observeGitHubRunConcluded is observeGitHubRun of a run that concluded conclusion.
+func observeGitHubRunConcluded(t *testing.T, conclusion string, artifacts map[string][]byte) agenticjob.PipelineObservation {
+	t.Helper()
+	app := ghActionsServerConcluded(t, conclusion, artifacts)
 	access, err := agenticjob.NewGitHubActionsAgenticJobAccess(app, "acme", "app", "aiarch-construct.yml", "main", 99)
 	if err != nil {
 		t.Fatal(err)

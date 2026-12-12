@@ -13,12 +13,14 @@ package main
 // i.e. content a merge from main brought in. A path added and then removed nets out of
 // both diffs. With --no-main the changed set is the plain base..head diff (strict).
 //
-// POSTURE (ruling R27): this gate is a DRIFT GUARDRAIL against an agent wandering off its
-// task's scope, not a security boundary against a hostile agent. It runs on the runner
-// (or machine) the agent just had, beside a spec file the agent could have reached, so
-// an agent set on escaping it can. The hardening below closes the accidental and the
-// cheap ways round it; real enforcement would be a separate gate job on a fresh runner
-// that never shared a filesystem with the agent (earmarked, not built).
+// THE BOUNDARY (E3, closing ruling R27's posture): the venue runs this gate where the agent
+// never was. The seated construct workflow runs it in a separate gate job on a fresh runner
+// that checks out the commit the agent published and re-resolves the spec there; the local
+// executor runs it in a fresh worktree of that commit under a temp root of its own, by a spec
+// re-resolved there (agenticjob runGates/freshGate). So a spec file, script or checkout the
+// agent rewrote is not what this gate reads. On the local rail the agent still shares the
+// machine and the shared git dir (its objects and config); the hardening below closes the
+// cheap ways round that, and what remains is listed at agenticjob freshGate.
 //
 // THE AGENT OWNS THE CHECKOUT, so nothing the gate reads may come from it (R26):
 //   - --base and --main are full 40-hex commit SHAs the venue captured BEFORE the agent
