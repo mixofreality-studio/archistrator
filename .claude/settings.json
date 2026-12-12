@@ -1,5 +1,18 @@
 {
   "enabledPlugins": {
     "temporal@temporal-marketplace": true
+  },
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Edit|Write|MultiEdit|NotebookEdit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "command -v aiarch-state-mcp >/dev/null 2>&1 || exit 0; exec aiarch-state-mcp guard-edit"
+          }
+        ]
+      }
+    ]
   }
 }
