@@ -23,7 +23,7 @@ import (
 )
 
 // archGateRun is the seated gate's -run pattern, as the arch check runs it (projectstate.archCheck).
-const archGateRun = "^(TestFileLayout|TestGeneratedOnlyPublic|TestMethodLayering|TestMethod|TestProjectModel)$"
+const archGateRun = "^(TestFileLayout|TestGeneratedOnlyPublic|TestMethodLayering|TestMethod|TestProjectModel|TestAntiGaming)$"
 
 // run010Components is each RUN-010 contract by the component that recorded it.
 var run010Components = map[string]string{"listAccess": "list-access", "identityAccess": "identity-access", "messageBus": "message-bus"}

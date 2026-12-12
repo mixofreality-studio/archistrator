@@ -64,6 +64,13 @@ func TestFileLayout(t *testing.T) {
 	arch.CheckFileLayout(t, appArchSpec())
 }
 
+// TestAntiGaming bans lint suppression, build constraints, test-mode detection and
+// CI-environment branching in the hand-written code of every layer package the
+// file-layout gate covers.
+func TestAntiGaming(t *testing.T) {
+	arch.CheckAntiGamingLayout(t, appArchSpec())
+}
+
 // TestMessageBusManagersOnly enforces the ch. 5 RESTRICTED-UTILITY ruling
 // (founder R-F, 2026-08-01): the message-bus utility may be imported ONLY by
 // Manager-layer packages (its own subtree — the generated fake — aside).

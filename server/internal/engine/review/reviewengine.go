@@ -612,7 +612,7 @@ const (
 const webProjectDir = "webApp"
 
 // archGateRun is the -run pattern of the seated gate's tests (internal/aiarch_arch_test.go).
-const archGateRun = "^(TestFileLayout|TestGeneratedOnlyPublic|TestMethodLayering|TestMethod|TestProjectModel)$"
+const archGateRun = "^(TestFileLayout|TestGeneratedOnlyPublic|TestMethodLayering|TestMethod|TestProjectModel|TestAntiGaming)$"
 
 // compositionGenerators are appgen's subcommands, in the order a composition root needs:
 // temporal and clients write what main.gen.go imports, config the Config it reads.
