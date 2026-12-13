@@ -20,12 +20,18 @@ import (
 // the module dir ".") and plat's (platArgv, in lib); an empty argv declares none.
 func regenState(t *testing.T, ownScript, platScript string) []byte {
 	t.Helper()
+	return regenStateArgv(t, ownScript, platScript, func(script string) []string { return []string{"sh", "-c", script} })
+}
+
+// regenStateArgv is regenState with the declared argv built from each script by argv.
+func regenStateArgv(t *testing.T, ownScript, platScript string, argv func(script string) []string) []byte {
+	t.Helper()
 	var top map[string]json.RawMessage
 	if err := json.Unmarshal(workspaceState(t, platRepos, wsOwned), &top); err != nil {
 		t.Fatal(err)
 	}
 	decl := func(dir, script string) json.RawMessage {
-		raw, err := json.Marshal([]map[string]any{{"dir": dir, "argv": []string{"sh", "-c", script}}})
+		raw, err := json.Marshal([]map[string]any{{"dir": dir, "argv": argv(script)}})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -120,5 +126,24 @@ func TestAFailingRegenerationFailsTheRunAndCommitsNothing(t *testing.T) {
 	}
 	if got := gitOut(t, repo, "show", branch+":go.sum"); strings.Contains(got, "half") {
 		t.Errorf("the failed regeneration's partial output is on the branch: %q", got)
+	}
+}
+
+// A regeneration's binary is a bare command name resolved on the server's own PATH. One named by a
+// path would resolve inside a worktree the agent writes, so the job refuses the run at dispatch,
+// naming it, and nothing the agent wrote runs.
+func TestRegenerationNamedByAPathIsRefusedAtDispatch(t *testing.T) {
+	for name, bin := range map[string]string{"relative path": "./gen.sh", "parent path": "../gen.sh", "absolute path": "/bin/sh", "not on PATH": "no-such-regen-tool-xyz"} {
+		t.Run(name, func(t *testing.T) {
+			ag := installAgent(t)
+			state := regenStateArgv(t, "", "printf 'ran\\n' > ran.txt", func(script string) []string { return []string{bin, "-c", script} })
+			repo, _, _, access := workspaceFixtureOf(t, state)
+			spec := activitySpec(t, repo, freshActivity, "construction")
+			ag.does(t, `printf '#!/bin/sh\nprintf ran > ran.txt\n' > "$PLAT/lib/gen.sh"; chmod +x "$PLAT/lib/gen.sh"; git -C "$PLAT" add lib/gen.sh; (cd "$PLAT" && commit)`)
+			obs := constructionOf(t, access, spec, 1)
+			if obs.Phase != agenticjob.PhaseFailed || !strings.Contains(obs.Diagnostic, "launch refused") || !strings.Contains(obs.Diagnostic, bin) {
+				t.Fatalf("a regeneration launching %q was not refused by name: %+v", bin, obs)
+			}
+		})
 	}
 }

@@ -88,8 +88,6 @@ import (
 	fwgithub "github.com/mixofreality-studio/archistrator-platform/framework-go-infrastructure-github"
 	fwra "github.com/mixofreality-studio/archistrator-platform/framework-go/resourceaccess"
 	methodassets "github.com/mixofreality-studio/archistrator-platform/method-assets"
-
-	"github.com/mixofreality-studio/archistrator/server/launch"
 )
 
 // ---------------------------------------------------------------------------
@@ -1397,6 +1395,72 @@ const defaultLocalRunTimeout = 25 * time.Minute
 // own tool subprocesses (go build, go test, git) may need a moment to unwind.
 const localExecWaitDelay = 5 * time.Second
 
+// launcher starts every subprocess whose binary or argv the compiler cannot see as constant. Its
+// allowlist is fixed when the access is built and no call site can widen it: git, go and make by
+// name, plus the Claude CLI and state-tool binaries the constructor resolved. A launch naming
+// anything else returns a command that cannot start, whose error says it was refused. Regeneration
+// binaries are the one open set (the project declares them), so regeneration launches bare names only,
+// resolved on the server's own PATH.
+type launcher struct{ fixed []string }
+
+// toolLauncher is the launcher for the call sites that only ever run git, go and make.
+var toolLauncher = newLauncher()
+
+// newLauncher allows git, go and make plus the extra binaries the constructor resolved.
+func newLauncher(extra ...string) launcher {
+	return launcher{fixed: append([]string{"git", "go", "make"}, slices.DeleteFunc(slices.Clone(extra), func(s string) bool { return s == "" })...)}
+}
+
+// refused is a command that cannot start: its Start and Run return err.
+func refused(name string, args []string, err error) *exec.Cmd {
+	return &exec.Cmd{Path: name, Args: append([]string{name}, args...), Err: err}
+}
+
+// command launches name, which must be on the launcher's fixed allowlist.
+func (l launcher) command(ctx context.Context, name string, args ...string) *exec.Cmd {
+	if !slices.Contains(l.fixed, name) {
+		return refused(name, args, fmt.Errorf("launch refused: %q is not a binary this job runs", name))
+	}
+	return start(ctx, name, args)
+}
+
+// git launches git.
+func (l launcher) git(ctx context.Context, args ...string) *exec.Cmd {
+	return l.command(ctx, "git", args...)
+}
+
+// regeneration launches a declared regeneration's binary, resolved on the server's PATH.
+func (l launcher) regeneration(ctx context.Context, name string, args ...string) *exec.Cmd {
+	bin, err := regenerationBinary(name)
+	if err != nil {
+		return refused(name, args, err)
+	}
+	return start(ctx, bin, args)
+}
+
+// regenerationBinary resolves a declared regeneration's argv[0]: a bare command name, found on the
+// server process's PATH. A name with a path separator would resolve inside a worktree the agent
+// writes, so it is refused, as is a name that does not resolve to an absolute path.
+func regenerationBinary(name string) (string, error) {
+	if name == "" || strings.ContainsAny(name, `/\`) || name == "." || name == ".." {
+		return "", fmt.Errorf("launch refused: %q is not a bare command name (a path would resolve in the worktree)", name)
+	}
+	bin, err := exec.LookPath(name)
+	if err != nil {
+		return "", fmt.Errorf("launch refused: %q is not on the server's PATH: %w", name, err)
+	}
+	if !filepath.IsAbs(bin) {
+		return "", fmt.Errorf("launch refused: %q resolves to the relative path %q", name, bin)
+	}
+	return bin, nil
+}
+
+// start is the single place a subprocess with a non-constant binary or argv is created; every
+// caller reaches it only through command or regeneration, which check the binary first.
+func start(ctx context.Context, bin string, args []string) *exec.Cmd {
+	return exec.CommandContext(ctx, bin, args...) // #nosec G204 -- bin passed the launcher's allowlist (git/go/make, the constructor-resolved claude and state-tool binaries) or regenerationBinary's bare-name PATH lookup; no shell
+}
+
 // groupCommand wraps a command built under ctx, for a command whose children are a process tree
 // (ISS-033-7). The command leads its own process group; when ctx ends, Cancel sends SIGTERM
 // to the whole group (-pgid), so the command can wind its children down, and if the group is
@@ -1528,10 +1592,11 @@ type localRun struct {
 // imports NO Temporal (layer rule, same as access — the idempotencyKey arrives as
 // an ordinary rc.IdempotencyKey parameter).
 type localExecAccess struct {
-	repoURL     string // the configured repo URL (file:// or plain local path — see localRepoPath)
-	repoPath    string // the shared repo's LOCAL filesystem path, derived from repoURL — the worktree host
-	projectID   string // AIARCH_PROJECT_ID stamped on the state-mcp process (name-as-identity)
-	stateMCPBin string // resolved absolute path to the compiled cmd/aiarch-state-mcp binary
+	repoURL     string   // the configured repo URL (file:// or plain local path — see localRepoPath)
+	repoPath    string   // the shared repo's LOCAL filesystem path, derived from repoURL — the worktree host
+	projectID   string   // AIARCH_PROJECT_ID stamped on the state-mcp process (name-as-identity)
+	launcher    launcher // the subprocess allowlist, fixed at construction
+	stateMCPBin string   // resolved absolute path to the compiled cmd/aiarch-state-mcp binary
 	// stateToolVer is the task-spec generation the server carries
 	// (projectstate.StateToolVersion, handed in by the composition root): stateMCPBin's
 	// `version` must print exactly this before a gated run, or the run is refused as a
@@ -1659,6 +1724,7 @@ func NewLocalExecAgenticJobAccess(repoURL, projectID, stateMCPBin, stateToolVers
 		repoPath:      repoPath,
 		projectID:     projectID,
 		stateMCPBin:   stateMCPBin,
+		launcher:      newLauncher(claudeBin, stateMCPBin),
 		stateToolVer:  stateToolVersion,
 		runTimeout:    runTimeout,
 		claudeBin:     claudeBin,
@@ -2329,7 +2395,7 @@ func (a *localExecAccess) dispatch(run *localRun, plan localDispatchPlan, episod
 	}()
 
 	runCtx, runCancel := context.WithTimeout(context.Background(), a.runTimeout)
-	cmd := claudeCommand(runCtx, a.claudeBin, gate.agentModel(), gate.agentTools(), gate.agentSpecPath())
+	cmd := claudeCommand(runCtx, a.launcher, a.claudeBin, gate.agentModel(), gate.agentTools(), gate.agentSpecPath())
 	cmd.Dir = workDir
 	// The agent's Bash tool can build: GOCACHE points inside the write allowlist, where the
 	// default cache would be denied. Only this process gets it, so the gate keeps the warm
@@ -2409,6 +2475,7 @@ type completionScope struct {
 // before the agent could move any ref (R26).
 type localGate struct {
 	stateMCPBin string
+	launcher    launcher // the access's construction-time allowlist
 	// specPath is the spec task-spec wrote, beside the worktree (never inside it,
 	// where the agent could stage or rewrite it).
 	specPath string
@@ -2585,6 +2652,9 @@ func checkRegenerations(rs []regeneration) string {
 	for _, r := range rs {
 		if len(r.Argv) == 0 || slices.Contains(r.Argv, "") {
 			return "the task spec's module regenerations are not commands"
+		}
+		if _, err := regenerationBinary(r.Argv[0]); err != nil {
+			return "the task spec's module regeneration " + strconv.Quote(r.Title) + " cannot run: " + err.Error()
 		}
 		if !regenerateDirShape(r.Dir) {
 			return "the task spec's module regenerations name a dir that is not repo-relative"
@@ -2925,6 +2995,7 @@ func excludeLinesMissing(existing string, lines ...string) string {
 func (a *localExecAccess) resolveTaskSpec(s dispatchedTaskSpec, parentDir, workDir string, rig map[string]string) (*localGate, string) {
 	g := &localGate{
 		stateMCPBin:  a.stateMCPBin,
+		launcher:     a.launcher,
 		specPath:     filepath.Join(parentDir, localSpecFile),
 		env:          gateEnv(rig, parentDir),
 		integration:  s.taskID == localTaskIntegration,
@@ -3128,7 +3199,7 @@ func allowlistedEnvFor(keys []string) []string {
 // checkoutGit switches off its filter drivers for a checkout, and the git a gate's checks run
 // gets the same treatment through gateCheckGitEnv. The rest of it is freshGate's residual.
 func gateGit(args ...string) *exec.Cmd {
-	cmd := launch.Git(context.Background(), append([]string{"-c", "core.hooksPath=/dev/null", "-c", "core.fsmonitor=false"}, args...)...)
+	cmd := toolLauncher.git(context.Background(), append([]string{"-c", "core.hooksPath=/dev/null", "-c", "core.fsmonitor=false"}, args...)...)
 	cmd.Env = append(allowlistedEnv(),
 		"GIT_NO_REPLACE_OBJECTS=1",
 		"GIT_GRAFT_FILE=/dev/null",
@@ -3283,7 +3354,7 @@ func genStepError(ctx context.Context, out string, err error) error {
 func runGenerator(g *localGate, dir string, argv []string) (string, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), gateStepTimeout)
 	defer cancel()
-	cmd, release := groupCommand(ctx, launch.Go(ctx, argv[1:]...)) // readSpec held argv to `go tool ...`, so argv[0] is go; no shell
+	cmd, release := groupCommand(ctx, toolLauncher.command(ctx, "go", argv[1:]...)) // readSpec held argv to `go tool ...`, so argv[0] is go; no shell
 	defer release()
 	cmd.Dir = dir
 	cmd.Env = append(slices.Clone(g.env), "GOWORK=off")
@@ -3295,7 +3366,7 @@ func runGenerator(g *localGate, dir string, argv []string) (string, error) {
 func runMakeTarget(g *localGate, dir string, args ...string) (string, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), gateStepTimeout)
 	defer cancel()
-	cmd, release := groupCommand(ctx, launch.Make(ctx, args...)) // fixed target; contracts were shape-checked in readSpec
+	cmd, release := groupCommand(ctx, toolLauncher.command(ctx, "make", args...)) // fixed target; contracts were shape-checked in readSpec
 	defer release()
 	cmd.Dir = dir
 	cmd.Env = append(slices.Clone(g.env), "GOWORK=off")
@@ -3358,7 +3429,7 @@ func (g *localGate) run(timeout time.Duration, dir string, args ...string) gateT
 	defer cancel()
 	// The binary is the configured state tool; args are its own subcommand flags with the dispatch's
 	// shape-checked ids, git-reported SHAs and executor-made paths. No shell.
-	cmd, release := groupCommand(ctx, launch.Command(ctx, []string{g.stateMCPBin}, g.stateMCPBin, args...))
+	cmd, release := groupCommand(ctx, g.launcher.command(ctx, g.stateMCPBin, args...))
 	defer release()
 	cmd.Dir = dir
 	cmd.Env = g.env
@@ -3853,17 +3924,6 @@ func (a *localExecAccess) runRegenerations(g *localGate, workDir, head string, v
 // runRegeneration runs one declared regeneration in its dir (the own worktree's, or a workspace
 // repo's worktree for an "@<repo>/<dir>"), and returns why it failed, or "". The env is the
 // allowlist with the workspace and toolchain pinned as tidyMergedModule pins them, never the rig.
-// declaredRegenerationBinaries are the binaries the task spec's regenerations name. The spec is the
-// one the dispatch resolved and the job holds to its dispatched hash, so nothing the agent wrote
-// after dispatch widens the list.
-func (g *localGate) declaredRegenerationBinaries() []string {
-	bins := make([]string, 0, len(g.regenerate))
-	for _, r := range g.regenerate {
-		bins = append(bins, r.Argv[0])
-	}
-	return bins
-}
-
 func (g *localGate) runRegeneration(r regeneration, workDir string) string {
 	fail := func(err error, tail string) string {
 		return "the module regeneration " + r.Title + " failed in " + r.Dir + ": " + err.Error() + ": " + singleLine(outputTail(tail, 600))
@@ -3879,9 +3939,9 @@ func (g *localGate) runRegeneration(r regeneration, workDir string) string {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), regenerateTimeout)
 	defer cancel()
-	// The binary must be one the committed project declares: the argv is the task spec's regeneration,
-	// held to its dispatched hash, and a launch naming anything else is refused.
-	cmd := launch.Command(ctx, g.declaredRegenerationBinaries(), r.Argv[0], r.Argv[1:]...)
+	// argv[0] must be a bare command name that resolves on the server's own PATH (never in a
+	// worktree); anything else is refused here as it is at dispatch (checkRegenerations).
+	cmd := toolLauncher.regeneration(ctx, r.Argv[0], r.Argv[1:]...)
 	cmd.Dir = filepath.Join(root, filepath.FromSlash(rel))
 	cmd.Env = append(allowlistedEnv(), "GOWORK=off", "GOTOOLCHAIN=local")
 	cmd.WaitDelay = localExecWaitDelay
@@ -6075,7 +6135,7 @@ func allowUnsandboxedFromEnv() bool {
 // specPath is the task spec the dispatch resolved (empty for an answer job, which has none): the
 // PreToolUse edit guard the seated settings name reads the edit scope from AIARCH_SPEC_PATH, which
 // is set here, absolute, in the returned command's environment (the caller appends the rest).
-func claudeCommand(ctx context.Context, claudeBin, model string, builtin []string, specPath string) *exec.Cmd {
+func claudeCommand(ctx context.Context, l launcher, claudeBin, model string, builtin []string, specPath string) *exec.Cmd {
 	args := []string{
 		"--dangerously-skip-permissions",
 		"--settings", "../" + claudeSettingsFile,
@@ -6091,7 +6151,7 @@ func claudeCommand(ctx context.Context, claudeBin, model string, builtin []strin
 	}
 	// claudeBin is the CLI resolved on PATH at construction; the only non-constant args are --model and
 	// --tools, from the resolved task spec held to plain shapes (localGate.readSpec). No shell.
-	cmd := launch.Command(ctx, []string{claudeBin}, claudeBin, append(args, "-p")...)
+	cmd := l.command(ctx, claudeBin, append(args, "-p")...)
 	if specPath != "" {
 		cmd.Env = []string{specPathEnv + "=" + specPath}
 	}
@@ -7492,7 +7552,7 @@ func tidyMergedModule(cloneDir, what string) string {
 	}
 	files := []string{path.Join(moduleDir, "go.mod"), path.Join(moduleDir, "go.sum")}
 	// git is the fixed binary; files are the module dir's go.mod and go.sum.
-	changed, err := gitExec(cloneDir, launch.Git(context.Background(), append([]string{"diff", "--name-only", "HEAD^1", "HEAD", "--"}, files...)...))
+	changed, err := gitExec(cloneDir, toolLauncher.git(context.Background(), append([]string{"diff", "--name-only", "HEAD^1", "HEAD", "--"}, files...)...))
 	if err != nil {
 		return "local merge: diff the merged module files: " + err.Error()
 	}
@@ -7518,9 +7578,9 @@ func tidyMergedModule(cloneDir, what string) string {
 	for _, f := range files {
 		// A module with no dependencies has no go.sum after tidy, and `git add` refuses a path
 		// that neither exists nor is tracked.
-		stage := launch.Git(context.Background(), "add", "--", f)
+		stage := toolLauncher.git(context.Background(), "add", "--", f)
 		if _, err := os.Stat(filepath.Join(cloneDir, filepath.FromSlash(f))); errors.Is(err, os.ErrNotExist) {
-			stage = launch.Git(context.Background(), "rm", "-q", "--cached", "--ignore-unmatch", "--", f)
+			stage = toolLauncher.git(context.Background(), "rm", "-q", "--cached", "--ignore-unmatch", "--", f)
 		}
 		if _, err := gitExec(cloneDir, stage); err != nil {
 			return "local merge: stage the tidied module: " + err.Error()
@@ -7569,7 +7629,7 @@ func regenerateMergedSubject(cloneDir, what string) string {
 	}
 	subject := path.Join(filepath.ToSlash(moduleDir), scenarioSubjectRel)
 	// git is the fixed binary; subject is the module dir's fixed subject path.
-	changed, err := gitExec(cloneDir, launch.Git(context.Background(), "diff", "--name-only", "HEAD^1", "HEAD", "--", subject))
+	changed, err := gitExec(cloneDir, toolLauncher.git(context.Background(), "diff", "--name-only", "HEAD^1", "HEAD", "--", subject))
 	if err != nil {
 		return "local merge: diff the merged scenario test subject: " + err.Error()
 	}
@@ -7583,7 +7643,7 @@ func regenerateMergedSubject(cloneDir, what string) string {
 	ctx, cancel := context.WithTimeout(context.Background(), mergeTidyTimeout)
 	defer cancel()
 	// go is the fixed binary; the arguments are the fixed subcommand and the state document's relative path.
-	gen := launch.Go(ctx, "tool", "appgen", "scenariocompose", "-project", filepath.ToSlash(state), "-root", ".")
+	gen := toolLauncher.command(ctx, "go", "tool", "appgen", "scenariocompose", "-project", filepath.ToSlash(state), "-root", ".")
 	gen.Dir = filepath.Join(cloneDir, moduleDir)
 	gen.Env = append(allowlistedEnv(), "GOWORK=off", "GOTOOLCHAIN=local")
 	gen.WaitDelay = localExecWaitDelay
@@ -7591,7 +7651,7 @@ func regenerateMergedSubject(cloneDir, what string) string {
 		return "local merge: merge conflict merging " + what +
 			": the merged scenario test subject does not regenerate: " + err.Error() + ": " + outputTail(string(out), 500)
 	}
-	if _, err := gitExec(cloneDir, launch.Git(context.Background(), "add", "--", subject)); err != nil {
+	if _, err := gitExec(cloneDir, toolLauncher.git(context.Background(), "add", "--", subject)); err != nil {
 		return "local merge: stage the regenerated scenario test subject: " + err.Error()
 	}
 	if _, err := gitExec(cloneDir, exec.Command("git",
