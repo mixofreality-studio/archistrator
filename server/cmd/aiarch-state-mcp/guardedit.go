@@ -137,6 +137,9 @@ func guardEdit(stdin io.Reader, specPath, root string) (allow bool, reason strin
 	if len(bad) > 0 {
 		return false, guardRefusal(target, spec.EditScope), nil
 	}
+	if hw := handWrittenGenerated(spec, scoped); len(hw) > 0 {
+		return false, "edit refused: " + target + " wears a generated name (*.gen.go, *.gen_test.go) but is not a file this task's generators write. Generated files are regenerated, never written by hand; name a hand-written file without the .gen suffix.", nil
+	}
 	return true, "", nil
 }
 

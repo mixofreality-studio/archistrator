@@ -288,3 +288,56 @@ func TestGate_TheAttemptDiffStillAdmitsGeneratedTestsOnlyByteEqual(t *testing.T)
 	wantExit(t, r.runGate(specFile, "--base", wired, "--head", edited, "--main", base), 1, "lie outside the task's edit scope", target)
 
 }
+
+// I1: a hand-written file wearing a generated name (*.gen.go) is exempt from the anti-gaming and
+// layout gates, so the edit scope refuses one the job's generators do not write, even inside the
+// scope's globs; a path they do write passes when it equals regeneration.
+func TestGate_HandWrittenGeneratedNameIsRefused(t *testing.T) {
+	r, specFile, base, spec := driftRepo(t)
+	const target = "cmd/server/main.gen.go"
+	raw, err := os.ReadFile(filepath.Join(r.root, target))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	cheat := r.commit("a hand-written file in scope wearing a generated name", map[string]string{"internal/manager/list/cheat.gen.go": "package list\n"})
+	wantExit(t, r.runGate(specFile, "--base", base, "--head", cheat, "--no-main"), 1, "lie outside the task's edit scope", "internal/manager/list/cheat.gen.go")
+
+	cheatTest := r.commit("same for a gen_test", map[string]string{"internal/manager/list/cheat.gen_test.go": "package list\n"})
+	wantExit(t, r.runGate(specFile, "--base", cheat, "--head", cheatTest, "--no-main"), 1, "cheat.gen_test.go")
+
+	// A legitimate regeneration: the generated file removed then written back as regenerated is an
+	// added path of spec.Generated, byte-equal to regeneration, and passes.
+	r.git("rm", "-q", target)
+	removed := r.git("commit", "-q", "-m", "remove the generated file")
+	_ = removed
+	removedSHA := r.git("rev-parse", "HEAD")
+	regen := r.commit("regenerate", map[string]string{target: string(raw)})
+	if !slices.Contains(spec.Generated, target) {
+		t.Fatalf("the spec does not name %s as generated", target)
+	}
+	if err := r.runGate(specFile, "--base", removedSHA, "--head", regen, "--no-main"); err != nil {
+		t.Fatalf("a regenerated generated file must pass: %v", err)
+	}
+}
+
+// The guard shares the rule: a Write of a hand-written *.gen.go is refused at the tool call.
+func TestGuardEditRefusesHandWrittenGeneratedName(t *testing.T) {
+	root := t.TempDir()
+	s := review.TaskSpec{
+		EditScope: review.SpecEditScope{Components: []review.SpecScopeComponent{{ID: "foo", Paths: []string{"internal/engine/foo/**"}}}, Extra: []string{}},
+		Generated: []string{"internal/engine/foo/real.gen.go"},
+	}
+	s.Hash = specHashMust(s)
+	spec := writeJSONFile(t, "spec.json", s)
+	for path, want := range map[string]bool{
+		"internal/engine/foo/cheat.gen.go": false,
+		"internal/engine/foo/real.gen.go":  true,
+		"internal/engine/foo/foo.go":       true,
+	} {
+		allow, reason, err := guardEdit(strings.NewReader(hookJSON(t, "Write", "file_path", path, root)), spec, root)
+		if err != nil || allow != want {
+			t.Errorf("%s: allow=%v reason=%q err=%v, want %v", path, allow, reason, err, want)
+		}
+	}
+}

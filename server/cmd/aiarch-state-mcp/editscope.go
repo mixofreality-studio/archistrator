@@ -237,7 +237,36 @@ func editScopeViolations(root, specPath string, rng editScopeRange, workspaces .
 		}
 		changed = append(changed, w.qualify(paths)...)
 	}
-	return outsideScope(spec.EditScope, changed)
+	bad, err := outsideScope(spec.EditScope, changed)
+	if err != nil {
+		return nil, err
+	}
+	bad = append(bad, handWrittenGenerated(spec, changed)...)
+	slices.Sort(bad)
+	return slices.Compact(bad), nil
+}
+
+// isGeneratedName is a file name the anti-gaming and file-layout gates exempt as generated.
+func isGeneratedName(p string) bool {
+	base := p[strings.LastIndex(p, "/")+1:]
+	return strings.HasSuffix(base, ".gen.go") || strings.HasSuffix(base, ".gen_test.go")
+}
+
+// handWrittenGenerated is the changed paths of the project's own repo that wear a generated
+// name (*.gen.go, *.gen_test.go) without being a path the job's generators write (spec.Generated,
+// from their manifests, which the agent cannot write): the name exempts a file from the
+// anti-gaming and layout gates, so a hand-written file wearing it would walk past both. A path
+// the generators do write is not judged here; the drift check holds it byte-equal to
+// regeneration. The generated tests an integration task writes are admitted (or not) by the
+// regenerated-tests admission, which runs on what this reports.
+func handWrittenGenerated(spec review.TaskSpec, changed []scopedPath) []string {
+	var bad []string
+	for _, p := range changed {
+		if p.repo == "" && isGeneratedName(p.path) && !slices.Contains(spec.Generated, p.path) {
+			bad = append(bad, p.String())
+		}
+	}
+	return bad
 }
 
 // workspaceRange is one workspace repo's checkout and what the gate diffs in it: the same
