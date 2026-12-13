@@ -24,8 +24,9 @@ server/cmd/server/webappdist/
 .mcp-pilot/
 
 # Method .claude assets are materialized from the method-assets lib (pinned in
-# server/go.mod), never vendored — run `make claude-assets`. Only app-local files
-# (.claude/settings.json, .claude/skills/grillme) stay committed.
+# server/go.mod), never vendored — run `make claude-assets`. .claude/settings.json is
+# owned by method-assets and overwritten on re-seat (re-add the app's enabledPlugins
+# entry); it and the app-local .claude/skills/grillme stay committed.
 /.claude/agents/
 /.claude/commands/
 /.claude/skills/the-method*/

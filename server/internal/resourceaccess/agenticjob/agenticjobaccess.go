@@ -88,6 +88,8 @@ import (
 	fwgithub "github.com/mixofreality-studio/archistrator-platform/framework-go-infrastructure-github"
 	fwra "github.com/mixofreality-studio/archistrator-platform/framework-go/resourceaccess"
 	methodassets "github.com/mixofreality-studio/archistrator-platform/method-assets"
+
+	"github.com/mixofreality-studio/archistrator/server/launch"
 )
 
 // ---------------------------------------------------------------------------
@@ -1395,27 +1397,7 @@ const defaultLocalRunTimeout = 25 * time.Minute
 // own tool subprocesses (go build, go test, git) may need a moment to unwind.
 const localExecWaitDelay = 5 * time.Second
 
-// command is exec.CommandContext for a binary and argv the caller assembled itself, run with no
-// shell: every caller names a fixed binary, or one resolved from the committed project or from
-// PATH at construction, and builds its arguments from fixed subcommands and checked values.
-// Like exec.Command it resolves a bare name through PATH and takes a path as given. A static
-// analyzer cannot tell those callers from one launching tainted input, so this single launch
-// point is where the binary and argv are placed on the command.
-func command(ctx context.Context, name string, args ...string) *exec.Cmd {
-	cmd := exec.CommandContext(ctx, "")
-	cmd.Path = name
-	cmd.Args = append([]string{name}, args...)
-	if filepath.Base(name) == name {
-		lp, err := exec.LookPath(name)
-		if lp != "" {
-			cmd.Path = lp
-		}
-		cmd.Err = err
-	}
-	return cmd
-}
-
-// groupCommand is exec.CommandContext for a command whose children are a process tree
+// groupCommand wraps a command built under ctx, for a command whose children are a process tree
 // (ISS-033-7). The command leads its own process group; when ctx ends, Cancel sends SIGTERM
 // to the whole group (-pgid), so the command can wind its children down, and if the group is
 // still alive once localExecWaitDelay passes it is SIGKILLed — the group, not only the pid,
@@ -1424,8 +1406,7 @@ func command(ctx context.Context, name string, args ...string) *exec.Cmd {
 // group. The returned release must be called after the command's Wait (or Run) returns: it
 // stops the pending escalation and, when ctx ended, sweeps the group with SIGKILL. ESRCH
 // (the group is already gone) is never an error.
-func groupCommand(ctx context.Context, name string, args ...string) (*exec.Cmd, func()) {
-	cmd := command(ctx, name, args...)
+func groupCommand(ctx context.Context, cmd *exec.Cmd) (*exec.Cmd, func()) {
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
 	cmd.WaitDelay = localExecWaitDelay
 	var mu sync.Mutex
@@ -1651,7 +1632,7 @@ func NewLocalExecAgenticJobAccess(repoURL, projectID, stateMCPBin, stateToolVers
 	if projectID == "" {
 		projectID = "local"
 	}
-	_, _ = gitExec(repoPath, command(context.Background(), "git", "worktree", "prune")) // best-effort startup hygiene, see doc comment
+	_, _ = gitExec(repoPath, exec.Command("git", "worktree", "prune")) // best-effort startup hygiene, see doc comment
 
 	// Task 8 earmark: hoist THE TRUST RULE (assertTraceSinkOutsideGitDir, defined
 	// below with the trace-sink block it guards) to construction time too, so a
@@ -3147,7 +3128,7 @@ func allowlistedEnvFor(keys []string) []string {
 // checkoutGit switches off its filter drivers for a checkout, and the git a gate's checks run
 // gets the same treatment through gateCheckGitEnv. The rest of it is freshGate's residual.
 func gateGit(args ...string) *exec.Cmd {
-	cmd := command(context.Background(), "git", append([]string{"-c", "core.hooksPath=/dev/null", "-c", "core.fsmonitor=false"}, args...)...)
+	cmd := launch.Git(context.Background(), append([]string{"-c", "core.hooksPath=/dev/null", "-c", "core.fsmonitor=false"}, args...)...)
 	cmd.Env = append(allowlistedEnv(),
 		"GIT_NO_REPLACE_OBJECTS=1",
 		"GIT_GRAFT_FILE=/dev/null",
@@ -3302,7 +3283,7 @@ func genStepError(ctx context.Context, out string, err error) error {
 func runGenerator(g *localGate, dir string, argv []string) (string, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), gateStepTimeout)
 	defer cancel()
-	cmd, release := groupCommand(ctx, argv[0], argv[1:]...) // readSpec held it to `go tool ...`; no shell
+	cmd, release := groupCommand(ctx, launch.Go(ctx, argv[1:]...)) // readSpec held argv to `go tool ...`, so argv[0] is go; no shell
 	defer release()
 	cmd.Dir = dir
 	cmd.Env = append(slices.Clone(g.env), "GOWORK=off")
@@ -3314,7 +3295,7 @@ func runGenerator(g *localGate, dir string, argv []string) (string, error) {
 func runMakeTarget(g *localGate, dir string, args ...string) (string, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), gateStepTimeout)
 	defer cancel()
-	cmd, release := groupCommand(ctx, "make", args...) // fixed target; contracts were shape-checked in readSpec
+	cmd, release := groupCommand(ctx, launch.Make(ctx, args...)) // fixed target; contracts were shape-checked in readSpec
 	defer release()
 	cmd.Dir = dir
 	cmd.Env = append(slices.Clone(g.env), "GOWORK=off")
@@ -3377,7 +3358,7 @@ func (g *localGate) run(timeout time.Duration, dir string, args ...string) gateT
 	defer cancel()
 	// The binary is the configured state tool; args are its own subcommand flags with the dispatch's
 	// shape-checked ids, git-reported SHAs and executor-made paths. No shell.
-	cmd, release := groupCommand(ctx, g.stateMCPBin, args...)
+	cmd, release := groupCommand(ctx, launch.Command(ctx, []string{g.stateMCPBin}, g.stateMCPBin, args...))
 	defer release()
 	cmd.Dir = dir
 	cmd.Env = g.env
@@ -3872,6 +3853,17 @@ func (a *localExecAccess) runRegenerations(g *localGate, workDir, head string, v
 // runRegeneration runs one declared regeneration in its dir (the own worktree's, or a workspace
 // repo's worktree for an "@<repo>/<dir>"), and returns why it failed, or "". The env is the
 // allowlist with the workspace and toolchain pinned as tidyMergedModule pins them, never the rig.
+// declaredRegenerationBinaries are the binaries the task spec's regenerations name. The spec is the
+// one the dispatch resolved and the job holds to its dispatched hash, so nothing the agent wrote
+// after dispatch widens the list.
+func (g *localGate) declaredRegenerationBinaries() []string {
+	bins := make([]string, 0, len(g.regenerate))
+	for _, r := range g.regenerate {
+		bins = append(bins, r.Argv[0])
+	}
+	return bins
+}
+
 func (g *localGate) runRegeneration(r regeneration, workDir string) string {
 	fail := func(err error, tail string) string {
 		return "the module regeneration " + r.Title + " failed in " + r.Dir + ": " + err.Error() + ": " + singleLine(outputTail(tail, 600))
@@ -3887,8 +3879,9 @@ func (g *localGate) runRegeneration(r regeneration, workDir string) string {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), regenerateTimeout)
 	defer cancel()
-
-	cmd := command(ctx, r.Argv[0], r.Argv[1:]...)
+	// The binary must be one the committed project declares: the argv is the task spec's regeneration,
+	// held to its dispatched hash, and a launch naming anything else is refused.
+	cmd := launch.Command(ctx, g.declaredRegenerationBinaries(), r.Argv[0], r.Argv[1:]...)
 	cmd.Dir = filepath.Join(root, filepath.FromSlash(rel))
 	cmd.Env = append(allowlistedEnv(), "GOWORK=off", "GOTOOLCHAIN=local")
 	cmd.WaitDelay = localExecWaitDelay
@@ -4360,7 +4353,7 @@ const maxNamedTrackedTraces = 5
 func assertNoTrackedTraceFiles(repoPath string) error {
 	// -z: NUL-delimited, so a path containing a newline cannot smuggle itself
 	// past the split — the adversary here is an agent choosing filenames.
-	out, err := gitExec(repoPath, command(context.Background(), "git", "ls-files", "-z", "--", trackedTracesPathspec))
+	out, err := gitExec(repoPath, exec.Command("git", "ls-files", "-z", "--", trackedTracesPathspec))
 	if err != nil {
 		return fwra.Wrap(fwra.Infrastructure, err,
 			"localexec: refusing to dispatch — could not check whether "+trackedTracesPathspec+
@@ -6096,8 +6089,9 @@ func claudeCommand(ctx context.Context, claudeBin, model string, builtin []strin
 	if model != "" {
 		args = append(args, "--model", model, "--tools", strings.Join(builtin, ","))
 	}
-
-	cmd := command(ctx, claudeBin, append(args, "-p")...)
+	// claudeBin is the CLI resolved on PATH at construction; the only non-constant args are --model and
+	// --tools, from the resolved task spec held to plain shapes (localGate.readSpec). No shell.
+	cmd := launch.Command(ctx, []string{claudeBin}, claudeBin, append(args, "-p")...)
 	if specPath != "" {
 		cmd.Env = []string{specPathEnv + "=" + specPath}
 	}
@@ -6553,7 +6547,7 @@ func branchTipOrCreateOffMain(repo *git.Repository, ref plumbing.ReferenceName) 
 // see the other's commits move their HEAD. It reads `git worktree list --porcelain`,
 // whose `branch <ref>` lines name exactly that.
 func refuseBranchCheckedOut(repoPath string, ref plumbing.ReferenceName) error {
-	out, err := gitExec(repoPath, command(context.Background(), "git", "worktree", "list", "--porcelain"))
+	out, err := gitExec(repoPath, exec.Command("git", "worktree", "list", "--porcelain"))
 	if err != nil {
 		return err
 	}
@@ -6583,7 +6577,7 @@ func pointWorktreeHead(workDir string, ref plumbing.ReferenceName) error {
 // absoluteGitDir reports the repo's absolute git dir (`git rev-parse
 // --absolute-git-dir` run in it).
 func absoluteGitDir(repoPath string) (string, error) {
-	out, err := gitExec(repoPath, command(context.Background(), "git", "rev-parse", "--absolute-git-dir"))
+	out, err := gitExec(repoPath, exec.Command("git", "rev-parse", "--absolute-git-dir"))
 	if err != nil {
 		return "", err
 	}
@@ -7098,7 +7092,7 @@ func removeWorktree(repoPath, workDir string) error {
 	if err := os.RemoveAll(workDir); err != nil {
 		return fmt.Errorf("remove worktree %s: %w", workDir, err)
 	}
-	_, err := gitExec(repoPath, command(context.Background(), "git", "worktree", "prune"))
+	_, err := gitExec(repoPath, exec.Command("git", "worktree", "prune"))
 	return err
 }
 
@@ -7431,7 +7425,7 @@ func attemptMergeActivityBranch(leg mergeLeg, branch string, land bool) (diagnos
 
 	// Already merged (a prior attempt landed the merge but failed before the
 	// branch delete)? Skip straight to the delete — no second merge commit.
-	if _, err := gitExec(cloneDir, command(context.Background(), "git", "merge-base", "--is-ancestor", localMergeHeadRef, "HEAD")); err == nil {
+	if _, err := gitExec(cloneDir, exec.Command("git", "merge-base", "--is-ancestor", localMergeHeadRef, "HEAD")); err == nil {
 		if !land {
 			return "", true
 		}
@@ -7453,12 +7447,12 @@ func attemptMergeActivityBranch(leg mergeLeg, branch string, land bool) (diagnos
 		// The dry run also asks git whether the push would be taken (the remote is reachable and
 		// main is still what this clone merged onto); the receiving side's own policy is only
 		// known by pushing.
-		if out, err := gitExec(cloneDir, command(context.Background(), "git", "push", "--dry-run", localMergeRemote, localMainBranch)); err != nil {
+		if out, err := gitExec(cloneDir, exec.Command("git", "push", "--dry-run", localMergeRemote, localMainBranch)); err != nil {
 			return "local merge: push of merged " + localMainBranch + " would fail: " + pushRejectionLines(out) + outputTail(out, 500), false
 		}
 		return "", true
 	}
-	if out, err := gitExec(cloneDir, command(context.Background(), "git", "push", localMergeRemote, localMainBranch)); err != nil {
+	if out, err := gitExec(cloneDir, exec.Command("git", "push", localMergeRemote, localMainBranch)); err != nil {
 		// THE REJECTION LINE IS KEPT WHOLE, and that is load-bearing rather than cosmetic:
 		// outputTail keeps the LAST 500 bytes, and git prints `! [rejected] … (fetch first)`
 		// FIRST and five lines of `hint:` prose after it — so the tail alone dropped the one
@@ -7489,7 +7483,7 @@ func tidyMergedModule(cloneDir, what string) string {
 	// The merge commit is the truth. When the state document's bookkeeping conflict was
 	// resolved through the index, the working copy still holds the conflict markers, so bring
 	// it to the commit before reading the module dir from it or building in it.
-	if _, err := gitExec(cloneDir, command(context.Background(), "git", "reset", "--quiet", "--hard")); err != nil {
+	if _, err := gitExec(cloneDir, exec.Command("git", "reset", "--quiet", "--hard")); err != nil {
 		return "local merge: sync the clone to the merge: " + err.Error()
 	}
 	moduleDir, err := projectModuleDir(cloneDir)
@@ -7497,8 +7491,8 @@ func tidyMergedModule(cloneDir, what string) string {
 		return "local merge: read the module dir: " + err.Error()
 	}
 	files := []string{path.Join(moduleDir, "go.mod"), path.Join(moduleDir, "go.sum")}
-
-	changed, err := gitExec(cloneDir, command(context.Background(), "git", append([]string{"diff", "--name-only", "HEAD^1", "HEAD", "--"}, files...)...))
+	// git is the fixed binary; files are the module dir's go.mod and go.sum.
+	changed, err := gitExec(cloneDir, launch.Git(context.Background(), append([]string{"diff", "--name-only", "HEAD^1", "HEAD", "--"}, files...)...))
 	if err != nil {
 		return "local merge: diff the merged module files: " + err.Error()
 	}
@@ -7524,16 +7518,16 @@ func tidyMergedModule(cloneDir, what string) string {
 	for _, f := range files {
 		// A module with no dependencies has no go.sum after tidy, and `git add` refuses a path
 		// that neither exists nor is tracked.
-		stage := command(context.Background(), "git", "add", "--", f)
+		stage := launch.Git(context.Background(), "add", "--", f)
 		if _, err := os.Stat(filepath.Join(cloneDir, filepath.FromSlash(f))); errors.Is(err, os.ErrNotExist) {
-			stage = command(context.Background(), "git", "rm", "-q", "--cached", "--ignore-unmatch", "--", f)
+			stage = launch.Git(context.Background(), "rm", "-q", "--cached", "--ignore-unmatch", "--", f)
 		}
 		if _, err := gitExec(cloneDir, stage); err != nil {
 			return "local merge: stage the tidied module: " + err.Error()
 		}
 	}
 	// --allow-empty: tidy usually changes nothing, and the amend must not fail for it.
-	if _, err := gitExec(cloneDir, command(context.Background(), "git",
+	if _, err := gitExec(cloneDir, exec.Command("git",
 		"-c", "user.name=aiarch", "-c", "user.email=aiarch@local",
 		"commit", "--amend", "--no-edit", "--allow-empty")); err != nil {
 		return "local merge: fold the tidied module into the merge: " + err.Error()
@@ -7574,8 +7568,8 @@ func regenerateMergedSubject(cloneDir, what string) string {
 		return "local merge: read the module dir: " + err.Error()
 	}
 	subject := path.Join(filepath.ToSlash(moduleDir), scenarioSubjectRel)
-
-	changed, err := gitExec(cloneDir, command(context.Background(), "git", "diff", "--name-only", "HEAD^1", "HEAD", "--", subject))
+	// git is the fixed binary; subject is the module dir's fixed subject path.
+	changed, err := gitExec(cloneDir, launch.Git(context.Background(), "diff", "--name-only", "HEAD^1", "HEAD", "--", subject))
 	if err != nil {
 		return "local merge: diff the merged scenario test subject: " + err.Error()
 	}
@@ -7588,8 +7582,8 @@ func regenerateMergedSubject(cloneDir, what string) string {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), mergeTidyTimeout)
 	defer cancel()
-
-	gen := command(ctx, "go", "tool", "appgen", "scenariocompose", "-project", filepath.ToSlash(state), "-root", ".")
+	// go is the fixed binary; the arguments are the fixed subcommand and the state document's relative path.
+	gen := launch.Go(ctx, "tool", "appgen", "scenariocompose", "-project", filepath.ToSlash(state), "-root", ".")
 	gen.Dir = filepath.Join(cloneDir, moduleDir)
 	gen.Env = append(allowlistedEnv(), "GOWORK=off", "GOTOOLCHAIN=local")
 	gen.WaitDelay = localExecWaitDelay
@@ -7597,10 +7591,10 @@ func regenerateMergedSubject(cloneDir, what string) string {
 		return "local merge: merge conflict merging " + what +
 			": the merged scenario test subject does not regenerate: " + err.Error() + ": " + outputTail(string(out), 500)
 	}
-	if _, err := gitExec(cloneDir, command(context.Background(), "git", "add", "--", subject)); err != nil {
+	if _, err := gitExec(cloneDir, launch.Git(context.Background(), "add", "--", subject)); err != nil {
 		return "local merge: stage the regenerated scenario test subject: " + err.Error()
 	}
-	if _, err := gitExec(cloneDir, command(context.Background(), "git",
+	if _, err := gitExec(cloneDir, exec.Command("git",
 		"-c", "user.name=aiarch", "-c", "user.email=aiarch@local",
 		"commit", "--amend", "--no-edit", "--allow-empty")); err != nil {
 		return "local merge: fold the regenerated scenario test subject into the merge: " + err.Error()
@@ -7618,7 +7612,7 @@ func mergePinnedHead(cloneDir, branch string) (diagnostic string, merged bool) {
 	if err := writeCloneScratch(cloneDir, localMergeMsgFile, "aiarch: merge "+branch+"\n"); err != nil {
 		return "local merge: stage the merge message: " + err.Error(), false
 	}
-	mergeOut, err := gitExec(cloneDir, command(context.Background(), "git",
+	mergeOut, err := gitExec(cloneDir, exec.Command("git",
 		"-c", "user.name=aiarch", "-c", "user.email=aiarch@local",
 		"merge", "--no-ff", "-F", localMergeMsgFile, localMergeHeadRef))
 	if err == nil {
@@ -7639,7 +7633,7 @@ func mergePinnedHead(cloneDir, branch string) (diagnostic string, merged bool) {
 	// Abort cleanly (best-effort — a conflict leaves MERGE_HEAD in the clone;
 	// the clone is throwaway either way) and surface the conflict through the
 	// failure diagnostic.
-	_, _ = gitExec(cloneDir, command(context.Background(), "git", "merge", "--abort"))
+	_, _ = gitExec(cloneDir, exec.Command("git", "merge", "--abort"))
 	if conflict {
 		return "local merge: merge conflict merging " + branch + " into " + localMainBranch + ": " +
 			outputTail(mergeOut, 500) + envDiag, false
@@ -7674,7 +7668,7 @@ func cloneMainForMerge(parentDir, repoPath string) (cloneDir string, clone *git.
 	if err := os.Mkdir(cloneDir, 0o700); err != nil {
 		return "", nil, "local merge: create clone dir: " + err.Error()
 	}
-	if out, err := gitExec(cloneDir, command(context.Background(), "git", "init", "--quiet")); err != nil {
+	if out, err := gitExec(cloneDir, exec.Command("git", "init", "--quiet")); err != nil {
 		return "", nil, "local merge: clone failed: " + outputTail(out, 500)
 	}
 	clone, err = openSharedRepo(cloneDir)
@@ -7687,10 +7681,10 @@ func cloneMainForMerge(parentDir, repoPath string) (cloneDir string, clone *git.
 	if _, err := clone.CreateRemote(&gitconfig.RemoteConfig{Name: localMergeRemote, URLs: []string{remoteURL}}); err != nil {
 		return "", nil, "local merge: clone failed: configure " + localMergeRemote + ": " + err.Error()
 	}
-	if out, err := gitExec(cloneDir, command(context.Background(), "git", "fetch", "--quiet", localMergeRemote)); err != nil {
+	if out, err := gitExec(cloneDir, exec.Command("git", "fetch", "--quiet", localMergeRemote)); err != nil {
 		return "", nil, "local merge: clone failed: " + outputTail(out, 500)
 	}
-	if out, err := gitExec(cloneDir, command(context.Background(), "git", "checkout", "--quiet", "-B", localMainBranch,
+	if out, err := gitExec(cloneDir, exec.Command("git", "checkout", "--quiet", "-B", localMainBranch,
 		"refs/remotes/"+localMergeRemote+"/"+localMainBranch)); err != nil {
 		return "", nil, "local merge: clone failed: " + outputTail(out, 500)
 	}
@@ -7860,7 +7854,7 @@ func attemptRefreshActivityBranch(leg mergeLeg, branch string) (diagnostic strin
 		return "", true, false
 	}
 	// main is already in the branch: nothing to bring in.
-	if _, err := gitExec(cloneDir, command(context.Background(), "git", "merge-base", "--is-ancestor", "HEAD", localMergeHeadRef)); err == nil {
+	if _, err := gitExec(cloneDir, exec.Command("git", "merge-base", "--is-ancestor", "HEAD", localMergeHeadRef)); err == nil {
 		return "", true, false
 	}
 	if err := refuseBranchCheckedOut(leg.repoPath, plumbing.NewBranchReferenceName(branch)); err != nil {
@@ -7894,28 +7888,28 @@ func attemptRefreshActivityBranch(leg mergeLeg, branch string) (diagnostic strin
 // and the clone is abandoned with nothing pushed.
 func mergeMainIntoPinnedHead(cloneDir, branch string, tidy bool) string {
 	mainRef := "refs/remotes/" + localMergeRemote + "/" + localMainBranch
-	if _, err := gitExec(cloneDir, command(context.Background(), "git", "merge-base", "--is-ancestor", localMergeHeadRef, "HEAD")); err == nil {
+	if _, err := gitExec(cloneDir, exec.Command("git", "merge-base", "--is-ancestor", localMergeHeadRef, "HEAD")); err == nil {
 		// The branch holds nothing main lacks: its refreshed tip IS main's (HEAD is main).
 		return ""
 	}
-	if out, err := gitExec(cloneDir, command(context.Background(), "git", "checkout", "--quiet", "--detach", localMergeHeadRef)); err != nil {
+	if out, err := gitExec(cloneDir, exec.Command("git", "checkout", "--quiet", "--detach", localMergeHeadRef)); err != nil {
 		return "local refresh: check out " + branch + ": " + outputTail(out, 500)
 	}
 	if err := writeCloneScratch(cloneDir, localMergeMsgFile, "aiarch: refresh "+branch+" from "+localMainBranch+"\n"); err != nil {
 		return "local refresh: stage the merge message: " + err.Error()
 	}
-	mergeOut, err := gitExec(cloneDir, command(context.Background(), "git",
+	mergeOut, err := gitExec(cloneDir, exec.Command("git",
 		"-c", "user.name=aiarch", "-c", "user.email=aiarch@local",
 		"merge", "--no-ff", "-F", localMergeMsgFile, mainRef))
 	if err != nil {
 		if !strings.Contains(mergeOut, "CONFLICT") {
-			_, _ = gitExec(cloneDir, command(context.Background(), "git", "merge", "--abort"))
+			_, _ = gitExec(cloneDir, exec.Command("git", "merge", "--abort"))
 			return "local refresh: merge of " + localMainBranch + " into " + branch + " failed: " + outputTail(mergeOut, 500)
 		}
-		unmerged, _ := gitExec(cloneDir, command(context.Background(), "git", "diff", "--name-only", "--diff-filter=U"))
+		unmerged, _ := gitExec(cloneDir, exec.Command("git", "diff", "--name-only", "--diff-filter=U"))
 		envDiag, resolved := resolveStateDocEnvelopeConflict(cloneDir)
 		if !resolved {
-			_, _ = gitExec(cloneDir, command(context.Background(), "git", "merge", "--abort"))
+			_, _ = gitExec(cloneDir, exec.Command("git", "merge", "--abort"))
 			return "local refresh: merging " + localMainBranch + " into " + branch + " conflicts on " +
 				strings.Join(nonEmptyLines(unmerged), ", ") + envDiag +
 				"; nothing was pushed and the branch is as it was. Resolve it on the branch with main's landed work as the baseline, then retry"
@@ -7996,7 +7990,7 @@ func resolveStateDocEnvelopeConflict(cloneDir string) (diagnosticSuffix string, 
 // stateDocIsTheOnlyConflict reports whether the state document is the sole unmerged
 // path. Anything else in conflict is not this resolver's business.
 func stateDocIsTheOnlyConflict(cloneDir string) (diagnosticSuffix string, only bool) {
-	unmerged, err := gitExec(cloneDir, command(context.Background(), "git", "diff", "--name-only", "--diff-filter=U"))
+	unmerged, err := gitExec(cloneDir, exec.Command("git", "diff", "--name-only", "--diff-filter=U"))
 	if err != nil {
 		return " (could not list the unmerged paths)", false
 	}
@@ -8440,13 +8434,13 @@ func stateDocElements(a *stateDocNode) map[string]*stateDocNode {
 // its three conflict stages — so the commit is built from the index git itself
 // maintains rather than from a file this process edits inside the clone's working tree.
 func commitResolvedStateDoc(cloneDir, merged string) (diagnosticSuffix string, resolved bool) {
-	hash := command(context.Background(), "git", "hash-object", "-w", "--stdin")
+	hash := exec.Command("git", "hash-object", "-w", "--stdin")
 	hash.Stdin = strings.NewReader(merged)
 	sha, herr := gitExec(cloneDir, hash)
 	if herr != nil {
 		return " (could not hash the resolved " + localStateDocPath + ": " + outputTail(sha, 200) + ")", false
 	}
-	update := command(context.Background(), "git", "update-index", "--index-info")
+	update := exec.Command("git", "update-index", "--index-info")
 	update.Stdin = strings.NewReader("100644 " + strings.TrimSpace(sha) + "\t" + localStateDocPath + "\n")
 	if out, uerr := gitExec(cloneDir, update); uerr != nil {
 		return " (could not resolve " + localStateDocPath + " in the index: " + outputTail(out, 200) + ")", false
@@ -8454,7 +8448,7 @@ func commitResolvedStateDoc(cloneDir, merged string) (diagnosticSuffix string, r
 	// --no-edit reuses the MERGE_MSG the conflicted `merge -F` already wrote, so the
 	// landed commit is the same two-parent "aiarch: merge <branch>" the clean path
 	// produces.
-	if out, cerr := gitExec(cloneDir, command(context.Background(), "git",
+	if out, cerr := gitExec(cloneDir, exec.Command("git",
 		"-c", "user.name=aiarch", "-c", "user.email=aiarch@local",
 		"commit", "--no-edit")); cerr != nil {
 		return " (could not commit the resolved merge: " + outputTail(out, 200) + ")", false
@@ -8468,11 +8462,11 @@ func stateDocStage(cloneDir string, stage int) (string, bool) {
 	var show *exec.Cmd
 	switch stage {
 	case 1:
-		show = command(context.Background(), "git", "show", ":1:"+localStateDocPath)
+		show = exec.Command("git", "show", ":1:"+localStateDocPath)
 	case 2:
-		show = command(context.Background(), "git", "show", ":2:"+localStateDocPath)
+		show = exec.Command("git", "show", ":2:"+localStateDocPath)
 	case 3:
-		show = command(context.Background(), "git", "show", ":3:"+localStateDocPath)
+		show = exec.Command("git", "show", ":3:"+localStateDocPath)
 	default:
 		return "", false
 	}

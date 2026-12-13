@@ -6,8 +6,10 @@
 # skills) into the repo root from the method-assets lib pinned in go.mod. The
 # method tree is NOT vendored (it is gitignored); pull it in here after checkout.
 # Uses the same aiarch-state-mcp seat-assets path the construction runner uses,
-# so the materialized version always tracks go.mod. App-local .claude files
-# (settings.json, skills/grillme) are left untouched.
+# so the materialized version always tracks go.mod. method-assets
+# now owns .claude/settings.json (the PreToolUse edit-guard hook), so re-seating
+# OVERWRITES it: re-add the app's own enabledPlugins entry afterwards. Other
+# app-local files (skills/grillme) are left untouched.
 claude-assets:
 	GOWORK=off go run ./cmd/aiarch-state-mcp seat-assets --dest ..
 
