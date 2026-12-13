@@ -228,3 +228,85 @@ func TestGuardHookCommandThroughShell(t *testing.T) {
 		t.Errorf("in scope: exit %d stderr %q, want a silent exit 0", code, msg)
 	}
 }
+
+// stateOnlySpec writes a spec shaped like the one the server dispatches for a test_plan or
+// acceptance_plan task: reviewengine.go scopeAndChecksBase returns SpecEditScope{StateOnly: true}.
+func stateOnlySpec(t *testing.T) string {
+	t.Helper()
+	s := review.TaskSpec{EditScope: review.SpecEditScope{StateOnly: true}}
+	s.Hash = specHashMust(s)
+	return writeJSONFile(t, "spec.json", s)
+}
+
+// The fill file a test-plan step writes is gitignored and untracked, so the gate never sees it and
+// the guard must allow it under a StateOnly scope; source paths stay refused with an honest
+// message. The paths are the ones the prompts name (service-test-plan.md, frontend-test-plan.md,
+// acceptance-test-plan.md: ".aiarch/fill/<key>.json").
+func TestGuardEditFillDirUnderStateOnly(t *testing.T) {
+	root := t.TempDir()
+	spec := stateOnlySpec(t)
+	for _, p := range []string{
+		fillDir + "/todo-api.json", fillDir + "/todo-web-app.json", fillDir + "/N-ATP.json",
+		filepath.Join(root, fillDir, "todo-api.json"),
+	} {
+		for _, tool := range []string{"Write", "Edit"} {
+			allow, reason, err := guardEdit(strings.NewReader(hookJSON(t, tool, "file_path", p, root)), spec, root)
+			if err != nil || !allow || reason != "" {
+				t.Errorf("%s %s: allow=%v reason=%q err=%v, want a silent allow", tool, p, allow, reason, err)
+			}
+		}
+	}
+	allow, reason, _ := guardEdit(strings.NewReader(hookJSON(t, "Write", "file_path", "internal/engine/foo/foo.go", root)), spec, root)
+	if allow || !strings.Contains(reason, "this step edits no repo files") || strings.Contains(reason, "(none)") {
+		t.Errorf("source path under StateOnly: allow=%v reason=%q, want a refusal saying the step edits no repo files", allow, reason)
+	}
+	// The exemption is the fill dir only: a sibling prefix is still refused, and so is a fill
+	// symlink that leads into the source tree.
+	for _, p := range []string{".aiarch/fillx/a.json", ".aiarch/other.json", ".aiarch/fill/../../cmd/x.go"} {
+		if allow, reason, _ := guardEdit(strings.NewReader(hookJSON(t, "Write", "file_path", p, root)), spec, root); allow {
+			t.Errorf("%s was allowed (%q)", p, reason)
+		}
+	}
+	if err := os.MkdirAll(filepath.Join(root, ".aiarch"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Join(root, "cmd"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(filepath.Join(root, "cmd"), filepath.Join(root, fillDir)); err != nil {
+		t.Fatal(err)
+	}
+	if allow, reason, _ := guardEdit(strings.NewReader(hookJSON(t, "Write", "file_path", fillDir+"/x.go", root)), spec, root); allow {
+		t.Errorf("a fill-dir symlink into the source tree was allowed (%q)", reason)
+	}
+}
+
+// The dry run the platform never did: for each StateOnly step kind, the spec the server really
+// dispatches (deriveTaskSpec over the fresh project), and a Write to that step's fill path piped
+// through the exact seated hook command via sh against a freshly built binary exits 0.
+func TestGuardHookCommandAllowsFillWriteForEveryStateOnlyStep(t *testing.T) {
+	bin := stateBinary(t)
+	repo := bornRepo(t, freshState(t))
+	for _, c := range []struct{ activity, command string }{
+		{freshMachineActivity, "service-test-plan"},
+		{freshSurfaceActivity, "frontend-test-plan"},
+		{freshAcceptanceActivity, "acceptance-test-plan"},
+	} {
+		t.Run(c.command, func(t *testing.T) {
+			spec := activitySpec(t, repo, c.activity, "stp")
+			if spec.Identity.Command != c.command || !spec.EditScope.StateOnly {
+				t.Fatalf("spec command %q stateOnly=%v, want %s and a StateOnly scope", spec.Identity.Command, spec.EditScope.StateOnly, c.command)
+			}
+			specPath := writeJSONFile(t, "spec.json", spec)
+			cmd := exec.Command("sh", "-c", seatedHookCommand)
+			cmd.Dir = repo
+			cmd.Env = append(os.Environ(), "PATH="+filepath.Dir(bin)+string(os.PathListSeparator)+os.Getenv("PATH"), "AIARCH_SPEC_PATH="+specPath, "CLAUDE_PROJECT_DIR="+repo)
+			cmd.Stdin = strings.NewReader(hookJSON(t, "Write", "file_path", filepath.Join(repo, fillDir, "some-key.json"), repo))
+			var stderr bytes.Buffer
+			cmd.Stderr = &stderr
+			if err := cmd.Run(); err != nil || stderr.Len() != 0 {
+				t.Errorf("fill write through the seated hook: err=%v stderr=%q, want a silent exit 0", err, stderr.String())
+			}
+		})
+	}
+}

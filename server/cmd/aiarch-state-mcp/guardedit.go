@@ -78,7 +78,7 @@ func guardRoot(stderr io.Writer) (string, error) {
 		}
 		_, _ = fmt.Fprintf(stderr, "aiarch-state-mcp guard-edit: warning: CLAUDE_PROJECT_DIR %q is not a directory; ignoring it\n", dir)
 	}
-	if out, err := exec.Command("git", "rev-parse", "--show-toplevel").Output(); err == nil { //nolint:gosec // G204: fixed argv.
+	if out, err := exec.Command("git", "rev-parse", "--show-toplevel").Output(); err == nil {
 		if top := strings.TrimSpace(string(out)); top != "" {
 			return top, nil
 		}
@@ -120,6 +120,16 @@ func guardEdit(stdin io.Reader, specPath, root string) (allow bool, reason strin
 	if scoped == nil {
 		return false, guardRefusal(target, spec.EditScope), nil
 	}
+	// The fill dir is the working file of a test-plan step (which has no shell, so the agent
+	// writes it with Write/Edit). It is gitignored and untracked, so the gate never sees it and
+	// the guard must not refuse it. Every form of the path (as spelled, symlinks resolved) must
+	// lie under it: a fill symlink leading into the source tree is judged there.
+	scoped = slices.DeleteFunc(slices.Clone(scoped), func(p scopedPath) bool {
+		return p.repo == "" && strings.HasPrefix(p.path, fillDir+"/")
+	})
+	if len(scoped) == 0 {
+		return true, "", nil
+	}
 	bad, err := outsideScope(spec.EditScope, scoped)
 	if err != nil {
 		return true, "the task spec's edit scope could not be applied (" + err.Error() + "); the edit was not judged", nil
@@ -139,11 +149,10 @@ func guardRefusal(target string, scope review.SpecEditScope) string {
 		}
 		globs = append(globs, scope.Extra...)
 	}
-	list := "none"
-	if len(globs) > 0 {
-		list = strings.Join(globs, ", ")
+	if len(globs) == 0 {
+		return "edit refused: " + target + " is outside this task's edit scope: this step edits no repo files. Edit only paths inside the scope; if the task truly needs this path, stop and report it — the scope comes from the design, not from you."
 	}
-	return "edit refused: " + target + " is outside this task's edit scope (" + list + "). Edit only paths inside the scope; if the task truly needs this path, stop and report it — the scope comes from the design, not from you."
+	return "edit refused: " + target + " is outside this task's edit scope (" + strings.Join(globs, ", ") + "). Edit only paths inside the scope; if the task truly needs this path, stop and report it — the scope comes from the design, not from you."
 }
 
 // guardScopedPaths resolves target (absolute, or relative to cwd, or to root when cwd is empty)
