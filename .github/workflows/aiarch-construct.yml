@@ -115,11 +115,21 @@ jobs:
   construct:
     # Pinned: Playwright (browser install below) does not support ubuntu-26.04, which ubuntu-latest became on 2026-11-18.
     runs-on: ubuntu-24.04
-    # Bound the whole job (ruling R12). The agent's own 25-minute bound and the
-    # check gate's 45-minute bound live on their steps; the rest is setup and the
-    # record, so a slow or hung check is recorded red instead of the job being
-    # killed before it records.
-    timeout-minutes: 90
+    # Bound the whole job (ruling R12). The agent's own 25-minute bound lives on its
+    # step; the rest is setup and the candidate push. The gates run in the gate job
+    # below, which has its own bound. A construct job killed by this bound sets no
+    # outputs, and the gate job records that as a red run (agent-produced-nothing).
+    timeout-minutes: 60
+    # THE HAND-OVER to the gate job. candidate_sha and agent_ran are written AFTER the
+    # agent, so the gate holds them to what origin holds and never trusts them as more
+    # than a pointer. base and main_sha come from the spec step, which ran (and whose
+    # outputs the runner sealed) BEFORE the agent: no agent can rewrite them, and the
+    # gate cannot re-derive them once the agent has moved the branch.
+    outputs:
+      candidate_sha: ${{ steps.candidate.outputs.candidate_sha }}
+      agent_ran: ${{ steps.candidate.outputs.agent_ran }}
+      base: ${{ steps.spec.outputs.base }}
+      main_sha: ${{ steps.spec.outputs.main_sha }}
 
     steps:
       # FIRST: prove the ids are ids before anything uses them. activity_id,
@@ -259,6 +269,14 @@ jobs:
           mkdir -p "${GOBIN}"
           go install github.com/mixofreality-studio/archistrator/server/cmd/aiarch-state-mcp@"${AIARCH_STATE_MCP_PIN}"
           echo "bin=${GOBIN}/aiarch-state-mcp" >> "$GITHUB_OUTPUT"
+
+      # The seated PreToolUse edit guard runs `aiarch-state-mcp guard-edit` by name, so the
+      # pinned binary's directory goes on PATH for the agent step. Only this job does it: the
+      # gate's binary is sealed and is never put on a PATH that candidate code resolves.
+      - name: Put the pinned aiarch-state-mcp on PATH
+        env:
+          MCP_BIN: ${{ steps.statemcp.outputs.bin }}
+        run: dirname "${MCP_BIN}" >> "$GITHUB_PATH"
 
       # THE TASK SPEC (spec 2026-10-11 §5.2 step 1). The job recomputes the agent
       # task spec from the SAME code the server ran (the binary is pinned to the
@@ -632,6 +650,9 @@ jobs:
         # any runaway. Keep this >= the prompt's stated budget below.
         timeout-minutes: 25
         uses: anthropics/claude-code-action@v1
+        env:
+          # The edit guard (.claude/settings.json hook) reads the task's edit scope from here.
+          AIARCH_SPEC_PATH: ${{ runner.temp }}/spec.json
         with:
           # Org secret — provisioned ONCE by the founder on mixofreality-studio.
           # aiarch never mints or sees this token.
@@ -673,26 +694,10 @@ jobs:
           path: ${{ steps.agent.outputs.execution_file }}
           retention-days: 90
 
-      # -----------------------------------------------------------------------
-      # THE GATES (spec 2026-10-11 §5.2 steps 5-8). They run after the agent on
-      # every phase, also after a failed agent step (the evidence either way), but
-      # only once the spec resolved: they read it.
-      #
       # claude-code-action points origin at its own app token and revokes that
       # token in its cleanup, so every git operation against origin after the
       # agent would fail auth (the design workflow's verify step hit this live,
       # run 28724503360). Point origin back at this run's own token first.
-      #
-      # POSTURE (ruling R27): these gates are DRIFT GUARDRAILS against an agent
-      # that wanders off its task's scope, NOT a security boundary against a
-      # hostile one. They run in the job the agent ran in, so an agent bent on
-      # it could rewrite what they read (spec.json in RUNNER_TEMP, the job env,
-      # the checkout). Each gate does re-check that spec.json still carries the
-      # hash the server dispatched (AIARCH_SPEC_HASH; the binary refuses a spec
-      # whose content does not hash to its own field), which stops a wandering
-      # rewrite, not a determined one. Real enforcement would be a separate gate
-      # job on a fresh runner that takes only the pushed branch (earmarked).
-      # -----------------------------------------------------------------------
       - name: Restore the job's git credential
         if: ${{ always() && steps.spec.outcome == 'success' }}
         env:
@@ -700,17 +705,390 @@ jobs:
         run: |
           git remote set-url origin "https://x-access-token:${GH_TOKEN}@${GITHUB_SERVER_URL#https://}/${GITHUB_REPOSITORY}.git"
 
-      # Edit scope: every path the agent's commits changed (base..the published
-      # activity branch, less what merges from main brought in) must fall inside
-      # the spec's editScope globs or the permitted generated paths. The binary
-      # prints the offending paths. --no-main (origin has no main) judges the
-      # whole base..head diff: stricter, never looser.
-      - name: Gate the edit scope
+      # THE CANDIDATE. The gate job judges what the agent PUBLISHED: the tip of origin's
+      # activity/<activity_id> after the agent step (for a job task, which runs no
+      # agent, the branch as it stands). The commit is pinned under
+      # refs/aiarch/candidate/<activity_id>/<run_id>, with this run's own token, so the
+      # gate job's fresh runner can fetch exactly it; a re-run attempt replaces it (+).
+      # agent_ran is whether the agent step started at all (it succeeded or failed;
+      # skipped or cancelled is false). Both outputs are written AFTER the agent, so
+      # the gate job treats them as pointers it verifies, never as evidence. A branch
+      # the agent never pushed leaves candidate_sha empty, which the gate records red.
+      # The output is written before the push, so a refused push fails this job loudly
+      # without hiding a candidate the gate can still reach through the branch.
+      - name: Publish the candidate for the gate job
+        id: candidate
         if: ${{ always() && steps.spec.outcome == 'success' }}
         env:
+          AGENT_OUTCOME: ${{ steps.agent.outcome }}
+        run: |
+          case "${AGENT_OUTCOME}" in
+            success|failure) echo "agent_ran=true" >> "$GITHUB_OUTPUT" ;;
+            *) echo "agent_ran=false" >> "$GITHUB_OUTPUT" ;;
+          esac
+          branch="activity/${AIARCH_ACTIVITY_ID}"
+          rc=0; git ls-remote --exit-code --heads origin "refs/heads/${branch}" > /dev/null || rc=$?
+          if [ "${rc}" = 2 ]; then
+            echo "candidate_sha=" >> "$GITHUB_OUTPUT"
+            echo "::warning::${branch} was never pushed: there is no candidate for the gate job to judge"
+            exit 0
+          elif [ "${rc}" != 0 ]; then
+            echo "::error::could not read origin's ${branch} (git ls-remote exit ${rc})"; exit 1
+          fi
+          git fetch --no-tags origin "+refs/heads/${branch}:refs/remotes/origin/${branch}"
+          sha="$(git rev-parse --verify "refs/remotes/origin/${branch}^{commit}")"
+          echo "candidate_sha=${sha}" >> "$GITHUB_OUTPUT"
+          git push origin "+${sha}:refs/aiarch/candidate/${AIARCH_ACTIVITY_ID}/${GITHUB_RUN_ID}"
+
+  # ---------------------------------------------------------------------------
+  # gate — THE GATES (spec 2026-10-11 §5.2 steps 5-8), on a FRESH RUNNER.
+  #
+  # WHY THIS JOB IS THE BOUNDARY (closes ruling R27, earmark E3). The agent had a
+  # shell on the construct job's runner, so everything that runner holds after the
+  # agent step (spec.json in RUNNER_TEMP, the job env, the checkout, the installed
+  # binary, the outputs of later steps) is the agent's to rewrite. This job takes
+  # none of it. It checks out the candidate commit itself, installs its own pinned
+  # binary, re-resolves the task spec from the state the server hashed (the
+  # pre-agent base, never the candidate) and holds it to the dispatched hash, then
+  # installs the toolchains and judges. From the construct job it reads only the
+  # candidate sha and agent_ran (pointers, verified against origin below) and the
+  # base and main_sha (spec-step outputs, sealed before the agent ran). It
+  # downloads nothing the construct job produced.
+  #
+  # What the boundary is NOT: "never run candidate code". The check gate exists to
+  # run the candidate's tests, and the npm dependencies of its check dirs install
+  # from the candidate tree, so candidate code runs on this runner (after the edit
+  # scope is judged, before the record). The boundary is a fresh runner plus a spec
+  # the agent cannot alter: the agent can no longer rewrite, while it runs, what
+  # judges it. Against the candidate's code this job only hardens: it restores no
+  # cache any runner saved, keeps the write token off disk (the checkout persists
+  # none; the steps that reach origin take it from env), and records only with the
+  # binary it sealed before that code ran. It does NOT stop a forged verdict:
+  # candidate code runs as the same user, so it can rewrite
+  # check-results/results.json or the spec, read the token from a later step's process,
+  # and reach every LATER step through the runner's env channels: appending to
+  # $GITHUB_PATH puts a fake sha256sum, cp or git ahead of the real ones (the seal check
+  # and the record then run under them), and appending to $GITHUB_ENV (for example
+  # BASH_ENV=<file>, sourced before each later script, with GH_TOKEN in that env) runs its
+  # code inside them. The seal therefore does not hold against that code. That residual is earmarked for a later
+  # wave (a separate uid or sandbox for the checks, or a record-only job that takes
+  # the uploaded results).
+  #
+  # IT ALWAYS RUNS (`!cancelled()`), also when construct failed or timed out: a
+  # required check whose job is SKIPPED counts as passing (the design workflow's
+  # validate job follows the same rule), and so would a skipped gate. With no
+  # candidate to judge it records a RED CheckRun (cause agent-produced-nothing),
+  # never none, which would read as "nothing failed". The residual cases that end
+  # with no CheckRun are each a failed or cancelled run, never a green one:
+  #   - the whole run is cancelled: this job does not start and the run concludes
+  #     cancelled (a cancel cannot reach a job already past its gates: their steps
+  #     run under always());
+  #   - the dispatch inputs fail validation, or the spec cannot be re-resolved or
+  #     has drifted: there is no spec to record against, so the job fails without;
+  #   - candidate_sha names nothing actions/checkout can fetch (only a tampered
+  #     output can): the checkout fails the job;
+  #   - this job's own timeout kills it before the record step.
+  # ---------------------------------------------------------------------------
+  gate:
+    needs: construct
+    if: ${{ !cancelled() }}
+    # Narrower than the workflow's grant: this job runs the candidate's code and needs
+    # only to push the record. No OIDC token (no agent runs here), no pull requests.
+    permissions:
+      contents: write
+    # Pinned for Playwright, as the construct job is.
+    runs-on: ubuntu-24.04
+    # Setup and toolchains, the check gate's own 45-minute bound, and the record.
+    timeout-minutes: 90
+    steps:
+      # The same id shapes the construct job's first step holds the inputs to, for
+      # the inputs this job uses, and the pre-agent SHAs the construct job handed
+      # over (empty when it stopped before its spec step). Values are read from env
+      # and never echoed; validated, they reach every later step through the job env.
+      - name: Validate the gate's inputs
+        env:
+          ACTIVITY_ID: ${{ inputs.activity_id }}
+          TASK_ID: ${{ inputs.task_id }}
+          SPEC_HASH: ${{ inputs.spec_hash }}
+          REVISION: ${{ inputs.revision }}
+          BASE: ${{ needs.construct.outputs.base }}
+          MAIN_SHA: ${{ needs.construct.outputs.main_sha }}
+        run: |
+          valid() {
+            case "$1" in *$'\n'*) return 1 ;; esac
+            [ "${#1}" -le 128 ] || return 1
+            printf '%s' "$1" | grep -Ex -- "$2" > /dev/null
+          }
+          id_seg='[A-Za-z0-9][A-Za-z0-9_:-]*([.][A-Za-z0-9_:-]+)*'
+          id_re="${id_seg}(/${id_seg})*"
+          hash_re='[0-9a-f]{64}'
+          sha_re='[0-9a-f]{40}([0-9a-f]{24})?'
+          ok=1
+          if ! valid "${ACTIVITY_ID}" "${id_re}"; then
+            echo "::error::activity_id is not a valid activity id"
+            ok=0
+          fi
+          if ! valid "${TASK_ID}" "${id_re}"; then
+            echo "::error::task_id is not a valid task id"
+            ok=0
+          fi
+          if ! valid "${SPEC_HASH}" "${hash_re}"; then
+            echo "::error::spec_hash is not a sha256 hex digest"
+            ok=0
+          fi
+          if [ -n "${REVISION}" ] && ! valid "${REVISION}" "${id_re}"; then
+            echo "::error::revision is not a valid attempt id"
+            ok=0
+          fi
+          if [ -n "${BASE}" ] && ! valid "${BASE}" "${sha_re}"; then
+            echo "::error::the construct job's base is not a commit SHA"
+            ok=0
+          fi
+          if [ -n "${MAIN_SHA}" ] && ! valid "${MAIN_SHA}" "${sha_re}"; then
+            echo "::error::the construct job's main_sha is not a commit SHA"
+            ok=0
+          fi
+          if [ "${ok}" != 1 ]; then
+            exit 1
+          fi
+          {
+            printf 'AIARCH_ACTIVITY_ID=%s\n' "${ACTIVITY_ID}"
+            printf 'AIARCH_TASK_ID=%s\n' "${TASK_ID}"
+            printf 'AIARCH_SPEC_HASH=%s\n' "${SPEC_HASH}"
+            printf 'AIARCH_REVISION=%s\n' "${REVISION}"
+            printf 'AIARCH_BASE=%s\n' "${BASE}"
+            printf 'AIARCH_MAIN_SHA=%s\n' "${MAIN_SHA}"
+          } >> "$GITHUB_ENV"
+
+      # This job's own checkout of the candidate, with full history (the edit scope
+      # diffs it from the base and main). With no candidate it checks out the
+      # dispatch commit, and the red record below starts from the activity branch.
+      - name: Check out the candidate
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.construct.outputs.candidate_sha }}
+          fetch-depth: 0
+          # No write token in .git/config while the candidate's code runs here. The
+          # steps that reach origin take the token from env, for their own git only.
+          persist-credentials: false
+
+      - name: Set up Go (for the aiarch-state MCP server)
+        uses: actions/setup-go@v5
+        with:
+          go-version: '1.26.0'
+          # NO cache. setup-go restores GOMODCACHE/GOCACHE by default, and a cache the
+          # construct runner saved after the agent had a shell could plant this job's
+          # own verbs (Go does not re-hash an extracted module dir). The gate restores
+          # nothing any runner produced: setup-node names no cache, no actions/cache.
+          cache: false
+
+      # The same pinned binary the construct job installed, installed again here: the
+      # one on the agent's runner is the agent's to replace.
+      - name: Obtain the aiarch-state MCP server
+        id: statemcp
+        env:
+          GOBIN: ${{ runner.temp }}/aiarch-bin
+          AIARCH_STATE_MCP_PIN: "6860bf684d9527da5919f0c7e1743c9ce2b6f2e5"
+        run: |
+          echo "aiarch-state-mcp pin: github.com/mixofreality-studio/archistrator/server/cmd/aiarch-state-mcp@${AIARCH_STATE_MCP_PIN}"
+          mkdir -p "${GOBIN}"
+          go install github.com/mixofreality-studio/archistrator/server/cmd/aiarch-state-mcp@"${AIARCH_STATE_MCP_PIN}"
+          echo "bin=${GOBIN}/aiarch-state-mcp" >> "$GITHUB_OUTPUT"
+
+      # THE SEAL: the installed binary's hash, as a step output. The runner holds step
+      # outputs itself, so no process on this runner can rewrite it later; the record
+      # steps refuse a binary that no longer matches. It runs before any candidate code.
+      - name: Seal the gate's binary
+        id: seal
+        env:
           MCP_BIN: ${{ steps.statemcp.outputs.bin }}
-          AIARCH_BASE: ${{ steps.spec.outputs.base }}
-          AIARCH_MAIN_SHA: ${{ steps.spec.outputs.main_sha }}
+        run: |
+          sum="$(sha256sum "${MCP_BIN}" | cut -d' ' -f1)"
+          echo "sha256=${sum}" >> "$GITHUB_OUTPUT"
+
+      # THE SPEC, re-resolved here and never taken from the construct job. task-spec
+      # reads only .aiarch/state/project.json, which is taken from the commit the
+      # server hashed: the pre-agent base. (The candidate's state carries the agent's
+      # own records, so it would not hash to the dispatched spec, and it is the
+      # agent's to write.) With no base the construct job stopped before its spec
+      # step, so no agent ran and the state is still where that job reads it: the
+      # activity branch tip, else the dispatch commit. Base and main are fetched by
+      # SHA when no branch of this clone reaches them (a force-push can drop them).
+      - name: Re-resolve the task spec on this runner
+        id: spec
+        env:
+          MCP_BIN: ${{ steps.statemcp.outputs.bin }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # This run's token, for this step's git only: handed to git as an env-only
+          # config entry (as actions/checkout does), never written to the clone.
+          if [ -n "${GH_TOKEN}" ]; then
+            auth="$(printf 'x-access-token:%s' "${GH_TOKEN}" | base64 | tr -d '\n')"
+            echo "::add-mask::${auth}"
+            export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0="http.${GITHUB_SERVER_URL}/.extraheader" GIT_CONFIG_VALUE_0="AUTHORIZATION: basic ${auth}"
+          fi
+          at="${AIARCH_BASE}"
+          if [ -z "${at}" ]; then
+            branch="activity/${AIARCH_ACTIVITY_ID}"
+            rc=0; git ls-remote --exit-code --heads origin "refs/heads/${branch}" > /dev/null || rc=$?
+            if [ "${rc}" = 0 ]; then
+              git fetch --no-tags origin "+refs/heads/${branch}:refs/remotes/origin/${branch}"
+              at="$(git rev-parse --verify "refs/remotes/origin/${branch}^{commit}")"
+            elif [ "${rc}" = 2 ]; then
+              at="$(git rev-parse --verify "${GITHUB_SHA}^{commit}")"
+            else
+              echo "::error::could not read origin's ${branch} (git ls-remote exit ${rc})"; exit 1
+            fi
+          fi
+          for c in "${at}" "${AIARCH_MAIN_SHA}"; do
+            [ -n "${c}" ] || continue
+            git cat-file -e "${c}^{commit}" 2> /dev/null || git fetch --no-tags origin "${c}"
+          done
+          root="${RUNNER_TEMP}/aiarch-spec-root"
+          rm -rf "${root}"
+          mkdir -p "${root}/.aiarch/state"
+          git show "${at}:.aiarch/state/project.json" > "${root}/.aiarch/state/project.json"
+          got="$("${MCP_BIN}" task-spec --activity "${AIARCH_ACTIVITY_ID}" --task "${AIARCH_TASK_ID}" --root "${root}" --out "${RUNNER_TEMP}/spec.json")"
+          if [ "${got}" != "${AIARCH_SPEC_HASH}" ]; then
+            echo "::error::task spec drifted: dispatched ${AIARCH_SPEC_HASH}, the gate job resolved ${got}"; exit 1
+          fi
+          kind="$(jq -er .identity.kind "${RUNNER_TEMP}/spec.json")" || { echo "::error::the task spec has no identity.kind"; exit 1; }
+          case "${kind}" in
+            dispatch|review|job) ;;
+            *) echo "::error::the task spec's kind is not a task kind: ${kind}"; exit 1 ;;
+          esac
+          echo "kind=${kind}" >> "$GITHUB_OUTPUT"
+          echo "at=${at}" >> "$GITHUB_OUTPUT"
+
+      # THE CANDIDATE, held to origin. candidate_sha was written after the agent ran,
+      # so it is checked, never trusted: a full commit SHA, the commit this job checked
+      # out, and the tip of origin's activity branch (the published commit, which the
+      # record lands on). A job task (no agent) is judged on the branch as it stands.
+      - name: Verify the candidate
+        id: candidate
+        if: ${{ steps.spec.outcome == 'success' && needs.construct.outputs.candidate_sha != '' && (needs.construct.outputs.agent_ran == 'true' || steps.spec.outputs.kind == 'job') }}
+        env:
+          CANDIDATE: ${{ needs.construct.outputs.candidate_sha }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # This run's token, for this step's git only: handed to git as an env-only
+          # config entry (as actions/checkout does), never written to the clone.
+          if [ -n "${GH_TOKEN}" ]; then
+            auth="$(printf 'x-access-token:%s' "${GH_TOKEN}" | base64 | tr -d '\n')"
+            echo "::add-mask::${auth}"
+            export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0="http.${GITHUB_SERVER_URL}/.extraheader" GIT_CONFIG_VALUE_0="AUTHORIZATION: basic ${auth}"
+          fi
+          case "${CANDIDATE}" in *$'\n'*) echo "::error::the construct job's candidate_sha is not a commit SHA"; exit 1 ;; esac
+          if ! printf '%s' "${CANDIDATE}" | grep -Ex -- '[0-9a-f]{40}([0-9a-f]{24})?' > /dev/null; then
+            echo "::error::the construct job's candidate_sha is not a commit SHA"; exit 1
+          fi
+          head="$(git rev-parse --verify "HEAD^{commit}")"
+          if [ "${head}" != "${CANDIDATE}" ]; then
+            echo "::error::this job checked out ${head}, not the candidate ${CANDIDATE}"; exit 1
+          fi
+          branch="activity/${AIARCH_ACTIVITY_ID}"
+          git fetch --no-tags origin "+refs/heads/${branch}:refs/remotes/origin/${branch}"
+          tip="$(git rev-parse --verify "refs/remotes/origin/${branch}^{commit}")"
+          if [ "${tip}" != "${CANDIDATE}" ]; then
+            echo "::error::the candidate ${CANDIDATE} is not the tip of origin's ${branch} (${tip}): the gate judges only the published commit"; exit 1
+          fi
+          echo "AIARCH_CANDIDATE=${CANDIDATE}" >> "$GITHUB_ENV"
+
+      # NO CANDIDATE TO JUDGE: the agent never ran (the construct job failed, timed
+      # out or stopped before it, or before the hand-over), it published nothing, or
+      # its candidate failed verification. That is RECORDED red, never left without a
+      # CheckRun: one failed result per spec check, each pointing at a log that names
+      # the cause, on the activity branch (from the spec's state when the agent never
+      # pushed one). Then the job fails. The values from the construct job are never
+      # echoed: a newline in one would reach the runner's workflow-command parser.
+      - name: Record a red run when there is no candidate to judge
+        id: nothing
+        if: ${{ always() && steps.spec.outcome == 'success' && ((needs.construct.outputs.agent_ran != 'true' && steps.spec.outputs.kind != 'job') || needs.construct.outputs.candidate_sha == '' || steps.candidate.outcome == 'failure') }}
+        env:
+          MCP_BIN: ${{ steps.statemcp.outputs.bin }}
+          AGENT_RAN: ${{ needs.construct.outputs.agent_ran }}
+          CANDIDATE: ${{ needs.construct.outputs.candidate_sha }}
+          KIND: ${{ steps.spec.outputs.kind }}
+          SPEC_AT: ${{ steps.spec.outputs.at }}
+          GH_TOKEN: ${{ github.token }}
+          AIARCH_MCP_SHA256: ${{ steps.seal.outputs.sha256 }}
+        run: |
+          # This run's token, for this step's git only: handed to git as an env-only
+          # config entry (as actions/checkout does), never written to the clone.
+          if [ -n "${GH_TOKEN}" ]; then
+            auth="$(printf 'x-access-token:%s' "${GH_TOKEN}" | base64 | tr -d '\n')"
+            echo "::add-mask::${auth}"
+            export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0="http.${GITHUB_SERVER_URL}/.extraheader" GIT_CONFIG_VALUE_0="AUTHORIZATION: basic ${auth}"
+          fi
+          # The spec the record reads must still be the one the server dispatched.
+          spec_hash="$(jq -er .hash "${RUNNER_TEMP}/spec.json")" || spec_hash=""
+          if [ "${spec_hash}" != "${AIARCH_SPEC_HASH}" ]; then
+            echo "::error::${RUNNER_TEMP}/spec.json no longer carries the dispatched spec hash ${AIARCH_SPEC_HASH}"
+            exit 2
+          fi
+          # Record only with the binary this job sealed before any candidate code ran:
+          # copied to a fresh directory, the copy checked against the seal, and the copy
+          # run (so a swap after the check does not reach the record).
+          sealed_dir="$(mktemp -d)"
+          cp "${MCP_BIN}" "${sealed_dir}/aiarch-state-mcp"
+          got_sha="$(sha256sum "${sealed_dir}/aiarch-state-mcp" | cut -d' ' -f1)"
+          if [ "${got_sha}" != "${AIARCH_MCP_SHA256}" ]; then
+            echo "::error::${MCP_BIN} is not the binary this job installed (sha256 ${got_sha}, sealed ${AIARCH_MCP_SHA256}): refusing to record"
+            exit 2
+          fi
+          MCP_BIN="${sealed_dir}/aiarch-state-mcp"
+          if [ -z "${CANDIDATE}" ] || { [ "${AGENT_RAN}" != true ] && [ "${KIND}" != job ]; }; then
+            cause=agent-produced-nothing
+            why="the agent never ran or published no commit, so there was nothing to judge"
+          else
+            cause=candidate-not-published
+            why="the construct job's candidate is not the commit origin's activity branch holds"
+          fi
+          echo "::error::${cause}: ${why}; recording a red run"
+          branch="activity/${AIARCH_ACTIVITY_ID}"
+          rc=0; git ls-remote --exit-code --heads origin "refs/heads/${branch}" > /dev/null || rc=$?
+          if [ "${rc}" = 0 ]; then
+            git fetch --no-tags origin "+refs/heads/${branch}:refs/remotes/origin/${branch}"
+            git checkout -f -B "${branch}" "refs/remotes/origin/${branch}"
+          elif [ "${rc}" = 2 ]; then
+            git checkout -f -B "${branch}" "${SPEC_AT}"
+          else
+            echo "::error::could not read origin's ${branch} (git ls-remote exit ${rc})"; exit 2
+          fi
+          git clean -fd
+          rm -rf test-results check-results
+          mkdir -p check-results
+          log="check-results/${cause}.log"
+          printf 'cause: %s\nNo check ran: %s (run %s, attempt %s).\n' "${cause}" "${why}" "${GITHUB_RUN_ID}" "${GITHUB_RUN_ATTEMPT}" > "${log}"
+          jq --arg ref "${log}" '[.checks[] | {checkId: .id, kind: .kind, status: "fail", durationMs: 0, outputRef: $ref}
+            + (if (.source.contract? // "") != "" then {contract: .source.contract} else {} end)]' \
+            "${RUNNER_TEMP}/spec.json" > check-results/results.json
+          run_id="gh-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          record() {
+            "${MCP_BIN}" record-check-run --spec "${RUNNER_TEMP}/spec.json" --results check-results/results.json \
+              --run-id "${run_id}" --artifact "check-results-${AIARCH_ACTIVITY_ID}-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}" --revision "${AIARCH_REVISION}"
+            git add .aiarch/state/project.json
+            git diff --cached --quiet || git -c user.name="aiarch-checks" -c user.email="checks@aiarch.invalid" commit -m "checks: record run ${run_id}"
+          }
+          record
+          if ! git push origin "HEAD:${branch}"; then
+            echo "::warning::the record push was rejected; recording once more on the branch's new tip"
+            git fetch origin "${branch}"
+            git reset --hard FETCH_HEAD
+            record
+            git push origin "HEAD:${branch}"
+          fi
+          exit 1
+
+      # Edit scope: every path the agent's commits changed (base..the candidate, less
+      # what merges from main brought in) must fall inside the spec's editScope globs
+      # or the permitted generated paths. The binary prints the offending paths.
+      # --no-main (origin had no main) judges the whole base..head diff: stricter,
+      # never looser. It runs before anything from the candidate tree does.
+      - name: Gate the edit scope
+        if: ${{ always() && steps.candidate.outcome == 'success' }}
+        env:
+          MCP_BIN: ${{ steps.statemcp.outputs.bin }}
         run: |
           # The spec the gate reads must still be the one the server dispatched.
           spec_hash="$(jq -er .hash "${RUNNER_TEMP}/spec.json")" || spec_hash=""
@@ -718,42 +1096,152 @@ jobs:
             echo "::error::${RUNNER_TEMP}/spec.json no longer carries the dispatched spec hash ${AIARCH_SPEC_HASH}"
             exit 2
           fi
-          git fetch --no-tags origin "activity/${AIARCH_ACTIVITY_ID}"
           if [ -n "${AIARCH_MAIN_SHA}" ]; then
-            "${MCP_BIN}" edit-scope --spec "${RUNNER_TEMP}/spec.json" --base "${AIARCH_BASE}" --head "$(git rev-parse FETCH_HEAD)" --main "${AIARCH_MAIN_SHA}"
+            "${MCP_BIN}" edit-scope --spec "${RUNNER_TEMP}/spec.json" --base "${AIARCH_BASE}" --head "${AIARCH_CANDIDATE}" --main "${AIARCH_MAIN_SHA}"
           else
             echo "::notice::origin has no main: the edit scope judges the whole base..head diff"
-            "${MCP_BIN}" edit-scope --spec "${RUNNER_TEMP}/spec.json" --base "${AIARCH_BASE}" --head "$(git rev-parse FETCH_HEAD)" --no-main
+            "${MCP_BIN}" edit-scope --spec "${RUNNER_TEMP}/spec.json" --base "${AIARCH_BASE}" --head "${AIARCH_CANDIDATE}" --no-main
           fi
 
+      # THE CHECK TOOLCHAINS (ruling R51), provisioned again on this runner from the
+      # spec this job resolved, by the same plan as the construct job's (pinned equal
+      # by workflows_test.go). The plan reads the candidate's check dirs; npm ci there
+      # is the first candidate code this job runs, after the edit scope.
+      - name: Plan the check toolchains
+        id: tools
+        if: ${{ always() && steps.candidate.outcome == 'success' }}
+        run: |
+          spec="${RUNNER_TEMP}/spec.json"
+          # The dirs of the npm/npx command checks ("" is the repo root).
+          dirs="$(jq -r '[.checks[]? | select((.source.argv[0]? // "") as $a | $a == "npm" or $a == "npx")
+            | (.source.dir // "") | if . == "" then "." else . end] | unique | .[]' "${spec}")" \
+            || { echo "::error::cannot read the checks of ${spec}"; exit 1; }
+          if jq -e 'any(.checks[]?; .source.argv[0]? == "golangci-lint")' "${spec}" > /dev/null; then
+            golangci=true
+          else
+            golangci=false
+          fi
+          # Scenario checks on a contract with no Go package run under Playwright
+          # in uitests/ (the aiarch-state-mcp scenario runner's web arm).
+          playwright=false
+          if jq -e 'any(.checks[]?; .kind == "scenario")' "${spec}" > /dev/null; then
+            web="$(jq -r --slurpfile p .aiarch/state/project.json \
+              '[.checks[]? | select(.kind == "scenario") | .source.contract // ""
+                | select(($p[0].serviceContracts[.].goPackage? // "") == "")] | length' "${spec}")" \
+              || { echo "::error::cannot read the scenario contracts from .aiarch/state/project.json"; exit 1; }
+            if [ "${web}" != 0 ]; then
+              playwright=true
+              dirs="$(printf '%s\nuitests\n' "${dirs}" | sed '/^$/d' | sort -u)"
+            fi
+          fi
+          npm_dirs=""
+          while IFS= read -r d; do
+            [ -n "${d}" ] || continue
+            case "${d}" in
+              /*|..|../*|*/..|*/../*) echo "::error::check dir must be a relative path without '..': ${d}"; exit 1 ;;
+            esac
+            # A length test, not an ERE interval: BSD grep caps intervals at 255.
+            if [ "${#d}" -gt 256 ] || ! printf '%s' "${d}" | grep -Ex -- '[A-Za-z0-9._/-]+' > /dev/null; then
+              echo "::error::check dir is not a plain path: ${d}"; exit 1
+            fi
+            [ -d "${d}" ] || { echo "::error::check dir is not a directory in this checkout: ${d}"; exit 1; }
+            npm_dirs="${npm_dirs:+${npm_dirs} }${d}"
+          done <<< "${dirs}"
+          # Node: the first check dir's .nvmrc, else its package.json engines.node,
+          # else the current LTS.
+          node_version=""
+          for d in ${npm_dirs}; do
+            if [ -f "${d}/.nvmrc" ]; then
+              node_version="$(head -n 1 "${d}/.nvmrc" | tr -d '[:space:]')"
+            elif [ -f "${d}/package.json" ]; then
+              node_version="$(jq -r '.engines.node // ""' "${d}/package.json")" \
+                || { echo "::error::${d}/package.json is not JSON"; exit 1; }
+            fi
+            [ -z "${node_version}" ] || break
+          done
+          node_version="${node_version:-lts/*}"
+          case "${node_version}" in *$'\n'*) echo "::error::the Node version is not one line"; exit 1 ;; esac
+          if ! printf '%s' "${node_version}" | grep -Ex -- '[A-Za-z0-9.*^~<>=/| -]{1,64}' > /dev/null; then
+            echo "::error::the Node version is not a version: ${node_version}"; exit 1
+          fi
+          if [ -n "${npm_dirs}" ]; then node=true; else node=false; fi
+          {
+            echo "node=${node}"
+            echo "node_version=${node_version}"
+            echo "npm_dirs=${npm_dirs}"
+            echo "golangci=${golangci}"
+            echo "playwright=${playwright}"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Set up Node (for the spec's npm checks)
+        if: ${{ always() && steps.candidate.outcome == 'success' && steps.tools.outputs.node == 'true' }}
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ steps.tools.outputs.node_version }}
+
+      - name: Install the check dirs' npm dependencies
+        if: ${{ always() && steps.candidate.outcome == 'success' && steps.tools.outputs.node == 'true' }}
+        env:
+          NPM_DIRS: ${{ steps.tools.outputs.npm_dirs }}
+        run: |
+          for d in ${NPM_DIRS}; do
+            echo "npm ci in ${d}"
+            ( cd "${d}" && npm ci )
+          done
+
+      - name: Install golangci-lint (for the spec's lint check)
+        if: ${{ always() && steps.candidate.outcome == 'success' && steps.tools.outputs.golangci == 'true' }}
+        env:
+          GOLANGCI_LINT_VERSION: "2.13.2"
+          GOLANGCI_LINT_SHA256: "2277d43b98ec0054280f2ac26b53268bae97682444678a59a657dd565da021d6"
+        run: |
+          dest="${RUNNER_TEMP}/aiarch-tools"
+          archive="golangci-lint-${GOLANGCI_LINT_VERSION}-linux-amd64"
+          mkdir -p "${dest}"
+          curl -sSfL -o "${RUNNER_TEMP}/${archive}.tar.gz" \
+            "https://github.com/golangci/golangci-lint/releases/download/v${GOLANGCI_LINT_VERSION}/${archive}.tar.gz"
+          echo "${GOLANGCI_LINT_SHA256}  ${RUNNER_TEMP}/${archive}.tar.gz" | sha256sum -c -
+          tar -xzf "${RUNNER_TEMP}/${archive}.tar.gz" -C "${RUNNER_TEMP}"
+          install -m 0755 "${RUNNER_TEMP}/${archive}/golangci-lint" "${dest}/golangci-lint"
+          echo "${dest}" >> "$GITHUB_PATH"
+          "${dest}/golangci-lint" version
+
+      - name: Install the Playwright browser (for the spec's web scenario checks)
+        if: ${{ always() && steps.candidate.outcome == 'success' && steps.tools.outputs.playwright == 'true' }}
+        working-directory: uitests
+        run: npx playwright install --with-deps chromium
+
       # The check gate: the spec's FULL check set, by the same runner the agent's
-      # run_checks tool uses, over exactly what the agent published (a forced
-      # checkout plus a clean, so nothing the agent left uncommitted can make a
-      # check pass) and from a clean test-results/ (no stale verdict from the
-      # agent's own runs leaks into the gate). run-checks exits 0 green, 1 red
-      # (a failed or timed-out check) and 2 on an internal error; red is recorded
-      # and fails the job below, an internal error fails here.
+      # run_checks tool uses, over exactly the verified candidate (a forced checkout
+      # plus a clean) and from a clean test-results/. run-checks exits 0 green, 1 red
+      # (a failed or timed-out check) and 2 on an internal error; red is recorded and
+      # fails the job below, an internal error fails here.
       - name: Run the checks
         id: checks
-        if: ${{ always() && steps.spec.outcome == 'success' }}
+        if: ${{ always() && steps.candidate.outcome == 'success' }}
         timeout-minutes: 45
         env:
           MCP_BIN: ${{ steps.statemcp.outputs.bin }}
+          AIARCH_MCP_SHA256: ${{ steps.seal.outputs.sha256 }}
         run: |
-          # A branch the agent never pushed has nothing to check. The CheckRun
-          # recorder needs a results file, so this is red without a record.
-          if ! git fetch origin "activity/${AIARCH_ACTIVITY_ID}"; then
-            echo "rc=1" >> "$GITHUB_OUTPUT"
-            echo "::error::activity/${AIARCH_ACTIVITY_ID} was never pushed: the agent published nothing, so no check ran and no CheckRun is recorded"
-            exit 1
-          fi
           # The spec the gate reads must still be the one the server dispatched.
           spec_hash="$(jq -er .hash "${RUNNER_TEMP}/spec.json")" || spec_hash=""
           if [ "${spec_hash}" != "${AIARCH_SPEC_HASH}" ]; then
             echo "::error::${RUNNER_TEMP}/spec.json no longer carries the dispatched spec hash ${AIARCH_SPEC_HASH}"
             exit 2
           fi
-          git checkout -f -B "activity/${AIARCH_ACTIVITY_ID}" FETCH_HEAD
+          # Run only the binary this job sealed before any candidate code ran: copied to a
+          # fresh directory, the copy checked against the seal, and the copy run (npm ci has
+          # run the candidate's install scripts since the seal).
+          sealed_dir="$(mktemp -d)"
+          cp "${MCP_BIN}" "${sealed_dir}/aiarch-state-mcp"
+          got_sha="$(sha256sum "${sealed_dir}/aiarch-state-mcp" | cut -d' ' -f1)"
+          if [ "${got_sha}" != "${AIARCH_MCP_SHA256}" ]; then
+            echo "::error::${MCP_BIN} is not the binary this job installed (sha256 ${got_sha}, sealed ${AIARCH_MCP_SHA256}): refusing to run the checks"
+            exit 2
+          fi
+          MCP_BIN="${sealed_dir}/aiarch-state-mcp"
+          git checkout -f -B "activity/${AIARCH_ACTIVITY_ID}" "${AIARCH_CANDIDATE}"
           git clean -fd
           rm -rf test-results check-results
           set +e; "${MCP_BIN}" run-checks --gate --spec "${RUNNER_TEMP}/spec.json" --out check-results; rc=$?; set -e
@@ -764,8 +1252,9 @@ jobs:
       # under the one artifact name the recorded CheckRun carries. Two search
       # paths root the zip at the checkout: check-results/results.json,
       # check-results/checks/<checkId>.log and test-results/<component>/...
+      # A red run with no candidate uploads its cause log the same way.
       - name: Upload check results
-        if: ${{ always() && steps.checks.outcome == 'success' }}
+        if: ${{ always() && (steps.checks.outcome == 'success' || steps.nothing.outcome == 'failure') }}
         uses: actions/upload-artifact@v4
         with:
           name: check-results-${{ inputs.activity_id }}-${{ github.run_id }}-${{ github.run_attempt }}
@@ -780,13 +1269,33 @@ jobs:
         if: ${{ always() && steps.checks.outcome == 'success' }}
         env:
           MCP_BIN: ${{ steps.statemcp.outputs.bin }}
+          GH_TOKEN: ${{ github.token }}
+          AIARCH_MCP_SHA256: ${{ steps.seal.outputs.sha256 }}
         run: |
+          # This run's token, for this step's git only: handed to git as an env-only
+          # config entry (as actions/checkout does), never written to the clone.
+          if [ -n "${GH_TOKEN}" ]; then
+            auth="$(printf 'x-access-token:%s' "${GH_TOKEN}" | base64 | tr -d '\n')"
+            echo "::add-mask::${auth}"
+            export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0="http.${GITHUB_SERVER_URL}/.extraheader" GIT_CONFIG_VALUE_0="AUTHORIZATION: basic ${auth}"
+          fi
           # The spec the gate reads must still be the one the server dispatched.
           spec_hash="$(jq -er .hash "${RUNNER_TEMP}/spec.json")" || spec_hash=""
           if [ "${spec_hash}" != "${AIARCH_SPEC_HASH}" ]; then
             echo "::error::${RUNNER_TEMP}/spec.json no longer carries the dispatched spec hash ${AIARCH_SPEC_HASH}"
             exit 2
           fi
+          # Record only with the binary this job sealed before any candidate code ran:
+          # copied to a fresh directory, the copy checked against the seal, and the copy
+          # run (so a swap after the check does not reach the record).
+          sealed_dir="$(mktemp -d)"
+          cp "${MCP_BIN}" "${sealed_dir}/aiarch-state-mcp"
+          got_sha="$(sha256sum "${sealed_dir}/aiarch-state-mcp" | cut -d' ' -f1)"
+          if [ "${got_sha}" != "${AIARCH_MCP_SHA256}" ]; then
+            echo "::error::${MCP_BIN} is not the binary this job installed (sha256 ${got_sha}, sealed ${AIARCH_MCP_SHA256}): refusing to record"
+            exit 2
+          fi
+          MCP_BIN="${sealed_dir}/aiarch-state-mcp"
           branch="activity/${AIARCH_ACTIVITY_ID}"
           run_id="gh-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
           record() {
