@@ -155,6 +155,10 @@ func moduleLine(gomod string) (string, error) {
 // testGenerator is the consumer that writes the scenario tests an integration task commits.
 const testGenerator = "testgen"
 
+// scenarioComposeGenerator is the consumer that writes the scenariocompose subject the scenario tests
+// import (the first half of the job's `make gen-tests`).
+const scenarioComposeGenerator = "appgen scenariocompose"
+
 // integrationCommands are the task commands whose job generates the scenario tests before the agent
 // runs and commits itself.
 var integrationCommands = []string{"service-integration", "frontend-integration"}
@@ -193,12 +197,7 @@ func admitActivityGeneratedTests(root, specPath string, rng editScopeRange, viol
 // admitTests drops the test-code paths of violations that testgen writes, when applies holds of the
 // spec; byteEqual also requires the committed bytes at head to equal the regenerated ones.
 func admitTests(root, specPath string, rng editScopeRange, violations []string, applies func(review.TaskSpec) bool, byteEqual bool) ([]string, error) {
-	var candidates []string
-	for _, v := range violations {
-		if !strings.HasPrefix(v, workspaceGlobPrefix) && projectstate.IsTestCodePath(v) {
-			candidates = append(candidates, v)
-		}
-	}
+	candidates := admissionCandidates(violations, byteEqual)
 	if len(candidates) == 0 {
 		return violations, nil
 	}
@@ -212,7 +211,7 @@ func admitTests(root, specPath string, rng editScopeRange, violations []string, 
 	if at, err := commitSHA(root, "HEAD"); err != nil || at != rng.head {
 		return nil, fmt.Errorf("the generated-test check regenerates over the tree, so it must run in a checkout of --head %s (HEAD is %s)", rng.head, at)
 	}
-	regenerated, err := regenerate(root, spec, rng.head, []string{testGenerator})
+	regenerated, err := regenerate(root, spec, rng.head, admissionGenerators(byteEqual))
 	if err != nil {
 		return nil, err
 	}
@@ -223,6 +222,29 @@ func admitTests(root, specPath string, rng editScopeRange, violations []string, 
 		}
 	}
 	return kept, nil
+}
+
+// admissionCandidates is the violations an admission may clear: the non-workspace test-code paths;
+// a per-attempt admission (byteEqual) also takes the generated-NAMED paths the job's gen-tests step
+// writes (internal/scenariocompose/compose.gen.go), which the edit scope reports as hand-written
+// generated names (handWrittenGenerated) until equality with regeneration clears them.
+func admissionCandidates(violations []string, byteEqual bool) []string {
+	var out []string
+	for _, v := range violations {
+		if !strings.HasPrefix(v, workspaceGlobPrefix) && (projectstate.IsTestCodePath(v) || (byteEqual && isGeneratedName(v))) {
+			out = append(out, v)
+		}
+	}
+	return out
+}
+
+// admissionGenerators is the consumers whose output an admission compares against: testgen, and for
+// a per-attempt admission the scenariocompose subject the job's `make gen-tests` pre-step writes too.
+func admissionGenerators(byteEqual bool) []string {
+	if byteEqual {
+		return []string{testGenerator, scenarioComposeGenerator}
+	}
+	return []string{testGenerator}
 }
 
 // admitted reports whether the test path v is one testgen writes and, with byteEqual, whether its
