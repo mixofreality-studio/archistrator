@@ -1517,6 +1517,7 @@ func SyncManagedScaffold(ctx context.Context, rail SourceControlAccess, repo Rep
 	if err != nil {
 		return false, err
 	}
+	files = gateArchTestByFramework(ctx, rail, repo, cred, files)
 	fullSet := true
 	// Memo first (free), manifest read second (one API call): a memo miss always
 	// takes the full converge, so the manifest read would be wasted.
@@ -1545,6 +1546,91 @@ func SyncManagedScaffold(ctx context.Context, rail SourceControlAccess, repo Rep
 		recordScaffoldSynced(rail, repo)
 	}
 	return false, err
+}
+
+// minArchGateFrameworkGo is the first framework-go whose arch package has CheckAntiGamingLayout,
+// which the arch test the scaffold now renders calls. An app pinned below it cannot compile that
+// test.
+const minArchGateFrameworkGo = "v0.70.0"
+
+// frameworkGoModule is the framework-go module path an app's go.mod requires.
+const frameworkGoModule = "github.com/mixofreality-studio/archistrator-platform/framework-go"
+
+// gateArchTestByFramework drops methodassets.ArchGatePath from the sync set unless the app's
+// go.mod (read off the default branch; the sync never writes it, go.mod is birth-only) requires
+// framework-go at minArchGateFrameworkGo or later. The sync converges the arch test on every
+// dispatch, but the app's pin moves only when the app moves it, so an app pinned below the version
+// the rendered test calls into would be handed a test that does not compile; it keeps the one it
+// has. A go.mod that cannot be read or does not name framework-go proves nothing, so it is held
+// back too. Every other synced file is unchanged.
+func gateArchTestByFramework(ctx context.Context, rail SourceControlAccess, repo RepoRef, cred RepoCredential, files []ManagedFile) []ManagedFile {
+	if !slices.ContainsFunc(files, func(f ManagedFile) bool { return f.Path == methodassets.ArchGatePath }) {
+		return files
+	}
+	if read, err := rail.ReadManagedFile(fwra.Context{Context: ctx}, repo, "go.mod", cred); err == nil && read.Found && requiresFrameworkGoAtLeast(string(read.Content), minArchGateFrameworkGo) {
+		return files
+	}
+	out := make([]ManagedFile, 0, len(files))
+	for _, f := range files {
+		if f.Path != methodassets.ArchGatePath {
+			out = append(out, f)
+		}
+	}
+	return out
+}
+
+// requiresFrameworkGoAtLeast reports whether gomod requires frameworkGoModule at min or later
+// (major.minor.patch; a pre-release or build suffix is ignored).
+func requiresFrameworkGoAtLeast(gomod, min string) bool {
+	want, ok := parseSemver(min)
+	if !ok {
+		return false
+	}
+	for _, line := range strings.Split(gomod, "\n") {
+		line, _, _ = strings.Cut(line, "//")
+		fields := strings.Fields(strings.TrimPrefix(strings.TrimSpace(line), "require"))
+		if len(fields) != 2 || fields[0] != frameworkGoModule {
+			continue
+		}
+		if got, ok := parseSemver(fields[1]); ok {
+			return compareSemver(got, want) >= 0
+		}
+	}
+	return false
+}
+
+func parseSemver(v string) ([3]int, bool) {
+	var out [3]int
+	v, ok := strings.CutPrefix(v, "v")
+	if !ok {
+		return out, false
+	}
+	v, _, _ = strings.Cut(v, "-")
+	v, _, _ = strings.Cut(v, "+")
+	parts := strings.Split(v, ".")
+	if len(parts) != 3 {
+		return out, false
+	}
+	for i, p := range parts {
+		n, err := strconv.Atoi(p)
+		if err != nil || n < 0 {
+			return out, false
+		}
+		out[i] = n
+	}
+	return out, true
+}
+
+func compareSemver(a, b [3]int) int {
+	for i := range a {
+		if a[i] != b[i] {
+			if a[i] < b[i] {
+				return -1
+			}
+			return 1
+		}
+	}
+	return 0
 }
 
 // seatedManifestVersionCurrent reports whether the SEATED scaffold manifest can be
