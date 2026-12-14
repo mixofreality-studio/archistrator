@@ -6856,6 +6856,11 @@ func WithPlan(raw []byte, key string, fill json.RawMessage) ([]byte, error) {
 // report that names those findings beside the claim is admitted: they and the claim are routed by their
 // owners (routeDesignClaims), whether or not this run raises them. Only the claimed findings of the plan's
 // own no longer refuse the report.
+//
+// A reference "FORM-GAP/<need>@hole <id>" or "FORM-GAP/principal@form" is a claim that the contract's plan
+// form cannot express the truthful answer (BENCH-0A07): the hole does not accept the fill kind the plan
+// needs, or the form offers no principal holes. It is verified against that form (testplan.Form), never
+// disputed: true, it is routed as a platform stop; false, the report is refused.
 func AdmitPlanBlocker(raw []byte, o validate.Options, today time.Time, componentID, contract string, refs []string, claim PlanBlockerClaim) ([]PlanBlockerFinding, error) {
 	claimed, design, err := judgeClaims(raw, contract, refs, claim)
 	if err != nil {
@@ -6866,6 +6871,9 @@ func AdmitPlanBlocker(raw []byte, o validate.Options, today time.Time, component
 		return nil, err
 	}
 	if err := routeDesignClaims(raw, componentID, contract, own, refs, design, claimed); err != nil {
+		return nil, err
+	}
+	if err := judgeFormGaps(raw, contract, refs, claimed); err != nil {
 		return nil, err
 	}
 	var rest []string
@@ -7046,6 +7054,139 @@ func judgeClaims(raw []byte, contract string, refs []string, claim PlanBlockerCl
 		}
 	}
 	return out, design, nil
+}
+
+// The form-gap claim's grammar: formGapPrefix, the fill kind the plan needs, then "@hole <id>" or, for
+// the principal holes a form lacks altogether, "@form".
+const (
+	formGapPrefix  = "FORM-GAP/"
+	formGapAtForm  = "form"
+	formGapGrammar = "a form gap is named FORM-GAP/<need>@hole <hole id>, or FORM-GAP/principal@form for a form that offers no principal holes"
+)
+
+// judgeFormGaps adds to claimed the finding of every form-gap claim refs make over raw's form of
+// contract, or refuses the report at the first false one.
+func judgeFormGaps(raw []byte, contract string, refs []string, claimed map[string]PlanBlockerFinding) error {
+	for _, r := range refs {
+		ref := strings.TrimSpace(r)
+		if !strings.HasPrefix(ref, formGapPrefix) {
+			continue
+		}
+		p, has, err := methodcheck.DecodeProject(raw)
+		if err != nil {
+			return fmt.Errorf("the document does not decode for the claim on %s: %w", ref, err)
+		}
+		if !has {
+			return fmt.Errorf("no project document to judge the claim on %s over", ref)
+		}
+		f, err := formGapFinding(p, contract, ref)
+		if err != nil {
+			return fmt.Errorf("the claim on %s: %w", ref, err)
+		}
+		claimed[ref] = f
+	}
+	return nil
+}
+
+// formGapFinding verifies the form-gap claim ref against contract's plan form over p, and is the
+// Platform-owned finding it becomes, or why the claim is false.
+func formGapFinding(p methodcheck.Project, contract, ref string) (PlanBlockerFinding, error) {
+	text, locus, found := strings.Cut(strings.TrimPrefix(ref, formGapPrefix), "@")
+	id, atHole := strings.CutPrefix(locus, claimHolePrefix)
+	need := testplan.FillKind(text)
+	if !found || (locus != formGapAtForm && (!atHole || strings.TrimSpace(id) == "")) {
+		return PlanBlockerFinding{}, errors.New(formGapGrammar)
+	}
+	if locus == formGapAtForm && need != testplan.FillPrincipal {
+		return PlanBlockerFinding{}, fmt.Errorf("only the principal holes are claimed of a whole form: %s", formGapGrammar)
+	}
+	if !slices.Contains(fillKinds(), need) {
+		return PlanBlockerFinding{}, fmt.Errorf("%q is not a fill kind; the fill kinds are %s", text, joinFillKinds(fillKinds()))
+	}
+	form, err := testplan.Form(p, contract)
+	if err != nil {
+		return PlanBlockerFinding{}, fmt.Errorf("the plan form of %s cannot be derived from the committed design: %w", contract, err)
+	}
+	var what, capability string
+	if locus == formGapAtForm {
+		if len(form.Principals) > 0 {
+			return PlanBlockerFinding{}, fmt.Errorf("the plan form of %s offers principal holes (%s): declare the principals and run each step as one",
+				contract, form.Principals[0].ID)
+		}
+		what, capability = "offers no principal holes", "principal holes in the test plan form"
+	} else {
+		accepts, ok := formAccepts(form)[testplan.HoleID(id)]
+		if !ok {
+			return PlanBlockerFinding{}, fmt.Errorf("the plan form of %s has no hole %q: name a hole by the id getTestPlanForm gives it", contract, id)
+		}
+		if slices.Contains(accepts, need) {
+			return PlanBlockerFinding{}, fmt.Errorf("hole %q of the plan form of %s accepts %s (it accepts: %s), so the form is not the gap",
+				id, contract, need, joinFillKinds(accepts))
+		}
+		what = fmt.Sprintf("offers no %s answer at hole %s, which accepts only %s", need, id, joinFillKinds(accepts))
+		capability = "a " + string(need) + " answer in the test plan form"
+	}
+	owner := testplan.Platform{Capability: capability}
+	return PlanBlockerFinding{Ref: ref, Route: RouteByOwner(contract, owner), Message: fmt.Sprintf(
+		"%s: the plan form of %s %s (owner: %s)", ref, contract, what, FindingOwnerText(owner))}, nil
+}
+
+// fillKinds is every fill kind of the plan form.
+func fillKinds() []testplan.FillKind {
+	return []testplan.FillKind{testplan.FillLiteral, testplan.FillRef, testplan.FillOmit, testplan.FillReturns, testplan.FillFails,
+		testplan.FillSucceeds, testplan.FillChoose, testplan.FillPrincipal, testplan.FillUIActions, testplan.FillUIObservations,
+		testplan.FillSetup, testplan.FillEnv, testplan.FillSubjects}
+}
+
+func joinFillKinds(ks []testplan.FillKind) string {
+	out := make([]string, len(ks))
+	for i, k := range ks {
+		out[i] = string(k)
+	}
+	return strings.Join(out, ", ")
+}
+
+// formAccepts is, by hole id, the fill kinds every hole of the form accepts: the form's own, each
+// scenario's and each option's. An id that appears twice (alternatives of a choice) accepts both.
+func formAccepts(f testplan.PlanForm) map[testplan.HoleID][]testplan.FillKind {
+	out := map[testplan.HoleID][]testplan.FillKind{}
+	var add func(holes ...testplan.Hole)
+	add = func(holes ...testplan.Hole) {
+		for _, h := range holes {
+			if h.ID == "" {
+				continue
+			}
+			for _, k := range h.Accepts {
+				if !slices.Contains(out[h.ID], k) {
+					out[h.ID] = append(out[h.ID], k)
+				}
+			}
+			for _, o := range h.Options {
+				add(o.Holes...)
+			}
+		}
+	}
+	add(f.Principals...)
+	add(f.Subjects)
+	for _, o := range f.Catalog {
+		add(o.Holes...)
+	}
+	for _, s := range f.Scenarios {
+		add(s.Setup, s.Env)
+		add(s.Pre...)
+		if s.Browser != nil {
+			add(*s.Browser)
+		}
+		for _, st := range s.Steps {
+			add(st.Inputs...)
+			add(st.Expect)
+			add(st.Replies...)
+			if st.Effect != nil {
+				add(*st.Effect)
+			}
+		}
+	}
+	return out
 }
 
 // disputedFinding is a disputed counter-example's finding, with the counter-example and the rebuttal in
@@ -7508,7 +7649,9 @@ const (
 // subject: the run records one DiscriminateSurvivor per `TP-DISCRIMINATE <contract> <operation>:
 // no scenario kills it (stimulated by …)` line it prints, one DiscriminateUnjudged per
 // `TP-DISCRIMINATE <contract> <operation>: unjudged — …` line and one DiscriminateBroken per
-// `TP-BROKEN <contract> <scenario>` line, and no other check carries any of them.
+// `TP-BROKEN <contract> <scenario>` line. No other check carries any of them but one: a scenario
+// result names itself in Broken when it failed on an assertion its component's answer contradicts
+// (AdmitPlanDefects' all-red rule).
 const DiscriminateCheckID = CheckKindCommand + ":test-discriminate"
 
 // AdmitPlanDefects is the mechanical admission of an integration attempt's plan-defect reports
@@ -7538,8 +7681,13 @@ const DiscriminateCheckID = CheckKindCommand + ":test-discriminate"
 //     log of the discriminate check is the evidence. A broken scenario is not excused: its own
 //     check is red, an ordinary named failure.
 //   - A named check the run holds no result for is refused.
-//   - Every reported contract has a green scenario: all red points at wiring or an unfilled hook,
-//     so a one-scenario contract takes the ordinary path, which is the safe direction.
+//   - A reported contract with no green scenario is admitted only when every one of its scenarios
+//     ran and failed on an assertion the component's answer contradicts, which the check runner
+//     records by naming the scenario in its own result's Broken. A plan-wide mistake (no principal
+//     anywhere) looks like that. Anything else there (a panic, a not-implemented or otherwise
+//     unexpected error, an unfilled hook, a dial, a timeout, no verdict, a browser scenario, whose
+//     failures the runner does not classify) points at wiring or a hook, and is refused. With the
+//     rule on red checks above, every such scenario is one a report names a hole of.
 //   - An answer an earlier trip upheld, unchanged since, is settled: integration must fix the
 //     component.
 func AdmitPlanDefects(reports, prior []PlanDefectReport, run *CheckRun, current map[string]string) error {
@@ -7574,11 +7722,35 @@ func AdmitPlanDefects(reports, prior []PlanDefectReport, run *CheckRun, current 
 		return errors.New("check(s) " + strings.Join(slices.Sorted(maps.Keys(named)), ", ") + " are named but the run holds no failure for them")
 	}
 	for _, r := range reports {
-		if !green[r.Contract] {
-			return errors.New("every scenario of " + r.Contract + " failed, which points at wiring or a hook rather than at a binding")
+		if green[r.Contract] {
+			continue
+		}
+		if err := allRedRefusal(run, r.Contract); err != nil {
+			return err
 		}
 	}
 	return planDefectUpheld(reports, prior, current)
+}
+
+// allRedRefusal judges a contract none of whose scenarios passed: nil when the run holds a result for
+// it and every one is a failure with a verdict that names itself in Broken (AdmitPlanDefects).
+func allRedRefusal(run *CheckRun, contract string) error {
+	refusal := "every scenario of " + contract + " failed, which points at wiring or a hook rather than at a binding"
+	judged := false
+	for _, res := range run.Results {
+		if res.Kind != CheckKindScenario || derefString(res.Contract) != contract {
+			continue
+		}
+		self := DiscriminateBroken{Contract: contract, Scenario: strings.TrimPrefix(res.CheckId, CheckKindScenario+":"+contract+":")}
+		if res.Status != checkStatusFail || (res.NoVerdict != nil && *res.NoVerdict) || !slices.Contains(res.Broken, self) {
+			return errors.New(refusal + ": " + res.CheckId + " records no assertion its component's answer contradicts")
+		}
+		judged = true
+	}
+	if !judged {
+		return errors.New(refusal)
+	}
+	return nil
 }
 
 // survivorScenarios is the scenario check ids of every scenario that stimulates an operation that
