@@ -1579,10 +1579,10 @@ func gateArchTestByFramework(ctx context.Context, rail SourceControlAccess, repo
 	return out
 }
 
-// requiresFrameworkGoAtLeast reports whether gomod requires frameworkGoModule at min or later
+// requiresFrameworkGoAtLeast reports whether gomod requires frameworkGoModule at floor or later
 // (major.minor.patch; a pre-release or build suffix is ignored).
-func requiresFrameworkGoAtLeast(gomod, min string) bool {
-	want, ok := parseSemver(min)
+func requiresFrameworkGoAtLeast(gomod, floor string) bool {
+	want, ok := parseSemver(floor)
 	if !ok {
 		return false
 	}

@@ -1686,6 +1686,12 @@ func NewLocalExecAgenticJobAccess(repoURL, projectID, stateMCPBin, stateToolVers
 	if _, err := os.Stat(stateMCPBin); err != nil {
 		return nil, fwra.Wrap(fwra.ContractMisuse, err, "agenticjob.NewLocalExecAgenticJobAccess: aiarch-state-mcp binary not found")
 	}
+	// Absolute, so the launcher never execs it relative to a worktree it runs in.
+	abs, err := filepath.Abs(stateMCPBin)
+	if err != nil {
+		return nil, fwra.Wrap(fwra.ContractMisuse, err, "agenticjob.NewLocalExecAgenticJobAccess: aiarch-state-mcp binary path")
+	}
+	stateMCPBin = abs
 	stateToolVersion = strings.TrimSpace(stateToolVersion)
 	if stateToolVersion == "" {
 		return nil, fwra.New(fwra.ContractMisuse, "agenticjob.NewLocalExecAgenticJobAccess: empty stateToolVersion")
@@ -1719,6 +1725,14 @@ func NewLocalExecAgenticJobAccess(repoURL, projectID, stateMCPBin, stateToolVers
 	}
 
 	claudeBin, claudeLookErr := exec.LookPath("claude")
+	if claudeLookErr == nil && !filepath.IsAbs(claudeBin) {
+		// A relative hit (a relative PATH entry) would be exec'd relative to the worktree the
+		// agent controls: treat it as not found.
+		claudeLookErr = fmt.Errorf("claude resolved to the relative path %q; an absolute path is required", claudeBin)
+	}
+	if claudeLookErr != nil {
+		claudeBin = ""
+	}
 	access := &localExecAccess{
 		repoURL:       repoURL,
 		repoPath:      repoPath,
