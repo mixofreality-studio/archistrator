@@ -179,5 +179,5 @@ func formatGateFinding(f methodcheck.Finding) string {
 	if f.Location != nil && f.Location.Section != "" {
 		at = "  (at " + f.Location.Section + ")"
 	}
-	return fmt.Sprintf("%-7s  [%s]  %s%s", sev, f.RuleID, f.Message, at)
+	return fmt.Sprintf("%-7s  [%s]  %s%s%s", sev, f.RuleID, f.Message, at, fixLine(f))
 }

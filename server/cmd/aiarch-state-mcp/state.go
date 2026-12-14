@@ -376,9 +376,20 @@ func formatFindings(findings []methodcheck.Finding) string {
 		if f.Location != nil && strings.TrimSpace(f.Location.Section) != "" {
 			loc = " (" + f.Location.Section + ")"
 		}
-		fmt.Fprintf(&b, "  - [%s]%s %s\n", f.RuleID, loc, f.Message)
+		fmt.Fprintf(&b, "  - [%s]%s %s%s\n", f.RuleID, loc, f.Message, fixLine(f))
 	}
 	return strings.TrimRight(b.String(), "\n")
+}
+
+// fixLine is the finding's remediation as the platform's own formatFinding (framework-go
+// methodcheck) prints it: a new line, nine spaces, an arrow, "fix: " and the text, for a finding
+// that is not informational; "" when it has none. Every surface that renders a finding to an agent
+// appends it, so the remedy a rule carries reaches the agent that must act on it.
+func fixLine(f methodcheck.Finding) string {
+	if f.Fix == "" || f.Severity == methodcheck.SeverityInfo {
+		return ""
+	}
+	return "\n         → fix: " + f.Fix
 }
 
 // decodeDraftStrict decodes a drafted model refusing any field its type does not declare. A
