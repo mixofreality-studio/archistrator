@@ -229,6 +229,12 @@ const (
 	FaultUnknown FaultClass = "unknown"
 )
 
+type GateFacts struct {
+	Green     bool   `json:"green"`
+	HeadSHA   string `json:"headSha"`
+	RecordSHA string `json:"recordSha"`
+}
+
 type GateRed struct {
 	Checks []string `json:"checks"`
 }
@@ -267,6 +273,7 @@ type PipelineObservation struct {
 	Cause               *FailureCause     `json:"Cause,omitempty"`
 	FaultClass          FaultClass        `json:"FaultClass"`
 	GateFailures        []string          `json:"GateFailures,omitempty"`
+	Work                *WorkFacts        `json:"Work,omitempty"`
 }
 
 type PipelinePhase int
@@ -364,6 +371,18 @@ type ToolchainRef string
 
 type UnknownCause struct {
 	Detail string `json:"detail"`
+}
+
+type WorkFacts struct {
+	Attested         bool       `json:"attested"`
+	UnattestedReason string     `json:"unattestedReason"`
+	AdvancedThisRun  bool       `json:"advancedThisRun"`
+	TimedOut         bool       `json:"timedOut"`
+	BaseSHA          string     `json:"baseSha"`
+	TipSHA           string     `json:"tipSha"`
+	NetWorkSinceBase bool       `json:"netWorkSinceBase"`
+	NetWorkPaths     []string   `json:"netWorkPaths"`
+	Gate             *GateFacts `json:"gate,omitempty"`
 }
 
 type WriteRefused struct {

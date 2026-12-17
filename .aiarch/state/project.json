@@ -18573,6 +18573,32 @@
             "FaultUnknown"
           ]
         },
+        "GateFacts": {
+          "type": "object",
+          "description": "What the gate found at the branch tip it judged.",
+          "properties": {
+            "green": {
+              "type": "boolean",
+              "description": "The gate ran to a verdict and every gate (edit scope, regeneration, checks, record) passed."
+            },
+            "headSha": {
+              "type": "string",
+              "x-go-name": "HeadSHA",
+              "description": "The commit the checks judged (after any regeneration commit)."
+            },
+            "recordSha": {
+              "type": "string",
+              "x-go-name": "RecordSHA",
+              "description": "The gate's CheckRun record commit on top of headSha; empty when it committed none."
+            }
+          },
+          "required": [
+            "green",
+            "headSha",
+            "recordSha"
+          ],
+          "additionalProperties": false
+        },
         "GateRed": {
           "type": "object",
           "description": "The agent reached the model and its checks went red; checks names every check that did not pass.",
@@ -18720,6 +18746,10 @@
                 "type": "string"
               },
               "description": "The check ids that did not pass, when the failure is a red gate."
+            },
+            "Work": {
+              "$ref": "#/$defs/WorkFacts",
+              "description": "What the run left on the activity branch and what the gate found at its tip: facts only; the Manager decides credit. Absent where the venue cannot attest them."
             }
           },
           "required": [
@@ -19060,6 +19090,67 @@
           },
           "required": [
             "detail"
+          ],
+          "additionalProperties": false
+        },
+        "WorkFacts": {
+          "type": "object",
+          "description": "What a run left on the activity branch, measured from the task base, and what the gate found at its tip: facts only; the Manager decides credit.",
+          "properties": {
+            "attested": {
+              "type": "boolean",
+              "description": "Whether the venue can attest the facts below; when false they are not to be relied on."
+            },
+            "unattestedReason": {
+              "type": "string",
+              "description": "Why the facts are not attested; empty when they are."
+            },
+            "advancedThisRun": {
+              "type": "boolean",
+              "description": "Whether this run's agent moved the branch."
+            },
+            "timedOut": {
+              "type": "boolean",
+              "description": "Whether the run hit its time limit."
+            },
+            "baseSha": {
+              "type": "string",
+              "x-go-name": "BaseSHA",
+              "description": "The base net work is measured from."
+            },
+            "tipSha": {
+              "type": "string",
+              "x-go-name": "TipSHA",
+              "description": "The activity branch tip read after the gate."
+            },
+            "netWorkSinceBase": {
+              "type": "boolean",
+              "description": "Whether the branch holds work since the base that is neither the venue's own commits nor main's."
+            },
+            "netWorkPaths": {
+              "type": [
+                "null",
+                "array"
+              ],
+              "items": {
+                "type": "string"
+              },
+              "description": "The paths of that net work, sorted, at most 50."
+            },
+            "gate": {
+              "$ref": "#/$defs/GateFacts",
+              "description": "What the gate found at the tip; absent when the facts are not attested."
+            }
+          },
+          "required": [
+            "attested",
+            "unattestedReason",
+            "advancedThisRun",
+            "timedOut",
+            "baseSha",
+            "tipSha",
+            "netWorkSinceBase",
+            "netWorkPaths"
           ],
           "additionalProperties": false
         },

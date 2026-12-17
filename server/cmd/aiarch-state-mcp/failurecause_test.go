@@ -48,6 +48,11 @@ type fakeClaude struct {
 	// refusal is the line the agent's aiarch-state session appends to the refusals sidecar the venue
 	// names in AIARCH_REFUSALS_FILE when the write gate refuses a write ("" for no refusal).
 	refusal string
+	// touchState appends one newline to the state document and commits it as the agent: work that
+	// keeps the document valid JSON, so `rule:project` stays green.
+	touchState bool
+	// sleepSec is how long the agent sleeps after any commit and before it prints its stream.
+	sleepSec int
 }
 
 // install puts the script on PATH as `claude`, and returns the repo's state it commits when it breaks.
@@ -76,6 +81,14 @@ func (f fakeClaude) install(t *testing.T) {
 		fmt.Fprintf(&script, "cp %q .aiarch/state/project.json\n", brokenPath)
 		script.WriteString("git add .aiarch/state/project.json\n")
 		script.WriteString("git -c user.name=agent -c user.email=agent@example.com commit -q -m 'agent: change the state'\n")
+	}
+	if f.touchState {
+		script.WriteString("printf '\\n' >>.aiarch/state/project.json\n")
+		script.WriteString("git add .aiarch/state/project.json\n")
+		script.WriteString("git -c user.name=agent -c user.email=agent@example.com commit -q -m 'agent: touch the state'\n")
+	}
+	if f.sleepSec > 0 {
+		fmt.Fprintf(&script, "sleep %d\n", f.sleepSec)
 	}
 	if f.refusal != "" {
 		fmt.Fprintf(&script, "cat >>\"$AIARCH_REFUSALS_FILE\" <<'REFUSAL'\n%s\nREFUSAL\n", f.refusal)

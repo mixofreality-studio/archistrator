@@ -325,8 +325,12 @@ func (a *access) SubmitAgenticJob(rc fwra.Context, spec PipelineSpec) (PipelineH
 
 	// 2. DISPATCH — no run yet for this key. The spec's optional DispatchInputs ride
 	//    into the runtime's input map; the RA-controlled idempotency token is merged
-	//    in LAST by the seam, so it wins any collision (stays RA-controlled).
-	if err := a.client.dispatch(ctx, tgt, token, runName, spec.DispatchInputs); err != nil {
+	//    in LAST by the seam, so it wins any collision (stays RA-controlled). The task
+	//    base is the local venue's alone: the seated workflow declares no such input,
+	//    and GitHub refuses an undeclared one.
+	inputs := maps.Clone(spec.DispatchInputs)
+	delete(inputs, DispatchInputTaskBaseSHA)
+	if err := a.client.dispatch(ctx, tgt, token, runName, inputs); err != nil {
 		return "", err
 	}
 
@@ -468,6 +472,12 @@ func (a *access) classifyRemote(ctx context.Context, tgt ghTarget, runID int64, 
 // AgentGaveUp when it shows one (the gate's agent-produced-nothing record), and as UnknownCause
 // when the job died before uploading a log. Telling the timeout apart needs the run's jobs (the
 // construct job's conclusion), which the GitHub seam does not list.
+//
+// NO WORK FACTS. This arm reports no Work: the run's artifacts carry neither the SHA the checks
+// judged nor the edit-scope verdict, and the gate job records its CheckRun even when the edit scope
+// is red. The no-commit cascade the local facts exist for does not occur here either: this arm's
+// "nothing to judge" means the branch was never pushed, and a run whose agent adds nothing is judged
+// on the tip the branch holds.
 func (a *access) remoteCause(ctx context.Context, tgt ghTarget, runID int64, run ghRun, obs *PipelineObservation) FailureCause {
 	arts, err := a.client.listArtifacts(ctx, tgt, runID)
 	if err != nil {
@@ -1586,6 +1596,11 @@ type localRun struct {
 	// observation's Diagnostic (which is also all Task 7's Manager can read). A
 	// second, unread copy on the record would be state nobody consults.
 	episode *EpisodeSummary
+
+	// work is the gated agent run's work facts (workFacts), set by awaitCompletion with the terminal
+	// status and never written again; nil for every other run (an answer job, a merge, refresh or
+	// venue job). ObserveAgenticJob hands out a deep copy.
+	work *WorkFacts
 }
 
 // localExecAccess is the concrete local-executor AgenticJobAccess. It
@@ -1833,6 +1848,11 @@ func (a *localExecAccess) SubmitAgenticJob(rc fwra.Context, spec PipelineSpec) (
 	operatorNote := spec.DispatchInputs[dispatchInputOperatorNoteKey]
 	revision := spec.DispatchInputs[dispatchInputRevisionKey]
 
+	taskBase := strings.TrimSpace(spec.DispatchInputs[DispatchInputTaskBaseSHA])
+	if taskBase != "" && !gateCommitShape.MatchString(taskBase) {
+		return "", fwra.New(fwra.ContractMisuse, `SubmitAgenticJob: DispatchInputs["task_base_sha"] is not a full commit SHA`)
+	}
+
 	envelope, err := taskSpecEnvelopeOf(activityID, spec.DispatchInputs)
 	if err != nil {
 		return "", err
@@ -1841,6 +1861,7 @@ func (a *localExecAccess) SubmitAgenticJob(rc fwra.Context, spec PipelineSpec) (
 	stampTaskSpecEnvelope(plan.rig, spec.DispatchInputs)
 	plan.taskSpec = envelope
 	plan.agentStep = agentStepOf(spec)
+	plan.taskBase = taskBase
 	return a.submitClaudeRun(rc, plan)
 }
 
@@ -2077,6 +2098,9 @@ type localDispatchPlan struct {
 	// agentStep is the spec step this one agent run realises (agentStepOf) — the
 	// step a failed run is attributed to.
 	agentStep string
+	// taskBase is the task base the dispatch carried (DispatchInputTaskBaseSHA), a full SHA or "":
+	// the base a gated run's work facts are measured from.
+	taskBase string
 }
 
 // agentStepOf names the spec step a local agent run realises. This arm runs the
@@ -2333,6 +2357,9 @@ func (a *localExecAccess) dispatch(run *localRun, plan localDispatchPlan, episod
 	if err != nil || why != "" {
 		return why, err
 	}
+	// The branch tip the worktree was added at, before the job's generated commit: the base a run's
+	// work facts are measured from when the dispatch carried no task base.
+	worktreeBase := beforeSHA
 	// One base for the run: the tip after the job committed its generated output (the edit
 	// scope's base and the "agent advanced the branch" anchor), never the pre-generation tip.
 	beforeSHA = gate.baseOr(beforeSHA)
@@ -2455,6 +2482,7 @@ func (a *localExecAccess) dispatch(run *localRun, plan localDispatchPlan, episod
 	ownTrace = false
 	go a.awaitCompletion(runCtx, run, cmd, runCancel, completionScope{
 		branch: branch, beforeSHA: beforeSHA, parentDir: parentDir, workDir: workDir, gate: gate, workspaces: workspaces,
+		taskBase: plan.taskBase, worktreeBase: worktreeBase,
 	}, sink, &tail, &stderr)
 	return "", nil
 }
@@ -2483,6 +2511,10 @@ type completionScope struct {
 	gate               *localGate
 	// workspaces are the run's workspace repo worktrees, removed with the primary one.
 	workspaces []workspaceWorktree
+	// taskBase is the task base the dispatch carried ("" when none) and worktreeBase the branch tip
+	// the worktree was added at, before the job's generated commit: a run's work facts are measured
+	// from taskBase, else from worktreeBase (workFacts).
+	taskBase, worktreeBase string
 }
 
 // localGate is one gated run's resolved task spec and the gate inputs the job captured
@@ -2524,6 +2556,9 @@ type localGate struct {
 	// generators are the `go tool` runs the spec names for the task, after the contracts:
 	// the composition root at integration, the web project for a browser surface.
 	generators [][]string
+	// generated are the repo-relative paths those generators write (the spec's generated), which a
+	// run's net work never counts (netWorkPaths).
+	generated []string
 	// fingerprint is the red run's progress fingerprint (progressFingerprint: checks or edit scope
 	// red, every gate having run), "" otherwise.
 	fingerprint string
@@ -2622,6 +2657,9 @@ type resolvedTaskSpec struct {
 		Builtin *[]string `json:"builtin"`
 	} `json:"tools"`
 	Contracts []string `json:"contracts"`
+	// Generated are the repo-relative paths the task's generators write: never the agent's work
+	// (netWorkPaths).
+	Generated []string `json:"generated"`
 	Generate  []struct {
 		Title string   `json:"title"`
 		Argv  []string `json:"argv"`
@@ -2801,6 +2839,17 @@ func (a *localExecAccess) commitGeneratedOutput(g *localGate, workDir string) (s
 	return revParseBranch(a.repoPath, g.branch)
 }
 
+// The committer emails of the venue's own commits: the job's (its generated output and module
+// regeneration, commitAll) and the gate's CheckRun record (commitCheckRun). Named once so the commit
+// sites and the reading of a run's net work (netWorkPaths) cannot drift apart.
+const (
+	jobCommitterEmail    = "aiarch@local"
+	checksCommitterEmail = "checks@aiarch.invalid"
+)
+
+// venueCommitterEmails are the committers whose commits are never a run's work (netWorkPaths).
+var venueCommitterEmails = []string{jobCommitterEmail, checksCommitterEmail}
+
 // commitAll stages every change in the worktree through the isolated checkoutGit and commits it
 // with message, as the aiarch identity with no hook, only when something is staged. It reports
 // whether it committed. The caller holds gitMu: the commit moves a ref of the shared repository.
@@ -2819,7 +2868,7 @@ func commitAll(workDir, message string) (bool, error) {
 			return false, err
 		}
 		commit, cerr := checkoutGit(workDir,
-			"-c", "user.name=aiarch", "-c", "user.email=aiarch@local", "-c", "commit.gpgsign=false",
+			"-c", "user.name=aiarch", "-c", "user.email="+jobCommitterEmail, "-c", "commit.gpgsign=false",
 			"commit", "--no-verify", "--quiet", "-F", "-")
 		if cerr != nil {
 			return false, cerr
@@ -3132,7 +3181,7 @@ func (g *localGate) readSpec() string {
 		}
 		g.generators = append(g.generators, gen.Argv)
 	}
-	g.model, g.builtin, g.contracts = spec.Model.ID, *spec.Tools.Builtin, spec.Contracts
+	g.model, g.builtin, g.contracts, g.generated = spec.Model.ID, *spec.Tools.Builtin, spec.Contracts, spec.Generated
 	return ""
 }
 
@@ -3482,10 +3531,19 @@ type gateVerdict struct {
 	// redChecks their ids.
 	checksRed bool
 	redChecks []string
+	// ran is whether the gates got their own checkout and spec (freshGate) and judged one commit:
+	// headSHA, the branch tip after any regeneration commit, which the edit scope judged and the
+	// checks ran on. recordSHA is the CheckRun record commit the gate made on top of it, "" when it
+	// made none. They are what the run's work facts report of the gate (workFacts).
+	ran                bool
+	headSHA, recordSHA string
 }
 
 // failure is why the gates fail the run: every reason, joined, or "" when every gate is green.
 func (v gateVerdict) failure() string { return strings.Join(v.failures, "; ") }
+
+// green is whether the gates ran to a verdict over one commit and every one of them passed.
+func (v gateVerdict) green() bool { return v.ran && v.failure() == "" }
 
 // runGates is steps 5–7 of the local sequence, over the gated branch's tip (headSHA):
 // the edit-scope gate, the check gate over exactly what the branch holds, and the
@@ -3513,12 +3571,14 @@ func (a *localExecAccess) runGates(dispatched *localGate, headSHA string) gateVe
 		return v
 	}
 	defer func() { dispatched.fingerprint = g.fingerprint }()
+	v.ran = true
 	// incomplete is whether a gate or the checks could not run: such a verdict proves nothing about
 	// the agent's work, so it never earns a progress fingerprint.
 	incomplete := false
 	// The job's module regeneration comes first: its output is committed onto the branch, so the
 	// edit scope, the checks and the fingerprints below all judge the branch with it.
 	regenFailed, headSHA := a.runRegenerations(g, workDir, headSHA, &v)
+	v.headSHA = headSHA
 	scope := []string{"edit-scope", "--spec", g.specPath, "--base", g.baseSHA, "--head", headSHA}
 	if g.mainSHA != "" {
 		scope = append(scope, "--main", g.mainSHA)
@@ -3540,6 +3600,12 @@ func (a *localExecAccess) runGates(dispatched *localGate, headSHA string) gateVe
 		v.failures = append(v.failures, "the checks could not run: "+err.Error())
 		return v
 	}
+	// The reset follows the branch by name: when the branch moved off headSHA since, the checks below
+	// judge another commit than the edit scope did, and the verdict is pinned to no one commit. The
+	// gates still run as before; only the facts stop calling the verdict one.
+	if !checkedOutAt(workDir, headSHA) {
+		v.ran = false
+	}
 	for _, dir := range []string{testResultsDir, checkResultsDir} {
 		if err := os.RemoveAll(filepath.Join(workDir, dir)); err != nil {
 			v.failures = append(v.failures, "the checks could not run: "+err.Error())
@@ -3560,10 +3626,24 @@ func (a *localExecAccess) runGates(dispatched *localGate, headSHA string) gateVe
 		v.failures = append(v.failures, why)
 		return v
 	}
-	if why := recordCheckRun(g, workDir); why != "" {
+	recordSHA, why := recordCheckRun(g, workDir)
+	if why != "" {
 		v.failures = append(v.failures, why)
 	}
+	v.recordSHA = recordSHA
 	return v
+}
+
+// checkedOutAt reports whether the worktree at workDir has sha checked out.
+func checkedOutAt(workDir, sha string) bool {
+	head, err := worktreeHead(workDir)
+	return err == nil && head == sha
+}
+
+// worktreeHead is the commit the worktree at workDir has checked out, read through the isolated gateGit.
+func worktreeHead(workDir string) (string, error) {
+	out, err := gitStdout(workDir, gateGit("rev-parse", "--verify", "HEAD^{commit}"))
+	return strings.TrimSpace(out), err
 }
 
 // fileSHA256 is the hex sha256 of the file at path.
@@ -4192,11 +4272,12 @@ func netDiff(dir, head, main string) (string, error) {
 // recordCheckRun is step 7: the gate's results become the task's CheckRun on the state
 // document (record-check-run, under a local run id), the results tree is kept in the
 // results dir the local test-run store reads (the run's artifact), and the record is
-// committed onto the branch. It returns why the record failed, or "".
-func recordCheckRun(g *localGate, workDir string) string {
+// committed onto the branch. It returns the record commit (the worktree's HEAD after the commit it
+// made, "" when it made none) and why the record failed, or "".
+func recordCheckRun(g *localGate, workDir string) (recordSHA, why string) {
 	runID := localRunID(g.attempt, time.Now())
 	if err := ensureTracesDir(g.resultsRoot); err != nil {
-		return "the check results could not be kept: " + err.Error()
+		return "", "the check results could not be kept: " + err.Error()
 	}
 	kept := filepath.Join(g.resultsRoot, runID)
 	for _, dir := range []string{checkResultsDir, testResultsDir} {
@@ -4205,7 +4286,7 @@ func recordCheckRun(g *localGate, workDir string) string {
 			continue
 		}
 		if err := os.CopyFS(filepath.Join(kept, dir), os.DirFS(src)); err != nil {
-			return "the check results could not be kept: " + err.Error()
+			return "", "the check results could not be kept: " + err.Error()
 		}
 	}
 	args := []string{"record-check-run", "--spec", g.specPath, "--results", filepath.Join(checkResultsDir, "results.json"),
@@ -4215,12 +4296,20 @@ func recordCheckRun(g *localGate, workDir string) string {
 		args = append(args, "--revision", g.revision)
 	}
 	if res := g.run(gateStepTimeout, workDir, args...); res.code != 0 {
-		return "the check run could not be recorded: " + res.detail()
+		return "", "the check run could not be recorded: " + res.detail()
 	}
-	if err := commitCheckRun(workDir, runID); err != nil {
-		return "the check run could not be committed: " + err.Error()
+	committed, err := commitCheckRun(workDir, runID)
+	if err != nil {
+		return "", "the check run could not be committed: " + err.Error()
 	}
-	return ""
+	if !committed {
+		return "", ""
+	}
+	head, err := worktreeHead(workDir)
+	if err != nil {
+		return "", "the check run's commit could not be read: " + err.Error()
+	}
+	return head, ""
 }
 
 // localRunID is a local CheckRun's id: "local-<attempt>-<unix ms>", the attempt with any
@@ -4230,23 +4319,25 @@ func localRunID(attempt string, at time.Time) string {
 	return "local-" + strings.ReplaceAll(attempt, "/", "-") + "-" + strconv.FormatInt(at.UnixMilli(), 10)
 }
 
-// commitCheckRun commits the recorded state document onto the worktree's branch. The
-// run id reaches git only through the message on stdin.
-func commitCheckRun(workDir, runID string) error {
+// commitCheckRun commits the recorded state document onto the worktree's branch, and reports
+// whether it committed. The run id reaches git only through the message on stdin.
+func commitCheckRun(workDir, runID string) (bool, error) {
 	if _, err := os.Stat(filepath.Join(workDir, filepath.FromSlash(localStateDocPath))); err != nil {
-		return nil // a repo with no state document has nothing to record onto
+		return false, nil // a repo with no state document has nothing to record onto
 	}
 	if _, err := gitExec(workDir, gateGit("add", "--", localStateDocPath)); err != nil {
-		return err
+		return false, err
 	}
 	if _, err := gitExec(workDir, gateGit("diff", "--cached", "--quiet")); err == nil {
-		return nil // nothing staged: the run changed nothing to record
+		return false, nil // nothing staged: the run changed nothing to record
 	}
-	commit := gateGit("-c", "user.name=aiarch-checks", "-c", "user.email=checks@aiarch.invalid",
+	commit := gateGit("-c", "user.name=aiarch-checks", "-c", "user.email="+checksCommitterEmail,
 		"-c", "commit.gpgsign=false", "commit", "--no-verify", "--quiet", "-F", "-")
 	commit.Stdin = strings.NewReader("checks: record run " + runID + "\n")
-	_, err := gitExec(workDir, commit)
-	return err
+	if _, err := gitExec(workDir, commit); err != nil {
+		return false, err
+	}
+	return true, nil
 }
 
 // seatPromptSurface materializes the .claude prompt surface (commands/skills/agents +
@@ -5265,6 +5356,10 @@ func (a *localExecAccess) awaitCompletion(
 		verdict = a.runGates(scope.gate, afterSHA)
 	}
 	gateFailure := verdict.failure()
+	timedOut := waitErr != nil && errors.Is(runCtx.Err(), context.DeadlineExceeded)
+	// The work facts read the branch the gate just judged, before the worktree comes down. They are
+	// reported beside the outcome below and never change it.
+	work := a.workFacts(scope, advanced, timedOut, revErr, verdict)
 
 	a.gitMu.Lock()
 	removeErr := removeWorktree(a.repoPath, workDir)
@@ -5284,7 +5379,6 @@ func (a *localExecAccess) awaitCompletion(
 	}
 	run.mu.Unlock()
 
-	timedOut := waitErr != nil && errors.Is(runCtx.Err(), context.DeadlineExceeded)
 	status, diagnostic, stderrShown := localRunOutcome(waitErr, revErr, removeErr, timedOut, advanced, stderr.String())
 	agentFailed := status == localRunFailed
 	switch {
@@ -5331,6 +5425,7 @@ func (a *localExecAccess) awaitCompletion(
 	run.diagnostic = diagnostic
 	run.episode = episode
 	run.reachedModel = reachedModel
+	run.work = work
 	// A run that never reached the model proves nothing about the work, so its red checks must not
 	// make two attempts look alike (FIX-065: a network outage was counted as no progress).
 	if scope.gate != nil && reachedModel {
@@ -5344,6 +5439,159 @@ func (a *localExecAccess) awaitCompletion(
 		run.gateFailures = verdict.redChecks
 	}
 	run.mu.Unlock()
+}
+
+// workFactsPathCap bounds a run's reported net work paths.
+const workFactsPathCap = 50
+
+// workFacts is what a gated run left on its branch, measured from the task base (the dispatch's, else
+// the worktree's), and what its gate found at the tip: facts the Manager decides credit from, nil for
+// a run without gates. AdvancedThisRun and TimedOut are always filled. The rest is attested only
+// when the venue can pin it: the branch read, no workspace repo (the gate's verdict is not pinned to
+// their SHAs), the tip re-read after the gate, and the base an ancestor of that tip; otherwise the
+// facts say why not, and carry nothing else. It runs before the worktree comes down.
+func (a *localExecAccess) workFacts(scope completionScope, advanced, timedOut bool, revErr error, verdict gateVerdict) *WorkFacts {
+	if scope.gate == nil {
+		return nil
+	}
+	w := &WorkFacts{AdvancedThisRun: advanced, TimedOut: timedOut}
+	unattested := func(reason string) *WorkFacts {
+		w.UnattestedReason = reason
+		return w
+	}
+	if revErr != nil {
+		return unattested("the target branch could not be read after the run: " + revErr.Error())
+	}
+	if len(scope.workspaces) > 0 {
+		return unattested("the run edits workspace repos; the gate's verdict is not pinned to their SHAs")
+	}
+	a.gitMu.Lock()
+	tip, err := revParseBranch(a.repoPath, scope.branch)
+	a.gitMu.Unlock()
+	if err != nil {
+		return unattested("the branch tip could not be read after the gate: " + err.Error())
+	}
+	base := scope.taskBase
+	if base == "" {
+		base = scope.worktreeBase
+	}
+	if !gateCommitShape.MatchString(base) || !gateCommitShape.MatchString(tip) {
+		return unattested("the task base " + base + " or the branch tip " + tip + " is not a full commit SHA")
+	}
+	if _, err := gitExec(a.repoPath, gateGit("merge-base", "--is-ancestor", base, tip)); err != nil {
+		return unattested("the task base " + base + " is not an ancestor of the branch tip " + tip)
+	}
+	paths, err := netWorkPaths(a.repoPath, base, tip, scope.gate.mainSHA, scope.gate.generated)
+	if err != nil {
+		return unattested("the net work since the task base could not be read: " + singleLine(outputTail(err.Error(), 600)))
+	}
+	w.Attested = true
+	w.BaseSHA, w.TipSHA = base, tip
+	w.NetWorkPaths = paths
+	w.NetWorkSinceBase = len(paths) > 0
+	w.Gate = &GateFacts{Green: verdict.green(), HeadSHA: verdict.headSHA, RecordSHA: verdict.recordSHA}
+	return w
+}
+
+// netWorkPaths are the paths of the work on the branch between base and tip that is the task's own:
+// those that (a) differ between base and tip, (b) differ between tip and its merge-base with main
+// (mainSHA, when the repo has one), so nothing a refresh from main brought in counts, and (c) some
+// non-merge commit in base..tip touched whose committer is not the venue (venueCommitterEmails), so
+// neither the job's generated commit nor the gate's CheckRun record counts, and neither does a
+// refresh's merge commit. Minus the task's generated paths; sorted, at most workFactsPathCap. Every
+// git call is the gate's isolated one, over full SHAs.
+func netWorkPaths(repo, base, tip, mainSHA string, generated []string) ([]string, error) {
+	for _, sha := range []string{base, tip} {
+		if !gateCommitShape.MatchString(sha) {
+			return nil, fmt.Errorf("%q is not a full commit SHA", sha)
+		}
+	}
+	diffPaths := func(from string) (map[string]bool, error) {
+		out, err := gitStdout(repo, gateGit("diff", "--name-only", "-z", "--no-renames", "--no-ext-diff", "--no-textconv", from, tip))
+		if err != nil {
+			return nil, err
+		}
+		set := map[string]bool{}
+		for _, p := range strings.Split(out, "\x00") {
+			if p != "" {
+				set[p] = true
+			}
+		}
+		return set, nil
+	}
+	paths, err := diffPaths(base)
+	if err != nil {
+		return nil, err
+	}
+	if mainSHA != "" {
+		if !gateCommitShape.MatchString(mainSHA) {
+			return nil, fmt.Errorf("main %q is not a full commit SHA", mainSHA)
+		}
+		mb, err := gitStdout(repo, gateGit("merge-base", mainSHA, tip))
+		if err != nil {
+			return nil, err
+		}
+		mb = strings.TrimSpace(mb)
+		if !gateCommitShape.MatchString(mb) {
+			return nil, fmt.Errorf("the merge base of main and the tip %q is not a full commit SHA", mb)
+		}
+		offMain, err := diffPaths(mb)
+		if err != nil {
+			return nil, err
+		}
+		maps.DeleteFunc(paths, func(p string, _ bool) bool { return !offMain[p] })
+	}
+	touched, err := nonVenueCommitPaths(repo, base, tip)
+	if err != nil {
+		return nil, err
+	}
+	maps.DeleteFunc(paths, func(p string, _ bool) bool { return !touched[p] || slices.Contains(generated, p) })
+	out := slices.Sorted(maps.Keys(paths))
+	if len(out) > workFactsPathCap {
+		out = out[:workFactsPathCap]
+	}
+	return out, nil
+}
+
+// nonVenueCommitPaths are the paths the non-merge commits of base..tip touched, of the commits whose
+// committer is not the venue. Each commit's record opens with an empty field (a path never is one)
+// and then \x01 and the committer's email, so a path can never be read as a commit's header.
+func nonVenueCommitPaths(repo, base, tip string) (map[string]bool, error) {
+	out, err := gitStdout(repo, gateGit("log", "--no-merges", "--no-renames", "--no-ext-diff", "--no-textconv", "--no-show-signature",
+		"-z", "--format=%x00%x01%ce", "--name-only", base+".."+tip))
+	if err != nil {
+		return nil, err
+	}
+	touched := map[string]bool{}
+	fields := strings.Split(out, "\x00")
+	venue, first := true, false
+	for i := 0; i < len(fields); i++ {
+		f := fields[i]
+		switch {
+		case f == "":
+			// A commit's record starts here: its header is the next field.
+			if i+1 >= len(fields) {
+				continue
+			}
+			i++
+			email, ok := strings.CutPrefix(fields[i], "\x01")
+			if !ok {
+				return nil, fmt.Errorf("git log: a commit record without its committer: %q", fields[i])
+			}
+			venue, first = slices.Contains(venueCommitterEmails, email), true
+		case first:
+			// The header's line break precedes the commit's first path.
+			first = false
+			if p := strings.TrimPrefix(f, "\n"); !venue && p != "" {
+				touched[p] = true
+			}
+		default:
+			if !venue {
+				touched[f] = true
+			}
+		}
+	}
+	return touched, nil
 }
 
 // copyEpisodeSummary returns an independent copy of a summary for handing across
@@ -5473,8 +5721,26 @@ func (a *localExecAccess) ObserveAgenticJob(_ fwra.Context, handle PipelineHandl
 		obs.Cause, obs.FaultClass = &cause, class
 		obs.GateFailures = slices.Clone(run.gateFailures)
 	}
+	if run.status == localRunSucceeded || run.status == localRunFailed {
+		obs.Work = copyWorkFacts(run.work)
+	}
 	obs.Episode = copyEpisodeSummary(run.episode)
 	return obs, nil
+}
+
+// copyWorkFacts returns an independent copy of a run's work facts, or nil for nil: the paths and the
+// gate are cloned, so no caller can mutate the run record through them.
+func copyWorkFacts(src *WorkFacts) *WorkFacts {
+	if src == nil {
+		return nil
+	}
+	out := *src
+	out.NetWorkPaths = slices.Clone(src.NetWorkPaths)
+	if src.Gate != nil {
+		g := *src.Gate
+		out.Gate = &g
+	}
+	return &out
 }
 
 // localOutcome is what classifyLocal reads of one finished local run.
@@ -7185,6 +7451,13 @@ func removeWorktree(repoPath, workDir string) error {
 // dispatch (a headless claude run).
 const DispatchInputJobKey = "job"
 
+// DispatchInputTaskBaseSHA is the OPTIONAL DispatchInputs key carrying the task base: the full SHA
+// of the activity branch's tip before the task's first attempt, which a local gated run measures its
+// net work from (WorkFacts). Absent, the run measures from its own worktree's base. The local arm
+// refuses a value that is not a full commit SHA; the GitHub arm drops the key, as the seated workflow
+// declares no such input.
+const DispatchInputTaskBaseSHA = "task_base_sha"
+
 // DispatchJobMerge is the DispatchInputJobKey value selecting the local merge
 // job: merge activity/<id> into the repo's default branch (--no-ff) and delete
 // the activity branch. Local-executor realisation only; the Manager never sends
@@ -7602,7 +7875,7 @@ func tidyMergedModule(cloneDir, what string) string {
 	}
 	// --allow-empty: tidy usually changes nothing, and the amend must not fail for it.
 	if _, err := gitExec(cloneDir, exec.Command("git",
-		"-c", "user.name=aiarch", "-c", "user.email=aiarch@local",
+		"-c", "user.name=aiarch", "-c", "user.email="+jobCommitterEmail,
 		"commit", "--amend", "--no-edit", "--allow-empty")); err != nil {
 		return "local merge: fold the tidied module into the merge: " + err.Error()
 	}
@@ -7669,7 +7942,7 @@ func regenerateMergedSubject(cloneDir, what string) string {
 		return "local merge: stage the regenerated scenario test subject: " + err.Error()
 	}
 	if _, err := gitExec(cloneDir, exec.Command("git",
-		"-c", "user.name=aiarch", "-c", "user.email=aiarch@local",
+		"-c", "user.name=aiarch", "-c", "user.email="+jobCommitterEmail,
 		"commit", "--amend", "--no-edit", "--allow-empty")); err != nil {
 		return "local merge: fold the regenerated scenario test subject into the merge: " + err.Error()
 	}
@@ -7687,7 +7960,7 @@ func mergePinnedHead(cloneDir, branch string) (diagnostic string, merged bool) {
 		return "local merge: stage the merge message: " + err.Error(), false
 	}
 	mergeOut, err := gitExec(cloneDir, exec.Command("git",
-		"-c", "user.name=aiarch", "-c", "user.email=aiarch@local",
+		"-c", "user.name=aiarch", "-c", "user.email="+jobCommitterEmail,
 		"merge", "--no-ff", "-F", localMergeMsgFile, localMergeHeadRef))
 	if err == nil {
 		return "", true
@@ -7973,7 +8246,7 @@ func mergeMainIntoPinnedHead(cloneDir, branch string, tidy bool) string {
 		return "local refresh: stage the merge message: " + err.Error()
 	}
 	mergeOut, err := gitExec(cloneDir, exec.Command("git",
-		"-c", "user.name=aiarch", "-c", "user.email=aiarch@local",
+		"-c", "user.name=aiarch", "-c", "user.email="+jobCommitterEmail,
 		"merge", "--no-ff", "-F", localMergeMsgFile, mainRef))
 	if err != nil {
 		if !strings.Contains(mergeOut, "CONFLICT") {
@@ -8523,7 +8796,7 @@ func commitResolvedStateDoc(cloneDir, merged string) (diagnosticSuffix string, r
 	// landed commit is the same two-parent "aiarch: merge <branch>" the clean path
 	// produces.
 	if out, cerr := gitExec(cloneDir, exec.Command("git",
-		"-c", "user.name=aiarch", "-c", "user.email=aiarch@local",
+		"-c", "user.name=aiarch", "-c", "user.email="+jobCommitterEmail,
 		"commit", "--no-edit")); cerr != nil {
 		return " (could not commit the resolved merge: " + outputTail(out, 200) + ")", false
 	}
