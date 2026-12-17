@@ -1,14 +1,14 @@
-# Attempt Credit at a Green Tip, and Scenarios Through the Changed Component: Implementation Plan
+# Attempt Credit at a Green Tip, and the Test Cache for Scenario Runs: Implementation Plan
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** (1) A construction attempt is credited when the branch carries net work since the task's base AND a fresh gate is green at exactly the current tip SHA, whichever attempt made the commit and whether or not the run timed out. (2) A component's integration gate also runs the scenarios of every component upstream of it (its transitive callers) whose chains pass through it, in the caller's own package, and skips a caller whose tests do not exist yet, saying so in the check output.
+**Goal:** (1) A construction attempt is credited when the branch carries net work since the task's base AND a fresh gate is green at exactly the current tip SHA, whichever attempt made the commit and whether or not the run timed out. (2) The agent's in-loop `run_checks` lets the Go test cache serve scenario batches; the gate stays uncached, because no cache it could use is out of reach of the code it judges (Task 3 records the evidence).
 
-**Architecture:** Founder Task 1 is split by layer. The agentic-job ResourceAccess reports FACTS on the observation (a new `WorkFacts` on `PipelineObservation`). The delivery Manager DECIDES credit from those facts in one pure function. It keeps the task base in workflow state and records it on the attempt ledger (`TaskAttempt.baseSha`) so a resumed run reloads it. Founder Task 2 is app-side only. The review Engine derives the extra checks from the scenarios it already derives (`scenario.Derive`), reading each scenario's call stimuli. The check runner skips a batch only when it is all upstream checks and the caller's generated tests are absent.
+**Architecture:** Founder Task 1 is split by layer. The agentic-job ResourceAccess reports FACTS on the observation (a new `WorkFacts` on `PipelineObservation`). The delivery Manager DECIDES credit from those facts in one pure function. It keeps the task base in workflow state and records it on the attempt ledger (`TaskAttempt.baseSha`) so a resumed run reloads it. The test set is unchanged. Only the in-session check runner drops `-count=1`, and it learns to read a cached batch's verdicts from the replayed `go test -json` stream.
 
-**Tech Stack:** Go (GOWORK=off, pinned platform framework-go v0.70.0), Temporal workflow code (GetVersion fences), local git executor, modelgen contract codegen from `.aiarch/state/project.json`.
+**Tech Stack:** Go 1.26 (GOWORK=off, pinned platform framework-go v0.70.0, framework-go-scenariohost v0.25.0), Temporal workflow code (GetVersion fences), local git executor, modelgen contract codegen from `.aiarch/state/project.json`.
 
-**Spec:** Founder-approved scope in the dispatch of 2026-12-16 (two tasks, nothing more). Its requirements are restated where each task uses them.
+**Spec:** Founder-approved scope in the dispatches of 2026-12-16 and 2026-12-17: credit at a green tip (founder Task 1), and the test cache (founder Task 3). Founder Task 2 (callers' scenarios) is dropped, and the test set stays exactly as it is today.
 
 ## Global Constraints
 
@@ -28,23 +28,23 @@
   - `internal`: TestCheckIdentity_SingleJoin, TestEditScope_ConstructionExcludesUitests.
 - The full `cmd/aiarch-state-mcp` suite takes about 56 minutes. Verify with the focused `-run` commands each task names, plus `make method-check` and `golangci-lint run` on the touched packages.
 
-## Decisions This Plan Makes (founder may overrule)
+## Decisions
 
-1. **The base is per TASK, not per activity.** It is the activity-branch tip when the task's FIRST attempt created its worktree, before the job's generated-output commit. With a per-activity base, an earlier task's commits (for example the test plan) would count as this task's work. To switch to per-activity, change only the map key in Task 2 (`taskBase` keyed by activity) and the field doc.
+1. **The base is per TASK (decided by the founder).** It is the activity-branch tip when the task's FIRST attempt created its worktree, before the job's generated-output commit. A per-activity base would count an earlier task's commits (for example the test plan) as this task's work.
 2. **Work = `NetWorkSinceBase || AdvancedThisRun`.** `AdvancedThisRun` is today's success condition, so no run that succeeds today stops succeeding. The only new failure is a tip the gate did not judge.
 3. **Net work counts paths, attributed to non-venue commits.** A path counts when all three hold: it differs between the base and the tip; it differs between merge-base(main, tip) and the tip, so content merged in from main is dropped; and some non-merge commit touched it whose committer is not a venue identity (`aiarch@local` for the job's generated output and regenerations, `checks@aiarch.invalid` for the CheckRun record). Paths in the spec's `Generated` list never count. An agent that forges a venue identity only loses credit, which is the safe direction.
-4. **The ResourceAccess does not re-gate in place.** If the tip it reads after the gate is not the commit the gate judged (or the gate's own record on top of it), the Manager does not credit. The redispatch's gate is the fresh gate at the new tip. Re-gating inside the run could not be tested deterministically.
+4. **The ResourceAccess does not re-gate in place.** If the tip it reads after the gate is not the commit the gate judged (or the gate's own record on top of it), the Manager does not credit. The redispatch's gate is the fresh gate at the new tip.
 5. **A run with workspace repos is reported unattested.** The gate verdict is not pinned to each workspace repo's SHA, so the Manager keeps today's phase for such runs.
-6. **The cloud (GitHub) arm is not changed beyond ignoring the new input.** See Task 1, Step 10.
-7. **Upstream checks are added only where scenario checks run today**: the integration task of service and browser-surface activities (`scenarioChecks`). The construction task has no scenario checks today and gets none now.
+6. **The cloud (GitHub) arm is unchanged (decided by the founder).** It only ignores the new dispatch input. See Known Gaps.
+7. **The gate keeps `-count=1`.** Task 3 shows that condition (b) of the founder's design does not hold. Only the in-session `run_checks` drops the flag.
 
 ## Review Focus
 
 1. **A refresh merge from main between attempts** must not read as work. The Task 1 test `TestWorkFacts_ARefreshFromMainIsNotWork` covers it.
 2. **The job's generated-output commit and the gate's CheckRun record** must not read as work. Covered by `TestWorkFacts_NoWorkSinceBase`.
 3. **A recorded base that is no longer an ancestor of the tip** (the branch was reset) must make the facts unattested, so today's rule applies. Covered by `TestWorkFacts_ABaseThatIsNotAnAncestorIsUnattested`.
-4. **An existing caller package whose scenario gives no verdict** (a stale or missing test function) must be RED, not skipped. Covered by `TestUpstreamScenario_AnExistingCallerIsRunAndItsRedIsRed`.
-5. **A run whose only non-passes are skipped upstream scenarios** must still be green: no failure digest, and a qualifying CheckRun. Covered by `TestUpstreamScenario_SkippedCallersLeaveTheRunGreen`.
+4. **A cache hit on an in-session scenario batch** writes no `results.json` index entry, and the runner prunes the index before every batch (checks.go:1123-1125). Read naively, a hit is "no verdict", which is red. Covered by `TestScenarioBatch_ACachedBatchReadsItsVerdictsFromTheStream`.
+5. **A batch whose package launches the composed app** (a machine client) must never take a cached verdict. That app is built by a `go run` subprocess, and the test cache does not see that subprocess's inputs. Covered by `TestScenarioBatch_ALaunchingContractStaysUncached`.
 
 Known residual, not tested: the agent's subprocess is not in its own process group. A process the agent backgrounded could commit after the ResourceAccess reads the tip. This hole exists today; the next dispatch's gate judges such a commit.
 
@@ -169,7 +169,7 @@ Known residual, not tested: the agent's subprocess is not in its own process gro
   - The GitHub arm reports no `Work`. Its artifacts carry neither the SHA the checks judged nor the edit-scope verdict. The gate job records its CheckRun even when the edit scope is red.
   - The no-commit cascade does not occur there. Its "nothing to judge" means the branch was never pushed, and a run whose agent adds nothing is judged on the tip it holds.
 
-  The remaining cloud gap is a timed-out construct job with a green gate. Closing it needs a change to the method-assets `aiarch-construct.yml.tmpl` (a platform release); see the founder decisions.
+  The remaining cloud gap is a timed-out construct job with a green gate. Closing it needs a change to the method-assets `aiarch-construct.yml.tmpl` (a platform release); see Known Gaps, item 1.
 
 - [ ] **Step 11: Run the tests to verify they pass.**
   Run: `cd server && GOWORK=off go test ./cmd/aiarch-state-mcp/ -run 'TestWorkFacts_|TestSubmit_MalformedTaskBase|TestAgenticJob_|TestWorkspaceDispatch_|TestGateTimeoutVenue_' -count=1 -timeout 50m`
@@ -288,117 +288,100 @@ Known residual, not tested: the agent's subprocess is not in its own process gro
 
 - [ ] **Step 10: Commit.** Message: `delivery: credit an attempt whose branch carries work and whose tip the gate judged green`, followed by the trailers.
 
----
-
-### Task 3: The review Engine selects the scenarios that pass through the component (founder Task 2, part A)
-
-**Files:**
-- Modify: `.aiarch/state/project.json`: `.serviceContracts.reviewEngine.$defs.SpecCheckSource` (~line 43010). Add optional `"through": {"type":"string","description":"For a scenario check of an upstream caller: the task's own contract the scenario reaches through the caller. Absent on the component's own checks."}`. Then run `make gen-models gen-internal-tools`.
-- Modify: `server/internal/engine/review/reviewengine.go`:
-  - `scenarioChecks` (~:2074);
-  - its two callers, `serviceScopeAndChecks` (~:1772) and the browser-surface path (~:1985);
-  - new helpers next to `scenarioChecks`.
-- Test: modify `server/internal/taskspec_test.go`.
-
-**Interfaces:**
-- Consumes: pinned `scenario.Derive`, `scenario.ForComponent`, `scenario.Normalize` and `Stimulus.Input.{Kind,From,To,Via}`. Nothing new from the platform.
-- Produces:
-  ```go
-  // callersThrough is the normalized ids of every component that calls component, directly or
-  // transitively, within s, by its "call" stimuli (From and Via -> To); component itself excluded.
-  func callersThrough(s scenario.Scenario, component string) []string
-  // SpecCheckSource gains: Through *string `json:"through,omitempty"`
-  ```
-
-- [ ] **Step 1: Write the failing tests** in `taskspec_test.go`.
-  - Change `TestTaskSpecForServiceIntegration` to count only the own checks: Source.Contract `agenticJobAccess` and nil `Through`. The count still equals `len(projectstate.ComponentScenarios(p, "agenticJobAccess"))`.
-  - New `TestTaskSpec_ResourceAccessIntegrationRunsItsCallersScenarios`, over `deriveSpecErr(p, "C-agentic-job-access", "integration")`:
-    - (a) there is at least one check with Contract `deliveryManager` and one with Contract `webClient`, and every upstream check has `*Through == "agenticJobAccess"`;
-    - (b) each upstream check's scenario id is among the own scenario ids. A scenario that passes through the component is in its own projection;
-    - (c) the set of upstream contracts is exactly `{deliveryManager, webClient}`: no `billingManager`, `operationsManager` or `billingStateAccess`, and no component that `agenticJobAccess` itself calls;
-    - (d) `command:install-uitests` is present, because a web caller is selected;
-    - (e) every upstream check has `TimeoutSec == 900` and the id form `scenario:<Contract>:<scenario>`.
-  - New `TestTaskSpec_ScenarioSetIsASupersetOfTheComponentsOwn`: for every activity of the own project whose lifecycle has an `integration` task over a Go contract, using the activity iteration of `TestTaskSpecForEveryActivityTask`:
-    - every `ComponentScenarios` id of each own contract is present as `scenario:<contract>:<id>` with nil `Through`;
-    - no own check is missing.
-
-- [ ] **Step 2: Run them to verify they fail.**
-  Run: `cd server && GOWORK=off go test ./internal/ -run 'TestTaskSpec' -count=1`
-  Expected: FAIL. No upstream checks yet, and `Through` is undefined.
-
-- [ ] **Step 3: Add the contract field** and regenerate.
-
-- [ ] **Step 4: Implement the selection.**
-  - Build a map once per `taskProject`: `scenario.Normalize(key)` → contract key over `tp.doc.ServiceContracts`, without `AcceptanceContract`.
-  - Keep `scenarioChecks(contracts)`'s own loop unchanged.
-  - Then, for each own contract `c`:
-    - for each scenario `s` of `all` that has a stimulus whose `To` is `Normalize(c)`, for each `u` in `callersThrough(s, c)` that maps to a contract key `U` not among `contracts`, add `s.ID` to the selection of `U`;
-    - for each `U` in sorted order, emit one check per scenario of `scenario.ForComponent(all, U)` whose ID is selected: `ID "scenario:"+U+":"+id`, `Source{Scenario, Contract: U, UseCase, Through: &c}`, `TimeoutSec: scenarioCheckTimeoutSec`, and the scenario's own Title.
-  - Dedupe by ID; the first occurrence wins, so an own check always beats an upstream one.
-  - In both callers, after `scen` is appended: when any check in `scen` has `Through` set and its `Contract` has `GoPackage == ""`, add `commandCheck(installUITestsCheck, ...)` with exactly the argv and dir of ~:1967, unless a check with that ID is already present.
-  - Leave `discriminateTimeoutSec`, `gen-tests-check`, `test-discriminate`, `archCheck`/`archGateRun`, and every build, vet, lint and tidy check untouched.
-
-- [ ] **Step 5: Run the tests to verify they pass.**
-  Run: `cd server && GOWORK=off go test ./internal/ -run 'TestTaskSpec|TestIntegrationChecks|TestReviewEngine_' -count=1`
-  Expected: PASS. TestEditScope_ConstructionExcludesUitests (a pre-existing red) is not in this run.
-
-- [ ] **Step 6: Check consumers of scenario check ids.**
-  Run: `cd server && grep -rn '"scenario:"\|CheckKindScenario' --include=*.go internal cmd | grep -v _test.go`
-  Then read every consumer that attributes a result to a contract by the id prefix or by `Source.Contract`:
-  - `selectCheckRun`, `gateTruth`, the coverage view, and the testing-gate qualification in projectstate;
-  - `record-check-run`'s validation.
-
-  Confirm each one reads results from the CheckRun of its own activity and task. If one reads across activities, scope it to its own activity in this task.
-
-- [ ] **Step 7: Gates.**
-  Run: `cd server && make gen-models-check gen-fakes-check gen-internal-tools-check && GOWORK=off go build ./... && GOWORK=off go test ./internal/engine/review/... -count=1 && make method-check && GOWORK=off golangci-lint run ./internal/engine/review/...`
-  Expected: clean.
-
-- [ ] **Step 8: Commit.** Message: `review: an integration gate also runs its callers' scenarios that pass through it`, followed by the trailers.
 
 ---
 
-### Task 4: run-checks skips an absent caller and says so (founder Task 2, part B)
+### Task 3: The in-session run_checks uses the Go test cache; the gate stays uncached (founder Task 3)
+
+**What was verified (file:line as of commit ec265e2f):**
+
+1. **Where `-count=1` is set.**
+   - `server/cmd/aiarch-state-mcp/checks.go:1026` (`goScenarioBatch`) is the one scenario site. Every Go scenario batch carries it, in the gate and in the session alike.
+   - `server/internal/engine/review/reviewengine.go:1893` (`archCheck`) is the architecture gate, not a scenario run. It is out of scope and stays as it is.
+   - Web batches run Playwright under `go tool webscenarios` and never reach the Go test cache.
+2. **Who builds the runner.**
+   - The CLI `run-checks` builds it at `runchecks.go:250`. The local gate calls that CLI as `run-checks --gate` (`agenticjobaccess.go:3825`), and so does the cloud template.
+   - The agent's in-loop `run_checks` verb builds its own runner at `runchecks.go:351` (`Session.runChecksOnSpec`).
+3. **Which GOCACHE the gate uses today.**
+   - The gate's subprocess env is `allowlistedEnv()` (`agenticjobaccess.go:3196`) over `gateEnvAllowlist` (`:3170-3173`). That list includes `GOCACHE`, so the gate uses the server process's own GOCACHE.
+   - When the server has none set, that is Go's default user cache: `~/Library/Caches/go-build` on this host, as `GODEBUG=gocachetest=1` shows.
+4. **Whether the sandbox can reach it.**
+   - The agent's GOCACHE is `buildCacheDir(parentDir)` = `<parentDir>/gocache` (`:3274`, set at `:2423`).
+   - The sandbox's `allowWrite` (`:2386`) is the worktree, the git dir, that gocache, the lint cache and the workspace paths. The sandbox's default writes are the working directory and the session temp dir (comment at `:6027-6038`).
+   - **So the agent's sandbox cannot write the gate's cache**, unless the operator has pointed GOCACHE under one of those paths.
+5. **Condition (b) still fails.**
+   - The gate runs the candidate's code outside the sandbox, as the server's own uid, with that GOCACHE in its env. The scenario tests, and the package inits the arch test links in, all execute.
+   - This is the residual already stated at `freshGate`, and in the `edit-scope` header (`editscope.go:15-22`).
+   - A test in gate run N can therefore write a cache entry that gate run N+1 reads as an "ok" verdict. The gate's cache is not "written only by the server's gate process", so the gate keeps `-count=1` (Decision 7).
+   - The same uid can already write compiled build outputs in that cache. That is a pre-existing residual, not new here.
+6. **Even an out-of-reach gate cache would never hit, for two reasons.**
+   - *The scenario host writes its own index.* It reads, then rewrites, `test-results/<component>/results.json` inside the test process (framework-go-scenariohost v0.25.0 `results.go:227` read, `:255` write). Go 1.26 refuses to cache a run that opened a file modified within the last 2 seconds (`$GOROOT/src/cmd/go/internal/test/test.go:2080`, `:2116`, `errFileTooNew`).
+   - *Observed:* `GOWORK=off GODEBUG=gocachetest=1 go test ./internal/resourceaccess/episode/ -run TestScenario` prints `file used as input is too new` for that index, and a second run re-runs instead of printing `(cached)`.
+   - *Fresh worktrees change every mtime.* Go keys every file a test opens by its size and mtime (`hashWriteStat`, `test.go:~2140`). Each gate run checks out a fresh worktree (`freshGateDir`), so every opened file is new to the cache.
+7. **Inputs the cache key misses.**
+   - **Machine-client batches** start the composed app as a subprocess: scenariohost `devstack.go:93` runs `go run ./cmd/devstack` (framework-go-app-generator `devstack/devstack.go:79`). The cache key sees the test binary, not that build, so an app change outside the client package's imports would hit the cache: a false green. They keep `-count=1`.
+   - **The acceptance pseudo-contract** (`internal/acceptance`) keeps it too, conservatively.
+   - **Postgres and Temporal:** the Postgres image tag (`postgres:16-alpine`, scenariohost `host.go:49`) and the Temporal dev server (`host.go:249`) are fixed in code compiled into the test binary. A re-push of that tag is outside the key. This is accepted only in the session, which is advisory.
+   - **Env:** `AIARCH_SCENARIO_TIMEOUT` (`results.go:265`) and the null-ops variable (`host.go:179`) are read through `os.Getenv`, so they are in the key.
+   - **Database and network state** are arranged fresh by the host on every run, so they carry nothing from one run to the next.
+   - **The session's cache can be poisoned by the agent:** its GOCACHE is the sandbox-writable `<parentDir>/gocache`. That is acceptable because session results are advisory, and the gate re-judges with no cache.
+
+**Effect:** with today's scenario host, the session gets no cache hits on Go scenario batches (point 6). This task makes the app side correct and ready for them. The speed comes only once the platform scenario host stops writing files inside the test process; see Known Gaps.
 
 **Files:**
-- Modify: `server/cmd/aiarch-state-mcp/checks.go`: `runScenarios` (~:1060), and a new method beside `newScenarioBatch`.
-- Test: modify `server/cmd/aiarch-state-mcp/checks_test.go`.
+- Modify: `server/cmd/aiarch-state-mcp/checks.go`:
+  - `checkRunner` (~:93);
+  - `goScenarioBatch` (~:1018);
+  - `scenarioBatch`;
+  - `runBatch` (~:1095).
+- Modify: `server/cmd/aiarch-state-mcp/runchecks.go:351`.
+- Test: modify `server/cmd/aiarch-state-mcp/checks_test.go` and `server/cmd/aiarch-state-mcp/runchecks_test.go`. Create `server/cmd/aiarch-state-mcp/gatecache_venue_test.go`.
 
 **Interfaces:**
-- Consumes: `review.SpecCheckSource.Through` (Task 3), `scenariosGenSuffix` (activityrecords.go:74) and `checkSkip`.
 - Produces:
   ```go
-  // absentCaller says why an upstream caller's scenarios cannot run yet ("" when they can):
-  // a Go contract whose <moduleDir>/<goPackage> is missing or holds no *_scenarios.gen_test.go,
-  // or a web contract with no uitests/generated/<contract>/playwright.config.gen.ts.
-  func (r checkRunner) absentCaller(proj projectstate.Project, contract string) string
+  // checkRunner gains: cacheScenarios bool  // zero value = the gate's behaviour (-count=1)
+  // cacheableScenarios reports whether contract's Go scenario batch may be served from the test cache.
+  func cacheableScenarios(proj projectstate.Project, contract string) bool
+  // streamVerdicts reads a cached batch's per-scenario verdicts from its replayed go test -json stream.
+  // ok is false when the stream does not show the package as served from the cache.
+  func streamVerdicts(stream []byte, iface string, ids []string) (verdicts map[string]scenarioVerdict, ok bool)
   ```
 
-- [ ] **Step 1: Write the failing tests** with `repoWithProject(t, goContractProject())` and upstream checks that have `Source.Contract = "billingStateAccess"` and `Through = ptr("someAccess")`.
-  - `TestUpstreamScenario_AnAbsentCallerIsSkippedVisibly`:
-    - The package dir is missing. `exec` calls `t.Fatal` if it is ever invoked.
-    - Assert every result has `Status == "skip"`.
-    - `readCheckLog` contains `"skipped: the caller billingStateAccess has no scenario tests yet"` and the missing path.
-  - `TestUpstreamScenario_APackageWithoutGeneratedScenariosIsSkipped`: the dir exists with only a `.go` file. Assert skip, and the log names `_scenarios.gen_test.go`.
-  - `TestUpstreamScenario_AnExistingCallerIsRunAndItsRedIsRed`:
-    - The dir holds `x_scenarios.gen_test.go`.
-    - `exec` writes the batch index with one scenario failed and records nothing for the other.
-    - Assert `exec` ran once with `./<goPackage>/` and the `-run` regex, and both results are `fail`.
-  - `TestUpstreamScenario_OwnChecksAreNeverSkipped`: the same absent dir, but with `Through == nil`. Assert `exec` runs, and a missing verdict is `fail` (today's behaviour).
-  - `TestUpstreamScenario_SkippedCallersLeaveTheRunGreen`: one passing command check and one absent-caller upstream batch. Assert `failureDigest(results, ...) == ""`.
+- [ ] **Step 1: Write the failing tests.**
+  - In `checks_test.go`, `TestScenarioBatch_InSessionGoBatchCarriesNoCountFlag`:
+    - Use `goContractProject()` (billingStateAccess, a ResourceAccess) and capture `argv` in `exec`.
+    - With `cacheScenarios: true`, argv has no `-count=1`.
+    - With the zero value, argv still carries `-count=1`. All other argv is unchanged: `-p 1`, `-timeout`, the package, `-run` and `-json`.
+  - `TestScenarioBatch_ALaunchingContractStaysUncached`: with `cacheScenarios: true`, argv still carries `-count=1` for:
+    - a contract of `Layer: "Client"` with a GoPackage;
+    - `projectstate.AcceptanceContract`.
+  - `TestScenarioBatch_ACachedBatchReadsItsVerdictsFromTheStream`, with `cacheScenarios: true`:
+    - The fake `exec` writes no index. It returns a `-json` stream with `pass` events for `TestScenario_<ident>` of scenario `bill-P1` and `skip` for `bill-P2`, plus an `output` event `ok  \t<pkg>\t(cached)\n` for the package.
+    - Assert statuses `pass` and `skip`, `NoVerdict == nil`, and each log comes from the stream.
+    - A second case drops the `bill-P2` events. Assert `bill-P2` is `fail` with `NoVerdict == true`: a cached batch never invents a verdict.
+    - A third case has no `(cached)` marker and no index. Assert both scenarios fail as no verdict, which is today's behaviour.
+  - In `runchecks_test.go`, `TestRunChecksVerb_ScenarioBatchesUseTheCache`: through the Session double's `checkExec` (as in `runchecks_test.go:241`), run a spec with one Go scenario check through `runChecksOnSpec`. Assert the scenario argv has no `-count=1`.
+  - In `gatecache_venue_test.go`, `TestGateGoCache_NotWritableByTheAgentSandbox`, using `runLocalSRS`'s setup:
+    - The fake claude copies the file after `--settings` in `"$@"` to `$RECORD/settings.json` and writes `env` to `$RECORD/env`.
+    - Run twice: once with `GOCACHE` unset, once with `t.Setenv("GOCACHE", t.TempDir())`.
+    - The gate's cache is `GOWORK=off go env GOCACHE` under the test process's env.
+    - Assert it is not equal to, or under, any `sandbox.filesystem.allowWrite` entry, and differs from the agent's recorded `GOCACHE`.
 
 - [ ] **Step 2: Run them to verify they fail.**
-  Run: `cd server && GOWORK=off go test ./cmd/aiarch-state-mcp/ -run 'TestUpstreamScenario_' -count=1`
-  Expected: FAIL. The absent caller is run and reads as `fail`.
+  Run: `cd server && GOWORK=off go test ./cmd/aiarch-state-mcp/ -run 'TestScenarioBatch_|TestRunChecksVerb_ScenarioBatchesUseTheCache|TestGateGoCache_' -count=1`
+  Expected: the first four fail (the flag is always present, and a cached batch is read as no verdict). `TestGateGoCache_NotWritableByTheAgentSandbox` passes already; it pins point 4 so a later change cannot regress it.
 
 - [ ] **Step 3: Implement.**
-  - In `runScenarios`, after `proj` is read: when every check in `checks` has `Through != nil` and `r.absentCaller(proj, contract)` returns a reason `why`, return one `r.finish(c, checkSkip, 0, log)` per check, with this exact log:
-    `"skipped: the caller " + contract + " has no scenario tests yet (" + why + "); it calls " + *c.Source.Through + " and is built later in bottom-up construction, so this scenario runs at its own integration\n"`
-  - The path in `why` is relative to the repo, for example `server/internal/manager/delivery has no *_scenarios.gen_test.go`.
-  - A batch that mixes own and upstream checks is never skipped.
+  - **`cacheableScenarios`** returns false for `projectstate.AcceptanceContract`, and for a contract whose `Layer` is `Client` in any letter case. Otherwise it returns true.
+  - **`goScenarioBatch`** puts `-count=1` in argv unless `r.cacheScenarios && cacheableScenarios(proj, contract)`. Set `scenarioBatch.cacheable` to match.
+  - **`runBatch`**, for a cacheable Go batch: when `streamVerdicts(out, b.iface, ids)` returns `ok`, build each result from that verdict instead of the index (same `finish`, log from `goTestOutputFor`). Missing ids keep today's no-verdict failure.
+  - **`streamVerdicts`** is `ok` only when an `output` event for the batch's package matches `\t\(cached\)`.
+  - **Test names:** a test's verdict is its terminal `Action` (`pass`, `fail` or `skip`), under either name that `goScenarioTestNames` gives.
+  - **`runchecks.go:351`:** set `cacheScenarios: true`. The CLI runner (`:250`) and every other construction stay unchanged, so `run-checks --gate` keeps `-count=1`.
 
 - [ ] **Step 4: Run the tests to verify they pass, with the existing batch tests.**
-  Run: `cd server && GOWORK=off go test ./cmd/aiarch-state-mcp/ -run 'TestUpstreamScenario_|TestScenario|TestRunCancelledScenarioBatchIsTimeout|TestGoScenarioRunRegexExact|TestWebScenarioGrepAnchored|TestRunCommandCheck' -count=1`
+  Run: `cd server && GOWORK=off go test ./cmd/aiarch-state-mcp/ -run 'TestScenarioBatch_|TestRunChecksVerb_|TestGateGoCache_|TestScenario|TestRunCancelledScenarioBatchIsTimeout|TestGoScenarioRunRegexExact|TestRunCommandCheck' -count=1`
   Expected: PASS.
 
 - [ ] **Step 5: Gates.**
@@ -409,7 +392,9 @@ Known residual, not tested: the agent's subprocess is not in its own process gro
   Run: `cd server && GOWORK=off go test ./internal/... -count=1 -timeout 60m`
   Expected: the only failures are TestCheckIdentity_SingleJoin and TestEditScope_ConstructionExcludesUitests.
 
-- [ ] **Step 7: Commit.** Message: `run-checks: skip an upstream caller whose scenario tests do not exist yet, and say why`, followed by the trailers.
+- [ ] **Step 7: Commit.** Message: `run-checks: let the in-session scenario batches use the test cache; the gate stays uncached`, followed by the trailers.
+
+**Founder test not written:** "a second gate run on an unchanged tree hits the cache". The gate stays uncached (point 5). Even out of the candidate's reach, it could not hit (point 6). A test of it would have to assert a property this design rules out.
 
 ---
 
@@ -418,30 +403,14 @@ Known residual, not tested: the agent's subprocess is not in its own process gro
 **Task 1: safety and speed.**
 - **What gets credited:** a credit needs a gate verdict that is green, that the ResourceAccess produced on a fresh worktree, and whose judged SHA (or its own record commit on top) is the tip read after it. Without that the Manager credits nothing, and a tip that moved after the gate demotes even a run the venue called succeeded.
 - **The observed run:** attempt 2, which committed at minute 43 and timed out at 60, would have been credited if its gate was green. Attempts 3 to 9 (about 7 dispatches of up to 60 minutes each) would not have been spent.
-- **Cloud:** no change, apart from dropping the new input.
 
-**Task 2: safety, at a speed cost. It is NOT faster.**
-- **The set is a superset.** Today an integration gate runs only the scenarios that target the component. The new set adds the callers' scenarios, so the gate runs more tests, never fewer.
-- **The Go test cache does not help.** The founder's premise was that callees' results come from the cache. In fact `goScenarioBatch` runs with `-count=1`, so nothing is cached. Callees were never in the set either.
-- **Measured on archistrator's own project (64 derived scenarios):**
+**Task 3: no speed change today, and no loss of safety.**
+- **No hits yet:** the session cannot get a cache hit until the scenario host changes (point 6).
+- **When it can:** hits will cover resource-access, engine and manager batches whose tree did not change between two `run_checks` calls.
+- **The gate:** it is unchanged and still runs every scenario fresh.
 
-  | Integration of | Own scenarios | Upstream added | Upstream from |
-  |---|---|---|---|
-  | agenticJobAccess | 20 | 40 | deliveryManager 20, webClient 20 |
-  | projectStateAccess | 42 | 61 | deliveryManager 36, webClient 19, operationsManager 4, billingManager 2 |
-  | deliveryManager | 38 | 21 | webClient |
-  | All contracts summed | 452 | 437 | (about +97% scenario executions over a full build) |
+## Known Gaps
 
-- **Where the extra time goes:** each upstream caller adds one batch process: a `go test` of the caller's package, or one Playwright run under the scenario host that boots the composed app. Many of the own project's manager scenarios are still `t.Skip` (ruling 8), so their added cost is mostly compile time and host start-up. Web-client batches are the expensive ones.
-- **Timeouts:** the local gate's timeout grows with the spec (`checkGateBound`). The cloud gate's `Run the checks` step has a fixed `timeout-minutes: 45` in the method-assets template, which the larger set may exceed.
-- **What it buys:** a component change that breaks a caller's behaviour is caught at the changed component's own gate. Today it is caught at the caller's next integration, or never if the caller is not re-integrated.
-
-## Founder Decisions Needed
-
-1. **Per-task or per-activity base** (Decision 1). The plan uses per-task.
-2. **Cloud parity for Task 1 needs a platform release:**
-   - method-assets `aiarch-construct.yml.tmpl` would have to upload `gate.json` with `{candidate_sha, edit_scope_rc, checks_rc, record_sha}` in the check-results artifact;
-   - the construct job's agent-step timeout would have to stop deciding the run's conclusion.
-
-   Until then, a timed-out cloud run stays failed even when its gate is green.
-3. **The cloud gate's fixed 45-minute check step** (method-assets template) against Task 2's larger set. This also needs a platform change if cloud integration runs hit it.
+1. **Cloud credit (accepted by the founder).** The GitHub arm reports no work facts. Its artifacts carry neither the SHA the checks judged nor the edit-scope verdict, and the gate job records its CheckRun even when the edit scope is red. So a cloud run whose agent step timed out still fails, even when its gate is green. Closing it needs a method-assets `aiarch-construct.yml.tmpl` change: a `gate.json` holding `{candidate_sha, edit_scope_rc, checks_rc, record_sha}` in the check-results artifact. The cloud path does not suffer the "no commits" cascade, because its "nothing to judge" means the branch was never pushed.
+2. **The cache gives no speed until a platform scenario-host change.** The host would have to stop reading and writing files inside the test process, for example by printing each verdict on stdout for the runner to read from the cached stream. That needs a framework-go-scenariohost release.
+3. **The gate cache is not safe to enable** until the checks run under a separate uid, or in a sandbox that cannot write that cache. Even then, fresh worktrees defeat the cache key.
