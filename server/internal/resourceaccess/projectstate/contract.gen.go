@@ -1811,6 +1811,7 @@ type TaskAttemptInput struct {
 	EvidenceRef  string        `json:"evidenceRef"`
 	Detail       string        `json:"detail"`
 	Cause        *FailureCause `json:"cause,omitempty"`
+	BaseSHA      *string       `json:"baseSha,omitempty"`
 }
 
 type TestPlanRecord struct {

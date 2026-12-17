@@ -10681,6 +10681,11 @@ type TaskAttempt struct {
 	// truth from the recorded check run, or noProgress. Nil on a passing attempt and on every
 	// attempt recorded before causes were typed. The bench classifies failed runs by its kind.
 	Cause *FailureCause `json:"cause,omitempty"`
+	// BaseSHA is the base the attempt's work was measured from: the activity branch tip when the
+	// task's first attempt began. Empty where no venue reported one (the cloud arm, and every
+	// attempt recorded before the base was kept). It is what a resumed walk reseeds the task's base
+	// from, so a redispatch after a restart measures net work from the same commit.
+	BaseSHA string `json:"baseSha,omitempty"`
 }
 
 // taskAttemptFields is TaskAttempt without its sum-typed member's codec.
@@ -13617,19 +13622,7 @@ func (a *activityExecutionAccess) RecordAttemptOutcome(rc fwra.Context, projectI
 				return execMisuse("RecordAttemptOutcome", fmt.Sprintf(
 					"attempt %s is already resolved %q and cannot be re-resolved %q; one id names one attempt", held.AttemptID, held.Outcome, attempt.Outcome))
 			}
-			held.Outcome = attempt.Outcome
-			held.Evidence = EvidenceRef{Kind: attempt.EvidenceKind, Ref: attempt.EvidenceRef}
-			// The resolve carries the detail, and an EMPTY one does not erase what the
-			// open recorded: the pending attempt is opened before the work runs and can
-			// have nothing to say, while the resolve is the call that knows.
-			if attempt.Detail != "" {
-				held.Detail = attempt.Detail
-			}
-			if attempt.Cause != nil {
-				held.Cause = attempt.Cause
-			}
-			t := now
-			held.EndedAt = &t
+			resolveHeldAttempt(held, attempt, now)
 			return nil
 		}
 		fresh := TaskAttempt{
@@ -13644,6 +13637,9 @@ func (a *activityExecutionAccess) RecordAttemptOutcome(rc fwra.Context, projectI
 			Cause:      attempt.Cause,
 			Provenance: AttemptProvenance{Origin: OriginObserved, GeneratedAt: &now},
 		}
+		if attempt.BaseSHA != nil {
+			fresh.BaseSHA = *attempt.BaseSHA
+		}
 		t := now
 		fresh.StartedAt = &t
 		if attempt.Outcome != OutcomePending {
@@ -13652,6 +13648,28 @@ func (a *activityExecutionAccess) RecordAttemptOutcome(rc fwra.Context, projectI
 		cs.Attempts = append(cs.Attempts, fresh)
 		return nil
 	})
+}
+
+// resolveHeldAttempt resolves a pending attempt the ledger holds with what the resolve states.
+func resolveHeldAttempt(held *TaskAttempt, attempt TaskAttemptInput, now time.Time) {
+	held.Outcome = attempt.Outcome
+	held.Evidence = EvidenceRef{Kind: attempt.EvidenceKind, Ref: attempt.EvidenceRef}
+	// The resolve carries the detail, and an EMPTY one does not erase what the
+	// open recorded: the pending attempt is opened before the work runs and can
+	// have nothing to say, while the resolve is the call that knows.
+	if attempt.Detail != "" {
+		held.Detail = attempt.Detail
+	}
+	if attempt.Cause != nil {
+		held.Cause = attempt.Cause
+	}
+	// The base is write-once: the resolve sets it when the open could not know it, and
+	// never moves one already held.
+	if held.BaseSHA == "" && attempt.BaseSHA != nil {
+		held.BaseSHA = *attempt.BaseSHA
+	}
+	t := now
+	held.EndedAt = &t
 }
 
 // OpenReviewRound appends a round to the append-only review ledger. Opening the SAME

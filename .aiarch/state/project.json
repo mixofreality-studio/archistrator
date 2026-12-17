@@ -17480,6 +17480,11 @@
             "cause": {
               "$ref": "#/$defs/FailureCause",
               "description": "Why the attempt failed, when it did: the cause the agentic job reported, the gate's truth from the recorded check run, or noProgress. NOT required: a passing attempt has none."
+            },
+            "baseSha": {
+              "type": "string",
+              "x-go-name": "BaseSHA",
+              "description": "The base the attempt's work was measured from: the activity branch tip when the task's first attempt began. NOT required."
             }
           },
           "required": [

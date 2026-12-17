@@ -1681,6 +1681,12 @@ func (wf *csWorkflows) dispatchConstructionOnce(
 		obs = wf.observeDispatchedJob(ctx, tc, dispatch.handle, task, n, jobLabelConstruction, &tc.State.walk.gf)
 	}
 	unlock()
+	// Credit comes first: a credited run is a succeeded one, which the plan-defect, plan-blocker
+	// and cause judges below all pass over, exactly as they pass over a run that succeeded.
+	if workflow.GetVersion(ctx, changeAttemptGreenTip, workflow.DefaultVersion, 1) >= 1 {
+		obs = creditGreenTip(obs)
+		tc.State.noteTaskBase(tc.Task.ID, obs.Work)
+	}
 	obs = wf.judgePlanDefectReport(ctx, tc, attemptID, obs)
 	obs = wf.judgePlanBlocker(ctx, tc, attemptID, obs)
 	if workflow.GetVersion(ctx, changeFailureCause, workflow.DefaultVersion, 1) >= 1 {
@@ -1795,6 +1801,57 @@ func (wf *csWorkflows) holdHostFault(
 	}
 	streak.wait = min(streak.wait*2, hostFaultBackoffMax)
 	return varianceRedispatch, deferred, false, nil
+}
+
+// changeAttemptGreenTip versions crediting an attempt from the venue's work facts (creditGreenTip)
+// and carrying the task's base on its later dispatches: a run that used to fail can now pass, one
+// that used to pass can now fail, and a dispatch gains an input, so an execution that recorded no
+// marker replays exactly as it ran.
+const changeAttemptGreenTip = "bench-credit-green-tip"
+
+// creditGreenTip is the credit decision; pure, so it replays. An attempt is judged by what the branch
+// carries, not by whether this one run moved it: a run that committed and then timed out, or one that
+// found the work an earlier attempt committed, passes when the venue ATTESTS that the branch carries
+// work since the task's base and that the gate judged its tip green (the tip is the head the gate
+// judged, or the gate's own record on it). And nothing passes without that: a run that succeeded at a
+// tip the gate never judged is failed, which only tightens the gate. With no attested facts (the cloud
+// arm, every job that is not an agent's construction run) the observation is unchanged.
+func creditGreenTip(obs csPipelineObservation) csPipelineObservation {
+	w := obs.Work
+	if w == nil || !w.Attested {
+		return obs
+	}
+	g := w.Gate
+	covered := g != nil && g.Green && w.TipSHA != "" &&
+		(w.TipSHA == g.HeadSHA || (g.RecordSHA != "" && w.TipSHA == g.RecordSHA))
+	work := w.NetWorkSinceBase || w.AdvancedThisRun
+	switch {
+	case covered && work:
+		if obs.Phase != PipelineSucceeded {
+			obs.CreditNote = "credited: the branch carries work since " + shortSHA(w.BaseSHA) +
+				" and the gate is green at " + shortSHA(w.TipSHA) + "; the run itself: " + obs.Diagnostic
+		}
+		obs.Phase = PipelineSucceeded
+		obs.Cause, obs.GateFailures, obs.Diagnostic, obs.ProgressFingerprint = nil, nil, "", ""
+	case obs.Phase == PipelineSucceeded && !covered:
+		judged := ""
+		if g != nil {
+			judged = g.HeadSHA
+		}
+		d := "the branch tip " + shortSHA(w.TipSHA) + " is not the commit the gate judged (" + shortSHA(judged) +
+			"): nothing is credited without a fresh green gate at the tip"
+		obs.Phase = PipelineFailed
+		obs.Cause, obs.Diagnostic = &agenticjob.UnknownCause{Detail: d}, d
+	}
+	return obs
+}
+
+// shortSHA is a commit's first twelve characters, for a sentence a human reads.
+func shortSHA(sha string) string {
+	if len(sha) > 12 {
+		return sha[:12]
+	}
+	return sha
 }
 
 // settleFailureCause is what the walk records as an attempt's cause, which is not always what the
@@ -2209,6 +2266,11 @@ func (wf *csWorkflows) submitConstructionJob(
 	if err != nil {
 		return constructionDispatch{}, false, err
 	}
+	// The task's base rides every dispatch after the first that measured one (creditGreenTip).
+	var taskBase string
+	if workflow.GetVersion(ctx, changeAttemptGreenTip, workflow.DefaultVersion, 1) >= 1 {
+		taskBase = tc.State.taskBase[tc.Task.ID]
+	}
 	handle, err := wf.submitCarryingNotes(ctx, in, pipelineSpec{
 		ProjectID:   tc.In.ProjectID,
 		ActivityID:  string(tc.In.ActivityID),
@@ -2218,6 +2280,7 @@ func (wf *csWorkflows) submitConstructionJob(
 		Revision:    attemptID,
 		TaskID:      tc.Task.ID,
 		SpecHash:    specHash,
+		TaskBaseSHA: taskBase,
 	}, tc.State, tc.Task.ID, attemptID, &tc.State.walk.gf, &tc.State.walk.headVersion)
 	if err != nil {
 		return constructionDispatch{}, false, err
@@ -5880,11 +5943,27 @@ func (wf *csWorkflows) observePipeline(ctx workflow.Context, handle pipelineHand
 		Episode:             obs.Episode,
 		ReachedModel:        obs.ReachedModel,
 		GateFailures:        obs.GateFailures,
+		Work:                copyWorkFacts(obs.Work),
 	}
 	if obs.Cause != nil {
 		out.Cause = *obs.Cause
 	}
 	return out, nil
+}
+
+// copyWorkFacts is an independent copy of a run's work facts (nil for nil): the paths and the gate
+// are cloned, so the observation the walk judges aliases nothing the venue's answer holds.
+func copyWorkFacts(src *agenticjob.WorkFacts) *agenticjob.WorkFacts {
+	if src == nil {
+		return nil
+	}
+	out := *src
+	out.NetWorkPaths = slices.Clone(src.NetWorkPaths)
+	if src.Gate != nil {
+		g := *src.Gate
+		out.Gate = &g
+	}
+	return &out
 }
 
 // ---------------------------------------------------------------------------
@@ -6836,6 +6915,15 @@ func (wf *csWorkflows) resolveWorkAttempt(
 	if rec.Outcome == projectstate.OutcomeFailed {
 		rec.Detail = dispatchJobFailedDetail(jobLabelConstruction, string(task), obs)
 		rec.Cause = attemptCauseOf(obs.Cause)
+	}
+	// A credited attempt says why it passed; the base it was measured from is kept, so a resumed walk
+	// carries the same base on the task's next dispatch (seedTaskBase).
+	if rec.Outcome == projectstate.OutcomePassed && obs.CreditNote != "" {
+		rec.Detail = obs.CreditNote
+	}
+	if w := obs.Work; w != nil && w.Attested && w.BaseSHA != "" {
+		base := w.BaseSHA
+		rec.BaseSHA = &base
 	}
 	return wf.recordAttempt(ctx, in, state, headVersion, cred, rec)
 }

@@ -12683,6 +12683,11 @@ type pipelineSpec struct {
 	// panel shows are the ones the run uses (agent task spec §5).
 	TaskID   string
 	SpecHash string
+	// TaskBaseSHA is the task's base: the commit its first attempt measured net work from, as the
+	// venue reported it (constructState.taskBase). Empty on a task's first dispatch and wherever no
+	// venue reported one; set, it rides as agenticjob.DispatchInputTaskBaseSHA so every later
+	// attempt of the task measures from the same commit.
+	TaskBaseSHA string
 }
 
 // csPipelineObservation is the Manager's neutral pipeline observation.
@@ -12719,6 +12724,16 @@ type csPipelineObservation struct {
 	// and on a failure no venue classified. GateFailures are the checks that did not pass.
 	Cause        agenticjob.FailureCause
 	GateFailures []string
+	// Work is what the venue reports about the branch the run left (the local arm only): the task
+	// base, the tip, whether the branch carries net work since the base, and the gate's verdict with
+	// the head it judged. Nil on the cloud arm and on every job that is not an agent's construction
+	// run. creditGreenTip decides credit from it; observePipeline copies it, so no observation
+	// aliases another's.
+	Work *agenticjob.WorkFacts
+	// CreditNote is the sentence a credited attempt records instead of the run's own failure: why
+	// the attempt passed though the run did not. Empty on every observation creditGreenTip did not
+	// turn from a failure into a success.
+	CreditNote string
 }
 
 // constructWorkflowFileName is the per-project CONSTRUCTION workflow file the agentic
@@ -12781,6 +12796,10 @@ func dispatchInputsFor(spec pipelineSpec) map[string]string {
 	}
 	if spec.SpecHash != "" {
 		m[dispatchInputSpecHash] = spec.SpecHash
+	}
+	// Only when a base is held, so every first dispatch's inputs stay byte-identical to before.
+	if spec.TaskBaseSHA != "" {
+		m[agenticjob.DispatchInputTaskBaseSHA] = spec.TaskBaseSHA
 	}
 	return m
 }
@@ -13112,10 +13131,26 @@ func seedResumeFromLedger(state *constructState, act constructionActivity, acs p
 	}
 	for _, a := range acs.Attempts {
 		seedTaskCount(state, a.Task, a.Attempt)
+		seedTaskBase(state, string(a.Task), a.BaseSHA)
 	}
 	for _, r := range acs.Reviews {
 		seedTaskCount(state, r.TaskID, int(r.Round))
 	}
+}
+
+// seedTaskBase reseeds a task's base from the ledger: the first attempt, in ledger order, that
+// recorded one names it, and a later attempt never moves it.
+func seedTaskBase(state *constructState, task, base string) {
+	if base == "" {
+		return
+	}
+	if _, held := state.taskBase[task]; held {
+		return
+	}
+	if state.taskBase == nil {
+		state.taskBase = map[string]string{}
+	}
+	state.taskBase[task] = base
 }
 
 // seedTaskCount raises the run's per-task counter to n when the ledger has gone further.
@@ -13687,6 +13722,15 @@ func snapshotContractKeys(p projectstate.Project) []string {
 	return keys
 }
 
+// noteTaskBase remembers the base a task's run measured its work from, the first time an attested
+// report names one: the task's base never moves once held.
+func (s *constructState) noteTaskBase(taskID string, w *agenticjob.WorkFacts) {
+	if w == nil || !w.Attested {
+		return
+	}
+	seedTaskBase(s, taskID, w.BaseSHA)
+}
+
 // progressRepeated reports whether this red attempt repeats the previous one of the same
 // task, and remembers it. An empty fingerprint means the gate did not finish (or this is the
 // cloud venue): it matches nothing and clears the comparison.
@@ -14147,6 +14191,10 @@ func (s *constructState) awaitingTasks() []string {
 // ---------------------------------------------------------------------------
 // constructState is the live technical state backing the sessionState Query.
 type constructState struct {
+	// taskBase is each task's base, task id -> the commit its first attempt measured net work
+	// from (noteTaskBase), seeded on resume from the attempt ledger (seedTaskBase). Every later
+	// dispatch of the task carries it, so a redispatch credits work an earlier attempt committed.
+	taskBase map[string]string
 	// lastFingerprint is each task's previous red attempt's progress fingerprint. Per task,
 	// because parallel siblings fail in between each other's attempts. A task's supervision
 	// loop runs inside one workflow run (ContinueAsNew waits for no task in flight), so this
