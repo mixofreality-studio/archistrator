@@ -19142,6 +19142,10 @@
               },
               "description": "The paths of that net work, sorted, at most 50."
             },
+            "netWorkInTaskScope": {
+              "type": "boolean",
+              "description": "Whether every path of that net work (all of them, not only the first 50) lies inside the task's edit scope, as the edit-scope gate's matcher judges it: the state directory always, nothing else for a state-only task. False when it could not be judged."
+            },
             "gate": {
               "$ref": "#/$defs/GateFacts",
               "description": "What the gate found at the tip; absent when the facts are not attested."
@@ -19155,7 +19159,8 @@
             "baseSha",
             "tipSha",
             "netWorkSinceBase",
-            "netWorkPaths"
+            "netWorkPaths",
+            "netWorkInTaskScope"
           ],
           "additionalProperties": false
         },

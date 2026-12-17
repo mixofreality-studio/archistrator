@@ -13131,6 +13131,12 @@ func seedResumeFromLedger(state *constructState, act constructionActivity, acs p
 	}
 	for _, a := range acs.Attempts {
 		seedTaskCount(state, a.Task, a.Attempt)
+		// A passed attempt ends the task's round, as it does live (endTaskRound): the base is the
+		// first one recorded AFTER the task's last pass.
+		if a.Outcome == projectstate.OutcomePassed {
+			state.endTaskRound(string(a.Task))
+			continue
+		}
 		seedTaskBase(state, string(a.Task), a.BaseSHA)
 	}
 	for _, r := range acs.Reviews {
@@ -13138,8 +13144,8 @@ func seedResumeFromLedger(state *constructState, act constructionActivity, acs p
 	}
 }
 
-// seedTaskBase reseeds a task's base from the ledger: the first attempt, in ledger order, that
-// recorded one names it, and a later attempt never moves it.
+// seedTaskBase reseeds a task's base from the ledger: the first attempt of the task's current round,
+// in ledger order, that recorded one names it, and a later attempt of the round never moves it.
 func seedTaskBase(state *constructState, task, base string) {
 	if base == "" {
 		return
@@ -13734,6 +13740,14 @@ func (s *constructState) noteTaskBase(taskID string, w *agenticjob.WorkFacts) {
 	seedTaskBase(s, taskID, w.BaseSHA)
 }
 
+// endTaskRound forgets a task's base once an attempt of it passed. The base is per ROUND of the task:
+// a task run again after it passed (a review's send-back, a restage, a re-open) starts a new round,
+// and its first attempt measures its own base. Kept, the old base would count the passed round's
+// commits as the new round's work and credit a run that did nothing.
+func (s *constructState) endTaskRound(taskID string) {
+	delete(s.taskBase, taskID)
+}
+
 // progressRepeated reports whether this red attempt repeats the previous one of the same
 // task, and remembers it. An empty fingerprint means the gate did not finish (or this is the
 // cloud venue): it matches nothing and clears the comparison.
@@ -14194,9 +14208,10 @@ func (s *constructState) awaitingTasks() []string {
 // ---------------------------------------------------------------------------
 // constructState is the live technical state backing the sessionState Query.
 type constructState struct {
-	// taskBase is each task's base, task id -> the commit its first attempt measured net work
-	// from (noteTaskBase), seeded on resume from the attempt ledger (seedTaskBase). Every later
-	// dispatch of the task carries it, so a redispatch credits work an earlier attempt committed.
+	// taskBase is each task's base, task id -> the commit the first attempt of its current round
+	// measured net work from (noteTaskBase), seeded on resume from the attempt ledger (seedTaskBase).
+	// Every later dispatch of the round carries it, so a redispatch credits work an earlier attempt
+	// committed; a pass ends the round and drops it (endTaskRound).
 	taskBase map[string]string
 	// lastFingerprint is each task's previous red attempt's progress fingerprint. Per task,
 	// because parallel siblings fail in between each other's attempts. A task's supervision

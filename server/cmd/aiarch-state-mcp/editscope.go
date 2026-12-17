@@ -533,3 +533,52 @@ func displayPath(p string) string {
 func scopeGlobMatch(glob, p string) bool {
 	return projectstate.EditScopeGlobMatch(glob, p)
 }
+
+// runTaskScope judges a LIST of repo-relative paths against a task's edit scope, with the edit-scope
+// gate's own matcher (outsideScope over spec.EditScope, plus a hand-written file wearing a generated
+// name):
+//
+//	aiarch-state-mcp task-scope --spec FILE --paths FILE
+//
+// --paths is a file of NUL-separated paths of the project's own repo. The venue runs it over a run's
+// net work since the task base (agenticjob workFacts), which spans every attempt of the task, where
+// the per-attempt gate judged only its own attempt's diff: the venue already holds the net-work paths
+// (venue and main commits excluded), so this gate takes them as given rather than re-diffing a range
+// whose job-generated commits are not the task's. Every path outside the scope is listed and the
+// command exits 1; a bad flag or an unreadable spec or path list exits 2.
+func runTaskScope(args []string) error {
+	flags := flag.NewFlagSet("task-scope", flag.ContinueOnError)
+	spec := flags.String("spec", "", "the task spec file task-spec wrote")
+	list := flags.String("paths", "", "a file of NUL-separated repo-relative paths to judge")
+	if err := flags.Parse(args); err != nil {
+		return exitError{2, err}
+	}
+	if strings.TrimSpace(*spec) == "" || strings.TrimSpace(*list) == "" {
+		return exitError{2, errors.New("--spec and --paths are required")}
+	}
+	ts, err := readSpecFile(*spec)
+	if err != nil {
+		return exitError{2, err}
+	}
+	raw, err := os.ReadFile(*list)
+	if err != nil {
+		return exitError{2, fmt.Errorf("read the path list: %w", err)}
+	}
+	var paths []string
+	for p := range strings.SplitSeq(string(raw), "\x00") {
+		if p != "" {
+			paths = append(paths, p)
+		}
+	}
+	changed := ownPaths(paths)
+	bad, err := outsideScope(ts.EditScope, changed)
+	if err != nil {
+		return exitError{2, err}
+	}
+	bad = append(bad, handWrittenGenerated(ts, changed)...)
+	slices.Sort(bad)
+	if bad = slices.Compact(bad); len(bad) > 0 {
+		return exitError{1, fmt.Errorf("%d path(s) lie outside the task's edit scope:\n  %s", len(bad), shownPaths(bad))}
+	}
+	return nil
+}

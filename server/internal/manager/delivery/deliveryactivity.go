@@ -1683,7 +1683,8 @@ func (wf *csWorkflows) dispatchConstructionOnce(
 	unlock()
 	// Credit comes first: a credited run is a succeeded one, which the plan-defect, plan-blocker
 	// and cause judges below all pass over, exactly as they pass over a run that succeeded.
-	if workflow.GetVersion(ctx, changeAttemptGreenTip, workflow.DefaultVersion, 1) >= 1 {
+	credit := workflow.GetVersion(ctx, changeAttemptGreenTip, workflow.DefaultVersion, 1) >= 1
+	if credit {
 		obs = creditGreenTip(obs)
 		tc.State.noteTaskBase(tc.Task.ID, obs.Work)
 	}
@@ -1691,6 +1692,11 @@ func (wf *csWorkflows) dispatchConstructionOnce(
 	obs = wf.judgePlanBlocker(ctx, tc, attemptID, obs)
 	if workflow.GetVersion(ctx, changeFailureCause, workflow.DefaultVersion, 1) >= 1 {
 		obs = wf.settleFailureCause(ctx, tc, attemptID, obs)
+	}
+	// A pass ends the task's round: whatever runs it again (a send-back, a restage) is a new round,
+	// whose work is measured from where IT begins, never from a base the passed work is already past.
+	if credit && obs.Phase == PipelineSucceeded {
+		tc.State.endTaskRound(tc.Task.ID)
 	}
 	// A scaffold-sync refusal dispatched NOTHING, so there is no episode to capture and no run
 	// to observe — but the attempt still resolves, as a failure, because an attempt left pending
@@ -1813,7 +1819,8 @@ const changeAttemptGreenTip = "bench-credit-green-tip"
 // carries, not by whether this one run moved it: a run that committed and then timed out, or one that
 // found the work an earlier attempt committed, passes when the venue ATTESTS that the branch carries
 // work since the task's base and that the gate judged its tip green (the tip is the head the gate
-// judged, or the gate's own record on it). And nothing passes without that: a run that succeeded at a
+// judged, or the gate's own record on it), and, for work this run did not make, that it lies inside the
+// task's edit scope. And nothing passes without that: a run that succeeded at a
 // tip the gate never judged is failed, which only tightens the gate. With no attested facts (the cloud
 // arm, every job that is not an agent's construction run) the observation is unchanged.
 //
@@ -1826,9 +1833,10 @@ func creditGreenTip(obs csPipelineObservation) csPipelineObservation {
 	if w == nil || !w.Attested || (obs.Phase != PipelineFailed && obs.Phase != PipelineSucceeded) {
 		return obs
 	}
-	g := w.Gate
 	covered := greenAtTip(w)
-	work := w.NetWorkSinceBase || w.AdvancedThisRun
+	// Work this run did not make was never judged by the task's per-attempt edit scope (that gate
+	// judges only its own run's diff), so it counts only when the venue attests it lies inside it.
+	work := w.AdvancedThisRun || (w.NetWorkSinceBase && w.NetWorkInTaskScope)
 	_, writeRefused := obs.Cause.(*agenticjob.WriteRefused)
 	switch {
 	case covered && work && !writeRefused:
@@ -1839,16 +1847,26 @@ func creditGreenTip(obs csPipelineObservation) csPipelineObservation {
 		obs.Phase = PipelineSucceeded
 		obs.Cause, obs.GateFailures, obs.Diagnostic, obs.ProgressFingerprint = nil, nil, "", ""
 	case obs.Phase == PipelineSucceeded && !covered:
-		judged := ""
-		if g != nil {
-			judged = g.HeadSHA
-		}
-		d := "the branch tip " + shortSHA(w.TipSHA) + " is not the commit the gate judged (" + shortSHA(judged) +
-			"): nothing is credited without a fresh green gate at the tip"
+		d := demotionDetail(w)
 		obs.Phase = PipelineFailed
 		obs.Cause, obs.Diagnostic = &agenticjob.UnknownCause{Detail: d}, d
 	}
 	return obs
+}
+
+// demotionDetail is why a succeeded run whose tip the gate did not cover is failed: either the tip is
+// a commit the gate never judged, or the gate judged it and did not find it green.
+func demotionDetail(w *agenticjob.WorkFacts) string {
+	const tail = ": nothing is credited without a fresh green gate at the tip"
+	g := w.Gate
+	if g != nil && w.TipSHA != "" && (w.TipSHA == g.HeadSHA || (g.RecordSHA != "" && w.TipSHA == g.RecordSHA)) {
+		return "the gate did not pin a green verdict to the branch tip " + shortSHA(w.TipSHA) + tail
+	}
+	judged := ""
+	if g != nil {
+		judged = g.HeadSHA
+	}
+	return "the branch tip " + shortSHA(w.TipSHA) + " is not the commit the gate judged (" + shortSHA(judged) + ")" + tail
 }
 
 // greenAtTip is whether the gate judged the branch's tip green: the tip is the head the gate judged,

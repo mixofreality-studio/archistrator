@@ -52,6 +52,8 @@ type fakeClaude struct {
 	// touchState appends one newline to the state document and commits it as the agent: work that
 	// keeps the document valid JSON, so `rule:project` stays green.
 	touchState bool
+	// commitFile, when set, is a repo-relative path the agent writes and commits as itself.
+	commitFile string
 	// sleepSec is how long the agent sleeps after any commit and before it prints its stream.
 	sleepSec int
 	// leave is a shell script the agent leaves running, detached, when it exits: a process of the
@@ -90,6 +92,11 @@ func (f fakeClaude) install(t *testing.T) {
 		script.WriteString("printf '\\n' >>.aiarch/state/project.json\n")
 		script.WriteString("git add .aiarch/state/project.json\n")
 		script.WriteString("git -c user.name=agent -c user.email=agent@example.com commit -q -m 'agent: touch the state'\n")
+	}
+	if f.commitFile != "" {
+		fmt.Fprintf(&script, "mkdir -p \"$(dirname %q)\"\nprintf 'the agent wrote this\\n' >%q\n", f.commitFile, f.commitFile)
+		fmt.Fprintf(&script, "git add -- %q\n", f.commitFile)
+		script.WriteString("git -c user.name=agent -c user.email=agent@example.com commit -q -m 'agent: write a file'\n")
 	}
 	if f.sleepSec > 0 {
 		fmt.Fprintf(&script, "sleep %d\n", f.sleepSec)

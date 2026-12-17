@@ -374,15 +374,16 @@ type UnknownCause struct {
 }
 
 type WorkFacts struct {
-	Attested         bool       `json:"attested"`
-	UnattestedReason string     `json:"unattestedReason"`
-	AdvancedThisRun  bool       `json:"advancedThisRun"`
-	TimedOut         bool       `json:"timedOut"`
-	BaseSHA          string     `json:"baseSha"`
-	TipSHA           string     `json:"tipSha"`
-	NetWorkSinceBase bool       `json:"netWorkSinceBase"`
-	NetWorkPaths     []string   `json:"netWorkPaths"`
-	Gate             *GateFacts `json:"gate,omitempty"`
+	Attested           bool       `json:"attested"`
+	UnattestedReason   string     `json:"unattestedReason"`
+	AdvancedThisRun    bool       `json:"advancedThisRun"`
+	TimedOut           bool       `json:"timedOut"`
+	BaseSHA            string     `json:"baseSha"`
+	TipSHA             string     `json:"tipSha"`
+	NetWorkSinceBase   bool       `json:"netWorkSinceBase"`
+	NetWorkPaths       []string   `json:"netWorkPaths"`
+	NetWorkInTaskScope bool       `json:"netWorkInTaskScope"`
+	Gate               *GateFacts `json:"gate,omitempty"`
 }
 
 type WriteRefused struct {

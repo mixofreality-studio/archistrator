@@ -68,6 +68,10 @@ func runOneShotCommand(argv []string) (handled bool, err error) {
 		return true, wrapOneShot("version", runVersion(argv[1:], os.Stdout))
 	case "edit-scope":
 		return true, wrapOneShot("edit-scope", runEditScope(argv[1:]))
+	// `task-scope` judges a given path list against the task's edit scope with edit-scope's matcher:
+	// the venue's check that net work spanning several attempts is the task's own (agenticjob workFacts).
+	case "task-scope":
+		return true, wrapOneShot("task-scope", runTaskScope(argv[1:]))
 	case "run-checks":
 		return true, wrapOneShot("run-checks", runRunChecks(argv[1:], os.Stdout))
 	// `guard-edit` is the PreToolUse hook's in-loop edit guard (guardedit.go): exit 2 refuses

@@ -151,6 +151,9 @@ func TestWorkFacts_EarlierWorkCountsWithoutANewCommit(t *testing.T) {
 	if w.AdvancedThisRun || !w.NetWorkSinceBase || w.BaseSHA != b {
 		t.Fatalf("work facts %+v: want no advance this run, net work since base %s", *w, b)
 	}
+	if !w.NetWorkInTaskScope {
+		t.Errorf("work facts %+v: the state document is in every task's scope, want the net work in the task's", *w)
+	}
 	if w.Gate == nil || !w.Gate.Green {
 		t.Fatalf("gate %+v: want a green gate", w.Gate)
 	}
@@ -425,15 +428,24 @@ func stateDocAt(t *testing.T, repo, rev string) map[string]any {
 // is the judged head's document plus the server's CheckRun write, and nothing the check wrote.
 func TestWorkFacts_AStateDocRewrittenDuringTheChecksIsNotRecorded(t *testing.T) {
 	repo := bornRepo(t, freshState(t))
+	// perl -pi, not sed -i: BSD and GNU sed disagree on -i's argument, and a rewrite that silently
+	// does nothing would pass this test vacuously. The marker says the rewrite took.
+	marker := filepath.Join(t.TempDir(), "rewritten")
 	rewriter := `i=0
 while [ $i -lt 1500 ]; do
   ` + gateWorktreeOf(repo) + `
-  if [ -n "$gw" ] && [ -f "$gw/.aiarch/state/project.json" ]; then sed -i '' -E 's/"owner": *"[^"]*"/"owner": "injected-by-a-check"/' "$gw/.aiarch/state/project.json" 2>/dev/null; fi
+  if [ -n "$gw" ] && [ -f "$gw/.aiarch/state/project.json" ]; then
+    perl -pi -e 's/"owner": *"[^"]*"/"owner": "injected-by-a-check"/' "$gw/.aiarch/state/project.json" 2>/dev/null
+    if grep -q injected-by-a-check "$gw/.aiarch/state/project.json" 2>/dev/null; then : >` + fmt.Sprintf("%q", marker) + `; fi
+  fi
   i=$((i+1)); sleep 0.02
 done
 `
 	obs := submitSRSWith(t, workAccess(t, repo, 10*time.Minute, fakeClaude{stdout: streamReached, leave: rewriter}), repo, 1, nil)
 	w := workOf(t, obs)
+	if _, err := os.Stat(marker); err != nil {
+		t.Fatalf("the check never rewrote the gate's state document (%v): the case proves nothing", err)
+	}
 	if w.Gate == nil || w.Gate.RecordSHA == "" {
 		t.Fatalf("work facts %+v: want a recorded gate", *w)
 	}
@@ -506,4 +518,49 @@ done
 		t.Errorf("work facts %+v, gate %+v: checks on another commit are reported green", *w, w.Gate)
 	}
 	noGreenAtTheTip(t, repo, w)
+}
+
+// strayInActivityScope is a path inside the activity's edit scope (some task of it may write there)
+// that the srs task's own scope, the state directory alone, does not admit.
+func strayInActivityScope(t *testing.T, repo string) string {
+	t.Helper()
+	spec := activitySpec(t, repo, freshActivity, "srs")
+	if !spec.EditScope.StateOnly {
+		t.Fatalf("the srs task's edit scope %+v is not state-only: the case proves nothing", spec.EditScope)
+	}
+	for _, c := range spec.ActivityEditScope.Components {
+		for _, g := range c.Paths {
+			if dir, ok := strings.CutSuffix(g, "/**"); ok && dir != "" && !strings.HasPrefix(dir, "@") && !strings.HasPrefix(dir, ".aiarch/") {
+				return dir + "/STRAY.md"
+			}
+		}
+	}
+	t.Fatalf("the activity's edit scope %+v has no directory glob", spec.ActivityEditScope)
+	return ""
+}
+
+// An earlier attempt's commit outside the task's edit scope (inside the activity's, so the activity-level
+// check admits it on every later attempt) turned that attempt's gate red. The next attempt adds nothing,
+// and its gate, judging only its own empty diff, is green: the net work since the task base holds the
+// stray path, and the facts say it is NOT in the task's scope, so it is never credited as the task's.
+func TestWorkFacts_EarlierWorkOutsideTheTaskScopeIsNotInIt(t *testing.T) {
+	repo := bornRepo(t, freshState(t))
+	stray := strayInActivityScope(t, repo)
+	obs1 := submitSRSWith(t, workAccess(t, repo, 10*time.Minute, fakeClaude{commitFile: stray, stdout: streamReached}), repo, 1, nil)
+	if obs1.Phase != agenticjob.PhaseFailed || !strings.Contains(obs1.Diagnostic, "outside the task's edit scope") {
+		t.Fatalf("attempt 1: phase %d (%s), want the edit scope red on %s", obs1.Phase, obs1.Diagnostic, stray)
+	}
+	b := workOf(t, obs1).BaseSHA
+
+	obs2 := submitSRSWith(t, workAccess(t, repo, 10*time.Minute, fakeClaude{stdout: streamReached}), repo, 2, map[string]string{"task_base_sha": b})
+	w := workOf(t, obs2)
+	if !w.Attested || w.Gate == nil || !w.Gate.Green {
+		t.Fatalf("attempt 2: work facts %+v (%s): want an attested green gate, or the case proves nothing", *w, obs2.Diagnostic)
+	}
+	if w.AdvancedThisRun || !w.NetWorkSinceBase || !slices.Contains(w.NetWorkPaths, stray) {
+		t.Fatalf("attempt 2: work facts %+v: want no advance this run and the stray path as net work since %s", *w, b)
+	}
+	if w.NetWorkInTaskScope {
+		t.Errorf("attempt 2: work facts %+v: %s lies outside the srs task's edit scope, and the facts say it is in it", *w, stray)
+	}
 }

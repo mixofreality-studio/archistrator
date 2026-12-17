@@ -3537,6 +3537,11 @@ type gateVerdict struct {
 	// made none. They are what the run's work facts report of the gate (workFacts).
 	ran                bool
 	headSHA, recordSHA string
+	// scopeSpec is the bytes of the task spec the fresh gate re-resolved (the agent never wrote it),
+	// and scopeEnv the gate's environment, kept past the gate's own checkout so the work facts can
+	// judge the task's net work by the task's edit scope (taskScopeOf); nil when the gate did not run.
+	scopeSpec []byte
+	scopeEnv  []string
 }
 
 // failure is why the gates fail the run: every reason, joined, or "" when every gate is green.
@@ -3572,6 +3577,9 @@ func (a *localExecAccess) runGates(dispatched *localGate, headSHA string) gateVe
 	}
 	defer func() { dispatched.fingerprint = g.fingerprint }()
 	v.ran = true
+	if doc, err := readFileInDir(filepath.Dir(g.specPath), filepath.Base(g.specPath)); err == nil {
+		v.scopeSpec, v.scopeEnv = doc, slices.Clone(g.env)
+	}
 	// incomplete is whether a gate or the checks could not run: such a verdict proves nothing about
 	// the agent's work, so it never earns a progress fingerprint.
 	incomplete := false
@@ -5583,8 +5591,13 @@ func (a *localExecAccess) workFacts(scope completionScope, advanced, timedOut bo
 	}
 	w.Attested = true
 	w.BaseSHA, w.TipSHA = base, tip
-	w.NetWorkPaths = paths
 	w.NetWorkSinceBase = len(paths) > 0
+	// Judged over EVERY path, before the cap: a path past the fiftieth is work too.
+	w.NetWorkInTaskScope = taskScopeOf(scope.gate, verdict, paths)
+	if len(paths) > workFactsPathCap {
+		paths = paths[:workFactsPathCap]
+	}
+	w.NetWorkPaths = paths
 	w.Gate = &GateFacts{Green: verdict.green(), HeadSHA: verdict.headSHA, RecordSHA: verdict.recordSHA}
 	return w
 }
@@ -5594,8 +5607,8 @@ func (a *localExecAccess) workFacts(scope completionScope, advanced, timedOut bo
 // (mainSHA, when the repo has one), so nothing a refresh from main brought in counts, and (c) some
 // non-merge commit in base..tip touched whose committer is not the venue (venueCommitterEmails), so
 // neither the job's generated commit nor the gate's CheckRun record counts, and neither does a
-// refresh's merge commit. Minus the task's generated paths; sorted, at most workFactsPathCap. Every
-// git call is the gate's isolated one, over full SHAs.
+// refresh's merge commit. Minus the task's generated paths; sorted and uncapped (workFacts caps what
+// it reports). Every git call is the gate's isolated one, over full SHAs.
 func netWorkPaths(repo, base, tip, mainSHA string, generated []string) ([]string, error) {
 	for _, sha := range []string{base, tip} {
 		if !gateCommitShape.MatchString(sha) {
@@ -5642,11 +5655,37 @@ func netWorkPaths(repo, base, tip, mainSHA string, generated []string) ([]string
 		return nil, err
 	}
 	maps.DeleteFunc(paths, func(p string, _ bool) bool { return !touched[p] || slices.Contains(generated, p) })
-	out := slices.Sorted(maps.Keys(paths))
-	if len(out) > workFactsPathCap {
-		out = out[:workFactsPathCap]
+	return slices.Sorted(maps.Keys(paths)), nil
+}
+
+// taskScopeOf is whether every net-work path lies inside the task's edit scope. The net work spans
+// every attempt of the task's round, where each attempt's edit-scope gate judged only its own diff, so
+// an out-of-scope commit an earlier, red attempt left would otherwise be credited to a later one. The
+// judge is the edit-scope gate's own matcher, in the state tool (`task-scope`): the RA does not hold
+// the scope grammar, and the tool is what the gate already runs. It judges the spec the fresh gate
+// re-resolved, never the agent's. No paths is vacuously in scope; a spec the gate did not keep, or a
+// tool that could not run, is NOT in scope, so a doubt never earns credit.
+func taskScopeOf(g *localGate, verdict gateVerdict, paths []string) bool {
+	if len(paths) == 0 {
+		return true
 	}
-	return out, nil
+	if g == nil || len(verdict.scopeSpec) == 0 {
+		return false
+	}
+	dir, err := os.MkdirTemp("", "aiarch-task-scope-*")
+	if err != nil {
+		return false
+	}
+	defer func() { _ = os.RemoveAll(dir) }()
+	specFile, listFile := filepath.Join(dir, "spec.json"), filepath.Join(dir, "paths")
+	if os.WriteFile(specFile, verdict.scopeSpec, 0o600) != nil ||
+		os.WriteFile(listFile, []byte(strings.Join(paths, "\x00")), 0o600) != nil {
+		return false
+	}
+	judge := *g
+	judge.env = verdict.scopeEnv
+	res := judge.run(gateStepTimeout, dir, "task-scope", "--spec", specFile, "--paths", listFile)
+	return res.err == nil
 }
 
 // nonVenueCommitPaths are the paths the non-merge commits of base..tip touched, of the commits whose

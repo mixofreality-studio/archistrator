@@ -32,13 +32,19 @@ const (
 )
 
 // facts is an attested report of a run's work: the base and tip, whether this run advanced the branch,
-// whether the branch carries net work since the base, whether the run timed out, and the gate's verdict
-// with the head it judged and the record commit it wrote.
+// whether the branch carries net work since the base (inside the task's edit scope), whether the run
+// timed out, and the gate's verdict with the head it judged and the record commit it wrote.
 func facts(base, tip string, adv, net, timedOut, green bool, head, record string) *agenticjob.WorkFacts {
 	return &agenticjob.WorkFacts{
 		Attested: true, AdvancedThisRun: adv, TimedOut: timedOut, BaseSHA: base, TipSHA: tip, NetWorkSinceBase: net,
-		Gate: &agenticjob.GateFacts{Green: green, HeadSHA: head, RecordSHA: record},
+		NetWorkInTaskScope: true, Gate: &agenticjob.GateFacts{Green: green, HeadSHA: head, RecordSHA: record},
 	}
+}
+
+// outOfTaskScope is w with its net work reported outside the task's edit scope.
+func outOfTaskScope(w *agenticjob.WorkFacts) *agenticjob.WorkFacts {
+	w.NetWorkInTaskScope = false
+	return w
 }
 
 // withWork is a scripted observation carrying the venue's work facts.
@@ -245,6 +251,33 @@ func TestCredit_DecisionTable(t *testing.T) {
 				Attested: true, AdvancedThisRun: true, NetWorkSinceBase: true, BaseSHA: shaBase, TipSHA: shaT2,
 			}),
 			detail: "is not the commit the gate judged", cause: "unknown",
+		},
+		{
+			// A tip the gate never named keeps the other sentence: it is not the commit the gate judged.
+			name:   "SucceededPastTheJudgedHeadSaysSo",
+			obs:    withWork(success(), facts(shaBase, shaT2, true, true, false, false, shaH1, "")),
+			detail: "the branch tip " + shaT2[:12] + " is not the commit the gate judged (" + shaH1[:12] + ")", cause: "unknown",
+		},
+		{
+			// The gate judged this very tip and found it red: the tip IS the commit the gate judged, so
+			// the sentence must not say otherwise.
+			name:   "SucceededAtTheJudgedTipWithTheGateRedIsDemoted",
+			obs:    withWork(success(), facts(shaBase, shaH1, true, true, false, false, shaH1, "")),
+			detail: "the gate did not pin a green verdict to the branch tip " + shaH1[:12], cause: "unknown",
+		},
+		{
+			// Work an earlier attempt left, outside the task's edit scope: that attempt's gate was red on
+			// it, and this run's gate judged only its own (empty) diff, so it is not credited.
+			name:   "EarlierWorkOutsideTheTaskScopeIsNotCredited",
+			obs:    withWork(gaveUp(noCommitsDiag), outOfTaskScope(facts(shaBase, shaR1, false, true, false, true, shaH1, shaR1))),
+			detail: noCommitsDiag, cause: "agentGaveUp",
+		},
+		{
+			// This run made the work, so its own edit-scope gate judged it: the task-scope fact is not
+			// asked for.
+			name:   "WorkThisRunMadeNeedsNoTaskScopeFact",
+			obs:    withWork(gaveUp(timedOutDiag), outOfTaskScope(facts(shaBase, shaR1, true, true, true, true, shaH1, shaR1))),
+			passed: true, credited: true,
 		},
 		{
 			name:   "SucceededCoveredWithoutWorkStaysPassed",
