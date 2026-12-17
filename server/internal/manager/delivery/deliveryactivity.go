@@ -1816,17 +1816,22 @@ const changeAttemptGreenTip = "bench-credit-green-tip"
 // judged, or the gate's own record on it). And nothing passes without that: a run that succeeded at a
 // tip the gate never judged is failed, which only tightens the gate. With no attested facts (the cloud
 // arm, every job that is not an agent's construction run) the observation is unchanged.
+//
+// Only a run that ENDED, failed or succeeded, is judged: a cancelled run is the operator's (or the
+// walk's) decision, and a pending, running or unknown one has no verdict to credit. A refused Method
+// write is never credited either: it routes to the design review that owns the refusing rule
+// (upstreamDesignDefectOf), and clearing its cause would lose that route.
 func creditGreenTip(obs csPipelineObservation) csPipelineObservation {
 	w := obs.Work
-	if w == nil || !w.Attested {
+	if w == nil || !w.Attested || (obs.Phase != PipelineFailed && obs.Phase != PipelineSucceeded) {
 		return obs
 	}
 	g := w.Gate
-	covered := g != nil && g.Green && w.TipSHA != "" &&
-		(w.TipSHA == g.HeadSHA || (g.RecordSHA != "" && w.TipSHA == g.RecordSHA))
+	covered := greenAtTip(w)
 	work := w.NetWorkSinceBase || w.AdvancedThisRun
+	_, writeRefused := obs.Cause.(*agenticjob.WriteRefused)
 	switch {
-	case covered && work:
+	case covered && work && !writeRefused:
 		if obs.Phase != PipelineSucceeded {
 			obs.CreditNote = "credited: the branch carries work since " + shortSHA(w.BaseSHA) +
 				" and the gate is green at " + shortSHA(w.TipSHA) + "; the run itself: " + obs.Diagnostic
@@ -1844,6 +1849,16 @@ func creditGreenTip(obs csPipelineObservation) csPipelineObservation {
 		obs.Cause, obs.Diagnostic = &agenticjob.UnknownCause{Detail: d}, d
 	}
 	return obs
+}
+
+// greenAtTip is whether the gate judged the branch's tip green: the tip is the head the gate judged,
+// or the gate's own record commit on it. A tip nobody named is never covered.
+func greenAtTip(w *agenticjob.WorkFacts) bool {
+	g := w.Gate
+	if g == nil || !g.Green || w.TipSHA == "" {
+		return false
+	}
+	return w.TipSHA == g.HeadSHA || (g.RecordSHA != "" && w.TipSHA == g.RecordSHA)
 }
 
 // shortSHA is a commit's first twelve characters, for a sentence a human reads.

@@ -13723,7 +13723,10 @@ func snapshotContractKeys(p projectstate.Project) []string {
 }
 
 // noteTaskBase remembers the base a task's run measured its work from, the first time an attested
-// report names one: the task's base never moves once held.
+// report names one: the task's base never moves once held. When the first attempt's facts are
+// unattested, the base is the one the first ATTESTED later attempt measured from: that run's own
+// worktree base, a later commit than the branch tip the task began at. That is conservative, because
+// net work measured from a later base can only be less, so it credits less, never more.
 func (s *constructState) noteTaskBase(taskID string, w *agenticjob.WorkFacts) {
 	if w == nil || !w.Attested {
 		return

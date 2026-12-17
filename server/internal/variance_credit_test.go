@@ -210,3 +210,136 @@ func TestCredit_ObservationWithoutFactsIsUnchanged(t *testing.T) {
 		}
 	}
 }
+
+// firstResolved polls until the srs task's first attempt is no longer pending.
+func firstResolved(a []projectstate.TaskAttempt) bool {
+	return len(a) > 0 && a[0].Outcome != projectstate.OutcomePending
+}
+
+// The credit decision, row by row, through the REAL walk: each row is one scripted construction job and
+// what the ledger must record for the attempt it ran. (The Manager package holds only its generated
+// scenario tests, so the decision is held here, black-box, by the attempt it records.)
+func TestCredit_DecisionTable(t *testing.T) {
+	green := facts(shaBase, shaR1, true, true, false, true, shaH1, shaR1) // covered, with work
+	rows := []struct {
+		name string
+		obs  agenticjob.PipelineObservation
+		// passed is the attempt's outcome; credited whether its detail is the credit note; detail a
+		// fragment the detail must hold; cause the cause kind it must record ("" for none checked).
+		passed, credited bool
+		detail, cause    string
+	}{
+		{
+			name:   "TipIsTheGatesRecordWithNoHeadNamed",
+			obs:    withWork(gaveUp(noCommitsDiag), facts(shaBase, shaR1, false, true, false, true, "", shaR1)),
+			passed: true, credited: true,
+		},
+		{
+			name:   "NoTipAndNoRecordIsNeverCovered",
+			obs:    withWork(gaveUp(noCommitsDiag), facts(shaBase, "", false, true, false, true, "", "")),
+			detail: noCommitsDiag, cause: "agentGaveUp",
+		},
+		{
+			name: "SucceededWithNoGateIsDemoted",
+			obs: withWork(success(), &agenticjob.WorkFacts{
+				Attested: true, AdvancedThisRun: true, NetWorkSinceBase: true, BaseSHA: shaBase, TipSHA: shaT2,
+			}),
+			detail: "is not the commit the gate judged", cause: "unknown",
+		},
+		{
+			name:   "SucceededCoveredWithoutWorkStaysPassed",
+			obs:    withWork(success(), facts(shaBase, shaR1, false, false, false, true, shaH1, shaR1)),
+			passed: true,
+		},
+		{
+			// The walk's observe ladder returns only a succeeded or failed observation, so a cancelled
+			// one ends the ladder as its exhaustion failure; creditGreenTip's phase guard is what holds
+			// should a cancelled observation with facts ever reach it.
+			name: "CancelledWithGreenFactsIsNeverCredited",
+			obs: withWork(agenticjob.PipelineObservation{
+				Phase: agenticjob.PhaseCancelled, Diagnostic: "the run was cancelled", ReachedModel: true,
+			}, green),
+		},
+		{
+			name: "WriteRefusedWithGreenFactsIsNeverCredited",
+			obs: withWork(failure(&agenticjob.WriteRefused{Verb: "set-component", Findings: []agenticjob.RefusedFinding{
+				{RuleID: "R-1", Severity: "error", Message: "refused"},
+			}}, true), green),
+			cause: "writeRefused",
+		},
+	}
+	for _, row := range rows {
+		t.Run(row.name, func(t *testing.T) {
+			r := newVarianceRun(t, nil, []agenticjob.PipelineObservation{row.obs})
+			attempts, _ := r.run(t, firstResolved)
+			if len(attempts) == 0 {
+				t.Fatal("the ledger holds no attempt")
+			}
+			a := attempts[0]
+			want := projectstate.OutcomeFailed
+			if row.passed {
+				want = projectstate.OutcomePassed
+			}
+			if a.Outcome != want {
+				t.Fatalf("the attempt's outcome = %v (cause %v, detail %q), want %v", a.Outcome, causeKinds(attempts[:1]), a.Detail, want)
+			}
+			if got := strings.HasPrefix(a.Detail, "credited:"); got != row.credited {
+				t.Errorf("the attempt's detail %q: credited = %v, want %v", a.Detail, got, row.credited)
+			}
+			if row.detail != "" && !strings.Contains(a.Detail, row.detail) {
+				t.Errorf("the attempt's detail = %q, want it to hold %q", a.Detail, row.detail)
+			}
+			if row.cause != "" {
+				if k := causeKinds(attempts[:1])[0]; k != row.cause {
+					t.Errorf("the attempt's cause = %q, want %q", k, row.cause)
+				}
+			}
+		})
+	}
+}
+
+// A fresh walk over a ledger whose attempts carry bases takes the task's base from the FIRST attempt
+// that recorded one, and its first construct dispatch carries it: the base outlives the run that
+// measured it. The first walk records two attempts with different bases (and then a host fault, whose
+// backoff holds the walk until it is stopped, so the task never passes); the second, a new run over the
+// same repo with nothing in memory, must dispatch with the first base.
+func TestCredit_ResumeSeedsTheTaskBaseFromTheLedger(t *testing.T) {
+	url := varianceRepo(t, nil)
+	first := newVarianceRunOn(t, url, []agenticjob.PipelineObservation{
+		withWork(gaveUp(noCommitsDiag), facts(shaBase, shaR1, false, false, false, true, shaH1, shaR1)),
+		withWork(gaveUp(noCommitsDiag), facts(shaT2, shaR2, false, false, false, true, shaH2, shaR2)),
+		failure(hostCause(0), false), failure(hostCause(1), false), failure(hostCause(2), false),
+	}, nil)
+	attempts, _ := first.run(t, func(a []projectstate.TaskAttempt) bool {
+		return len(a) >= 2 && a[1].Outcome != projectstate.OutcomePending
+	})
+	if len(attempts) < 2 || attempts[0].BaseSHA != shaBase || attempts[1].BaseSHA != shaT2 {
+		t.Fatalf("the first walk's ledger = %v, want attempts with the bases %q then %q", attempts, shaBase, shaT2)
+	}
+	for i, a := range attempts {
+		if a.Outcome == projectstate.OutcomePassed {
+			t.Fatalf("the first walk passed attempt %d; the resumed walk would dispatch nothing", i+1)
+		}
+	}
+	held := len(attempts)
+
+	second := newVarianceRunOn(t, url, []agenticjob.PipelineObservation{success()}, nil)
+	var constructs []agenticjob.PipelineSpec
+	*second.onSubmit = func(spec agenticjob.PipelineSpec) {
+		if spec.DispatchInputs["task_id"] == varTask {
+			constructs = append(constructs, spec)
+		}
+	}
+	// Only the dispatch is probed: what the resumed walk does after it is not this test's.
+	second.run(t, func([]projectstate.TaskAttempt) bool { return len(constructs) > 0 })
+	if len(constructs) == 0 {
+		t.Fatalf("the resumed walk submitted no construct dispatch of %s", varTask)
+	}
+	if got := constructs[0].DispatchInputs[agenticjob.DispatchInputTaskBaseSHA]; got != shaBase {
+		t.Errorf("the resumed walk's first construct dispatch carries the task base %q, want the first attempt's %q", got, shaBase)
+	}
+	// The resumed dispatch is the attempt after the ones the ledger holds: the seed ran.
+	if got, want := constructs[0].DispatchInputs["revision"], projectstate.AttemptID(varActivity, projectstate.MethodTask(varTask), held+1); got != want {
+		t.Errorf("the resumed walk's first construct dispatch runs as %q, want %q", got, want)
+	}
+}
