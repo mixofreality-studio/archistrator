@@ -18749,7 +18749,7 @@
             },
             "Work": {
               "$ref": "#/$defs/WorkFacts",
-              "description": "What the run left on the activity branch and what the gate found at its tip: facts only; the Manager decides credit. Absent where the venue cannot attest them."
+              "description": "What the run left on the activity branch and what the gate found at its tip: facts only; the Manager decides credit. Absent for runs without gates and on the GitHub arm; present with attested=false where the venue cannot attest the facts."
             }
           },
           "required": [

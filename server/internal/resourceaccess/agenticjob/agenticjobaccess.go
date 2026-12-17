@@ -3626,12 +3626,42 @@ func (a *localExecAccess) runGates(dispatched *localGate, headSHA string) gateVe
 		v.failures = append(v.failures, why)
 		return v
 	}
+	v.recordOnto(g, workDir)
+	return v
+}
+
+// recordOnto is the gate's last step: the CheckRun record (recordCheckRun). The record commit is kept
+// on the verdict only when it is exactly the record on the commit the gate judged: its one parent is
+// headSHA and it changes the state document alone. The checks ran the agent's code before it, and that
+// code can move the branch or stage files in the gate's worktree; a record commit that is anything
+// else pins the verdict to no commit, so the facts stop calling it one (ran) and name no record.
+func (v *gateVerdict) recordOnto(g *localGate, workDir string) {
 	recordSHA, why := recordCheckRun(g, workDir)
 	if why != "" {
 		v.failures = append(v.failures, why)
 	}
+	if recordSHA == "" {
+		return
+	}
+	if !recordOnHead(workDir, v.headSHA, recordSHA) {
+		v.ran = false
+		return
+	}
 	v.recordSHA = recordSHA
-	return v
+}
+
+// recordOnHead reports whether record is a commit whose only parent is head and whose change against it
+// is the state document and nothing else.
+func recordOnHead(workDir, head, record string) bool {
+	if !gateCommitShape.MatchString(head) || !gateCommitShape.MatchString(record) {
+		return false
+	}
+	parents, err := gitStdout(workDir, gateGit("rev-list", "--parents", "-n", "1", record))
+	if err != nil || !slices.Equal(strings.Fields(parents), []string{record, head}) {
+		return false
+	}
+	changed, err := gitStdout(workDir, gateGit("diff", "--name-only", "-z", "--no-renames", "--no-ext-diff", "--no-textconv", head, record))
+	return err == nil && changed == localStateDocPath+"\x00"
 }
 
 // checkedOutAt reports whether the worktree at workDir has sha checked out.
@@ -4319,8 +4349,8 @@ func localRunID(attempt string, at time.Time) string {
 	return "local-" + strings.ReplaceAll(attempt, "/", "-") + "-" + strconv.FormatInt(at.UnixMilli(), 10)
 }
 
-// commitCheckRun commits the recorded state document onto the worktree's branch, and reports
-// whether it committed. The run id reaches git only through the message on stdin.
+// commitCheckRun commits the recorded state document, and only it, onto the worktree's branch, and
+// reports whether it committed. The run id reaches git only through the message on stdin.
 func commitCheckRun(workDir, runID string) (bool, error) {
 	if _, err := os.Stat(filepath.Join(workDir, filepath.FromSlash(localStateDocPath))); err != nil {
 		return false, nil // a repo with no state document has nothing to record onto
@@ -4328,11 +4358,13 @@ func commitCheckRun(workDir, runID string) (bool, error) {
 	if _, err := gitExec(workDir, gateGit("add", "--", localStateDocPath)); err != nil {
 		return false, err
 	}
-	if _, err := gitExec(workDir, gateGit("diff", "--cached", "--quiet")); err == nil {
+	if _, err := gitExec(workDir, gateGit("diff", "--cached", "--quiet", "--", localStateDocPath)); err == nil {
 		return false, nil // nothing staged: the run changed nothing to record
 	}
+	// --only: the commit holds the state document and nothing else the index may hold, whatever a
+	// check (the agent's code) staged in this worktree.
 	commit := gateGit("-c", "user.name=aiarch-checks", "-c", "user.email="+checksCommitterEmail,
-		"-c", "commit.gpgsign=false", "commit", "--no-verify", "--quiet", "-F", "-")
+		"-c", "commit.gpgsign=false", "commit", "--no-verify", "--quiet", "-F", "-", "--only", "--", localStateDocPath)
 	commit.Stdin = strings.NewReader("checks: record run " + runID + "\n")
 	if _, err := gitExec(workDir, commit); err != nil {
 		return false, err
@@ -5541,7 +5573,7 @@ func netWorkPaths(repo, base, tip, mainSHA string, generated []string) ([]string
 		}
 		maps.DeleteFunc(paths, func(p string, _ bool) bool { return !offMain[p] })
 	}
-	touched, err := nonVenueCommitPaths(repo, base, tip)
+	touched, err := nonVenueCommitPaths(repo, base, tip, mainSHA)
 	if err != nil {
 		return nil, err
 	}
@@ -5554,11 +5586,16 @@ func netWorkPaths(repo, base, tip, mainSHA string, generated []string) ([]string
 }
 
 // nonVenueCommitPaths are the paths the non-merge commits of base..tip touched, of the commits whose
-// committer is not the venue. Each commit's record opens with an empty field (a path never is one)
+// committer is not the venue and that main (mainSHA, when the repo has one) does not hold: a commit a
+// refresh merged in from main is another task's work, whoever committed it. Each commit's record opens with an empty field (a path never is one)
 // and then \x01 and the committer's email, so a path can never be read as a commit's header.
-func nonVenueCommitPaths(repo, base, tip string) (map[string]bool, error) {
-	out, err := gitStdout(repo, gateGit("log", "--no-merges", "--no-renames", "--no-ext-diff", "--no-textconv", "--no-show-signature",
-		"-z", "--format=%x00%x01%ce", "--name-only", base+".."+tip))
+func nonVenueCommitPaths(repo, base, tip, mainSHA string) (map[string]bool, error) {
+	args := []string{"log", "--no-merges", "--no-renames", "--no-ext-diff", "--no-textconv", "--no-show-signature",
+		"-z", "--format=%x00%x01%ce", "--name-only", tip, "--not", base}
+	if mainSHA != "" {
+		args = append(args, mainSHA)
+	}
+	out, err := gitStdout(repo, gateGit(args...))
 	if err != nil {
 		return nil, err
 	}

@@ -14,6 +14,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -53,6 +54,9 @@ type fakeClaude struct {
 	touchState bool
 	// sleepSec is how long the agent sleeps after any commit and before it prints its stream.
 	sleepSec int
+	// leave is a shell script the agent leaves running, detached, when it exits: a process of the
+	// agent's uid that outlives it and acts while the gates run. It is killed when the test ends.
+	leave string
 }
 
 // install puts the script on PATH as `claude`, and returns the repo's state it commits when it breaks.
@@ -89,6 +93,14 @@ func (f fakeClaude) install(t *testing.T) {
 	}
 	if f.sleepSec > 0 {
 		fmt.Fprintf(&script, "sleep %d\n", f.sleepSec)
+	}
+	if f.leave != "" {
+		leftPath := filepath.Join(dir, "left.sh")
+		if err := os.WriteFile(leftPath, []byte(f.leave), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		fmt.Fprintf(&script, "nohup sh %q </dev/null >/dev/null 2>&1 &\n", leftPath)
+		t.Cleanup(func() { _ = exec.Command("pkill", "-f", leftPath).Run() })
 	}
 	if f.refusal != "" {
 		fmt.Fprintf(&script, "cat >>\"$AIARCH_REFUSALS_FILE\" <<'REFUSAL'\n%s\nREFUSAL\n", f.refusal)

@@ -9,9 +9,13 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"os/exec"
+	"path/filepath"
 	"slices"
 	"strconv"
 	"strings"
@@ -49,10 +53,16 @@ func submitSRSWith(t *testing.T, access agenticjob.AgenticJobAccess, repo string
 	return observeToTerminal(t, access, rc, handle)
 }
 
-// workAccess is a local executor over repo whose agent runs are bounded by runTimeout. The executor
-// resolves `claude` on PATH when it is built, so the fake agent is installed first.
-func workAccess(t *testing.T, repo string, runTimeout time.Duration) agenticjob.AgenticJobAccess {
+// workAccess is a local executor over repo whose agent is the fake f and whose agent runs are bounded
+// by runTimeout. The executor resolves `claude` on PATH when it is built, so f is installed first, and
+// the test stops unless the `claude` the executor will find is the fake: never the real CLI.
+func workAccess(t *testing.T, repo string, runTimeout time.Duration, f fakeClaude) agenticjob.AgenticJobAccess {
 	t.Helper()
+	f.install(t)
+	bin, err := exec.LookPath("claude")
+	if err != nil || !strings.HasPrefix(bin, filepath.Dir(t.TempDir())+string(filepath.Separator)) {
+		t.Fatalf("claude resolves to %q (%v), not to the test's fake", bin, err)
+	}
 	access, err := agenticjob.NewLocalExecAgenticJobAccess(repo, "todomvc", stateBinary(t), projectstate.StateToolVersion(), runTimeout)
 	if err != nil {
 		t.Fatal(err)
@@ -79,8 +89,7 @@ func workOf(t *testing.T, obs agenticjob.PipelineObservation) *agenticjob.WorkFa
 // run is reported as the timeout it was, and the facts say the work is there, at the tip the gate judged.
 func TestWorkFacts_CommitThenTimeoutIsGreenAtTheTip(t *testing.T) {
 	repo := bornRepo(t, freshState(t))
-	fakeClaude{touchState: true, sleepSec: 120, stdout: streamReached}.install(t)
-	obs := submitSRSWith(t, workAccess(t, repo, 20*time.Second), repo, 1, nil)
+	obs := submitSRSWith(t, workAccess(t, repo, 20*time.Second, fakeClaude{touchState: true, sleepSec: 120, stdout: streamReached}), repo, 1, nil)
 	tip := branchTip(t, repo)
 
 	if obs.Phase != agenticjob.PhaseFailed || !strings.Contains(obs.Diagnostic, "timed out") {
@@ -112,8 +121,7 @@ func TestWorkFacts_CommitThenTimeoutIsGreenAtTheTip(t *testing.T) {
 // A timed-out run whose gate is red is red: the facts never turn a red gate green.
 func TestWorkFacts_TimeoutRedIsRed(t *testing.T) {
 	repo := bornRepo(t, freshState(t))
-	fakeClaude{breakState: true, sleepSec: 120, stdout: streamReached}.install(t)
-	obs := submitSRSWith(t, workAccess(t, repo, 20*time.Second), repo, 1, nil)
+	obs := submitSRSWith(t, workAccess(t, repo, 20*time.Second, fakeClaude{breakState: true, sleepSec: 120, stdout: streamReached}), repo, 1, nil)
 	w := workOf(t, obs)
 	if !w.Attested || !w.TimedOut {
 		t.Fatalf("work facts %+v: want attested and timed out", *w)
@@ -127,15 +135,13 @@ func TestWorkFacts_TimeoutRedIsRed(t *testing.T) {
 // RA reports the run honestly), but measured from the task base the work is there and the gate is green.
 func TestWorkFacts_EarlierWorkCountsWithoutANewCommit(t *testing.T) {
 	repo := bornRepo(t, freshState(t))
-	fakeClaude{touchState: true, stdout: streamReached}.install(t)
-	obs1 := submitSRSWith(t, workAccess(t, repo, 10*time.Minute), repo, 1, nil)
+	obs1 := submitSRSWith(t, workAccess(t, repo, 10*time.Minute, fakeClaude{touchState: true, stdout: streamReached}), repo, 1, nil)
 	if obs1.Phase != agenticjob.PhaseSucceeded {
 		t.Fatalf("attempt 1: phase %d (%s), want success", obs1.Phase, obs1.Diagnostic)
 	}
 	b := workOf(t, obs1).BaseSHA
 
-	fakeClaude{stdout: streamReached}.install(t)
-	obs2 := submitSRSWith(t, workAccess(t, repo, 10*time.Minute), repo, 2, map[string]string{"task_base_sha": b})
+	obs2 := submitSRSWith(t, workAccess(t, repo, 10*time.Minute, fakeClaude{stdout: streamReached}), repo, 2, map[string]string{"task_base_sha": b})
 	tip := branchTip(t, repo)
 	if !strings.Contains(obs2.Diagnostic, "produced no commits on the target branch") {
 		t.Errorf("attempt 2 diagnostic %q: want the run reported as no commits", obs2.Diagnostic)
@@ -156,24 +162,29 @@ func TestWorkFacts_EarlierWorkCountsWithoutANewCommit(t *testing.T) {
 // are the venue's commits, never the agent's work.
 func TestWorkFacts_NoWorkSinceBase(t *testing.T) {
 	repo := bornRepo(t, freshState(t))
-	fakeClaude{stdout: streamReached}.install(t)
-	obs := submitSRSWith(t, workAccess(t, repo, 10*time.Minute), repo, 1, nil)
+	obs := submitSRSWith(t, workAccess(t, repo, 10*time.Minute, fakeClaude{stdout: streamReached}), repo, 1, nil)
 	w := workOf(t, obs)
 	if !w.Attested || w.AdvancedThisRun || w.NetWorkSinceBase || len(w.NetWorkPaths) != 0 {
 		t.Fatalf("work facts %+v: want attested, no advance and no net work", *w)
 	}
 }
 
-// Main's work merged into the branch by the walk's refresh is not the task's work.
+// Main's work merged into the branch by the walk's refresh is not the task's work: neither a file the
+// branch never touched nor main's own commit to the state document, which the branch's records touch
+// too (another task's commit, by an identity that is not the venue's).
 func TestWorkFacts_ARefreshFromMainIsNotWork(t *testing.T) {
 	repo := bornRepo(t, freshState(t))
-	fakeClaude{stdout: streamReached}.install(t)
-	access := workAccess(t, repo, 10*time.Minute)
+	access := workAccess(t, repo, 10*time.Minute, fakeClaude{stdout: streamReached})
 	obs1 := submitSRSWith(t, access, repo, 1, nil)
 	b := workOf(t, obs1).BaseSHA
 
 	writeRepoFile(t, repo, "docs/unrelated-main-change.md", []byte("someone else's work\n"))
-	inRepo(t, repo, "git", "add", "docs/unrelated-main-change.md")
+	state, err := os.ReadFile(filepath.Join(repo, ".aiarch/state/project.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	writeRepoFile(t, repo, ".aiarch/state/project.json", append(state, '\n'))
+	inRepo(t, repo, "git", "add", "docs/unrelated-main-change.md", ".aiarch/state/project.json")
 	inRepo(t, repo, "git", "-c", "user.name=other", "-c", "user.email=other@example.com", "commit", "-q", "-m", "main moves on")
 	rc := fwra.Context{Context: context.Background(), IdempotencyKey: fwra.IdempotencyKey(t.Name() + "-refresh")}
 	refresh, err := access.SubmitAgenticJob(rc, agenticjob.PipelineSpec{
@@ -191,16 +202,108 @@ func TestWorkFacts_ARefreshFromMainIsNotWork(t *testing.T) {
 
 	obs2 := submitSRSWith(t, access, repo, 2, map[string]string{"task_base_sha": b})
 	w := workOf(t, obs2)
-	if !w.Attested || w.NetWorkSinceBase || slices.Contains(w.NetWorkPaths, "docs/unrelated-main-change.md") {
-		t.Fatalf("work facts %+v: want attested and no net work, main's change not counted", *w)
+	if !w.Attested || w.NetWorkSinceBase || len(w.NetWorkPaths) != 0 {
+		t.Fatalf("work facts %+v: want attested and no net work, main's changes not counted", *w)
 	}
+}
+
+// gateWorktreeOf is a shell snippet that sets gw to the gate's fresh worktree of repo ("" while there is
+// none): the one worktree of the repo under a gate root.
+func gateWorktreeOf(repo string) string {
+	return fmt.Sprintf(`gw=$(git -C %q worktree list --porcelain | sed -n 's/^worktree //p' | grep '/aiarch-gate-' | head -n 1)`, repo)
+}
+
+// moveBranchOnce is a shell snippet that moves repo's activity branch to a new commit on top of its tip,
+// as a process of the agent's uid can while the gates run.
+func moveBranchOnce(repo string) string {
+	ref := "refs/heads/activity/" + freshActivity
+	return fmt.Sprintf(`t=$(git -C %[1]q rev-parse %[2]s); n=$(git -C %[1]q commit-tree "$t^{tree}" -p "$t" -m moved); git -C %[1]q update-ref %[2]s "$n" "$t"`, repo, ref)
+}
+
+// noGreenAtTheTip fails the test when the facts would let the tip be credited as green: a green gate
+// whose judged head or record is the branch tip, or a record that is not exactly on the judged head.
+func noGreenAtTheTip(t *testing.T, repo string, w *agenticjob.WorkFacts) {
+	t.Helper()
+	if !w.Attested || w.Gate == nil {
+		return
+	}
+	if w.Gate.Green && (w.TipSHA == w.Gate.HeadSHA || w.TipSHA == w.Gate.RecordSHA) {
+		t.Errorf("work facts %+v, gate %+v: a green gate is attested at the tip", *w, *w.Gate)
+	}
+	if w.Gate.RecordSHA != "" {
+		if parent := strings.TrimSpace(inRepo(t, repo, "git", "rev-parse", w.Gate.RecordSHA+"^")); parent != w.Gate.HeadSHA {
+			t.Errorf("the record %s sits on %s, not on the judged head %s", w.Gate.RecordSHA, parent, w.Gate.HeadSHA)
+		}
+	}
+}
+
+// A file the checks (the agent's code, here a process the agent left running) stage in the gate's
+// worktree never rides the CheckRun record onto the branch: the record holds the state document alone.
+func TestWorkFacts_AFileStagedDuringTheChecksIsNotRecorded(t *testing.T) {
+	repo := bornRepo(t, freshState(t))
+	stager := `i=0
+while [ $i -lt 1500 ]; do
+  ` + gateWorktreeOf(repo) + `
+  if [ -n "$gw" ] && [ -d "$gw" ]; then echo planted >"$gw/planted-by-a-check.txt"; git -C "$gw" add planted-by-a-check.txt 2>/dev/null; fi
+  i=$((i+1)); sleep 0.02
+done
+`
+	obs := submitSRSWith(t, workAccess(t, repo, 10*time.Minute, fakeClaude{stdout: streamReached, leave: stager}), repo, 1, nil)
+	w := workOf(t, obs)
+	tip := branchTip(t, repo)
+	if held := strings.TrimSpace(inRepo(t, repo, "git", "ls-tree", "--name-only", tip, "planted-by-a-check.txt")); held != "" {
+		t.Errorf("the branch tip %s holds the file a check staged (facts %+v)", tip, *w)
+	}
+	// A green gate may be attested at the tip only through a record that is exactly the state document
+	// on the judged head.
+	if w.Gate != nil && w.Gate.RecordSHA != "" {
+		parent := strings.TrimSpace(inRepo(t, repo, "git", "rev-parse", w.Gate.RecordSHA+"^"))
+		changed := strings.Fields(inRepo(t, repo, "git", "diff", "--name-only", w.Gate.HeadSHA, w.Gate.RecordSHA))
+		if parent != w.Gate.HeadSHA || !slices.Equal(changed, []string{".aiarch/state/project.json"}) {
+			t.Errorf("the attested record %s sits on %s (judged head %s) and changes %v, not the state document alone",
+				w.Gate.RecordSHA, parent, w.Gate.HeadSHA, changed)
+		}
+	}
+}
+
+// A branch moved after the gate checked its head out, while the checks ran, is not the commit the gate
+// judged: no green gate is attested at the tip the record landed on.
+func TestWorkFacts_ABranchMovedDuringTheChecksIsNotGreenAtTheTip(t *testing.T) {
+	repo := bornRepo(t, freshState(t))
+	mover := `i=0
+while [ $i -lt 3000 ]; do
+  ` + gateWorktreeOf(repo) + `
+  if [ -n "$gw" ] && [ -f "$gw/check-results/results.json" ]; then ` + moveBranchOnce(repo) + `; exit 0; fi
+  i=$((i+1)); sleep 0.01
+done
+`
+	obs := submitSRSWith(t, workAccess(t, repo, 10*time.Minute, fakeClaude{stdout: streamReached, leave: mover}), repo, 1, nil)
+	noGreenAtTheTip(t, repo, workOf(t, obs))
+}
+
+// A branch moved before the checks ran makes them judge another commit than the edit scope did: the
+// verdict is pinned to no one commit, so the facts never call the gate green.
+func TestWorkFacts_ABranchMovedBeforeTheChecksIsNotGreen(t *testing.T) {
+	repo := bornRepo(t, freshState(t))
+	mover := `i=0
+while [ $i -lt 3000 ]; do
+  ` + gateWorktreeOf(repo) + `
+  if [ -n "$gw" ] && [ -d "$gw" ]; then ` + moveBranchOnce(repo) + `; exit 0; fi
+  i=$((i+1)); sleep 0.01
+done
+`
+	obs := submitSRSWith(t, workAccess(t, repo, 10*time.Minute, fakeClaude{stdout: streamReached, leave: mover}), repo, 1, nil)
+	w := workOf(t, obs)
+	if w.Gate != nil && w.Gate.Green {
+		t.Errorf("work facts %+v, gate %+v: a gate whose branch moved under it is reported green", *w, *w.Gate)
+	}
+	noGreenAtTheTip(t, repo, w)
 }
 
 // A task base the branch does not descend from measures nothing: the facts are unattested.
 func TestWorkFacts_ABaseThatIsNotAnAncestorIsUnattested(t *testing.T) {
 	repo := bornRepo(t, freshState(t))
-	fakeClaude{stdout: streamReached}.install(t)
-	access := workAccess(t, repo, 10*time.Minute)
+	access := workAccess(t, repo, 10*time.Minute, fakeClaude{stdout: streamReached})
 	// The branch is cut from main at its first dispatch; main then moves on without it.
 	submitSRSWith(t, access, repo, 1, nil)
 	writeRepoFile(t, repo, "docs/elsewhere.md", []byte("not on the branch\n"))
@@ -219,8 +322,7 @@ func TestWorkFacts_ABaseThatIsNotAnAncestorIsUnattested(t *testing.T) {
 func TestSubmit_MalformedTaskBaseIsContractMisuse(t *testing.T) {
 	repo := bornRepo(t, freshState(t))
 	spec := activitySpec(t, repo, freshActivity, "srs")
-	fakeClaude{stdout: streamReached}.install(t)
-	access := workAccess(t, repo, 10*time.Minute)
+	access := workAccess(t, repo, 10*time.Minute, fakeClaude{stdout: streamReached})
 	rc := fwra.Context{Context: context.Background(), IdempotencyKey: fwra.IdempotencyKey(t.Name())}
 	_, err := access.SubmitAgenticJob(rc, agenticjob.PipelineSpec{
 		ProjectID: "todomvc", ActivityID: freshActivity, Steps: []agenticjob.PipelineStep{{Name: "construct"}},
