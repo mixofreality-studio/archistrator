@@ -16,6 +16,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"reflect"
 	"slices"
 	"strconv"
 	"strings"
@@ -406,4 +407,103 @@ func TestAgenticJob_GitHubDropsTheTaskBase(t *testing.T) {
 	if dispatched["task_id"] != "srs" {
 		t.Errorf("dispatched inputs %v lost task_id", dispatched)
 	}
+}
+
+// stateDocAt is the state document at rev in repo, decoded, without its testing state, where a CheckRun
+// record lands.
+func stateDocAt(t *testing.T, repo, rev string) map[string]any {
+	t.Helper()
+	var doc map[string]any
+	if err := json.Unmarshal([]byte(inRepo(t, repo, "git", "show", rev+":.aiarch/state/project.json")), &doc); err != nil {
+		t.Fatal(err)
+	}
+	delete(doc, "testingState")
+	return doc
+}
+
+// A check that rewrites the state document in the gate's worktree never reaches the record: the record
+// is the judged head's document plus the server's CheckRun write, and nothing the check wrote.
+func TestWorkFacts_AStateDocRewrittenDuringTheChecksIsNotRecorded(t *testing.T) {
+	repo := bornRepo(t, freshState(t))
+	rewriter := `i=0
+while [ $i -lt 1500 ]; do
+  ` + gateWorktreeOf(repo) + `
+  if [ -n "$gw" ] && [ -f "$gw/.aiarch/state/project.json" ]; then sed -i '' -E 's/"owner": *"[^"]*"/"owner": "injected-by-a-check"/' "$gw/.aiarch/state/project.json" 2>/dev/null; fi
+  i=$((i+1)); sleep 0.02
+done
+`
+	obs := submitSRSWith(t, workAccess(t, repo, 10*time.Minute, fakeClaude{stdout: streamReached, leave: rewriter}), repo, 1, nil)
+	w := workOf(t, obs)
+	if w.Gate == nil || w.Gate.RecordSHA == "" {
+		t.Fatalf("work facts %+v: want a recorded gate", *w)
+	}
+	recorded := inRepo(t, repo, "git", "show", w.Gate.RecordSHA+":.aiarch/state/project.json")
+	if strings.Contains(recorded, "injected-by-a-check") {
+		t.Errorf("the record %s carries what a check wrote into the state document", w.Gate.RecordSHA)
+	}
+	// The server's record of the same run over an untouched state document, in a repo of its own: the
+	// record above must be exactly that, outside the testing state the CheckRun lands in.
+	control := bornRepo(t, freshState(t))
+	cw := workOf(t, submitSRSWith(t, workAccess(t, control, 10*time.Minute, fakeClaude{stdout: streamReached}), control, 1, nil))
+	if cw.Gate == nil || cw.Gate.RecordSHA == "" {
+		t.Fatalf("control work facts %+v: want a recorded gate", *cw)
+	}
+	if want, got := stateDocAt(t, control, cw.Gate.RecordSHA), stateDocAt(t, repo, w.Gate.RecordSHA); !reflect.DeepEqual(want, got) {
+		t.Errorf("the record %s differs from the server's record of an untouched state document outside the testing state", w.Gate.RecordSHA)
+	}
+	if !strings.Contains(recorded, "local-"+freshActivity+":srs:1-") {
+		t.Errorf("the record %s holds no CheckRun of this run", w.Gate.RecordSHA)
+	}
+}
+
+// A branch moved while the record is written is not the judged head any more: the record is never
+// committed onto it (compare-and-swap), and no record is attested.
+func TestWorkFacts_ABranchMovedWhileRecordingGetsNoRecord(t *testing.T) {
+	repo := bornRepo(t, freshState(t))
+	mover := `i=0
+while [ $i -lt 3000 ]; do
+  ` + gateWorktreeOf(repo) + `
+  if [ -n "$gw" ] && ls -d "$(dirname "$gw")"/record-* >/dev/null 2>&1; then ` + moveBranchOnce(repo) + `; exit 0; fi
+  i=$((i+1)); sleep 0.01
+done
+`
+	obs := submitSRSWith(t, workAccess(t, repo, 10*time.Minute, fakeClaude{stdout: streamReached, leave: mover}), repo, 1, nil)
+	w := workOf(t, obs)
+	if w.Gate == nil || w.Gate.Green || w.Gate.RecordSHA != "" {
+		t.Errorf("work facts %+v, gate %+v: want no record and no green gate", *w, w.Gate)
+	}
+	if committer := strings.TrimSpace(inRepo(t, repo, "git", "log", "-1", "--format=%ce", "activity/"+freshActivity)); committer == "checks@aiarch.invalid" {
+		t.Errorf("a record landed on the moved branch")
+	}
+	if !strings.Contains(obs.Diagnostic, "no longer holds the judged head") {
+		t.Errorf("diagnostic %q: want the record refused on a moved branch", obs.Diagnostic)
+	}
+}
+
+// The checks ran on another commit than the edit scope judged, though the branch is back on the judged
+// head when the record lands: only the check that the checks' checkout is the judged head catches it.
+func TestWorkFacts_ChecksOnAnotherCommitAreNotGreen(t *testing.T) {
+	repo := bornRepo(t, freshState(t))
+	ref := "refs/heads/activity/" + freshActivity
+	mover := fmt.Sprintf(`i=0
+while [ $i -lt 3000 ]; do
+  %s
+  if [ -n "$gw" ] && [ -d "$gw" ]; then
+    t=$(git -C %[2]q rev-parse %[3]s); n=$(git -C %[2]q commit-tree "$t^{tree}" -p "$t" -m moved); git -C %[2]q update-ref %[3]s "$n" "$t"
+    j=0
+    while [ $j -lt 3000 ]; do
+      if [ -f "$gw/check-results/results.json" ]; then git -C %[2]q update-ref %[3]s "$t" "$n"; exit 0; fi
+      j=$((j+1)); sleep 0.01
+    done
+    exit 0
+  fi
+  i=$((i+1)); sleep 0.01
+done
+`, gateWorktreeOf(repo), repo, ref)
+	obs := submitSRSWith(t, workAccess(t, repo, 10*time.Minute, fakeClaude{stdout: streamReached, leave: mover}), repo, 1, nil)
+	w := workOf(t, obs)
+	if w.Gate == nil || w.Gate.Green {
+		t.Errorf("work facts %+v, gate %+v: checks on another commit are reported green", *w, w.Gate)
+	}
+	noGreenAtTheTip(t, repo, w)
 }

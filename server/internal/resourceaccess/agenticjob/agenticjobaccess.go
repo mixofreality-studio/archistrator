@@ -3626,41 +3626,46 @@ func (a *localExecAccess) runGates(dispatched *localGate, headSHA string) gateVe
 		v.failures = append(v.failures, why)
 		return v
 	}
-	v.recordOnto(g, workDir)
+	a.recordOnto(&v, g, workDir)
 	return v
 }
 
-// recordOnto is the gate's last step: the CheckRun record (recordCheckRun). The record commit is kept
-// on the verdict only when it is exactly the record on the commit the gate judged: its one parent is
-// headSHA and it changes the state document alone. The checks ran the agent's code before it, and that
-// code can move the branch or stage files in the gate's worktree; a record commit that is anything
-// else pins the verdict to no commit, so the facts stop calling it one (ran) and name no record.
-func (v *gateVerdict) recordOnto(g *localGate, workDir string) {
-	recordSHA, why := recordCheckRun(g, workDir)
+// recordOnto is the gate's last step: the CheckRun record (recordCheckRun), built from headSHA and
+// committed on it, never from or in the worktree the checks ran in. The record commit is kept on the
+// verdict only when it is exactly the record on the commit the gate judged (recordOnHead); a record
+// that is anything else pins the verdict to no commit, so the facts stop calling it one (ran) and name
+// no record.
+func (a *localExecAccess) recordOnto(v *gateVerdict, g *localGate, workDir string) {
+	recordSHA, why := a.recordCheckRun(g, workDir, v.headSHA)
 	if why != "" {
 		v.failures = append(v.failures, why)
 	}
 	if recordSHA == "" {
 		return
 	}
-	if !recordOnHead(workDir, v.headSHA, recordSHA) {
+	if !recordOnHead(a.repoPath, v.headSHA, recordSHA) {
 		v.ran = false
 		return
 	}
 	v.recordSHA = recordSHA
 }
 
-// recordOnHead reports whether record is a commit whose only parent is head and whose change against it
-// is the state document and nothing else.
-func recordOnHead(workDir, head, record string) bool {
+// recordOnHead reports whether record is the venue's CheckRun record on head: a commit whose only
+// parent is head, whose committer is the gate's (checksCommitterEmail), and whose change against head
+// is the state document and nothing else. It reads the shared repo, never a worktree.
+func recordOnHead(repo, head, record string) bool {
 	if !gateCommitShape.MatchString(head) || !gateCommitShape.MatchString(record) {
 		return false
 	}
-	parents, err := gitStdout(workDir, gateGit("rev-list", "--parents", "-n", "1", record))
+	parents, err := gitStdout(repo, gateGit("rev-list", "--parents", "-n", "1", record))
 	if err != nil || !slices.Equal(strings.Fields(parents), []string{record, head}) {
 		return false
 	}
-	changed, err := gitStdout(workDir, gateGit("diff", "--name-only", "-z", "--no-renames", "--no-ext-diff", "--no-textconv", head, record))
+	committer, err := gitStdout(repo, gateGit("log", "-1", "--no-show-signature", "--format=%ce", record))
+	if err != nil || strings.TrimSpace(committer) != checksCommitterEmail {
+		return false
+	}
+	changed, err := gitStdout(repo, gateGit("diff", "--name-only", "-z", "--no-renames", "--no-ext-diff", "--no-textconv", head, record))
 	return err == nil && changed == localStateDocPath+"\x00"
 }
 
@@ -4302,9 +4307,15 @@ func netDiff(dir, head, main string) (string, error) {
 // recordCheckRun is step 7: the gate's results become the task's CheckRun on the state
 // document (record-check-run, under a local run id), the results tree is kept in the
 // results dir the local test-run store reads (the run's artifact), and the record is
-// committed onto the branch. It returns the record commit (the worktree's HEAD after the commit it
-// made, "" when it made none) and why the record failed, or "".
-func recordCheckRun(g *localGate, workDir string) (recordSHA, why string) {
+// committed onto the branch, on headSHA. It returns the record commit ("" when it made none) and why
+// the record failed, or "".
+//
+// THE RECORD IS NOT THE WORKTREE'S. The checks ran the agent's code in the gate's worktree, and that
+// code can rewrite the state document there, stage files or move the branch. So the record starts
+// from headSHA's state document read from the shared repo (never the worktree's file), is written by
+// record-check-run in a directory made after the checks ended, outside the worktree, and is committed
+// with plumbing (commitCheckRun) on headSHA, the branch moved to it only if it still holds headSHA.
+func (a *localExecAccess) recordCheckRun(g *localGate, workDir, headSHA string) (recordSHA, why string) {
 	runID := localRunID(g.attempt, time.Now())
 	if err := ensureTracesDir(g.resultsRoot); err != nil {
 		return "", "the check results could not be kept: " + err.Error()
@@ -4319,27 +4330,48 @@ func recordCheckRun(g *localGate, workDir string) (recordSHA, why string) {
 			return "", "the check results could not be kept: " + err.Error()
 		}
 	}
-	args := []string{"record-check-run", "--spec", g.specPath, "--results", filepath.Join(checkResultsDir, "results.json"),
+	if !gateCommitShape.MatchString(headSHA) {
+		return "", "the check run could not be recorded: the judged head " + headSHA + " is not a full commit SHA"
+	}
+	headDoc, err := gitStdout(a.repoPath, gateGit("cat-file", "blob", headSHA+":"+localStateDocPath))
+	if err != nil {
+		return "", "the check run could not be recorded: the state document at " + headSHA + " could not be read: " + err.Error()
+	}
+	recordRoot, err := os.MkdirTemp(filepath.Dir(workDir), "record-*")
+	if err != nil {
+		return "", "the check run could not be recorded: " + err.Error()
+	}
+	defer func() { _ = os.RemoveAll(recordRoot) }()
+	docPath := filepath.Join(recordRoot, filepath.FromSlash(localStateDocPath))
+	if err := os.MkdirAll(filepath.Dir(docPath), 0o700); err != nil {
+		return "", "the check run could not be recorded: " + err.Error()
+	}
+	if err := os.WriteFile(docPath, []byte(headDoc), 0o600); err != nil {
+		return "", "the check run could not be recorded: " + err.Error()
+	}
+	args := []string{"record-check-run", "--spec", g.specPath, "--results", filepath.Join(workDir, checkResultsDir, "results.json"),
 		"--run-id", runID, "--artifact", localResultsRoot + "/" + runID,
 		"--expect-hash", g.specHash}
 	if g.revision != "" {
 		args = append(args, "--revision", g.revision)
 	}
-	if res := g.run(gateStepTimeout, workDir, args...); res.code != 0 {
+	recorder := *g
+	recorder.env = append(slices.Clone(g.env), "AIARCH_STATE_ROOT="+recordRoot)
+	if res := recorder.run(gateStepTimeout, recordRoot, args...); res.code != 0 {
 		return "", "the check run could not be recorded: " + res.detail()
 	}
-	committed, err := commitCheckRun(workDir, runID)
+	doc, err := readFileInDir(filepath.Dir(docPath), filepath.Base(docPath))
 	if err != nil {
-		return "", "the check run could not be committed: " + err.Error()
+		return "", "the check run could not be recorded: " + err.Error()
 	}
-	if !committed {
-		return "", ""
+	if string(doc) == headDoc {
+		return "", "" // the run changed nothing to record
 	}
-	head, err := worktreeHead(workDir)
+	recordSHA, err = a.commitCheckRun(g.branch, headSHA, runID, recordRoot, doc)
 	if err != nil {
-		return "", "the check run's commit could not be read: " + err.Error()
+		return "", "the check run could not be committed: " + singleLine(outputTail(err.Error(), 600))
 	}
-	return head, ""
+	return recordSHA, ""
 }
 
 // localRunID is a local CheckRun's id: "local-<attempt>-<unix ms>", the attempt with any
@@ -4349,27 +4381,59 @@ func localRunID(attempt string, at time.Time) string {
 	return "local-" + strings.ReplaceAll(attempt, "/", "-") + "-" + strconv.FormatInt(at.UnixMilli(), 10)
 }
 
-// commitCheckRun commits the recorded state document, and only it, onto the worktree's branch, and
-// reports whether it committed. The run id reaches git only through the message on stdin.
-func commitCheckRun(workDir, runID string) (bool, error) {
-	if _, err := os.Stat(filepath.Join(workDir, filepath.FromSlash(localStateDocPath))); err != nil {
-		return false, nil // a repo with no state document has nothing to record onto
+// commitCheckRun commits doc as the state document on headSHA, as the gate's identity, and moves
+// branch to the commit only if it still holds headSHA; it returns the commit. It is plumbing over the
+// shared repo through the isolated gateGit and a private index under scratch (outside every worktree):
+// headSHA's tree with the state document's entry replaced, so the commit holds nothing else. The run id
+// reaches git only through the message on stdin.
+func (a *localExecAccess) commitCheckRun(branch, headSHA, runID, scratch string, doc []byte) (string, error) {
+	index := "GIT_INDEX_FILE=" + filepath.Join(scratch, "record.index")
+	plumb := func(stdin string, args ...string) (string, error) {
+		cmd := gateGit(args...)
+		cmd.Env = append(cmd.Env, index,
+			"GIT_AUTHOR_NAME=aiarch-checks", "GIT_AUTHOR_EMAIL="+checksCommitterEmail,
+			"GIT_COMMITTER_NAME=aiarch-checks", "GIT_COMMITTER_EMAIL="+checksCommitterEmail)
+		if stdin != "" {
+			cmd.Stdin = strings.NewReader(stdin)
+		}
+		out, err := gitStdout(a.repoPath, cmd)
+		return strings.TrimSpace(out), err
 	}
-	if _, err := gitExec(workDir, gateGit("add", "--", localStateDocPath)); err != nil {
-		return false, err
+	entry, err := plumb("", "ls-tree", headSHA, "--", localStateDocPath)
+	if err != nil {
+		return "", err
 	}
-	if _, err := gitExec(workDir, gateGit("diff", "--cached", "--quiet", "--", localStateDocPath)); err == nil {
-		return false, nil // nothing staged: the run changed nothing to record
+	mode, _, ok := strings.Cut(entry, " ")
+	if !ok || (mode != "100644" && mode != "100755") {
+		return "", fmt.Errorf("the state document at %s is not a file (%q)", headSHA, entry)
 	}
-	// --only: the commit holds the state document and nothing else the index may hold, whatever a
-	// check (the agent's code) staged in this worktree.
-	commit := gateGit("-c", "user.name=aiarch-checks", "-c", "user.email="+checksCommitterEmail,
-		"-c", "commit.gpgsign=false", "commit", "--no-verify", "--quiet", "-F", "-", "--only", "--", localStateDocPath)
-	commit.Stdin = strings.NewReader("checks: record run " + runID + "\n")
-	if _, err := gitExec(workDir, commit); err != nil {
-		return false, err
+	if _, err := plumb("", "read-tree", headSHA); err != nil {
+		return "", err
 	}
-	return true, nil
+	blob, err := plumb(string(doc), "hash-object", "-w", "--no-filters", "--stdin")
+	if err != nil {
+		return "", err
+	}
+	if _, err := plumb("", "update-index", "--cacheinfo", mode+","+blob+","+localStateDocPath); err != nil {
+		return "", err
+	}
+	tree, err := plumb("", "write-tree")
+	if err != nil {
+		return "", err
+	}
+	record, err := plumb("checks: record run "+runID+"\n", "commit-tree", "--no-gpg-sign", tree, "-p", headSHA)
+	if err != nil {
+		return "", err
+	}
+	if !gateCommitShape.MatchString(record) {
+		return "", fmt.Errorf("commit-tree printed %q, not a commit", record)
+	}
+	a.gitMu.Lock()
+	defer a.gitMu.Unlock()
+	if _, err := plumb("", "update-ref", "-m", "checks: record run", "refs/heads/"+branch, record, headSHA); err != nil {
+		return "", fmt.Errorf("the branch no longer holds the judged head %s: %w", headSHA, err)
+	}
+	return record, nil
 }
 
 // seatPromptSurface materializes the .claude prompt surface (commands/skills/agents +
