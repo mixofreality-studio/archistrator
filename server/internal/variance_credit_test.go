@@ -181,10 +181,10 @@ func TestCredit_TaskBaseRidesLaterDispatchesAndTheLedger(t *testing.T) {
 	if len(constructs) < 2 {
 		t.Fatalf("%d construct dispatches of %s were submitted, want 2", len(constructs), varTask)
 	}
-	if v, ok := constructs[0].DispatchInputs[agenticjob.DispatchInputTaskBaseSHA]; ok {
+	if v, ok := taskBaseOf(t, constructs[0]); ok {
 		t.Errorf("the first construct dispatch carries a task base %q; no attempt has measured one yet", v)
 	}
-	if v := constructs[1].DispatchInputs[agenticjob.DispatchInputTaskBaseSHA]; v != shaBase {
+	if v := taskBaseValue(t, constructs[1]); v != shaBase {
 		t.Errorf("the second construct dispatch's task base = %q, want %q", v, shaBase)
 	}
 	for i, a := range attempts {
@@ -206,7 +206,7 @@ func TestCredit_ObservationWithoutFactsIsUnchanged(t *testing.T) {
 	attempts, _ := r.run(t, lastPassed)
 	wantOutcomes(t, attempts, projectstate.OutcomeFailed, projectstate.OutcomePassed)
 	for i, spec := range specs {
-		if v, ok := spec.DispatchInputs[agenticjob.DispatchInputTaskBaseSHA]; ok {
+		if v, ok := taskBaseOf(t, spec); ok {
 			t.Errorf("dispatch %d carries a task base %q with no facts reported", i+1, v)
 		}
 	}
@@ -368,11 +368,32 @@ func TestCredit_ResumeSeedsTheTaskBaseFromTheLedger(t *testing.T) {
 	if len(constructs) == 0 {
 		t.Fatalf("the resumed walk submitted no construct dispatch of %s", varTask)
 	}
-	if got := constructs[0].DispatchInputs[agenticjob.DispatchInputTaskBaseSHA]; got != shaBase {
+	if got := taskBaseValue(t, constructs[0]); got != shaBase {
 		t.Errorf("the resumed walk's first construct dispatch carries the task base %q, want the first attempt's %q", got, shaBase)
 	}
 	// The resumed dispatch is the attempt after the ones the ledger holds: the seed ran.
 	if got, want := constructs[0].DispatchInputs["revision"], projectstate.AttemptID(varActivity, projectstate.MethodTask(varTask), held+1); got != want {
 		t.Errorf("the resumed walk's first construct dispatch runs as %q, want %q", got, want)
 	}
+}
+
+// taskBaseOf is the task base a dispatch carries, as the contract's PipelineSpec.TaskBaseSHA, and
+// whether it carries one. The base is never a dispatch input: the test fails if one rides there, as
+// the cloud arm would send it to a workflow that declares no such input.
+func taskBaseOf(t *testing.T, spec agenticjob.PipelineSpec) (string, bool) {
+	t.Helper()
+	if v, ok := spec.DispatchInputs["task_base_sha"]; ok {
+		t.Errorf("the dispatch carries the task base %q as a dispatch input; it rides only as PipelineSpec.TaskBaseSHA", v)
+	}
+	if spec.TaskBaseSHA == nil {
+		return "", false
+	}
+	return *spec.TaskBaseSHA, true
+}
+
+// taskBaseValue is the task base a dispatch carries, "" for none.
+func taskBaseValue(t *testing.T, spec agenticjob.PipelineSpec) string {
+	t.Helper()
+	v, _ := taskBaseOf(t, spec)
+	return v
 }

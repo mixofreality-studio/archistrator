@@ -12685,8 +12685,8 @@ type pipelineSpec struct {
 	SpecHash string
 	// TaskBaseSHA is the task's base: the commit its first attempt measured net work from, as the
 	// venue reported it (constructState.taskBase). Empty on a task's first dispatch and wherever no
-	// venue reported one; set, it rides as agenticjob.DispatchInputTaskBaseSHA so every later
-	// attempt of the task measures from the same commit.
+	// venue reported one; set, it rides as the contract's PipelineSpec.TaskBaseSHA (never as a
+	// dispatch input) so every later attempt of the task measures from the same commit.
 	TaskBaseSHA string
 }
 
@@ -12796,10 +12796,6 @@ func dispatchInputsFor(spec pipelineSpec) map[string]string {
 	}
 	if spec.SpecHash != "" {
 		m[dispatchInputSpecHash] = spec.SpecHash
-	}
-	// Only when a base is held, so every first dispatch's inputs stay byte-identical to before.
-	if spec.TaskBaseSHA != "" {
-		m[agenticjob.DispatchInputTaskBaseSHA] = spec.TaskBaseSHA
 	}
 	return m
 }

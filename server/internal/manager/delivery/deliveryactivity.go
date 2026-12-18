@@ -5954,6 +5954,9 @@ func (wf *csWorkflows) submitPipeline(ctx workflow.Context, spec pipelineSpec) (
 		DispatchInputs: dispatchInputsFor(spec),
 		TargetRepo:     target,
 		WorkflowFile:   workflowFile,
+		// Only when a base is held (behind changeAttemptGreenTip, dispatchConstruction), so every
+		// first dispatch's spec stays byte-identical to before.
+		TaskBaseSHA: strPtrOrNil(spec.TaskBaseSHA),
 	})
 	if err != nil {
 		return pipelineHandle{}, err

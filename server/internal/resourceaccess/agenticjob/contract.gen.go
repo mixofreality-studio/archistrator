@@ -295,6 +295,7 @@ type PipelineSpec struct {
 	DispatchInputs map[string]string      `json:"DispatchInputs"`
 	TargetRepo     RepoTarget             `json:"TargetRepo"`
 	WorkflowFile   string                 `json:"WorkflowFile"`
+	TaskBaseSHA    *string                `json:"TaskBaseSHA,omitempty"`
 }
 
 type PipelineStep struct {

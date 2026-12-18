@@ -326,11 +326,9 @@ func (a *access) SubmitAgenticJob(rc fwra.Context, spec PipelineSpec) (PipelineH
 	// 2. DISPATCH — no run yet for this key. The spec's optional DispatchInputs ride
 	//    into the runtime's input map; the RA-controlled idempotency token is merged
 	//    in LAST by the seam, so it wins any collision (stays RA-controlled). The task
-	//    base is the local venue's alone: the seated workflow declares no such input,
-	//    and GitHub refuses an undeclared one.
-	inputs := maps.Clone(spec.DispatchInputs)
-	delete(inputs, DispatchInputTaskBaseSHA)
-	if err := a.client.dispatch(ctx, tgt, token, runName, inputs); err != nil {
+	//    base (spec.TaskBaseSHA) is the local venue's alone and is not a dispatch input:
+	//    the seated workflow declares no such input, and GitHub refuses an undeclared one.
+	if err := a.client.dispatch(ctx, tgt, token, runName, spec.DispatchInputs); err != nil {
 		return "", err
 	}
 
@@ -1848,9 +1846,12 @@ func (a *localExecAccess) SubmitAgenticJob(rc fwra.Context, spec PipelineSpec) (
 	operatorNote := spec.DispatchInputs[dispatchInputOperatorNoteKey]
 	revision := spec.DispatchInputs[dispatchInputRevisionKey]
 
-	taskBase := strings.TrimSpace(spec.DispatchInputs[DispatchInputTaskBaseSHA])
+	var taskBase string
+	if spec.TaskBaseSHA != nil {
+		taskBase = strings.TrimSpace(*spec.TaskBaseSHA)
+	}
 	if taskBase != "" && !gateCommitShape.MatchString(taskBase) {
-		return "", fwra.New(fwra.ContractMisuse, `SubmitAgenticJob: DispatchInputs["task_base_sha"] is not a full commit SHA`)
+		return "", fwra.New(fwra.ContractMisuse, "SubmitAgenticJob: TaskBaseSHA is not a full commit SHA")
 	}
 
 	envelope, err := taskSpecEnvelopeOf(activityID, spec.DispatchInputs)
@@ -2098,7 +2099,7 @@ type localDispatchPlan struct {
 	// agentStep is the spec step this one agent run realises (agentStepOf) — the
 	// step a failed run is attributed to.
 	agentStep string
-	// taskBase is the task base the dispatch carried (DispatchInputTaskBaseSHA), a full SHA or "":
+	// taskBase is the task base the dispatch carried (PipelineSpec.TaskBaseSHA), a full SHA or "":
 	// the base a gated run's work facts are measured from.
 	taskBase string
 }
@@ -7619,13 +7620,6 @@ func removeWorktree(repoPath, workDir string) error {
 // for a local-executor dispatch. Absent/empty means the normal construction
 // dispatch (a headless claude run).
 const DispatchInputJobKey = "job"
-
-// DispatchInputTaskBaseSHA is the OPTIONAL DispatchInputs key carrying the task base: the full SHA
-// of the activity branch's tip before the task's first attempt, which a local gated run measures its
-// net work from (WorkFacts). Absent, the run measures from its own worktree's base. The local arm
-// refuses a value that is not a full commit SHA; the GitHub arm drops the key, as the seated workflow
-// declares no such input.
-const DispatchInputTaskBaseSHA = "task_base_sha"
 
 // DispatchJobMerge is the DispatchInputJobKey value selecting the local merge
 // job: merge activity/<id> into the repo's default branch (--no-ff) and delete

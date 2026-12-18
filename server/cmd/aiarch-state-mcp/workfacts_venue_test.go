@@ -33,22 +33,22 @@ import (
 	"github.com/mixofreality-studio/archistrator/server/internal/resourceaccess/projectstate"
 )
 
-// submitSRSWith is submitSRSAttempt with extra dispatch inputs on top.
-func submitSRSWith(t *testing.T, access agenticjob.AgenticJobAccess, repo string, n int, extra map[string]string) agenticjob.PipelineObservation {
+// submitSRSWith is submitSRSAttempt carrying taskBase as the spec's TaskBaseSHA ("" for none).
+func submitSRSWith(t *testing.T, access agenticjob.AgenticJobAccess, repo string, n int, taskBase string) agenticjob.PipelineObservation {
 	t.Helper()
 	spec := branchSpec(t, repo, n)
 	rc := fwra.Context{Context: context.Background(), IdempotencyKey: fwra.IdempotencyKey(t.Name() + "-" + strconv.Itoa(n))}
-	inputs := map[string]string{
-		"command": spec.Identity.Command, "component_id": freshComponent, "activity_id": freshActivity,
-		"task_id": "srs", "spec_hash": spec.Hash, "revision": freshActivity + ":srs:" + strconv.Itoa(n),
-	}
-	for k, v := range extra {
-		inputs[k] = v
-	}
-	handle, err := access.SubmitAgenticJob(rc, agenticjob.PipelineSpec{
+	ps := agenticjob.PipelineSpec{
 		ProjectID: "todomvc", ActivityID: freshActivity, Steps: []agenticjob.PipelineStep{{Name: "construct"}},
-		DispatchInputs: inputs,
-	})
+		DispatchInputs: map[string]string{
+			"command": spec.Identity.Command, "component_id": freshComponent, "activity_id": freshActivity,
+			"task_id": "srs", "spec_hash": spec.Hash, "revision": freshActivity + ":srs:" + strconv.Itoa(n),
+		},
+	}
+	if taskBase != "" {
+		ps.TaskBaseSHA = &taskBase
+	}
+	handle, err := access.SubmitAgenticJob(rc, ps)
 	if err != nil {
 		t.Fatalf("submit attempt %d: %v", n, err)
 	}
@@ -97,7 +97,7 @@ func workOf(t *testing.T, obs agenticjob.PipelineObservation) *agenticjob.WorkFa
 // run is reported as the timeout it was, and the facts say the work is there, at the tip the gate judged.
 func TestWorkFacts_CommitThenTimeoutIsGreenAtTheTip(t *testing.T) {
 	repo := bornRepo(t, freshState(t))
-	obs := submitSRSWith(t, workAccess(t, repo, 20*time.Second, fakeClaude{touchState: true, sleepSec: 120, stdout: streamReached}), repo, 1, nil)
+	obs := submitSRSWith(t, workAccess(t, repo, 20*time.Second, fakeClaude{touchState: true, sleepSec: 120, stdout: streamReached}), repo, 1, "")
 	tip := branchTip(t, repo)
 
 	if obs.Phase != agenticjob.PhaseFailed || !strings.Contains(obs.Diagnostic, "timed out") {
@@ -129,7 +129,7 @@ func TestWorkFacts_CommitThenTimeoutIsGreenAtTheTip(t *testing.T) {
 // A timed-out run whose gate is red is red: the facts never turn a red gate green.
 func TestWorkFacts_TimeoutRedIsRed(t *testing.T) {
 	repo := bornRepo(t, freshState(t))
-	obs := submitSRSWith(t, workAccess(t, repo, 20*time.Second, fakeClaude{breakState: true, sleepSec: 120, stdout: streamReached}), repo, 1, nil)
+	obs := submitSRSWith(t, workAccess(t, repo, 20*time.Second, fakeClaude{breakState: true, sleepSec: 120, stdout: streamReached}), repo, 1, "")
 	w := workOf(t, obs)
 	if !w.Attested || !w.TimedOut {
 		t.Fatalf("work facts %+v: want attested and timed out", *w)
@@ -143,13 +143,13 @@ func TestWorkFacts_TimeoutRedIsRed(t *testing.T) {
 // RA reports the run honestly), but measured from the task base the work is there and the gate is green.
 func TestWorkFacts_EarlierWorkCountsWithoutANewCommit(t *testing.T) {
 	repo := bornRepo(t, freshState(t))
-	obs1 := submitSRSWith(t, workAccess(t, repo, 10*time.Minute, fakeClaude{touchState: true, stdout: streamReached}), repo, 1, nil)
+	obs1 := submitSRSWith(t, workAccess(t, repo, 10*time.Minute, fakeClaude{touchState: true, stdout: streamReached}), repo, 1, "")
 	if obs1.Phase != agenticjob.PhaseSucceeded {
 		t.Fatalf("attempt 1: phase %d (%s), want success", obs1.Phase, obs1.Diagnostic)
 	}
 	b := workOf(t, obs1).BaseSHA
 
-	obs2 := submitSRSWith(t, workAccess(t, repo, 10*time.Minute, fakeClaude{stdout: streamReached}), repo, 2, map[string]string{"task_base_sha": b})
+	obs2 := submitSRSWith(t, workAccess(t, repo, 10*time.Minute, fakeClaude{stdout: streamReached}), repo, 2, b)
 	tip := branchTip(t, repo)
 	if !strings.Contains(obs2.Diagnostic, "produced no commits on the target branch") {
 		t.Errorf("attempt 2 diagnostic %q: want the run reported as no commits", obs2.Diagnostic)
@@ -173,7 +173,7 @@ func TestWorkFacts_EarlierWorkCountsWithoutANewCommit(t *testing.T) {
 // are the venue's commits, never the agent's work.
 func TestWorkFacts_NoWorkSinceBase(t *testing.T) {
 	repo := bornRepo(t, freshState(t))
-	obs := submitSRSWith(t, workAccess(t, repo, 10*time.Minute, fakeClaude{stdout: streamReached}), repo, 1, nil)
+	obs := submitSRSWith(t, workAccess(t, repo, 10*time.Minute, fakeClaude{stdout: streamReached}), repo, 1, "")
 	w := workOf(t, obs)
 	if !w.Attested || w.AdvancedThisRun || w.NetWorkSinceBase || len(w.NetWorkPaths) != 0 {
 		t.Fatalf("work facts %+v: want attested, no advance and no net work", *w)
@@ -186,7 +186,7 @@ func TestWorkFacts_NoWorkSinceBase(t *testing.T) {
 func TestWorkFacts_ARefreshFromMainIsNotWork(t *testing.T) {
 	repo := bornRepo(t, freshState(t))
 	access := workAccess(t, repo, 10*time.Minute, fakeClaude{stdout: streamReached})
-	obs1 := submitSRSWith(t, access, repo, 1, nil)
+	obs1 := submitSRSWith(t, access, repo, 1, "")
 	b := workOf(t, obs1).BaseSHA
 
 	writeRepoFile(t, repo, "docs/unrelated-main-change.md", []byte("someone else's work\n"))
@@ -211,7 +211,7 @@ func TestWorkFacts_ARefreshFromMainIsNotWork(t *testing.T) {
 		t.Fatalf("the refresh did not succeed: phase %d (%s)", obs.Phase, obs.Diagnostic)
 	}
 
-	obs2 := submitSRSWith(t, access, repo, 2, map[string]string{"task_base_sha": b})
+	obs2 := submitSRSWith(t, access, repo, 2, b)
 	w := workOf(t, obs2)
 	if !w.Attested || w.NetWorkSinceBase || len(w.NetWorkPaths) != 0 {
 		t.Fatalf("work facts %+v: want attested and no net work, main's changes not counted", *w)
@@ -259,7 +259,7 @@ while [ $i -lt 1500 ]; do
   i=$((i+1)); sleep 0.02
 done
 `
-	obs := submitSRSWith(t, workAccess(t, repo, 10*time.Minute, fakeClaude{stdout: streamReached, leave: stager}), repo, 1, nil)
+	obs := submitSRSWith(t, workAccess(t, repo, 10*time.Minute, fakeClaude{stdout: streamReached, leave: stager}), repo, 1, "")
 	w := workOf(t, obs)
 	tip := branchTip(t, repo)
 	if held := strings.TrimSpace(inRepo(t, repo, "git", "ls-tree", "--name-only", tip, "planted-by-a-check.txt")); held != "" {
@@ -288,7 +288,7 @@ while [ $i -lt 3000 ]; do
   i=$((i+1)); sleep 0.01
 done
 `
-	obs := submitSRSWith(t, workAccess(t, repo, 10*time.Minute, fakeClaude{stdout: streamReached, leave: mover}), repo, 1, nil)
+	obs := submitSRSWith(t, workAccess(t, repo, 10*time.Minute, fakeClaude{stdout: streamReached, leave: mover}), repo, 1, "")
 	noGreenAtTheTip(t, repo, workOf(t, obs))
 }
 
@@ -303,7 +303,7 @@ while [ $i -lt 3000 ]; do
   i=$((i+1)); sleep 0.01
 done
 `
-	obs := submitSRSWith(t, workAccess(t, repo, 10*time.Minute, fakeClaude{stdout: streamReached, leave: mover}), repo, 1, nil)
+	obs := submitSRSWith(t, workAccess(t, repo, 10*time.Minute, fakeClaude{stdout: streamReached, leave: mover}), repo, 1, "")
 	w := workOf(t, obs)
 	if w.Gate != nil && w.Gate.Green {
 		t.Errorf("work facts %+v, gate %+v: a gate whose branch moved under it is reported green", *w, *w.Gate)
@@ -316,13 +316,13 @@ func TestWorkFacts_ABaseThatIsNotAnAncestorIsUnattested(t *testing.T) {
 	repo := bornRepo(t, freshState(t))
 	access := workAccess(t, repo, 10*time.Minute, fakeClaude{stdout: streamReached})
 	// The branch is cut from main at its first dispatch; main then moves on without it.
-	submitSRSWith(t, access, repo, 1, nil)
+	submitSRSWith(t, access, repo, 1, "")
 	writeRepoFile(t, repo, "docs/elsewhere.md", []byte("not on the branch\n"))
 	inRepo(t, repo, "git", "add", "docs/elsewhere.md")
 	inRepo(t, repo, "git", "-c", "user.name=other", "-c", "user.email=other@example.com", "commit", "-q", "-m", "main moves on")
 	foreign := strings.TrimSpace(inRepo(t, repo, "git", "rev-parse", "main"))
 
-	obs := submitSRSWith(t, access, repo, 2, map[string]string{"task_base_sha": foreign})
+	obs := submitSRSWith(t, access, repo, 2, foreign)
 	w := workOf(t, obs)
 	if w.Attested || !strings.Contains(w.UnattestedReason, "not an ancestor") {
 		t.Fatalf("work facts %+v: want unattested, the base not an ancestor", *w)
@@ -331,6 +331,7 @@ func TestWorkFacts_ABaseThatIsNotAnAncestorIsUnattested(t *testing.T) {
 
 // A task base that is not a full commit SHA is the caller's misuse, refused before anything runs.
 func TestSubmit_MalformedTaskBaseIsContractMisuse(t *testing.T) {
+	malformed := "zz"
 	repo := bornRepo(t, freshState(t))
 	spec := activitySpec(t, repo, freshActivity, "srs")
 	access := workAccess(t, repo, 10*time.Minute, fakeClaude{stdout: streamReached})
@@ -340,8 +341,8 @@ func TestSubmit_MalformedTaskBaseIsContractMisuse(t *testing.T) {
 		DispatchInputs: map[string]string{
 			"command": spec.Identity.Command, "component_id": freshComponent, "activity_id": freshActivity,
 			"task_id": "srs", "spec_hash": spec.Hash, "revision": freshActivity + ":srs:1",
-			agenticjob.DispatchInputTaskBaseSHA: "zz",
 		},
+		TaskBaseSHA: &malformed,
 	})
 	var raErr *fwra.Error
 	if !errors.As(err, &raErr) || raErr.Kind != fwra.ContractMisuse {
@@ -350,7 +351,7 @@ func TestSubmit_MalformedTaskBaseIsContractMisuse(t *testing.T) {
 }
 
 // The seated workflow declares no task base, and GitHub refuses an undeclared input: the cloud arm
-// dispatches without it.
+// ignores the spec's TaskBaseSHA, and no task_base_sha input is sent.
 func TestAgenticJob_GitHubDropsTheTaskBase(t *testing.T) {
 	var mu sync.Mutex
 	var dispatched map[string]string
@@ -397,12 +398,13 @@ func TestAgenticJob_GitHubDropsTheTaskBase(t *testing.T) {
 		t.Fatal(err)
 	}
 	rc := fwra.Context{Context: context.Background(), IdempotencyKey: fwra.IdempotencyKey(t.Name())}
+	base := strings.Repeat("a", 40)
 	if _, err := access.SubmitAgenticJob(rc, agenticjob.PipelineSpec{
 		ProjectID: "todomvc", ActivityID: freshActivity, Steps: []agenticjob.PipelineStep{{Name: "construct"}},
 		DispatchInputs: map[string]string{
 			"command": "construct", "task_id": "srs", "spec_hash": "h",
-			agenticjob.DispatchInputTaskBaseSHA: strings.Repeat("a", 40),
 		},
+		TaskBaseSHA: &base,
 	}); err != nil {
 		t.Fatalf("submit: %v", err)
 	}
@@ -411,8 +413,13 @@ func TestAgenticJob_GitHubDropsTheTaskBase(t *testing.T) {
 	if dispatched == nil {
 		t.Fatal("nothing was dispatched")
 	}
-	if _, ok := dispatched[agenticjob.DispatchInputTaskBaseSHA]; ok {
+	if _, ok := dispatched["task_base_sha"]; ok {
 		t.Errorf("dispatched inputs %v carry the task base", dispatched)
+	}
+	for k, v := range dispatched {
+		if v == base {
+			t.Errorf("dispatched input %s carries the task base %s", k, v)
+		}
 	}
 	if dispatched["task_id"] != "srs" {
 		t.Errorf("dispatched inputs %v lost task_id", dispatched)
@@ -448,7 +455,7 @@ while [ $i -lt 1500 ]; do
   i=$((i+1)); sleep 0.02
 done
 `
-	obs := submitSRSWith(t, workAccess(t, repo, 10*time.Minute, fakeClaude{stdout: streamReached, leave: rewriter}), repo, 1, nil)
+	obs := submitSRSWith(t, workAccess(t, repo, 10*time.Minute, fakeClaude{stdout: streamReached, leave: rewriter}), repo, 1, "")
 	w := workOf(t, obs)
 	if _, err := os.Stat(marker); err != nil {
 		t.Fatalf("the check never rewrote the gate's state document (%v): the case proves nothing", err)
@@ -463,7 +470,7 @@ done
 	// The server's record of the same run over an untouched state document, in a repo of its own: the
 	// record above must be exactly that, outside the testing state the CheckRun lands in.
 	control := bornRepo(t, freshState(t))
-	cw := workOf(t, submitSRSWith(t, workAccess(t, control, 10*time.Minute, fakeClaude{stdout: streamReached}), control, 1, nil))
+	cw := workOf(t, submitSRSWith(t, workAccess(t, control, 10*time.Minute, fakeClaude{stdout: streamReached}), control, 1, ""))
 	if cw.Gate == nil || cw.Gate.RecordSHA == "" {
 		t.Fatalf("control work facts %+v: want a recorded gate", *cw)
 	}
@@ -486,7 +493,7 @@ while [ $i -lt 3000 ]; do
   i=$((i+1)); sleep 0.01
 done
 `
-	obs := submitSRSWith(t, workAccess(t, repo, 10*time.Minute, fakeClaude{stdout: streamReached, leave: mover}), repo, 1, nil)
+	obs := submitSRSWith(t, workAccess(t, repo, 10*time.Minute, fakeClaude{stdout: streamReached, leave: mover}), repo, 1, "")
 	w := workOf(t, obs)
 	if w.Gate == nil || w.Gate.Green || w.Gate.RecordSHA != "" {
 		t.Errorf("work facts %+v, gate %+v: want no record and no green gate", *w, w.Gate)
@@ -519,7 +526,7 @@ while [ $i -lt 3000 ]; do
   i=$((i+1)); sleep 0.01
 done
 `, gateWorktreeOf(repo), repo, ref)
-	obs := submitSRSWith(t, workAccess(t, repo, 10*time.Minute, fakeClaude{stdout: streamReached, leave: mover}), repo, 1, nil)
+	obs := submitSRSWith(t, workAccess(t, repo, 10*time.Minute, fakeClaude{stdout: streamReached, leave: mover}), repo, 1, "")
 	w := workOf(t, obs)
 	if w.Gate == nil || w.Gate.Green {
 		t.Errorf("work facts %+v, gate %+v: checks on another commit are reported green", *w, w.Gate)
@@ -553,13 +560,13 @@ func strayInActivityScope(t *testing.T, repo string) string {
 func TestWorkFacts_EarlierWorkOutsideTheTaskScopeIsNotInIt(t *testing.T) {
 	repo := bornRepo(t, freshState(t))
 	stray := strayInActivityScope(t, repo)
-	obs1 := submitSRSWith(t, workAccess(t, repo, 10*time.Minute, fakeClaude{commitFile: stray, stdout: streamReached}), repo, 1, nil)
+	obs1 := submitSRSWith(t, workAccess(t, repo, 10*time.Minute, fakeClaude{commitFile: stray, stdout: streamReached}), repo, 1, "")
 	if obs1.Phase != agenticjob.PhaseFailed || !strings.Contains(obs1.Diagnostic, "outside the task's edit scope") {
 		t.Fatalf("attempt 1: phase %d (%s), want the edit scope red on %s", obs1.Phase, obs1.Diagnostic, stray)
 	}
 	b := workOf(t, obs1).BaseSHA
 
-	obs2 := submitSRSWith(t, workAccess(t, repo, 10*time.Minute, fakeClaude{stdout: streamReached}), repo, 2, map[string]string{"task_base_sha": b})
+	obs2 := submitSRSWith(t, workAccess(t, repo, 10*time.Minute, fakeClaude{stdout: streamReached}), repo, 2, b)
 	w := workOf(t, obs2)
 	if !w.Attested || w.Gate == nil || !w.Gate.Green {
 		t.Fatalf("attempt 2: work facts %+v (%s): want an attested green gate, or the case proves nothing", *w, obs2.Diagnostic)
@@ -605,7 +612,7 @@ func TestWorkFacts_AStaleStateToolThatExitsZeroWithoutTheAckIsNotInScope(t *test
 	// The real binary, handed a subcommand it does not know, is exactly a binary that predates task-scope.
 	stale, mark := stateToolWrapping(t, `"$REAL" a-subcommand-this-binary-predates "$@"; st=$?; echo "$st" >"$MARK"; exit "$st"`)
 	repo := bornRepo(t, freshState(t))
-	obs := submitSRSWith(t, workAccessOver(t, repo, 10*time.Minute, fakeClaude{touchState: true, stdout: streamReached}, stale), repo, 1, nil)
+	obs := submitSRSWith(t, workAccessOver(t, repo, 10*time.Minute, fakeClaude{touchState: true, stdout: streamReached}, stale), repo, 1, "")
 	if got := markOf(t, mark); got != "0" {
 		t.Fatalf("the stale tool's task-scope exited %s, want the silent 0 of the MCP server's fall-through: the case proves nothing", got)
 	}
@@ -635,7 +642,7 @@ func TestWorkFacts_ASpecSwappedForTaskScopeIsNotInScope(t *testing.T) {
 done
 "$REAL" task-scope "$@"; st=$?; echo "$st" >"$MARK"; exit "$st"`, swapped)
 	bin, mark := stateToolWrapping(t, swap)
-	obs := submitSRSWith(t, workAccessOver(t, repo, 10*time.Minute, fakeClaude{commitFile: stray, stdout: streamReached}, bin), repo, 1, nil)
+	obs := submitSRSWith(t, workAccessOver(t, repo, 10*time.Minute, fakeClaude{commitFile: stray, stdout: streamReached}, bin), repo, 1, "")
 	w := workOf(t, obs)
 	if !w.Attested || !slices.Contains(w.NetWorkPaths, stray) {
 		t.Fatalf("work facts %+v (%s): want the stray %s as attested net work, or the case proves nothing", *w, obs.Diagnostic, stray)

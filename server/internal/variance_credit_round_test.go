@@ -15,15 +15,15 @@ import (
 // The task base is per ROUND of the task: a pass ends the round, and a task run again after it passed
 // (a send-back, a restage, a re-open) measures its work from where the new round begins. Kept, the old
 // base would count the passed round's own commits as work, and a redispatch that did nothing would be
-// credited. The venue is modelled faithfully on the dispatch input: given a task base it measures from
+// credited. The venue is modelled faithfully on the spec's TaskBaseSHA: given a task base it measures from
 // that base (and finds the passed round's commits there); given none it measures from the run's own
 // worktree base (shaT2 here), and finds nothing.
 
 // roundFacts is the venue's report of a no-op run, measured from the dispatch's task base when it names
 // one, else from the run's own worktree base.
 func roundFacts(spec agenticjob.PipelineSpec, tip, head string) *agenticjob.WorkFacts {
-	if b := spec.DispatchInputs[agenticjob.DispatchInputTaskBaseSHA]; b != "" {
-		return facts(b, tip, false, true, false, true, head, tip)
+	if b := spec.TaskBaseSHA; b != nil && *b != "" {
+		return facts(*b, tip, false, true, false, true, head, tip)
 	}
 	return facts(shaT2, tip, false, false, false, true, head, tip)
 }
@@ -85,7 +85,7 @@ func TestVariance_ARestagedTaskIsNotCreditedWithItsPassedRoundsWork(t *testing.T
 	if len(constructs) < 2 {
 		t.Fatalf("%d construct dispatches were submitted, want the pass and its restage", len(constructs))
 	}
-	if v, ok := constructs[1].DispatchInputs[agenticjob.DispatchInputTaskBaseSHA]; ok {
+	if v, ok := taskBaseOf(t, constructs[1]); ok {
 		t.Errorf("the restaged dispatch carries the passed round's task base %q; a new round measures its own", v)
 	}
 	again := construction[1]
@@ -139,7 +139,7 @@ func TestCredit_ResumeSeedsOnlyTheCurrentRoundsBase(t *testing.T) {
 	if len(srs2) == 0 {
 		t.Fatalf("the re-opened walk dispatched no %s", varTask)
 	}
-	if v, ok := srs2[0].DispatchInputs[agenticjob.DispatchInputTaskBaseSHA]; ok {
+	if v, ok := taskBaseOf(t, srs2[0]); ok {
 		t.Errorf("the re-opened walk's first dispatch carries the task base %q, seeded from before the pass", v)
 	}
 	attempts = second.attempts(t)
@@ -149,7 +149,7 @@ func TestCredit_ResumeSeedsOnlyTheCurrentRoundsBase(t *testing.T) {
 	}
 
 	// The third walk: still the same round (nothing passed since), seeded from the ledger.
-	if got := firstSRSDispatch(t, url, reopen).DispatchInputs[agenticjob.DispatchInputTaskBaseSHA]; got != shaT2 {
+	if got := taskBaseValue(t, firstSRSDispatch(t, url, reopen)); got != shaT2 {
 		t.Errorf("the resumed walk's first dispatch carries the task base %q, want the current round's %q", got, shaT2)
 	}
 }

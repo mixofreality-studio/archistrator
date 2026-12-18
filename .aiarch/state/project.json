@@ -18829,6 +18829,11 @@
             },
             "WorkflowFile": {
               "type": "string"
+            },
+            "TaskBaseSHA": {
+              "type": "string",
+              "x-go-name": "TaskBaseSHA",
+              "description": "The construct task's base SHA: the activity-branch tip when the task's current round began. Empty on a round's first dispatch and for non-construct jobs."
             }
           },
           "required": [
