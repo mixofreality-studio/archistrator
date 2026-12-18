@@ -62,6 +62,7 @@ import (
 	"errors"
 	"flag"
 	"fmt"
+	"io"
 	"os"
 	"os/exec"
 	"regexp"
@@ -538,18 +539,25 @@ func scopeGlobMatch(glob, p string) bool {
 // gate's own matcher (outsideScope over spec.EditScope, plus a hand-written file wearing a generated
 // name):
 //
-//	aiarch-state-mcp task-scope --spec FILE --paths FILE
+//	aiarch-state-mcp task-scope --spec FILE --paths FILE [--expect-hash HASH]
 //
 // --paths is a file of NUL-separated paths of the project's own repo. The venue runs it over a run's
 // net work since the task base (agenticjob workFacts), which spans every attempt of the task, where
 // the per-attempt gate judged only its own attempt's diff: the venue already holds the net-work paths
 // (venue and main commits excluded), so this gate takes them as given rather than re-diffing a range
-// whose job-generated commits are not the task's. Every path outside the scope is listed and the
-// command exits 1; a bad flag or an unreadable spec or path list exits 2.
-func runTaskScope(args []string) error {
+// whose job-generated commits are not the task's. --expect-hash, when given, refuses a spec that does
+// not carry that hash (exit 2), as record-check-run's does.
+//
+// In scope, it prints exactly taskScopeAck and a newline on stdout and exits 0. The ack is the only
+// in-scope answer the venue accepts: a binary that predates this subcommand does not fail on it, it
+// falls through to the MCP server, which reads EOF on a nil stdin and exits 0 printing nothing. Every
+// path outside the scope is listed and the command exits 1; a bad flag, a spec off the expected hash
+// or an unreadable spec or path list exits 2. Neither prints the ack.
+func runTaskScope(args []string, stdout io.Writer) error {
 	flags := flag.NewFlagSet("task-scope", flag.ContinueOnError)
 	spec := flags.String("spec", "", "the task spec file task-spec wrote")
 	list := flags.String("paths", "", "a file of NUL-separated repo-relative paths to judge")
+	expect := flags.String("expect-hash", "", "the spec hash the caller holds: the spec read must carry it (exit 2 otherwise)")
 	if err := flags.Parse(args); err != nil {
 		return exitError{2, err}
 	}
@@ -559,6 +567,9 @@ func runTaskScope(args []string) error {
 	ts, err := readSpecFile(*spec)
 	if err != nil {
 		return exitError{2, err}
+	}
+	if want := strings.TrimSpace(*expect); want != "" && ts.Hash != want {
+		return exitError{2, fmt.Errorf("the spec read carries hash %q, not the expected %q (--expect-hash): refusing to judge under a spec the caller does not hold", ts.Hash, want)}
 	}
 	raw, err := os.ReadFile(*list)
 	if err != nil {
@@ -580,5 +591,13 @@ func runTaskScope(args []string) error {
 	if bad = slices.Compact(bad); len(bad) > 0 {
 		return exitError{1, fmt.Errorf("%d path(s) lie outside the task's edit scope:\n  %s", len(bad), shownPaths(bad))}
 	}
+	if _, err := fmt.Fprintln(stdout, taskScopeAck); err != nil {
+		return exitError{2, fmt.Errorf("write the ack: %w", err)}
+	}
 	return nil
 }
+
+// taskScopeAck is the one line task-scope prints when every path is in the task's edit scope. The
+// venue (agenticjob taskScopeOf) holds its own copy of the token and requires exactly this line with
+// exit 0: anything else, a silent exit 0 included, is out of scope.
+const taskScopeAck = "task-scope: in scope"

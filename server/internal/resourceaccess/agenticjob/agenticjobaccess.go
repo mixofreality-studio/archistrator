@@ -3539,9 +3539,25 @@ type gateVerdict struct {
 	headSHA, recordSHA string
 	// scopeSpec is the bytes of the task spec the fresh gate re-resolved (the agent never wrote it),
 	// and scopeEnv the gate's environment, kept past the gate's own checkout so the work facts can
-	// judge the task's net work by the task's edit scope (taskScopeOf); nil when the gate did not run.
-	scopeSpec []byte
-	scopeEnv  []string
+	// judge the task's net work by the task's edit scope (taskScopeOf); nil when the gate did not run
+	// or the bytes read back are not the ones it re-resolved. scopeSum is the sha256 the gate took of
+	// that spec (specSum) and scopeHash the dispatched spec hash it was held to (specHash): taskScopeOf
+	// judges under the kept bytes only while they still hash to scopeSum, and holds the state tool to
+	// scopeHash.
+	scopeSpec           []byte
+	scopeEnv            []string
+	scopeSum, scopeHash string
+}
+
+// keepScopeSpec keeps the spec g re-resolved, with its environment, sum and dispatched hash, for
+// taskScopeOf: only bytes that still hash to the sum the gate took of them (specSum). Otherwise it
+// keeps nothing, and the net work is not in the task's scope.
+func (v *gateVerdict) keepScopeSpec(g *localGate) {
+	doc, err := readFileInDir(filepath.Dir(g.specPath), filepath.Base(g.specPath))
+	if err != nil || sha256Hex(doc) != g.specSum {
+		return
+	}
+	v.scopeSpec, v.scopeEnv, v.scopeSum, v.scopeHash = doc, slices.Clone(g.env), g.specSum, g.specHash
 }
 
 // failure is why the gates fail the run: every reason, joined, or "" when every gate is green.
@@ -3577,9 +3593,7 @@ func (a *localExecAccess) runGates(dispatched *localGate, headSHA string) gateVe
 	}
 	defer func() { dispatched.fingerprint = g.fingerprint }()
 	v.ran = true
-	if doc, err := readFileInDir(filepath.Dir(g.specPath), filepath.Base(g.specPath)); err == nil {
-		v.scopeSpec, v.scopeEnv = doc, slices.Clone(g.env)
-	}
+	v.keepScopeSpec(g)
 	// incomplete is whether a gate or the checks could not run: such a verdict proves nothing about
 	// the agent's work, so it never earns a progress fingerprint.
 	incomplete := false
@@ -3695,8 +3709,7 @@ func fileSHA256(path string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	sum := sha256.Sum256(raw)
-	return hex.EncodeToString(sum[:]), nil
+	return sha256Hex(raw), nil
 }
 
 // verifySpecIntact says why the gate's spec file is no longer the one it re-resolved and held to
@@ -5663,13 +5676,19 @@ func netWorkPaths(repo, base, tip, mainSHA string, generated []string) ([]string
 // an out-of-scope commit an earlier, red attempt left would otherwise be credited to a later one. The
 // judge is the edit-scope gate's own matcher, in the state tool (`task-scope`): the RA does not hold
 // the scope grammar, and the tool is what the gate already runs. It judges the spec the fresh gate
-// re-resolved, never the agent's. No paths is vacuously in scope; a spec the gate did not keep, or a
-// tool that could not run, is NOT in scope, so a doubt never earns credit.
+// re-resolved, never the agent's. No paths is vacuously in scope.
+//
+// It FAILS CLOSED. In scope is exit 0 AND stdout exactly taskScopeAck: a state tool that predates the
+// subcommand does not fail on it, it falls through to the MCP server, which reads EOF on the nil stdin
+// and exits 0 silently. The kept spec must still hash to the sum the gate took of it (scopeSum), and
+// the tool is held to the dispatched spec hash (--expect-hash scopeHash), so a spec swapped for
+// another valid one is refused. A spec the gate did not keep, a hash that does not match, a tool that
+// could not run or any other answer is NOT in scope, so a doubt never earns credit.
 func taskScopeOf(g *localGate, verdict gateVerdict, paths []string) bool {
 	if len(paths) == 0 {
 		return true
 	}
-	if g == nil || len(verdict.scopeSpec) == 0 {
+	if g == nil || len(verdict.scopeSpec) == 0 || verdict.scopeHash == "" || sha256Hex(verdict.scopeSpec) != verdict.scopeSum {
 		return false
 	}
 	dir, err := os.MkdirTemp("", "aiarch-task-scope-*")
@@ -5684,8 +5703,18 @@ func taskScopeOf(g *localGate, verdict gateVerdict, paths []string) bool {
 	}
 	judge := *g
 	judge.env = verdict.scopeEnv
-	res := judge.run(gateStepTimeout, dir, "task-scope", "--spec", specFile, "--paths", listFile)
-	return res.err == nil
+	res := judge.run(gateStepTimeout, dir, "task-scope", "--spec", specFile, "--paths", listFile, "--expect-hash", verdict.scopeHash)
+	return res.err == nil && res.stdout == taskScopeAck+"\n"
+}
+
+// taskScopeAck is the one line the state tool's task-scope prints when every path is in the task's
+// edit scope (its own taskScopeAck; the RA may not import the tool's package). Nothing else is in scope.
+const taskScopeAck = "task-scope: in scope"
+
+// sha256Hex is the hex sha256 of b, the form fileSHA256 reports a file's.
+func sha256Hex(b []byte) string {
+	sum := sha256.Sum256(b)
+	return hex.EncodeToString(sum[:])
 }
 
 // nonVenueCommitPaths are the paths the non-merge commits of base..tip touched, of the commits whose

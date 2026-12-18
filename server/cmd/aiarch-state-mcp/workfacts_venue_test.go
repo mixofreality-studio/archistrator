@@ -28,6 +28,7 @@ import (
 	gh "github.com/mixofreality-studio/archistrator-platform/framework-go-infrastructure-github/testinfra"
 	fwra "github.com/mixofreality-studio/archistrator-platform/framework-go/resourceaccess"
 
+	"github.com/mixofreality-studio/archistrator/server/internal/engine/review"
 	"github.com/mixofreality-studio/archistrator/server/internal/resourceaccess/agenticjob"
 	"github.com/mixofreality-studio/archistrator/server/internal/resourceaccess/projectstate"
 )
@@ -59,12 +60,18 @@ func submitSRSWith(t *testing.T, access agenticjob.AgenticJobAccess, repo string
 // the test stops unless the `claude` the executor will find is the fake: never the real CLI.
 func workAccess(t *testing.T, repo string, runTimeout time.Duration, f fakeClaude) agenticjob.AgenticJobAccess {
 	t.Helper()
+	return workAccessOver(t, repo, runTimeout, f, stateBinary(t))
+}
+
+// workAccessOver is workAccess whose state tool is stateBin.
+func workAccessOver(t *testing.T, repo string, runTimeout time.Duration, f fakeClaude, stateBin string) agenticjob.AgenticJobAccess {
+	t.Helper()
 	f.install(t)
 	bin, err := exec.LookPath("claude")
 	if err != nil || !strings.HasPrefix(bin, filepath.Dir(t.TempDir())+string(filepath.Separator)) {
 		t.Fatalf("claude resolves to %q (%v), not to the test's fake", bin, err)
 	}
-	access, err := agenticjob.NewLocalExecAgenticJobAccess(repo, "todomvc", stateBinary(t), projectstate.StateToolVersion(), runTimeout)
+	access, err := agenticjob.NewLocalExecAgenticJobAccess(repo, "todomvc", stateBin, projectstate.StateToolVersion(), runTimeout)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -562,5 +569,127 @@ func TestWorkFacts_EarlierWorkOutsideTheTaskScopeIsNotInIt(t *testing.T) {
 	}
 	if w.NetWorkInTaskScope {
 		t.Errorf("attempt 2: work facts %+v: %s lies outside the srs task's edit scope, and the facts say it is in it", *w, stray)
+	}
+}
+
+// stateToolWrapping is a state tool that runs taskScope, a shell fragment, for the task-scope
+// subcommand ($@ holding its flags, $REAL the real state tool, $MARK a file to write what happened to)
+// and is the real state tool for every other subcommand. It returns the tool and the mark file.
+func stateToolWrapping(t *testing.T, taskScope string) (bin, mark string) {
+	t.Helper()
+	dir := t.TempDir()
+	bin, mark = filepath.Join(dir, "aiarch-state-mcp"), filepath.Join(dir, "mark")
+	script := fmt.Sprintf("#!/bin/sh\nREAL=%q\nMARK=%q\nif [ \"$1\" = task-scope ]; then\nshift\n%s\nfi\nexec \"$REAL\" \"$@\"\n", stateBinary(t), mark, taskScope)
+	if err := os.WriteFile(bin, []byte(script), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	return bin, mark
+}
+
+// markOf is what the wrapper wrote to its mark file, failing the test when it never ran: the case
+// then proves nothing.
+func markOf(t *testing.T, mark string) string {
+	t.Helper()
+	b, err := os.ReadFile(mark)
+	if err != nil {
+		t.Fatalf("the wrapped task-scope never ran (%v): the case proves nothing", err)
+	}
+	return strings.TrimSpace(string(b))
+}
+
+// A state tool that predates task-scope does not fail on it: it falls through to the MCP server, which
+// reads EOF on the venue's nil stdin and exits 0, printing nothing. That silent exit 0 is not the ack,
+// so in-scope net work (the state document) reads as NOT in the task's scope: a stale tool never
+// earns credit.
+func TestWorkFacts_AStaleStateToolThatExitsZeroWithoutTheAckIsNotInScope(t *testing.T) {
+	// The real binary, handed a subcommand it does not know, is exactly a binary that predates task-scope.
+	stale, mark := stateToolWrapping(t, `"$REAL" a-subcommand-this-binary-predates "$@"; st=$?; echo "$st" >"$MARK"; exit "$st"`)
+	repo := bornRepo(t, freshState(t))
+	obs := submitSRSWith(t, workAccessOver(t, repo, 10*time.Minute, fakeClaude{touchState: true, stdout: streamReached}, stale), repo, 1, nil)
+	if got := markOf(t, mark); got != "0" {
+		t.Fatalf("the stale tool's task-scope exited %s, want the silent 0 of the MCP server's fall-through: the case proves nothing", got)
+	}
+	w := workOf(t, obs)
+	if !w.Attested || w.Gate == nil || !w.Gate.Green || !slices.Contains(w.NetWorkPaths, ".aiarch/state/project.json") {
+		t.Fatalf("work facts %+v (%s): want an attested green gate over the state document, or the case proves nothing", *w, obs.Diagnostic)
+	}
+	if w.NetWorkInTaskScope {
+		t.Errorf("work facts %+v: a state tool that exits 0 without the ack is read as in scope", *w)
+	}
+}
+
+// The spec task-scope judges under is held to the dispatched hash. A tool handed a different, valid
+// spec (one that admits every path) in place of the one the gate kept must refuse it, so the stray
+// stays out of the task's scope.
+func TestWorkFacts_ASpecSwappedForTaskScopeIsNotInScope(t *testing.T) {
+	repo := bornRepo(t, freshState(t))
+	stray := strayInActivityScope(t, repo)
+	held := activitySpec(t, repo, freshActivity, "srs")
+	open := held
+	open.EditScope = review.SpecEditScope{Extra: []string{"**"}}
+	swapped := writeSpecFile(t, open)
+	swap := fmt.Sprintf(`for a do
+  shift
+  if [ "$prev" = --spec ]; then set -- "$@" %q; else set -- "$@" "$a"; fi
+  prev=$a
+done
+"$REAL" task-scope "$@"; st=$?; echo "$st" >"$MARK"; exit "$st"`, swapped)
+	bin, mark := stateToolWrapping(t, swap)
+	obs := submitSRSWith(t, workAccessOver(t, repo, 10*time.Minute, fakeClaude{commitFile: stray, stdout: streamReached}, bin), repo, 1, nil)
+	w := workOf(t, obs)
+	if !w.Attested || !slices.Contains(w.NetWorkPaths, stray) {
+		t.Fatalf("work facts %+v (%s): want the stray %s as attested net work, or the case proves nothing", *w, obs.Diagnostic, stray)
+	}
+	if got := markOf(t, mark); got != "2" {
+		t.Errorf("task-scope under the swapped spec exited %s, want 2 (refused off the dispatched hash)", got)
+	}
+	if w.NetWorkInTaskScope {
+		t.Errorf("work facts %+v: judged in scope under a spec swapped for one that admits every path", *w)
+	}
+}
+
+// componentFileInTaskScope is a new file under a directory glob of the construction task's own
+// component scope: a non-state path the task may write.
+func componentFileInTaskScope(t *testing.T, spec review.TaskSpec) string {
+	t.Helper()
+	for _, c := range spec.EditScope.Components {
+		for _, g := range c.Paths {
+			if dir, ok := strings.CutSuffix(g, "/**"); ok && dir != "" && !strings.HasPrefix(dir, "@") && !strings.HasPrefix(dir, ".aiarch/") && !strings.Contains(dir, "*") {
+				return dir + "/NOTE.md"
+			}
+		}
+	}
+	t.Fatalf("the construction task's edit scope %+v has no directory glob", spec.EditScope)
+	return ""
+}
+
+// A non-state path under a component glob of the task's scope is in the task's scope: the state tool's
+// matcher really admits it, and the venue reads its ack as in scope. (The state document alone would
+// pass through the matcher's always-admitted .aiarch/state/** and prove nothing about the globs.) The
+// construction checks are red over the bare fixture, which does not matter here: the venue judges the
+// net work's scope whatever the gate's verdict, and the Manager reads the two together.
+func TestWorkFacts_AComponentPathIsInTheTaskScope(t *testing.T) {
+	repo := bornRepo(t, freshState(t))
+	spec := activitySpec(t, repo, freshActivity, "construction")
+	file := componentFileInTaskScope(t, spec)
+	access := workAccess(t, repo, 10*time.Minute, fakeClaude{commitFile: file, stdout: streamReached})
+	rc := fwra.Context{Context: context.Background(), IdempotencyKey: fwra.IdempotencyKey(t.Name())}
+	handle, err := access.SubmitAgenticJob(rc, agenticjob.PipelineSpec{
+		ProjectID: "todomvc", ActivityID: freshActivity, Steps: []agenticjob.PipelineStep{{Name: "construct"}},
+		DispatchInputs: map[string]string{
+			"command": spec.Identity.Command, "component_id": freshComponent, "activity_id": freshActivity,
+			"task_id": "construction", "spec_hash": spec.Hash, "revision": freshActivity + ":construction:1",
+		},
+	})
+	if err != nil {
+		t.Fatalf("submit: %v", err)
+	}
+	obs := observeToTerminal(t, access, rc, handle)
+	w := workOf(t, obs)
+	if !w.Attested || !w.AdvancedThisRun || !slices.Equal(w.NetWorkPaths, []string{file}) {
+		t.Fatalf("work facts %+v (%s): want attested net work of exactly %s, or the case proves nothing", *w, obs.Diagnostic, file)
+	}
+	if !w.NetWorkInTaskScope {
+		t.Errorf("work facts %+v: %s lies under the task's component scope %v, and the facts say it is outside", *w, file, spec.EditScope.Components)
 	}
 }
