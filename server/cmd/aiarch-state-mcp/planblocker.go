@@ -13,10 +13,6 @@ package main
 //     the committed state with that plan in it, and an Error.
 //   - No finding of that run may be owned by the plan (Owner ThisPlan).
 //
-//
-// A form-gap claim (FORM-GAP/...) is no finding of that run: it is verified against the contract's plan
-// form and owned by the platform (projectstate.AdmitPlanBlocker).
-//
 // The verb stamps the attempt and, per named finding, its message and its route (RouteByOwner), so the
 // Manager reads a route it never has to guess and an agent can neither report for another attempt nor
 // choose where its report goes. A platform gap also files a platform defect: no artifact of the project
@@ -51,9 +47,6 @@ const reportPlanBlockerDescription = "Report that THIS task's test plan is block
 	"A DISC/separate or DISC/kill of your own plan that you believe no honest fill can meet may be claimed by naming it as <code>@hole <id> (checkTestPlan's \"[DISC] (hole add-a-todo-P2/s1/expect) DISC/separate: ...\" is DISC/separate@hole add-a-todo-P2/s1/expect). " +
 	"The platform then hands back a counter-example fill (adopt it if honest, else call again with the same finding and a dispute saying where it contradicts the path's labels or the contract), " +
 	"or names design findings (call again naming the claim beside them: they are routed to their owners), or admits it as a platform defect. Never contort a fill to dodge one. " +
-	"When the form itself cannot express the truthful answer, claim that instead, never inventing a value: FORM-GAP/<need>@hole <hole id>, where <need> is a fill kind the hole does not accept " +
-	"(e.g. FORM-GAP/succeeds@hole add-a-todo-P1/s1/expect for a write whose result carries a token only the running component knows), or FORM-GAP/principal@form when the answers depend on who is acting and the form offers no principal holes. " +
-	"Use it only when no option of the hole can state the truthful answer, never as a shortcut; a true claim stops the task as a platform gap, a false one is refused. " +
 	"Call publishDraft after it, and finish without recording a plan."
 
 // reportPlanBlockerInput is the stp's report. The attempt and the routes are not inputs: the verb

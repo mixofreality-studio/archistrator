@@ -715,19 +715,13 @@ func parseDiscriminateOutput(out []byte) discriminateRecord {
 	return d
 }
 
-// hasDigest reports whether c is a discriminate result with something for discriminateDigest to show.
-func hasDigest(c CheckResult) bool {
-	return c.Kind != projectstate.CheckKindScenario && len(c.Survivors)+len(c.Unjudged)+len(c.Waiting)+len(c.Broken) > 0
-}
-
 // discriminateDigest renders what a discriminate result records ahead of its log's tail, so the tail
 // cap can never cut a survivor off what the agent sees: each surviving operation with the scenarios
 // that stimulate it and the holes expected to kill it (what reportPlanDefect names), then each
 // operation no scenario could judge, then each operation waiting on an unintegrated component (under its
-// own heading: no plan defect to report), then each broken scenario. It is "" for any other result (a
-// scenario's own Broken is admission evidence, not a digest).
+// own heading: no plan defect to report), then each broken scenario. It is "" for any other result.
 func discriminateDigest(c CheckResult) string {
-	if !hasDigest(c) {
+	if len(c.Survivors) == 0 && len(c.Unjudged) == 0 && len(c.Waiting) == 0 && len(c.Broken) == 0 {
 		return ""
 	}
 	var b strings.Builder
@@ -1182,11 +1176,6 @@ func (r checkRunner) scenarioResult(b scenarioBatch, c review.SpecCheck, index m
 		log = string(logTail(out))
 	}
 	res := r.finish(c, scenarioStatus(v.Status), v.DurationMs, []byte(log))
-	// A scenario that failed only because its component answered otherwise than the plan expects names
-	// itself Broken: the evidence AdmitPlanDefects wants when every scenario of a contract is red.
-	if id := strVal(c.Source.Scenario); b.goTest && res.Status == checkFail && assertionMismatch(log, id) {
-		res.Broken = []projectstate.DiscriminateBroken{{Contract: strVal(c.Source.Contract), Scenario: id}}
-	}
 	if v.VideoRef != "" {
 		res.VideoRef = ptr(b.refBase + "/" + v.VideoRef)
 	}
@@ -1194,35 +1183,6 @@ func (r checkRunner) scenarioResult(b scenarioBatch, c review.SpecCheck, index m
 		res.TraceRef = ptr(b.refBase + "/" + v.TraceRef)
 	}
 	return res
-}
-
-// testLogLine is a line a test writes through t.Log, t.Error or t.Fatal: indented,
-// "<file>.go:<line>: <message>".
-var testLogLine = regexp.MustCompile(`^\s+\S+\.go:\d+: (.*)$`)
-
-// assertionMismatch reports whether a failed scenario's go test output is a clean assertion mismatch:
-// every line the test logged is the generated check's saying the component's answer contradicts the
-// expect (a result that is not what was stated, or no error where one was), and nothing panicked. It is
-// an allow-list: an unexpected error, a setup or dial failure, a harness error, a probe timeout or a log
-// line it does not know is not one.
-func assertionMismatch(log, scenarioID string) bool {
-	if strings.Contains(log, "panic:") {
-		return false
-	}
-	mismatch := regexp.MustCompile(`^` + regexp.QuoteMeta(scenarioID) +
-		`(?: probe \d+\.\d+)? step \d+: (?:result .+ is not a subset of .+|expected error "[^"]*", got nil)$`)
-	found := false
-	for line := range strings.SplitSeq(log, "\n") {
-		m := testLogLine.FindStringSubmatch(line)
-		if m == nil {
-			continue
-		}
-		if !mismatch.MatchString(m[1]) {
-			return false
-		}
-		found = true
-	}
-	return found
 }
 
 // scenarioStatus folds an index status onto the check statuses; anything unknown fails.
