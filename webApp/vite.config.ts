@@ -20,6 +20,14 @@ const FRAME_DENIAL = {
 
 export default defineConfig({
   plugins: [react()],
+  // Vite's dependency scan crawls every *.html at the root by default, and that
+  // includes preview.html. Its entry (src/previewShell/main.tsx) globs through the
+  // `@preview-fixtures` alias, which only vite.preview.config.ts defines, so the
+  // scan failed with "Invalid glob" and dropped pre-bundling for the whole app.
+  // The preview shell is not served by this config, so it is not scanned here.
+  optimizeDeps: {
+    entries: ['index.html', 'mcp-app.html'],
+  },
   preview: {
     headers: FRAME_DENIAL,
   },
