@@ -61,10 +61,8 @@ func natpWaitsOnTheBus(top map[string]any) {
 				}
 			}
 		case []any:
-			for _, c := range x {
-				if walk(c) {
-					return true
-				}
+			if slices.ContainsFunc(x, walk) {
+				return true
 			}
 		}
 		return false

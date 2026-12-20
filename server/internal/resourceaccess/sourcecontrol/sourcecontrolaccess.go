@@ -1586,7 +1586,7 @@ func requiresFrameworkGoAtLeast(gomod, floor string) bool {
 	if !ok {
 		return false
 	}
-	for _, line := range strings.Split(gomod, "\n") {
+	for line := range strings.SplitSeq(gomod, "\n") {
 		line, _, _ = strings.Cut(line, "//")
 		fields := strings.Fields(strings.TrimPrefix(strings.TrimSpace(line), "require"))
 		if len(fields) != 2 || fields[0] != frameworkGoModule {

@@ -99,15 +99,15 @@ func TestPlanBlocker_DesignAnsweredClaimSendsTheDesignBack(t *testing.T) {
 		stp := r.attemptsOf(t, designClaimReporter, "stp")
 		t.Fatalf("%d send-back rounds on designReview, want 1 (stp attempts %+v)", sentBack(), stp)
 	}
-	var steer string
+	var steer strings.Builder
 	for _, rd := range row.Reviews {
 		for _, v := range rd.Verdicts {
-			steer += v.Summary
+			steer.WriteString(v.Summary)
 		}
 	}
 	for _, want := range []string{"DISC-E/separate", "[plan blocker " + designClaimReporter + ":stp:1]"} {
-		if !strings.Contains(steer, want) {
-			t.Errorf("the send-back does not carry %q: %s", want, steer)
+		if !strings.Contains(steer.String(), want) {
+			t.Errorf("the send-back does not carry %q: %s", want, steer.String())
 		}
 	}
 }
