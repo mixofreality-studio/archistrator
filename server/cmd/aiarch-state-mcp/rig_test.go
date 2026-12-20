@@ -771,7 +771,7 @@ func rigRecordContract(t *testing.T, bin, repo, branch string, c projectstate.Co
 		envJobMode+"="+jobModeConstruct, envComponentID+"="+c.ID, envActivityID+"=C-"+c.ID,
 		envTargetBranch+"="+branch, envProjectID+"=rigproj", envStateRoot+"="+repo)
 	key := lowerCamelOfID(c.ID)
-	contract := map[string]any{"component": key, "layer": contractLayerOf(c.Kind), "title": c.Name, "$defs": map[string]any{"T": map[string]any{"type": "string"}}, "interface": map[string]any{"name": contractInterfaceNameOf(key, c.Kind), "operations": rigOpsOf(t, repo, branch, c.ID)}}
+	contract := map[string]any{"component": key, "layer": contractLayerOf(c.Kind), "title": c.Name, "$defs": map[string]any{"T": map[string]any{"type": "integer"}}, "interface": map[string]any{"name": contractInterfaceNameOf(key, c.Kind), "operations": rigOpsOf(t, repo, branch, c.ID)}}
 	// The verb derives a built contract's goPackage, so the contract is a buildable one, and a
 	// ResourceAccess must name the infrastructure it fronts, as a detailed-design agent does.
 	if c.Kind == projectstate.CompResourceAccess {
@@ -824,13 +824,16 @@ func rigOpsOf(t *testing.T, repo, branch, componentID string) []map[string]any {
 }
 
 // labelOps is the operations one call label names, as the agent designing the callee's contract
-// records them.
+// records them. Each states a result (T, a count): an op that declares an error and answers nothing
+// admits no kill (DISC-E/no-kill, framework-go v0.67.0 PLAT 15a8f21a: k1 needs a reachable failure),
+// and the gate's remedy is WidenResult. T is no string, since a bare string Def is a minted identity
+// (PLAT f396fd25) a paramless op would mint unseen.
 func labelOps(label string) []map[string]any {
 	clause, _, _ := strings.Cut(strings.ReplaceAll(label, "→", "—"), "—")
 	// A read drawn to observe a write (drawingObservedReads) is labelled by its operation alone,
 	// "Read<State>": the agent records it as the read-only operation it is.
 	if name := strings.TrimSpace(clause); token.IsExported(name) && token.IsIdentifier(name) && strings.HasPrefix(name, "Read") {
-		return []map[string]any{{"name": name, "params": []any{}, "error": true, "readOnly": true}}
+		return []map[string]any{{"name": name, "params": []any{}, "result": map[string]any{"$ref": "#/$defs/T"}, "error": true, "readOnly": true}}
 	}
 	// A label names its operations as "|" alternatives, or as one call: "op(args) → …".
 	if first, _, _ := strings.Cut(strings.TrimSpace(clause), " "); !strings.Contains(clause, "|") && !strings.Contains(first, "(") {
@@ -841,7 +844,7 @@ func labelOps(label string) []map[string]any {
 		name, _, _ := strings.Cut(strings.TrimSpace(alt), "(")
 		name, _, _ = strings.Cut(name, " ")
 		if name != "" {
-			ops = append(ops, map[string]any{"name": strings.ToUpper(name[:1]) + name[1:], "params": []any{}, "error": true})
+			ops = append(ops, map[string]any{"name": strings.ToUpper(name[:1]) + name[1:], "params": []any{}, "result": map[string]any{"$ref": "#/$defs/T"}, "error": true})
 		}
 	}
 	return ops
