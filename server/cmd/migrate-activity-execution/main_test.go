@@ -226,6 +226,10 @@ func preMigrationState(t *testing.T) []byte {
 	for _, row := range rows {
 		delete(row, "version")
 		delete(row, "lifecyclePin")
+		// A re-pin ledger postdates the migration (a row is only re-pinned AWAY from a
+		// pin, and the pre-migration shape carried none), so the legacy shape holds none.
+		delete(row, "lifecyclePinHistory")
+		dropObservedAttempts(t, row)
 		delete(row, "reviews")
 		row["phase"] = json.RawMessage("0")
 	}
@@ -244,6 +248,42 @@ func preMigrationState(t *testing.T) []byte {
 	}
 	out.Write(trailer)
 	return out.Bytes()
+}
+
+// dropObservedAttempts removes the attempts the live pump has recorded since the migration
+// ran. A pre-migration document held only reconstructed (backfilled) attempts, and an
+// observed one is evidence the migration could never have been handed; leaving it in would
+// feed the tool a shape that never existed and then fail the "nothing migrated is observed"
+// invariants on the live attempt rather than on anything the migration wrote.
+func dropObservedAttempts(t *testing.T, row map[string]json.RawMessage) {
+	t.Helper()
+	raw, ok := row["attempts"]
+	if !ok {
+		return
+	}
+	var attempts []json.RawMessage
+	if err := json.Unmarshal(raw, &attempts); err != nil {
+		t.Fatalf("read a row's attempts: %v", err)
+	}
+	kept := make([]json.RawMessage, 0, len(attempts))
+	for _, a := range attempts {
+		var probe struct {
+			Provenance struct {
+				Origin string `json:"origin"`
+			} `json:"provenance"`
+		}
+		if err := json.Unmarshal(a, &probe); err != nil {
+			t.Fatalf("read an attempt's provenance: %v", err)
+		}
+		if probe.Provenance.Origin != string(projectstate.OriginObserved) {
+			kept = append(kept, a)
+		}
+	}
+	out, err := json.Marshal(kept)
+	if err != nil {
+		t.Fatalf("marshal a row's attempts: %v", err)
+	}
+	row["attempts"] = out
 }
 
 // TestMigrate_TheRealStateKeepsEveryRowAndEveryAttempt is the other half of the
@@ -298,7 +338,10 @@ func TestMigrate_PreservesAttemptProvenanceOrigin(t *testing.T) {
 // a recorded gate attempt already holds — that would silently re-bind an existing
 // revision to a round that did not judge it.
 func TestMigrate_AMintedRoundNeverTakesARecordedGateAttemptsNumber(t *testing.T) {
-	after := decode(t, realState(t))
+	// Over what the tool MINTS from the legacy shape, not over the committed state: the
+	// live pump has since recorded its own round and the attempt that round judged, which
+	// legitimately share a number.
+	after := decode(t, migrated(t, preMigrationState(t)))
 	rounds := 0
 	for id, row := range after.ActivityExecution {
 		for _, r := range row.Reviews {
