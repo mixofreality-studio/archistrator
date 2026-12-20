@@ -8719,7 +8719,7 @@ func seedFill(root *os.Root, store string, e os.DirEntry) error {
 // the caller then writes nothing there.
 func plainDirIn(root *os.Root, rel string) (bool, error) {
 	cur := ""
-	for _, part := range strings.Split(rel, "/") {
+	for part := range strings.SplitSeq(rel, "/") {
 		cur = path.Join(cur, part)
 		info, err := root.Lstat(cur)
 		switch {

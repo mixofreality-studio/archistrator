@@ -1,6 +1,7 @@
 package internal_test
 
 import (
+	"maps"
 	"reflect"
 	"slices"
 	"strings"
@@ -47,9 +48,7 @@ func tamperBus(branch *projectstate.Project) {
 
 func cloneContracts(m map[string]projectstate.ServiceContract) map[string]projectstate.ServiceContract {
 	out := make(map[string]projectstate.ServiceContract, len(m))
-	for k, v := range m {
-		out[k] = v
-	}
+	maps.Copy(out, m)
 	return out
 }
 

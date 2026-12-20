@@ -104,15 +104,15 @@ func systemSendBacks(t *testing.T, r *varianceRun, gate string) int {
 // sendBackSteer is every verdict summary of the send-back rounds on gate.
 func sendBackSteer(t *testing.T, r *varianceRun, gate string) string {
 	t.Helper()
-	var steer string
+	var steer strings.Builder
 	for _, rd := range rowOf(t, r, varActivity).Reviews {
 		if string(rd.TaskID) == gate && rd.Outcome == projectstate.RoundSentBack {
 			for _, v := range rd.Verdicts {
-				steer += v.Summary
+				steer.WriteString(v.Summary)
 			}
 		}
 	}
-	return steer
+	return steer.String()
 }
 
 // childStarts records the inputs of every child walk started under id.
