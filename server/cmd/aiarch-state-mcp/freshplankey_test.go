@@ -370,10 +370,12 @@ func assertDigestsCrossTheBoundary(t *testing.T, proj projectstate.Project, dige
 
 // A rule the document waives still refuses a test plan's write: a waiver is a conscious exception to
 // committed state, never to a plan being written (ruling 2 of Task 6.12; under the waivers a wrong-key or
-// emptied plan recorded). RUN-008's plan, its second rewording scenario asserting what its first does,
-// trips DISC/separate (the two take different branches and no assertion tells them apart). The replayed
-// run waives DISC, and the record is refused naming DISC all the same; the plan as RUN-008 filled it
-// records.
+// emptied plan recorded). RUN-008's plan, with its only assertion on ReadChangeNoticeChannel (add-a-todo-P1
+// s2) stating the null's own answer, trips DISC/kill (no assertion tells a broken read from a working
+// one). The replayed run waives DISC, and the record is refused naming DISC all the same; the plan as
+// RUN-008 filled it records. (The trip was once a copy of the first rewording scenario onto the second,
+// a DISC/separate; since framework-go v0.67.0, PLAT 4fbc7099, a Separate is owed only where the subject
+// can affect the decision, and changeNoticeAccess affects none, so its form owes no Separate at all.)
 func TestPlanWrite_WaivedRuleIsStillRefused(t *testing.T) {
 	record := func(t *testing.T, plan map[string]any) error {
 		t.Helper()
@@ -392,21 +394,12 @@ func TestPlanWrite_WaivedRuleIsStillRefused(t *testing.T) {
 		t.Fatalf("RUN-008's plan must record: %v", err)
 	}
 	plan := run008Plan(t, run008Component)
-	const first, second = "fix-a-todo-s-wording-P1/", "fix-a-todo-s-wording-P2/"
+	const readExpect = "add-a-todo-P1/s2/expect" // the plan's one step on ReadChangeNoticeChannel
 	holes := plan["holes"].(map[string]any)
-	for id, fill := range holes {
-		if rest, ok := strings.CutPrefix(id, first); ok {
-			raw, err := json.Marshal(fill)
-			if err != nil {
-				t.Fatal(err)
-			}
-			var same any
-			if err := json.Unmarshal([]byte(strings.ReplaceAll(string(raw), first, second)), &same); err != nil {
-				t.Fatal(err)
-			}
-			holes[second+rest] = same
-		}
+	if _, ok := holes[readExpect]; !ok {
+		t.Fatalf("RUN-008's plan no longer answers %s: the test has no assertion to empty", readExpect)
 	}
+	holes[readExpect] = map[string]any{"kind": "returns", "model": map[string]any{"value": ""}} // the null's zero result
 	if err := record(t, plan); err == nil || !strings.Contains(err.Error(), "[DISC]") {
 		t.Fatalf("a waived rule must still refuse the plan's write, naming DISC; got %v", err)
 	}

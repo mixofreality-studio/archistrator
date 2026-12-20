@@ -55936,15 +55936,34 @@
             }
           },
           "ask-a-clarifying-question-during-review-P2/s2/in/repo": {
-            "kind": "literal",
+            "kind": "ref",
             "model": {
-              "json": "local|local/stp-sca-acq-p2"
+              "target": "s1.result.Repo"
             }
           },
           "ask-a-clarifying-question-during-review-P2/setup": {
             "kind": "setup",
             "model": {
               "calls": [
+                {
+                  "op": "setup:source-control-access.ProjectRepo",
+                  "inputs": {
+                    "setup/in/projectID": {
+                      "kind": "literal",
+                      "model": {
+                        "json": "stp-sca-acq-p2"
+                      }
+                    }
+                  },
+                  "expect": {
+                    "kind": "returns",
+                    "model": {
+                      "value": {
+                        "Found": true
+                      }
+                    }
+                  }
+                },
                 {
                   "op": "setup:source-control-access.CommitManagedFiles",
                   "inputs": {
@@ -55969,9 +55988,9 @@
                       }
                     },
                     "setup/in/repo": {
-                      "kind": "literal",
+                      "kind": "ref",
                       "model": {
-                        "json": "local|local/stp-sca-acq-p2"
+                        "target": "setup1.result.Repo"
                       }
                     }
                   },
@@ -56029,15 +56048,34 @@
             }
           },
           "ask-a-clarifying-question-during-review-P4/s2/in/repo": {
-            "kind": "literal",
+            "kind": "ref",
             "model": {
-              "json": "local|local/stp-sca-acq-p4"
+              "target": "s1.result.Repo"
             }
           },
           "ask-a-clarifying-question-during-review-P4/setup": {
             "kind": "setup",
             "model": {
               "calls": [
+                {
+                  "op": "setup:source-control-access.ProjectRepo",
+                  "inputs": {
+                    "setup/in/projectID": {
+                      "kind": "literal",
+                      "model": {
+                        "json": "stp-sca-acq-p4"
+                      }
+                    }
+                  },
+                  "expect": {
+                    "kind": "returns",
+                    "model": {
+                      "value": {
+                        "Found": true
+                      }
+                    }
+                  }
+                },
                 {
                   "op": "setup:source-control-access.CommitManagedFiles",
                   "inputs": {
@@ -56062,9 +56100,9 @@
                       }
                     },
                     "setup/in/repo": {
-                      "kind": "literal",
+                      "kind": "ref",
                       "model": {
-                        "json": "local|local/stp-sca-acq-p4"
+                        "target": "setup1.result.Repo"
                       }
                     }
                   },
@@ -56107,9 +56145,9 @@
             }
           },
           "execute-a-project-activity-P1/s2/in/repo": {
-            "kind": "literal",
+            "kind": "ref",
             "model": {
-              "json": "local|local/stp-sca-eapa-p1"
+              "target": "s1.result.Repo"
             }
           },
           "execute-a-project-activity-P1/s3/expect": {
@@ -56132,9 +56170,9 @@
             }
           },
           "execute-a-project-activity-P1/s3/in/repo": {
-            "kind": "literal",
+            "kind": "ref",
             "model": {
-              "json": "local|local/stp-sca-eapa-p1"
+              "target": "s1.result.Repo"
             }
           },
           "execute-a-project-activity-P1/s4/expect": {
@@ -56151,9 +56189,9 @@
             }
           },
           "execute-a-project-activity-P1/s4/in/repo": {
-            "kind": "literal",
+            "kind": "ref",
             "model": {
-              "json": "local|local/stp-sca-eapa-p1"
+              "target": "s1.result.Repo"
             }
           },
           "execute-a-project-activity-P1/s4/in/spec": {
@@ -56187,15 +56225,15 @@
             }
           },
           "execute-a-project-activity-P1/s5/in/pr": {
-            "kind": "literal",
+            "kind": "ref",
             "model": {
-              "json": "local#activity/C-SCA"
+              "target": "s4.result"
             }
           },
           "execute-a-project-activity-P1/s5/in/repo": {
-            "kind": "literal",
+            "kind": "ref",
             "model": {
-              "json": "local|local/stp-sca-eapa-p1"
+              "target": "s1.result.Repo"
             }
           },
           "execute-a-project-activity-P1/setup": {
@@ -56235,9 +56273,9 @@
             }
           },
           "execute-a-project-activity-P2/s2/in/repo": {
-            "kind": "literal",
+            "kind": "ref",
             "model": {
-              "json": "local|local/stp-sca-eapa-p2"
+              "target": "s1.result.Repo"
             }
           },
           "execute-a-project-activity-P2/s3/expect": {
@@ -56260,9 +56298,9 @@
             }
           },
           "execute-a-project-activity-P2/s3/in/repo": {
-            "kind": "literal",
+            "kind": "ref",
             "model": {
-              "json": "local|local/stp-sca-eapa-p2"
+              "target": "s1.result.Repo"
             }
           },
           "execute-a-project-activity-P2/s4/expect": {
@@ -56279,9 +56317,9 @@
             }
           },
           "execute-a-project-activity-P2/s4/in/repo": {
-            "kind": "literal",
+            "kind": "ref",
             "model": {
-              "json": "local|local/stp-sca-eapa-p2"
+              "target": "s1.result.Repo"
             }
           },
           "execute-a-project-activity-P2/s4/in/spec": {
@@ -56315,15 +56353,15 @@
             }
           },
           "execute-a-project-activity-P2/s5/in/pr": {
-            "kind": "literal",
+            "kind": "ref",
             "model": {
-              "json": "local#activity/C-SCA"
+              "target": "s4.result"
             }
           },
           "execute-a-project-activity-P2/s5/in/repo": {
-            "kind": "literal",
+            "kind": "ref",
             "model": {
-              "json": "local|local/stp-sca-eapa-p2"
+              "target": "s1.result.Repo"
             }
           },
           "execute-a-project-activity-P2/setup": {
@@ -56372,15 +56410,15 @@
             }
           },
           "execute-a-project-activity-P5/s10/in/pr": {
-            "kind": "literal",
+            "kind": "ref",
             "model": {
-              "json": "local#activity/C-SCA"
+              "target": "s9.result"
             }
           },
           "execute-a-project-activity-P5/s10/in/repo": {
-            "kind": "literal",
+            "kind": "ref",
             "model": {
-              "json": "local|local/stp-sca-eapa-p5"
+              "target": "s6.result.Repo"
             }
           },
           "execute-a-project-activity-P5/s2/expect": {
@@ -56393,9 +56431,9 @@
             }
           },
           "execute-a-project-activity-P5/s2/in/repo": {
-            "kind": "literal",
+            "kind": "ref",
             "model": {
-              "json": "local|local/stp-sca-eapa-p5"
+              "target": "s1.result.Repo"
             }
           },
           "execute-a-project-activity-P5/s3/expect": {
@@ -56418,9 +56456,9 @@
             }
           },
           "execute-a-project-activity-P5/s3/in/repo": {
-            "kind": "literal",
+            "kind": "ref",
             "model": {
-              "json": "local|local/stp-sca-eapa-p5"
+              "target": "s1.result.Repo"
             }
           },
           "execute-a-project-activity-P5/s4/expect": {
@@ -56437,9 +56475,9 @@
             }
           },
           "execute-a-project-activity-P5/s4/in/repo": {
-            "kind": "literal",
+            "kind": "ref",
             "model": {
-              "json": "local|local/stp-sca-eapa-p5"
+              "target": "s1.result.Repo"
             }
           },
           "execute-a-project-activity-P5/s4/in/spec": {
@@ -56473,15 +56511,15 @@
             }
           },
           "execute-a-project-activity-P5/s5/in/pr": {
-            "kind": "literal",
+            "kind": "ref",
             "model": {
-              "json": "local#activity/C-SCA"
+              "target": "s4.result"
             }
           },
           "execute-a-project-activity-P5/s5/in/repo": {
-            "kind": "literal",
+            "kind": "ref",
             "model": {
-              "json": "local|local/stp-sca-eapa-p5"
+              "target": "s1.result.Repo"
             }
           },
           "execute-a-project-activity-P5/s6/expect": {
@@ -56509,9 +56547,9 @@
             }
           },
           "execute-a-project-activity-P5/s7/in/repo": {
-            "kind": "literal",
+            "kind": "ref",
             "model": {
-              "json": "local|local/stp-sca-eapa-p5"
+              "target": "s6.result.Repo"
             }
           },
           "execute-a-project-activity-P5/s8/expect": {
@@ -56534,9 +56572,9 @@
             }
           },
           "execute-a-project-activity-P5/s8/in/repo": {
-            "kind": "literal",
+            "kind": "ref",
             "model": {
-              "json": "local|local/stp-sca-eapa-p5"
+              "target": "s6.result.Repo"
             }
           },
           "execute-a-project-activity-P5/s9/expect": {
@@ -56553,9 +56591,9 @@
             }
           },
           "execute-a-project-activity-P5/s9/in/repo": {
-            "kind": "literal",
+            "kind": "ref",
             "model": {
-              "json": "local|local/stp-sca-eapa-p5"
+              "target": "s6.result.Repo"
             }
           },
           "execute-a-project-activity-P5/s9/in/spec": {
@@ -56607,9 +56645,9 @@
             }
           },
           "execute-a-project-activity-P6/s2/in/repo": {
-            "kind": "literal",
+            "kind": "ref",
             "model": {
-              "json": "local|local/stp-sca-eapa-p6"
+              "target": "s1.result.Repo"
             }
           },
           "execute-a-project-activity-P6/s3/expect": {
@@ -56632,9 +56670,9 @@
             }
           },
           "execute-a-project-activity-P6/s3/in/repo": {
-            "kind": "literal",
+            "kind": "ref",
             "model": {
-              "json": "local|local/stp-sca-eapa-p6"
+              "target": "s1.result.Repo"
             }
           },
           "execute-a-project-activity-P6/s4/expect": {
@@ -56651,9 +56689,9 @@
             }
           },
           "execute-a-project-activity-P6/s4/in/repo": {
-            "kind": "literal",
+            "kind": "ref",
             "model": {
-              "json": "local|local/stp-sca-eapa-p6"
+              "target": "s1.result.Repo"
             }
           },
           "execute-a-project-activity-P6/s4/in/spec": {
@@ -56687,15 +56725,15 @@
             }
           },
           "execute-a-project-activity-P6/s5/in/pr": {
-            "kind": "literal",
+            "kind": "ref",
             "model": {
-              "json": "local#activity/C-SCA"
+              "target": "s4.result"
             }
           },
           "execute-a-project-activity-P6/s5/in/repo": {
-            "kind": "literal",
+            "kind": "ref",
             "model": {
-              "json": "local|local/stp-sca-eapa-p6"
+              "target": "s1.result.Repo"
             }
           },
           "execute-a-project-activity-P6/setup": {
@@ -56735,9 +56773,9 @@
             }
           },
           "execute-a-project-activity-P7/s2/in/repo": {
-            "kind": "literal",
+            "kind": "ref",
             "model": {
-              "json": "local|local/stp-sca-eapa-p7"
+              "target": "s1.result.Repo"
             }
           },
           "execute-a-project-activity-P7/s3/expect": {
@@ -56760,9 +56798,9 @@
             }
           },
           "execute-a-project-activity-P7/s3/in/repo": {
-            "kind": "literal",
+            "kind": "ref",
             "model": {
-              "json": "local|local/stp-sca-eapa-p7"
+              "target": "s1.result.Repo"
             }
           },
           "execute-a-project-activity-P7/s4/expect": {
@@ -56779,9 +56817,9 @@
             }
           },
           "execute-a-project-activity-P7/s4/in/repo": {
-            "kind": "literal",
+            "kind": "ref",
             "model": {
-              "json": "local|local/stp-sca-eapa-p7"
+              "target": "s1.result.Repo"
             }
           },
           "execute-a-project-activity-P7/s4/in/spec": {
@@ -56815,15 +56853,15 @@
             }
           },
           "execute-a-project-activity-P7/s5/in/pr": {
-            "kind": "literal",
+            "kind": "ref",
             "model": {
-              "json": "local#activity/C-SCA"
+              "target": "s4.result"
             }
           },
           "execute-a-project-activity-P7/s5/in/repo": {
-            "kind": "literal",
+            "kind": "ref",
             "model": {
-              "json": "local|local/stp-sca-eapa-p7"
+              "target": "s1.result.Repo"
             }
           },
           "execute-a-project-activity-P7/setup": {
@@ -56863,9 +56901,9 @@
             }
           },
           "replan-under-scope-change-P2/s2/in/repo": {
-            "kind": "literal",
+            "kind": "ref",
             "model": {
-              "json": "local|local/stp-sca-rusc-p2"
+              "target": "s1.result.Repo"
             }
           },
           "replan-under-scope-change-P2/s3/effect": {
@@ -56898,9 +56936,9 @@
                   }
                 },
                 "replan-under-scope-change-P2/s3/effect/in/repo": {
-                  "kind": "literal",
+                  "kind": "ref",
                   "model": {
-                    "json": "local|local/stp-sca-rusc-p2"
+                    "target": "s1.result.Repo"
                   }
                 }
               }
@@ -56926,9 +56964,9 @@
             }
           },
           "replan-under-scope-change-P2/s3/in/repo": {
-            "kind": "literal",
+            "kind": "ref",
             "model": {
-              "json": "local|local/stp-sca-rusc-p2"
+              "target": "s1.result.Repo"
             }
           },
           "replan-under-scope-change-P2/setup": {
