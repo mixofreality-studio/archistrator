@@ -1,6 +1,6 @@
 # Archistrator three-phase strategy: dev cycle, correctness, bench apps
 
-Status: DRAFT for founder review (2026-12-19). No paid runs and no merge to main until it is approved.
+Status: **APPROVED** by the founder on 2026-12-20, with the §9 rulings below. Still no paid runs and no merge to main without the founder.
 
 ## 0. Decisions already made (founder, 2026-12-19)
 
@@ -256,3 +256,21 @@ The loop runs as a workflow with hard caps:
    - **Recommend:** the numbers in the table, revised after the first rung-2 measurements.
 5. **Branch disposition today.** `bench-fixes` holds the attempt-credit work (reviewed and green) and the ec265e2f revert.
    - **Recommend:** merge it to main after 1a, once main CI is green, rather than now on a red main.
+
+## 10. Founder rulings (2026-12-20)
+
+All six §9 recommendations are **approved as written**:
+1. **Library contracts.**
+   - A library that realizes a component keeps its schema-first contract.
+   - Other libraries get a module surface derived from their released tag. Only the change is designed and approved, and apidiff checks it.
+2. **Library tests.**
+   - No authored tests: consumer-derived scenarios plus generator-built fixture plans.
+   - The platform-module exemption (R6) ends for each module as its library slice lands.
+3. **Gate rule.**
+   - Judges run at their released version, and generators at the branch version.
+   - Whoever changes a part never writes what judges it.
+4. **Phase-3 budgets.** todomvc: $30 and 2 h. gtd: $100 and 6 h.
+5. **bench-fixes.** Merge after main CI is green, not before.
+6. **Quality ownership.** The QA-engineer role owns the test ladder and the escape ledger.
+
+Phase 1a has started.
