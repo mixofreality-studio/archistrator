@@ -203,6 +203,13 @@ func newAdmissionRunOver(t *testing.T, answer []review.AdmissionProblem, rail so
 func newHoldEnv() *testsuite.TestWorkflowEnvironment {
 	env := (&testsuite.WorkflowTestSuite{}).NewTestWorkflowEnvironment()
 	env.SetTestTimeout(10 * time.Minute)
+	// The walk under test is the root. Once its work lands on main it re-opens, by design, every
+	// peer whose plan main now holds stale (restageStalePlansOnMain) as an ABANDONED child, and
+	// those peers walk on to gates that wait for a human. Temporal's test environment waits for
+	// abandoned children by default, so a stale plan anywhere in the own-project arrangement
+	// would keep ExecuteWorkflow from returning until the test timeout. The probes read the
+	// root walk only.
+	env.SetDetachedChildWait(false)
 	return env
 }
 

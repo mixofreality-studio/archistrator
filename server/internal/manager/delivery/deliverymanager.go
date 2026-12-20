@@ -5789,6 +5789,36 @@ type constructionManager struct {
 	acceptance acceptanceProjector
 }
 
+// unwiredArtifactAccess stands in for an artifactAccess the composition did not wire (a nil
+// dependency). The generated activities, the testing and acceptance gates and the testRun views
+// all call through the field, and a nil interface there nil-panics inside an Activity, which
+// Temporal retries without limit, so the walk hangs at the gate. Every operation refuses by name
+// with a terminal ContractMisuse instead: the gate's preset (testRunIndexActivityOptions) does not
+// retry it and the gate holds naming the unreadable evidence, as it does for any terminal refusal.
+type unwiredArtifactAccess struct{}
+
+var _ artifact.ArtifactAccess = unwiredArtifactAccess{}
+
+func unwiredArtifactRefusal(op string) error {
+	return fwra.New(fwra.ContractMisuse, "artifactAccess."+op+": artifactAccess is not wired into this composition")
+}
+
+func (unwiredArtifactAccess) GetTestRunIndex(fwra.Context, artifact.TestRunRef) (artifact.TestRunIndex, error) {
+	return artifact.TestRunIndex{}, unwiredArtifactRefusal("getTestRunIndex")
+}
+
+func (unwiredArtifactAccess) ReadTestRunFile(fwra.Context, artifact.TestRunRef, string) (artifact.ConstructionOutput, error) {
+	return artifact.ConstructionOutput{}, unwiredArtifactRefusal("readTestRunFile")
+}
+
+func (unwiredArtifactAccess) RetrieveConstructionOutput(fwra.Context, string) (artifact.ConstructionOutput, error) {
+	return artifact.ConstructionOutput{}, unwiredArtifactRefusal("retrieveConstructionOutput")
+}
+
+func (unwiredArtifactAccess) StoreConstructionOutput(fwra.Context, artifact.ConstructionOutput) (string, error) {
+	return "", unwiredArtifactRefusal("storeConstructionOutput")
+}
+
 // newConstructionManager is the hand-written, unexported builder the generated
 // NewConstructionManager constructor delegates to. It wires the Temporal client + the
 // published deps into the façade. The façade itself uses only the client; the deps are
@@ -5814,6 +5844,9 @@ func newConstructionManager(
 	// waiting to happen.
 	eng sdpEngines,
 ) *constructionManager {
+	if art == nil {
+		art = unwiredArtifactAccess{}
+	}
 	return &constructionManager{
 		client:                c,
 		projectState:          projectState,
